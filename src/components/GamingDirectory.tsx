@@ -1,0 +1,741 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
+import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
+
+type GamingDirectoryProps = {
+  listings: Listing[];
+};
+
+// No "Conventions" option here -- conventions get their own always-visible
+// quick-list above this component (see GamingSearchExperience), so this
+// component's own data feed excludes them entirely to avoid showing the
+// same convention twice on the page.
+const CATEGORY_FILTERS: { key: ListingCategory | "all"; label: string }[] = [
+  { key: "all", label: "All Venue Types" },
+  { key: "store", label: "Game Stores" },
+  { key: "community", label: "Community" },
+];
+
+// Built from GAME_TYPE_LABELS (src/data/gaming-listings.ts) so this dropdown
+// and the submission form's Type of Game dropdown always match -- adding a
+// new GameType there updates both automatically.
+const GAME_TYPE_FILTERS: { key: GameType | "all"; label: string }[] = [
+  { key: "all", label: "All Game Types" },
+  ...(Object.entries(GAME_TYPE_LABELS) as [GameType, string][]).map(
+    ([key, label]) => ({ key, label }),
+  ),
+];
+
+// Game types rare enough that "unclassified" listings shouldn't default to
+// visible when filtering by them -- see matchesGameType below.
+const STRICT_GAME_TYPES = new Set<GameType>(["larp", "miniatures", "cosplay"]);
+
+const LARP_TYPE_FILTERS: { key: LarpType | "all"; label: string }[] = [
+  { key: "all", label: "All LARP Types" },
+  { key: "boffer", label: "Boffer / Combat" },
+  { key: "theater", label: "Theater-Style" },
+  { key: "other", label: "Other" },
+];
+
+// `undefined` gameTypes means "not yet classified" -- show it under any
+// filter rather than wrongly hide it. An explicit empty array means
+// "confirmed not a tabletop game," so it's excluded from every game type.
+// LARP and Miniatures are exceptions to the "unclassified passes" rule:
+// unlike TTRPG/board/card (where most listings genuinely are one of those,
+// so under-tagging should default to visible), these are rare enough that
+// the vast majority of unclassified listings really aren't -- so selecting
+// either only shows listings explicitly tagged for it.
+function matchesGameType(listing: Listing, gameType: GameType | "all"): boolean {
+  if (gameType === "all") return true;
+  if (STRICT_GAME_TYPES.has(gameType))
+    return Boolean(listing.gameTypes?.includes(gameType));
+  if (!listing.gameTypes) return true;
+  return listing.gameTypes.includes(gameType);
+}
+
+// Only meaningful for LARP listings -- picking a specific LARP type
+// narrows to just that kind of LARP; everything else (including non-LARP
+// listings) is excluded, same pattern as matchesGameType.
+function matchesLarpType(listing: Listing, larpType: LarpType | "all"): boolean {
+  if (larpType === "all") return true;
+  if (!listing.larpTypes) return false;
+  return listing.larpTypes.includes(larpType);
+}
+
+const DAYS: Day[] = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+function isRecurringOnDay(listing: Listing, day: Day): boolean {
+  if (listing.monthlyOn) return listing.monthlyOn.day === day;
+  return Boolean(listing.days?.includes(day));
+}
+
+export function GamingDirectory({ listings }: GamingDirectoryProps) {
+  const [view, setView] = useState<"week" | "month">("week");
+  const [category, setCategory] = useState<ListingCategory | "all">("all");
+  const [gameType, setGameType] = useState<GameType | "all">("all");
+  const [larpType, setLarpType] = useState<LarpType | "all">("all");
+  const [dayFilter, setDayFilter] = useState<Day | "all">("all");
+
+  const today = DAYS[new Date().getDay()];
+
+  const filtered = useMemo(() => {
+    return listings.filter((listing) => {
+      if (category !== "all" && listing.category !== category) return false;
+      if (!matchesGameType(listing, gameType)) return false;
+      if (!matchesLarpType(listing, larpType)) return false;
+      if (dayFilter !== "all" && !isRecurringOnDay(listing, dayFilter))
+        return false;
+      return true;
+    });
+  }, [listings, category, gameType, larpType, dayFilter]);
+
+  // Whether a listing actually lands somewhere on the calendar grid AS
+  // CURRENTLY SHOWN (this specific week, or this specific month) --
+  // distinct from just "having a recurring pattern." A weekly `days` item
+  // always does (any 7-day week contains every weekday). A `monthlyOn` item
+  // always does in Month view (its one occurrence always falls somewhere in
+  // whatever month is displayed), but in Week view it usually does NOT --
+  // "1st Saturday of the month" is only visible on the ~1-in-4 weeks that
+  // actually contain it. A one-time `date` only counts if it falls within
+  // the displayed week/month.
+  function occursInCurrentView(l: Listing, view: "week" | "month", now: Date): boolean {
+    if (l.days) return true;
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    // End boundaries need to cover the WHOLE last day, not just its
+    // midnight -- otherwise a same-day event with a real time-of-day (e.g.
+    // "Sat 10:00 AM") falls just after a midnight cutoff and looks like
+    // it's outside the window it's actually in.
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const weekStartDate = startOfWeek(now);
+    const weekEndDate = new Date(weekStartDate);
+    weekEndDate.setDate(weekStartDate.getDate() + 6);
+    weekEndDate.setHours(23, 59, 59, 999);
+    if (l.monthlyOn) {
+      if (view === "month") return true;
+      const occurrence = getNthWeekdayOfMonth(
+        now.getFullYear(),
+        now.getMonth(),
+        l.monthlyOn.day,
+        l.monthlyOn.nth,
+      );
+      return occurrence != null && occurrence >= weekStartDate && occurrence <= weekEndDate;
+    }
+    if (l.date) {
+      const d = new Date(l.date);
+      const rangeStart = view === "month" ? monthStart : weekStartDate;
+      const rangeEnd = view === "month" ? monthEnd : weekEndDate;
+      return d >= rangeStart && d <= rangeEnd;
+    }
+    return false;
+  }
+
+  // Some filters (LARP, Miniatures/Wargaming, Cosplay especially) can match
+  // a set of listings where NONE of them land anywhere on the default
+  // Week/Month view -- every venue just says "see store calendar," or the
+  // only match is a convention months away. When that happens, showing the
+  // Week/Month grid first means every visible day reads "Nothing
+  // scheduled" -- which looks exactly like the filter is broken. Skip the
+  // empty calendar in that case and show a plain message instead.
+  const hasScheduledItems = useMemo(() => {
+    const now = new Date();
+    return filtered.some((l) => occursInCurrentView(l, view, now));
+  }, [filtered, view]);
+
+  return (
+    <div>
+      {/* Controls */}
+      <div className="flex flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6">
+        <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
+          Narrow It Down
+        </p>
+        <div
+          className={`grid grid-cols-1 gap-3 ${gameType === "larp" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+        >
+          <div>
+            <label
+              htmlFor="venue-type-filter"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+            >
+              Venue Type
+            </label>
+            <select
+              id="venue-type-filter"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ListingCategory | "all")}
+              className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+            >
+              {CATEGORY_FILTERS.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="game-type-filter"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+            >
+              Game Type
+            </label>
+            <select
+              id="game-type-filter"
+              value={gameType}
+              onChange={(e) => {
+                const next = e.target.value as GameType | "all";
+                setGameType(next);
+                if (next !== "larp") setLarpType("all");
+              }}
+              className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+            >
+              {GAME_TYPE_FILTERS.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {gameType === "larp" && (
+            <div>
+              <label
+                htmlFor="larp-type-filter"
+                className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+              >
+                LARP Type
+              </label>
+              <select
+                id="larp-type-filter"
+                value={larpType}
+                onChange={(e) => setLarpType(e.target.value as LarpType | "all")}
+                className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+              >
+                {LARP_TYPE_FILTERS.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs tracking-widest text-ink/50 uppercase">
+              Day:
+            </span>
+            <button
+              type="button"
+              onClick={() => setDayFilter("all")}
+              className={`border px-2.5 py-1 font-mono text-xs tracking-wide uppercase transition-colors ${
+                dayFilter === "all"
+                  ? "border-ink bg-ink text-paper"
+                  : "border-ink/40 text-ink/70 hover:border-ink"
+              }`}
+            >
+              Any
+            </button>
+            {DAYS.map((d) => {
+              const isToday = d === today;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDayFilter(d)}
+                  title={isToday ? "Today" : undefined}
+                  className={`relative border px-2.5 py-1 font-mono text-xs tracking-wide uppercase transition-colors ${
+                    dayFilter === d
+                      ? isToday
+                        ? "border-pink bg-pink text-paper"
+                        : "border-ink bg-ink text-paper"
+                      : isToday
+                        ? "border-pink text-pink hover:bg-pink hover:text-paper"
+                        : "border-ink/40 text-ink/70 hover:border-ink"
+                  }`}
+                >
+                  {d.slice(0, 3)}
+                  {isToday && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-0.5 right-0.5 h-1 w-1 rounded-full ${
+                        dayFilter === d ? "bg-paper" : "bg-pink"
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex gap-1 border-2 border-ink">
+            <button
+              type="button"
+              onClick={() => setView("week")}
+              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+                view === "week" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
+              }`}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("month")}
+              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+                view === "month" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
+              }`}
+            >
+              Month
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Results */}
+      <div className="mt-10">
+        {filtered.length === 0 && (
+          <p className="text-paper/60">
+            Nothing matches those filters. Try clearing the search or picking
+            a different day.
+          </p>
+        )}
+
+        {filtered.length > 0 && !hasScheduledItems && (
+          <p className="text-paper/70">
+            None of these have a set day on the{" "}
+            {view === "month" ? "Month" : "Week"} calendar right now -- try{" "}
+            {view === "month" ? "Week" : "Month"} view, a different day, or
+            check back later.
+          </p>
+        )}
+
+        {hasScheduledItems &&
+          (view === "month" ? (
+            <MonthCalendar listings={filtered} />
+          ) : (
+            <WeekCalendar listings={filtered} />
+          ))}
+      </div>
+    </div>
+  );
+}
+
+function getNthWeekdayOfMonth(
+  year: number,
+  month: number,
+  day: Day,
+  nth: number,
+): Date | null {
+  const targetDow = DAYS.indexOf(day);
+  const first = new Date(year, month, 1);
+  const offset = (targetDow - first.getDay() + 7) % 7;
+  const date = 1 + offset + (nth - 1) * 7;
+  const result = new Date(year, month, date);
+  return result.getMonth() === month ? result : null;
+}
+
+function occursOnDate(listing: Listing, date: Date): boolean {
+  if (listing.date) return isSameLocalDay(new Date(listing.date), date);
+  if (listing.monthlyOn) {
+    const occurrence = getNthWeekdayOfMonth(
+      date.getFullYear(),
+      date.getMonth(),
+      listing.monthlyOn.day,
+      listing.monthlyOn.nth,
+    );
+    return occurrence ? isSameLocalDay(occurrence, date) : false;
+  }
+  if (listing.days) return listing.days.includes(DAYS[date.getDay()]);
+  return false;
+}
+
+// Shared check for the pink-star treatment -- CONington's own events, plus
+// anything explicitly spotlighted (cross-promoted partner content that
+// isn't CONington-hosted but gets the same visual prominence).
+function isSpotlighted(listing: Listing): boolean {
+  return Boolean(listing.coningtonHosted || listing.spotlight);
+}
+
+// CONington-hosted/spotlighted events always sort first within a day; two
+// same-priority items with an actual start time (e.g. two one-time dated
+// events landing on the same day) sort earliest-first -- alphabetical was
+// putting "Fate of Bones" (6pm) ahead of "Marvel Multiverse" (3pm) purely
+// because F comes before M, regardless of which one actually starts first.
+// Name is still the final tiebreaker for anything without a comparable time.
+function byConingtonThenName(a: Listing, b: Listing) {
+  const aSpot = isSpotlighted(a);
+  const bSpot = isSpotlighted(b);
+  if (aSpot !== bSpot) return aSpot ? -1 : 1;
+  if (a.date && b.date) {
+    const aTime = new Date(a.date).getTime();
+    const bTime = new Date(b.date).getTime();
+    if (aTime !== bTime) return aTime - bTime;
+  }
+  return a.name.localeCompare(b.name);
+}
+
+function startOfWeek(date: Date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - d.getDay());
+  return d;
+}
+
+function WeekCalendar({ listings }: { listings: Listing[] }) {
+  const now = new Date();
+  const currentWeekStart = startOfWeek(now);
+
+  // Weeks always run the full Sunday - Saturday, whether it's the current
+  // week or one reached via Prev/Next -- a "week" that only shows today
+  // onward (this used to hide already-passed days in the current week)
+  // isn't a week at all on, say, a Saturday, when it would show just one
+  // day. Today is still marked/highlighted below; it's just no longer the
+  // reason earlier days vanish.
+  const [weekStart, setWeekStart] = useState(() => currentWeekStart);
+
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+
+  const days = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(weekStart);
+      date.setDate(weekStart.getDate() + i);
+      return {
+        date,
+        items: listings
+          .filter((l) => occursOnDate(l, date))
+          .sort(byConingtonThenName),
+      };
+    });
+  }, [listings, weekStart]);
+
+  const rangeLabel = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7))}
+          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+        >
+          &larr; Prev
+        </button>
+        <h2 className="font-display text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+          {rangeLabel}
+        </h2>
+        <button
+          type="button"
+          onClick={() => setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7))}
+          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+        >
+          Next &rarr;
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-10">
+        {days.map(({ date, items }) => {
+          const isToday = isSameLocalDay(date, now);
+          return (
+            <div key={date.toISOString()}>
+              <div className="mb-4 flex items-baseline gap-3 border-b-2 border-paper/30 pb-2">
+                <h3
+                  className={`font-display text-xl tracking-wide uppercase sm:text-2xl ${
+                    isToday ? "text-pink" : "text-paper"
+                  }`}
+                >
+                  {date.toLocaleDateString("en-US", { weekday: "long" })}
+                </h3>
+                <span className="font-mono text-xs text-paper/50 uppercase">
+                  {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  {isToday && " -- Today"}
+                </span>
+              </div>
+              {items.length === 0 ? (
+                <p className="text-sm text-paper/40">Nothing scheduled.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {items.map((item) => (
+                    <ListingRow key={item.id} listing={item} isToday={isToday} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MonthCalendar({ listings }: { listings: Listing[] }) {
+  const now = new Date();
+  const [monthCursor, setMonthCursor] = useState(
+    new Date(now.getFullYear(), now.getMonth(), 1),
+  );
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+
+  const year = monthCursor.getFullYear();
+  const month = monthCursor.getMonth();
+
+  const cells = useMemo(() => {
+    const firstOfMonth = new Date(year, month, 1);
+    const startOffset = firstOfMonth.getDay();
+    const gridStart = new Date(year, month, 1 - startOffset);
+    return Array.from({ length: 42 }, (_, i) => {
+      const date = new Date(gridStart);
+      date.setDate(gridStart.getDate() + i);
+      return {
+        date,
+        inMonth: date.getMonth() === month,
+        // CONington-hosted first, then alphabetical (not source order --
+        // otherwise live-scraped events, listed first, always fill the
+        // visible slots and bury hand-added stores behind "+more").
+        items: listings
+          .filter((l) => occursOnDate(l, date))
+          .sort(byConingtonThenName),
+      };
+    });
+  }, [listings, year, month]);
+
+  const selectedItems = selectedDate
+    ? listings.filter((l) => occursOnDate(l, selectedDate))
+    : [];
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => {
+            setMonthCursor(new Date(year, month - 1, 1));
+            setSelectedDate(null);
+          }}
+          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+        >
+          &larr; Prev
+        </button>
+        <h2 className="font-display text-2xl tracking-[0.15em] text-pink uppercase">
+          {monthCursor.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            setMonthCursor(new Date(year, month + 1, 1));
+            setSelectedDate(null);
+          }}
+          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+        >
+          Next &rarr;
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 sm:gap-2">
+        {DAYS.map((d) => (
+          <div
+            key={d}
+            className="pb-1 text-center font-mono text-[10px] tracking-widest text-paper/60 uppercase"
+          >
+            {d.slice(0, 3)}
+          </div>
+        ))}
+        {cells.map(({ date, inMonth, items }) => {
+          const isToday = isSameLocalDay(date, now);
+          const isSelected = selectedDate && isSameLocalDay(date, selectedDate);
+          return (
+            <button
+              key={date.toISOString()}
+              type="button"
+              disabled={items.length === 0}
+              onClick={() => setSelectedDate(date)}
+              className={`flex min-h-32 w-full flex-col items-start gap-0.5 overflow-hidden border p-1.5 text-left transition-colors sm:min-h-44 sm:p-2 ${
+                isSelected
+                  ? "border-pink bg-pink/10"
+                  : "border-paper/30"
+              } ${inMonth ? "bg-paper" : "bg-paper/10"} ${
+                items.length > 0 ? "cursor-pointer hover:border-pink" : "cursor-default"
+              }`}
+            >
+              <span
+                className={`font-mono text-xs ${
+                  isToday
+                    ? "cut-corners bg-pink px-1 font-bold text-paper"
+                    : inMonth
+                      ? "text-ink/70"
+                      : "text-paper/50"
+                }`}
+              >
+                {date.getDate()}
+              </span>
+              {items.slice(0, 7).map((item) => (
+                <span
+                  key={item.id}
+                  className={`w-full truncate font-mono text-[9px] font-bold leading-tight sm:text-[10px] ${
+                    isSpotlighted(item)
+                      ? "text-pink"
+                      : inMonth
+                        ? "text-ink/70 font-normal"
+                        : "text-paper/50 font-normal"
+                  }`}
+                >
+                  {isSpotlighted(item) && "★ "}
+                  {item.name}
+                </span>
+              ))}
+              {items.length > 7 && (
+                <span
+                  className={`font-mono text-[9px] font-bold sm:text-[10px] ${
+                    inMonth ? "text-pink" : "text-pink/70"
+                  }`}
+                >
+                  +{items.length - 7} more
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedDate && (
+        <div className="mt-8">
+          <h3 className="font-display mb-4 text-xl tracking-wide text-paper uppercase">
+            {selectedDate.toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </h3>
+          {selectedItems.length === 0 ? (
+            <p className="text-paper/60">Nothing on this day.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {selectedItems.map((listing) => (
+                <ListingRow
+                  key={listing.id}
+                  listing={listing}
+                  isToday={isSameLocalDay(selectedDate, now)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function isSameLocalDay(a: Date, b: Date) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export function ListingRow({
+  listing,
+  isToday,
+}: {
+  listing: Listing;
+  isToday: boolean;
+}) {
+  const spotlighted = isSpotlighted(listing);
+  return (
+    <a
+      href={listing.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`cut-corners group relative flex flex-col border-2 bg-paper p-4 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
+        isToday ? "pr-20" : ""
+      } ${spotlighted ? "border-pink border-l-8" : "border-ink"}`}
+    >
+      {isToday && (
+        <span className="stamp-tape cut-corners absolute top-2 right-2 border border-ink/20 bg-pink px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-paper uppercase">
+          Today
+        </span>
+      )}
+      <h3
+        className={`font-display text-lg leading-tight tracking-tight uppercase ${
+          spotlighted ? "text-pink" : "text-ink group-hover:text-pink"
+        }`}
+      >
+        {spotlighted && (
+          <span aria-hidden="true" className="mr-1">
+            &#9733;
+          </span>
+        )}
+        {listing.name}
+      </h3>
+      <p className="mt-0.5 font-mono text-xs tracking-wide text-ink/60 uppercase">
+        {listing.venue ? `${listing.venue}, ` : ""}
+        {listing.city}
+      </p>
+      <p className="mt-2 text-sm text-ink/80">{listing.schedule}</p>
+      {listing.note && (
+        <p className="mt-1 text-xs text-ink/50 italic">{listing.note}</p>
+      )}
+      <p className="mt-2 font-mono text-xs font-bold tracking-wide text-pink">
+        {listing.cost}
+      </p>
+    </a>
+  );
+}
+
+// Compact variant for a long, browse-at-a-glance list (the Conventions
+// section, which can run a dozen-plus cards deep) -- same visual language
+// as ListingRow, just tighter: smaller type, no venue/note line, more cards
+// fit per row.
+export function ConventionCard({
+  listing,
+  isToday,
+}: {
+  listing: Listing;
+  isToday: boolean;
+}) {
+  const spotlighted = isSpotlighted(listing);
+  return (
+    <a
+      href={listing.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`cut-corners group relative flex flex-col border-2 bg-paper p-3 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
+        isToday ? "pr-14" : ""
+      } ${spotlighted ? "border-pink border-l-6" : "border-ink"}`}
+    >
+      {isToday && (
+        <span className="stamp-tape cut-corners absolute top-1.5 right-1.5 border border-ink/20 bg-pink px-2 py-0.5 font-mono text-[9px] font-bold tracking-widest text-paper uppercase">
+          Today
+        </span>
+      )}
+      <h3
+        className={`font-display text-sm leading-tight tracking-tight uppercase ${
+          spotlighted ? "text-pink" : "text-ink group-hover:text-pink"
+        }`}
+      >
+        {spotlighted && (
+          <span aria-hidden="true" className="mr-1">
+            &#9733;
+          </span>
+        )}
+        {listing.name}
+      </h3>
+      <p className="mt-0.5 truncate font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+        {listing.city}
+      </p>
+      <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
+      <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
+        {listing.cost}
+      </p>
+    </a>
+  );
+}

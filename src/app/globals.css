@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+/*
+ * CONington brand tokens.
+ * Raw values live as plain CSS variables; the theme block below re-exposes
+ * them under Tailwind's color and font naming convention so utilities like
+ * bg-ink, text-pink, border-pink, font-display, font-sans all work.
+ */
+:root {
+  --ink: #000000;
+  --paper: #f2ede2;
+  --pink: #ea4383;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-pink: var(--pink);
+
+  /* Blackletter wordmark face -- "CONington" lockups and very short
+     punchy labels ONLY. Not for headings or body copy. */
+  --font-blackletter: var(--font-pirata);
+  /* Heavy condensed display face -- section headings, nav, labels, CTAs. */
+  --font-display: var(--font-bebas);
+  /* Typewriter mono -- datelines, stamps, press-style annotations. */
+  --font-mono: var(--font-space-mono);
+  --font-sans: var(--font-inter);
+
+  /* Sharp edges everywhere by default -- no soft SaaS corners. */
+  --radius-none: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-full: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Marching hazard-stripe background -- literal "under construction" tape,
+   animated. Shifts both axes equally along the -45deg gradient's own
+   repeat period (22px pink + 22px gap = 44px) so it loops seamlessly. */
+@keyframes stripes-march {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 44px 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stripes-march {
+    animation: stripes-march 3s linear infinite;
+  }
+}
+
+/* Neon-sign pulse -- for stamps/badges that want a little punk-flyer glow. */
+@keyframes pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--pink);
+  }
+  50% {
+    box-shadow: 0 0 24px 4px var(--pink);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-glow {
+    animation: pulse-glow 2.2s ease-in-out infinite;
+  }
+}
+
+/* Gentle rock -- for the d20 icon. A full spin would flip the "20" upside
+   down half the time; this keeps it legible while still feeling alive,
+   like a die about to be thrown. */
+@keyframes wobble {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin-slow {
+    animation: wobble 2.6s ease-in-out infinite;
+  }
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  position: relative;
+}
+
+/* Grain/texture overlay for the zine/show-flyer feel. Bumped up from the
+   original 0.035 for a grittier, more xeroxed read -- still low enough to
+   never touch text contrast (it sits above EVERYTHING, including body
+   copy, so keep this value conservative). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* Second grit layer -- coarse diagonal scratches/scuffs stacked on top of
+   the fine grain above, like a flyer that's been photocopied a few too
+   many times. Deliberately faint (2.5%) so it never affects legibility. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 51;
+  pointer-events: none;
+  opacity: 0.025;
+  mix-blend-mode: multiply;
+  background-image:
+    repeating-linear-gradient(
+      113deg,
+      transparent 0px,
+      transparent 140px,
+      var(--ink) 140px,
+      var(--ink) 141px,
+      transparent 143px,
+      transparent 260px
+    ),
+    repeating-linear-gradient(
+      67deg,
+      transparent 0px,
+      transparent 220px,
+      var(--ink) 220px,
+      var(--ink) 221px,
+      transparent 224px,
+      transparent 380px
+    );
+}
+
+/* "Double-print" misregistration effect -- a faint offset ghost copy behind
+   display type, like a cheap press/photocopier that's slightly out of
+   register. Decorative accent for short headline/label text ONLY; never
+   apply to body copy where it would blur readability. Offset is in `em` so
+   it scales sensibly with whatever size it's used at. */
+.text-misprint {
+  text-shadow: 0.06em 0.06em 0 var(--pink);
+}
+.text-misprint-ink {
+  text-shadow: 0.06em 0.06em 0 var(--ink);
+}
+
+/* Hand-cut notched corners -- a rougher, die-cut alternative to the clean
+   square-corner box. Use on buttons/panels that want a DIY edge instead of
+   the standard sharp rectangle. */
+.cut-corners {
+  clip-path: polygon(
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%,
+    0 14px
+  );
+}
+
+/*
+ * Halftone dot texture -- photocopied-zine accent. Apply to a positioned
+ * element and set `color` to control dot color/opacity (e.g. text-ink/10,
+ * text-pink/20). Layer behind content with a lower z-index.
+ */
+.bg-halftone {
+  background-image: radial-gradient(
+    circle,
+    currentcolor 1.4px,
+    transparent 1.6px
+  );
+  background-size: 9px 9px;
+}
+
+/* Rotated stamp/sticker badge -- flyer accent. Circular by design intent
+   (it echoes the round logo badge), using a literal 50% radius rather than
+   the zeroed-out radius tokens above. */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 50%;
+  border-style: solid;
+  line-height: 1.15;
+}
+
+/* Rectangular "taped down" sticker accent -- sharp corners, kept flat. */
+.stamp-tape {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Event/ticket cards pinned to a corkboard at a slight tilt -- straighten
+   out on hover/focus, like someone's about to grab it off the board. Carries
+   a permanent pink "double-print" offset shadow that punches out further
+   (and shifts to ink) on hover/focus for extra energy. */
+.ticket-card {
+  transform: rotate(var(--tilt, 0deg));
+  box-shadow: 6px 6px 0 var(--pink);
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+.ticket-card:hover,
+.ticket-card:focus-within {
+  --tilt: 0deg;
+  box-shadow: 11px 11px 0 var(--ink);
+}

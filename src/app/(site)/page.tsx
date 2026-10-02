@@ -176,7 +176,7 @@ Follow us on Kickstarter
           />
           <div className="relative mx-auto max-w-3xl border-t-4 border-paper pt-8 text-center">
             <div className="mb-4 flex items-center justify-center gap-3 font-mono text-[11px] tracking-[0.3em] text-paper/50 uppercase">
-              <span>Vol. 1 &middot; No. 1</span>
+              <span>Vol. I, Issue III</span>
             </div>
             <span className="font-display normal-case inline-block bg-pink px-3 py-1 text-xs tracking-widest text-paper">
               LaTeST NEWS

@@ -23,6 +23,10 @@ type Puzzle = {
   text: string;
   /** Optional single line shown large, for ciphers and bit groups. */
   mono?: string;
+  /** Letter and bit pairs shown on the puzzle. Array order is the display order. */
+  chart?: readonly { letter: string; bits: string }[];
+  /** Extra plain sentence under the puzzle text. */
+  note?: string;
   bullets?: string[];
   question?: string;
   codeLines?: string[];
@@ -82,7 +86,7 @@ type GameState = {
 };
 
 const STORY =
-  "The data center is haunted. Something is running on the servers that nobody deployed. Solve 5 puzzles, collect the code pieces, and exorcise the rogue process.";
+  "The data center is haunted. Something is running on the servers that nobody deployed. Solve 4 puzzles, collect the code pieces, and exorcise the rogue process.";
 
 const GHOST_ART = [
   "        ___",
@@ -135,8 +139,16 @@ const PUZZLES: Puzzle[] = [
   {
     id: "daemon",
     title: "The Daemon",
-    text: "A daemon is speaking in binary. Decode these 8-bit ASCII values:",
+    text: "A daemon is speaking in binary. Match each group in the message to a letter in the chart.",
     mono: "01000100 01000001 01000101 01001101 01001111 01001110",
+    chart: [
+      { letter: "A", bits: "01000001" },
+      { letter: "D", bits: "01000100" },
+      { letter: "E", bits: "01000101" },
+      { letter: "M", bits: "01001101" },
+      { letter: "N", bits: "01001110" },
+      { letter: "O", bits: "01001111" },
+    ],
     hints: [
       "Each group of 8 bits is one ASCII character. 01000001 is A.",
       "The first one, 01000100, is 68 in decimal, which is D.",
@@ -147,16 +159,12 @@ const PUZZLES: Puzzle[] = [
   {
     id: "racks",
     title: "The Haunted Racks",
-    text: "Four ghosts haunt four servers: Alpha, Bravo, Charlie, Delta. Each ghost haunts exactly one server. The ghosts are Banshee, Poltergeist, Wraith and Ghoul.",
-    bullets: [
-      "The Poltergeist does not haunt Alpha, Bravo or Delta.",
-      "The Ghoul does not haunt Alpha. The Ghoul's server comes later in the alphabet than the Wraith's server.",
-      "The Banshee does not haunt Bravo or Delta.",
-    ],
+    text: "Four ghosts haunt four servers: Alpha, Bravo, Charlie, and Delta. Each ghost haunts exactly one server. The ghosts are Banshee, Poltergeist, Wraith, and Ghoul. The Poltergeist haunts Charlie. The Banshee haunts Alpha.",
+    bullets: ["The Ghoul's server comes later in the alphabet than the Wraith's server."],
     question: "Which ghost haunts Bravo?",
     hints: [
-      "Start with the Poltergeist. Only one server is left for it.",
-      "Banshee ends up on Alpha. Wraith and Ghoul share Bravo and Delta. Who comes first alphabetically?",
+      "Bravo and Delta are still open. The Wraith and the Ghoul are the ghosts left.",
+      "The Ghoul's server comes later in the alphabet than the Wraith's. Which of Bravo and Delta comes first?",
     ],
     answerHash: "28ca48ae89e86fd2d4ba5510c187bdd832f89c6cdc40651585b7df677117a45a",
     codePiece: "L",
@@ -165,6 +173,7 @@ const PUZZLES: Puzzle[] = [
     id: "bug",
     title: "The Bug",
     text: 'This script should print Boo once for each of the 6 ghosts. But the script is haunted. How many times does it actually print Boo?',
+    note: "range(start, stop) includes start and stops before stop.",
     codeLines: ["ghosts = 6", "for i in range(1, ghosts):", '    print("Boo!")'],
     hints: [
       "In Python, range(1, 6) starts at 1 and stops before 6.",
@@ -173,23 +182,12 @@ const PUZZLES: Puzzle[] = [
     answerHash: "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
     codePiece: "L",
   },
-  {
-    id: "missing-page",
-    title: "The Missing Page",
-    text: "I am a ghost among HTTP status codes. The page is gone. Nothing is found. Every developer has seen me. What number am I?",
-    hints: [
-      "It is a client error code, and it is very famous.",
-      "Four hundred and ... what?",
-    ],
-    answerHash: "6b3c238ebcf1f3c07cf0e556faa82c6b8fe96840ff4b6b7e9962a2d855843a0b",
-    codePiece: "9",
-  },
 ];
 
 /** Final gate. Separate from the code pieces so it can be changed on its own. */
 const EXORCISM = {
-  answerHash: "f3fe0f087ecbf3aacd2e3f366ccf32e00ce2f6cba9a5552fae09c5e3c40875ec",
-  hint: "Put the five code pieces together. A Unix developer knows the command: kill -9.",
+  answerHash: "2bda9b4dfbabfdb17cd74d827768da5198ae2b8155002a494524bbeaf6f5cdba",
+  hint: "The four code pieces, in the order you found them, are the whole code. No number is needed.",
 };
 
 const KONAMI = [
@@ -345,13 +343,10 @@ function puzzleIntro(index: number): LogItem[] {
 
 function exorcismIntro(pieces: string[]): LogItem[] {
   return [
-    { text: "All 5 servers are exorcised.", tone: "good" },
+    { text: `All ${PUZZLES.length} servers are exorcised.`, tone: "good" },
     { text: `Collected code: ${pieces.join(" ")}`, tone: "accent" },
     { text: "Enter the exorcism code.", tone: "warn" },
-    {
-      text: "The rogue process cannot be stopped politely. Enter the exorcism code to end it.",
-      tone: "text",
-    },
+    { text: "Type the code to stop the rogue process.", tone: "text" },
   ];
 }
 
@@ -499,7 +494,6 @@ function matchEasterEgg(key: string): LogItem[] | null {
     return line(said || "boo");
   }
   if (key === "curl" || key.startsWith("curl ")) return line("The network replied with a low hum and no page.");
-  if (key === "kill" || key.startsWith("kill ")) return line("The process ignores a plain kill.", "warn");
   if (key === "df" || key === "df -h") return line("Filesystem /dev/haunted0 is 99% full of fog.");
   if (key === "free") return line("Memory: 640K. The ghosts use the rest.");
   if (key === "date") {
@@ -1553,7 +1547,7 @@ export function HauntedServerRoom() {
                 <>
                   <p className="hsr-kicker">Final terminal</p>
                   <h2>Enter the exorcism code.</h2>
-                  <p>The rogue process cannot be stopped politely. Enter the exorcism code to end it.</p>
+                  <p>Type the code to stop the rogue process.</p>
                   <p className="hsr-code-line">Collected code: {state.collected.join(" ")}</p>
                   {state.freeHintUsed && <p className="hsr-hint-card">{EXORCISM.hint}</p>}
                 </>
@@ -1678,7 +1672,21 @@ function PuzzleCard({ puzzle, index, revealed }: { puzzle: Puzzle; index: number
       </p>
       <h2>{puzzle.title}</h2>
       <p>{puzzle.text}</p>
+      {puzzle.note && <p>{puzzle.note}</p>}
       {puzzle.mono && <p className="hsr-mono">{puzzle.mono}</p>}
+      {puzzle.chart && (
+        <dl className="hsr-chart">
+          {puzzle.chart.map((row) => (
+            <div key={row.letter}>
+              <dt>{row.letter}</dt>
+              <dd>
+                <span aria-hidden="true">= </span>
+                {row.bits}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {puzzle.bullets && (
         <ul>
           {puzzle.bullets.map((item) => (
@@ -1952,6 +1960,18 @@ const PAGE_CSS = `
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+.hsr-chart {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: 6px 16px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: #031008;
+  border: 1px solid var(--line);
+}
+.hsr-chart div { display: flex; gap: 8px; align-items: baseline; margin: 0; }
+.hsr-chart dt { color: var(--violet); }
+.hsr-chart dd { margin: 0; color: var(--amber); letter-spacing: 0.04em; }
 .hsr-mono, .hsr-code-line {
   color: var(--amber);
   letter-spacing: 0.08em;

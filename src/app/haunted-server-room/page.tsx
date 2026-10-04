@@ -8,7 +8,7 @@ import { HauntedServerRoom } from "./haunted-server-room";
 export const metadata: Metadata = {
   title: "The Haunted Server Room",
   description:
-    "The data center is haunted. Something is running on the servers that nobody deployed. Solve 5 puzzles, collect the code pieces, and exorcise the rogue process.",
+    "The data center is haunted. Something is running on the servers that nobody deployed. Solve 4 puzzles, collect the code pieces, and exorcise the rogue process.",
   robots: { index: false, follow: false },
 };
 

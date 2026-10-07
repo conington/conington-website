@@ -370,8 +370,8 @@ function isSpotlighted(listing: Listing): boolean {
 // CONington-hosted/spotlighted events always sort first within a day; two
 // same-priority items with an actual start time (e.g. two one-time dated
 // events landing on the same day) sort earliest-first -- alphabetical was
-// putting "Fate of Bones" (6pm) ahead of "Marvel Multiverse" (3pm) purely
-// because F comes before M, regardless of which one actually starts first.
+// putting a 6pm event ahead of a 3pm event purely because its title sorts
+// first alphabetically, regardless of which one actually starts first.
 // Name is still the final tiebreaker for anything without a comparable time.
 function byConingtonThenName(a: Listing, b: Listing) {
   const aSpot = isSpotlighted(a);

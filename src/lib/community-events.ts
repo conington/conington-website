@@ -28,46 +28,6 @@ export type EventItem = {
 
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
-    sortDate: "2026-10-03",
-    date: "October 3, 2026",
-    time: "3–6pm",
-    title: "TTRPG: Marvel Multiverse: Siege of New York",
-    location: "Tabletop XP, 6890 Dixie Hwy, Florence, KY 41042",
-    description:
-      "On a clear sunny day in NY, all was quiet well, until all these green people suddenly showed up. It now falls to the locals to figure out what to do about that. Play as the Fantastic Four, Spider-Man, and Iron Man to see what actually happened in this introductory adventure to Marvel Multiverse. Join us at Tabletop XP in Florence for an afternoon of superhero action.",
-    rsvpEventKey: "TTRPG: Marvel Multiverse (Tabletop XP)",
-    lat: 39.00185,
-    lng: -84.622992,
-    image: {
-      src: "/community-events/marvel-multiverse.jpg",
-      alt: "Marvel Multiverse Role-Playing Game: S.H.I.E.L.D. Dossier -- Multiverse accessory cover",
-    },
-    venueLogo: {
-      src: "/community-events/tabletop-xp-logo.jpg",
-      alt: "Tabletop XP logo",
-    },
-  },
-  {
-    sortDate: "2026-10-03",
-    date: "October 3, 2026",
-    time: "6–9pm",
-    title: "Fate of Bones",
-    location: "Tabletop XP, 6890 Dixie Hwy, Florence, KY 41042",
-    description:
-      "A Ragnaborg one-shot by Broken Brain Games — perfect for new tables. Every five generations, warriors journey to the Bones of Fate: a canyon where giant bones jut from the snow, each one carved with the runes of the Norns. Climb icy cliffs, face a poison-tusked boar, and outwit a swarm of the restless dead — all to earn the runes that will tell your clan's past, present, and future. Fast to learn, built for one session, and ready to run cold. Come roll up a warrior and find out what fate has in store, right after Marvel Multiverse at Tabletop XP.",
-    rsvpEventKey: "Fate of Bones",
-    lat: 39.00185,
-    lng: -84.622992,
-    image: {
-      src: "/community-events/ragnaborg.png",
-      alt: "Ragnaborg rulebook cover -- rules light, art heavy, Viking RPG by Broken Brain Games",
-    },
-    venueLogo: {
-      src: "/community-events/tabletop-xp-logo.jpg",
-      alt: "Tabletop XP logo",
-    },
-  },
-  {
     sortDate: "2026-10-08",
     date: "October 8, 2026",
     time: "6:00pm (doors open 5:45)",

@@ -116,7 +116,7 @@ export default async function GamingCalendarPage() {
     timeZone: "America/New_York",
     dateStyle: "long",
     timeStyle: "short",
-  })} ET. Tabletop Cincy and Free Parking Bar listings refresh automatically at least once a day.`;
+  })} ET. Tabletop Cincy, Free Parking Bar, and Woodburn Games listings refresh automatically at least once a day.`;
 
   return (
     <div className="flex-1 bg-ink px-6 py-14 text-paper md:px-12 md:py-16">

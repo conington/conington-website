@@ -308,34 +308,10 @@ export const LISTINGS: Listing[] = [
     lat: 39.111187,
     lng: -84.608106,
   },
-  {
-    id: "woodburn-games",
-    name: "Woodburn Games",
-    category: "store",
-    city: "Cincinnati, OH",
-    venue: "2803 Woodburn Ave",
-    schedule: "1st Saturday of the month, 5:00 PM -- Blood on the Clocktower",
-    monthlyOn: { day: "Saturday", nth: 1 },
-    cost: "Free",
-    link: "https://www.woodburngames.com/",
-    gameTypes: ["board"],
-    lat: 39.129061,
-    lng: -84.477161,
-  },
-  {
-    id: "woodburn-book-club",
-    name: "Woodburn Games -- Book Club",
-    category: "store",
-    city: "Cincinnati, OH",
-    venue: "2803 Woodburn Ave",
-    schedule: "4th Tuesday of the month, 6:00 PM -- GM/storytelling book club",
-    monthlyOn: { day: "Tuesday", nth: 4 },
-    cost: "Free",
-    link: "https://www.woodburngames.com/shop/book-club/HCG52JT3IDHRVMF44IL6D73E",
-    gameTypes: ["ttrpg"],
-    lat: 39.129061,
-    lng: -84.477161,
-  },
+  // Woodburn Games is live-scraped instead of hand-listed -- see
+  // src/lib/scraped-events.ts. The store publishes each night (book club,
+  // Commander, one-shots, and the rest) as its own dated item.
+
   // Tabletop Cincy is live-scraped instead of hand-listed -- see
   // src/lib/scraped-events.ts. Its recurring nights show up automatically
   // with real upcoming dates.

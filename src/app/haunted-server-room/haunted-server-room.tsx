@@ -159,12 +159,16 @@ const PUZZLES: Puzzle[] = [
   {
     id: "racks",
     title: "The Haunted Racks",
-    text: "Four ghosts haunt four servers: Alpha, Bravo, Charlie, and Delta. Each ghost haunts exactly one server. The ghosts are Banshee, Poltergeist, Wraith, and Ghoul. The Poltergeist haunts Charlie. The Banshee haunts Alpha.",
-    bullets: ["The Ghoul's server comes later in the alphabet than the Wraith's server."],
+    text: "Four ghosts haunt four servers: Alpha, Bravo, Charlie, and Delta. Each ghost haunts exactly one server. The ghosts are Banshee, Poltergeist, Wraith, and Ghoul.",
+    bullets: [
+      "The Poltergeist does not haunt Alpha, Bravo or Delta.",
+      "The Ghoul does not haunt Alpha. The Ghoul's server comes later in the alphabet than the Wraith's server.",
+      "The Banshee does not haunt Bravo or Delta.",
+    ],
     question: "Which ghost haunts Bravo?",
     hints: [
-      "Bravo and Delta are still open. The Wraith and the Ghoul are the ghosts left.",
-      "The Ghoul's server comes later in the alphabet than the Wraith's. Which of Bravo and Delta comes first?",
+      "Start with the Poltergeist. Only one server is left for it.",
+      "Banshee ends up on Alpha. Wraith and Ghoul share Bravo and Delta. Who comes first alphabetically?",
     ],
     answerHash: "28ca48ae89e86fd2d4ba5510c187bdd832f89c6cdc40651585b7df677117a45a",
     codePiece: "L",
@@ -173,7 +177,6 @@ const PUZZLES: Puzzle[] = [
     id: "bug",
     title: "The Bug",
     text: 'This script should print Boo once for each of the 6 ghosts. But the script is haunted. How many times does it actually print Boo?',
-    note: "range(start, stop) includes start and stops before stop.",
     codeLines: ["ghosts = 6", "for i in range(1, ghosts):", '    print("Boo!")'],
     hints: [
       "In Python, range(1, 6) starts at 1 and stops before 6.",

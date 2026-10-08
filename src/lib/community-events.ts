@@ -28,26 +28,6 @@ export type EventItem = {
 
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
-    sortDate: "2026-10-08",
-    date: "October 8, 2026",
-    time: "6:00pm (doors open 5:45)",
-    title: "Stories Without a Script: Writing TTRPG Adventures",
-    location:
-      "Baker-Hunt Art & Cultural Center, 620 Greenup St, Covington, KY 41011",
-    description:
-      "Writing a TTRPG adventure is very different from writing a short story or novel. Join Steve Smith of CONington as he explores the components of adventures that encourage engagement, player choice, and collaboration while avoiding common pitfalls that can drain the fun from a game. No gaming experience required. Free community workshop, led by Steve Smith, CONington. Registration required — seating is limited. Made possible by the R.C. Durr Foundation.",
-    externalRegister: {
-      href: "https://www.bakerhunt.org/events/creativewritingworkshop_ttrpg/",
-      label: "Register on Baker Hunt's site",
-    },
-    lat: 39.084660,
-    lng: -84.506753,
-    image: {
-      src: "/community-events/stories-without-a-script.png",
-      alt: "Baker Hunt presents A Creative Writing Workshop -- Write your next adventure, Stories Without a Script: Writing TTRPG Adventures flyer",
-    },
-  },
-  {
     sortDate: "2026-10-21",
     date: "October 21, 2026",
     time: "6–10pm",

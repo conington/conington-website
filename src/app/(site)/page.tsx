@@ -78,9 +78,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CONington 2027 teaser -- the announcement + dice-giveaway graphics
-          already carry all the branding/copy, so they ARE the section.
-          Both click straight through to the Kickstarter campaign. */}
+      {/* CONington 2027 teaser -- the announcement graphic already
+          carries all the branding/copy, so it IS the section. It clicks
+          straight through to the Kickstarter campaign. */}
       <section className="relative overflow-hidden bg-ink text-paper">
         {/* Checkered strips, top and bottom -- Vans-slip-on black/pink
             checkerboard, framing the section like checkered flag tape. */}
@@ -119,21 +119,6 @@ export default function Home() {
               height={873}
               className="h-auto w-full"
               priority
-            />
-          </a>
-
-          <a
-            href={KICKSTARTER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block w-full max-w-md border-4 border-pink shadow-[6px_6px_0_var(--pink)] transition-transform hover:scale-[1.02]"
-          >
-            <Image
-              src="/promo-2027/dice-giveaway.png"
-              alt="Custom Dice Set Giveaway -- click the Kickstarter link and select Notify Me on Launch for a chance to win a custom dice set made by Shaun"
-              width={940}
-              height={788}
-              className="h-auto w-full"
             />
           </a>
 

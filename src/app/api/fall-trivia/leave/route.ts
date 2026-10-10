@@ -1,0 +1,21 @@
+import { GameError } from "@/lib/fall-trivia/errors";
+import { leavePlayer } from "@/lib/fall-trivia/logic";
+import { mutateGame } from "@/lib/fall-trivia/store";
+import { asRecord, handle, playerIdFrom, readBody } from "../route-kit";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  return handle(async () => {
+    const body = asRecord(await readBody(request));
+    const playerId = playerIdFrom(body.playerId);
+    if (!playerId) throw new GameError("You're not in this game.", 400);
+    await mutateGame((state) => {
+      const next = leavePlayer(state, playerId);
+      return { state: next, value: { ok: true as const } };
+    });
+    return { ok: true as const };
+  });
+}

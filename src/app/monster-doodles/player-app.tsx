@@ -17,7 +17,7 @@ import {
   usePlayerName,
   writeStoredPlayer,
 } from "./client";
-import { PumpkinMark } from "./decorations";
+import { DoodleMark } from "./decorations";
 import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, useCountdown } from "./widgets";
 
 export function PlayerApp() {
@@ -33,7 +33,7 @@ export function PlayerApp() {
       <article className="md-card-panel">
         <header className="md-top">
           <p className="md-brand">
-            <PumpkinMark />
+            <DoodleMark />
             Monster Doodles
           </p>
           {view?.you ? <p className="md-score">{view.you.role === "spectator" ? "Watching" : view.you.name}</p> : null}

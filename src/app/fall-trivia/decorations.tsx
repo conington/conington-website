@@ -63,7 +63,7 @@ export function PumpkinMark() {
   );
 }
 
-function Leaf() {
+export function Leaf() {
   return (
     <svg viewBox="0 0 32 40" width="100%" height="100%">
       <path
@@ -81,7 +81,7 @@ function Leaf() {
   );
 }
 
-function Ghost() {
+export function Ghost() {
   return (
     <svg viewBox="0 0 64 80" width="72" height="90">
       <path
@@ -96,7 +96,7 @@ function Ghost() {
   );
 }
 
-function Bat() {
+export function Bat() {
   return (
     <svg viewBox="0 0 96 40" width="84" height="36">
       <path
@@ -109,7 +109,7 @@ function Bat() {
   );
 }
 
-function Pumpkin({ carved = false }: { carved?: boolean }) {
+export function Pumpkin({ carved = false }: { carved?: boolean }) {
   return (
     <svg viewBox="0 0 88 80" width="78" height="72">
       <path d="M44 14c2-8 10-10 12-4" fill="none" stroke="#2f6b4f" strokeWidth="3" strokeLinecap="round" />

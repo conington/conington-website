@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Caveat } from "next/font/google";
 import { Suspense } from "react";
 
 import { Decorations } from "./decorations";
@@ -9,6 +10,15 @@ import "./doodles.css";
 // in the site links here. There is no sitemap in this app; keep this route
 // out of any future one. Players join with a display name. The host code
 // stays on the server.
+//
+// Caveat is a handwritten display face for this game only. Body copy stays
+// on the site sans so instructions stay easy to read.
+
+const doodleHand = Caveat({
+  variable: "--font-md-hand",
+  subsets: ["latin"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Monster Doodles",
@@ -18,7 +28,7 @@ export const metadata: Metadata = {
 
 export default function MonsterDoodlesLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="md-root">
+    <div className={`${doodleHand.variable} md-root`}>
       <Decorations />
       <div className="md-content">
         <Suspense fallback={<p className="md-shell">Warming up the crayons…</p>}>{children}</Suspense>

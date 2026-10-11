@@ -13,7 +13,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { PumpkinMark } from "./decorations";
+import { DoodleMark } from "./decorations";
 import { Gallery, Podium, Prompt, Timer, Winners, useCountdown } from "./widgets";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
@@ -41,7 +41,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       <section className="md-stage">
         <header className="md-top">
           <p className="md-brand">
-            <PumpkinMark />
+            <DoodleMark />
             Monster Doodles
           </p>
           <p className="md-score">Host</p>

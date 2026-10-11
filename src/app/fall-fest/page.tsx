@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { DoodleMoon, TriviaPumpkin } from "./decorations";
+import { Booth } from "./game-card";
 
 export const metadata: Metadata = {
   title: "Fall Fest",
@@ -13,24 +12,38 @@ export default function FallFestPage() {
   return (
     <main className="ff-shell">
       <p className="ff-kicker">Fall Fest</p>
-      <h1 className="ff-title">Welcome, Automation & Innovation!</h1>
+      <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
       <p className="ff-sub">Our Fall Fest: games, goodies, and a little bit of spooky.</p>
-      <div className="ff-games">
-        <Link className="ff-teaser ff-teaser-bingo" href="/bingo">
-          <p className="ff-stub">Admit one</p>
-          <h2>Spooky Bingo</h2>
-          <p>Play all day: watch Webex for clues</p>
-        </Link>
-        <Link className="ff-teaser ff-teaser-trivia" href="/fall-trivia">
-          <TriviaPumpkin />
-          <h2>Fall Trivia</h2>
-          <p>10 questions, live on the call</p>
-        </Link>
-        <Link className="ff-teaser ff-teaser-doodles" href="/monster-doodles">
-          <DoodleMoon />
-          <h2>Monster Doodles</h2>
-          <p>Draw a ghost on holiday, then vote</p>
-        </Link>
+      <div className="ff-midway">
+        <Booth
+          href="/bingo"
+          tone="bingo"
+          featured
+          title="Spooky Bingo"
+          description="Watch Webex and play all day"
+          action="Play bingo"
+        />
+        <Booth
+          href="/fall-trivia"
+          tone="trivia"
+          title="Fall Trivia"
+          description="Ten questions, live on the call"
+          action="Play trivia"
+        />
+        <Booth
+          href="/monster-doodles"
+          tone="doodles"
+          title="Monster Doodles"
+          description="Draw a ghost, then vote"
+          action="Start drawing"
+        />
+        <Booth
+          href="/haunted-server-room"
+          tone="escape"
+          title="Haunted Server Room"
+          description="A self-paced escape"
+          action="Enter the room"
+        />
       </div>
     </main>
   );

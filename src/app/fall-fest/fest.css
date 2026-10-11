@@ -90,6 +90,87 @@
   animation: ff-rise 0.9s ease 0.12s both;
 }
 
+.ff-nameplate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.55rem;
+  row-gap: 0.1rem;
+  width: min(22rem, 100%);
+  margin: 1.2rem 0 0;
+  padding: 0.4rem 0.45rem 0.45rem 0.85rem;
+  background-color: #f4efe2;
+  color: #2a1838;
+  border: 2px dashed #2a1838;
+  box-shadow: 4px 4px 0 #d0122d;
+}
+
+.ff-nameplate-pending {
+  min-height: 4.6rem;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.ff-nameplate label {
+  grid-column: 1 / -1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ff-name-optional {
+  margin-left: 0.35rem;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: #4d3b42;
+}
+
+.ff-nameplate input {
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #2a1838;
+  background: transparent;
+  border: none;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.15rem 0.1rem;
+}
+
+.ff-nameplate .ff-stamp {
+  margin-top: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ff-nameplate-set {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.ff-nameplate-set strong {
+  font-family: var(--font-fest-display), Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.ff-name-change {
+  min-height: 44px;
+  padding: 0.35rem 0.45rem;
+  border: none;
+  background: transparent;
+  color: #7a1020;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
 .ff-midway,
 .ff-host-grid {
   margin-top: 1.5rem;

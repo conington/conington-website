@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Booth } from "./game-card";
+import { NamePlate } from "./name-plate";
 
 export const metadata: Metadata = {
   title: "Fall Fest",
@@ -14,6 +15,7 @@ export default function FallFestPage() {
       <p className="ff-kicker">Fall Fest</p>
       <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
       <p className="ff-sub">Our Fall Fest: games, goodies, and a little bit of spooky.</p>
+      <NamePlate />
       <div className="ff-midway">
         <Booth
           href="/bingo"

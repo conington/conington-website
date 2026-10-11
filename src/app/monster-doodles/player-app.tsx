@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import { MAX_NAME_LENGTH, POLL_MS } from "@/lib/monster-doodles/constants";
 import type { PlayerView } from "@/lib/monster-doodles/view-types";
 import { DoodleCanvas, type DoodleCanvasHandle } from "./canvas";
@@ -178,9 +179,10 @@ function PlayerBody({
         prompt={view.prompt}
         started={view.phase !== "lobby"}
         staleSeat={staleSeat}
-        initialName={storedName ?? ""}
+        initialName={readFallFestName() || storedName || ""}
         onError={onError}
         onJoined={(id, name, next) => {
+          writeFallFestName(name);
           writeStoredPlayer(id, name);
           onView(next);
         }}

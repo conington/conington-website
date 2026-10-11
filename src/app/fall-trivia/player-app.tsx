@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/fall-trivia/constants";
+import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import type { PlayerView } from "@/lib/fall-trivia/view-types";
 import {
   clearStoredPlayerId,
@@ -205,7 +206,7 @@ function JoinForm({
   onError: (message: string | null) => void;
   onJoined: (playerId: string, view: PlayerView) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(readFallFestName);
   const [pending, setPending] = useState(false);
 
   return (
@@ -224,7 +225,10 @@ function JoinForm({
           setPending(true);
           onError(null);
           void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name })
-            .then((result) => onJoined(result.playerId, result.view))
+            .then((result) => {
+              writeFallFestName(result.view.you?.name ?? name);
+              onJoined(result.playerId, result.view);
+            })
             .catch((err: unknown) => {
               onError(err instanceof Error ? err.message : "Could not join.");
             })

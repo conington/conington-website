@@ -10,7 +10,7 @@ import {
 } from "./parse-legal-markdown";
 
 const linkClassName =
-  "break-words font-medium text-ink underline decoration-pink decoration-2 underline-offset-2 hover:text-pink";
+  "break-words font-medium text-ink underline decoration-pink decoration-2 underline-offset-2 hover:decoration-ink";
 
 function Inlines({ inlines }: { inlines: Inline[] }) {
   const nodes: ReactNode[] = [];
@@ -46,7 +46,7 @@ function Paragraph({ block }: { block: ParagraphBlock }) {
 
 function BulletList({ block }: { block: ListBlock }) {
   return (
-    <ul className="list-disc space-y-2 pl-5 text-base leading-7 text-ink marker:text-pink">
+    <ul className="list-disc space-y-2 pl-5 text-base leading-7 text-ink marker:text-ink">
       {block.items.map((item, index) => (
         <li key={index} className="pl-1">
           <Inlines inlines={item} />

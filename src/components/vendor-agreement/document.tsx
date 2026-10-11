@@ -32,7 +32,7 @@ export function VendorAgreementDocument({
     <div className="flex-1 bg-paper text-ink">
       <style>{printStyles}</style>
       <article className="mx-auto w-full max-w-prose px-5 py-10 break-words sm:px-6 md:py-14 print:max-w-none print:bg-white print:px-0 print:py-0">
-        <p className="font-mono text-[11px] tracking-[0.28em] text-pink uppercase">
+        <p className="font-mono text-[11px] tracking-[0.28em] text-ink uppercase">
           CONington 2027 Vendor Agreement
         </p>
         <h1 className="font-display mt-3 text-4xl leading-[0.95] tracking-tight text-balance text-ink uppercase sm:text-5xl">

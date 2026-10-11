@@ -27,10 +27,16 @@ function wordTokens(word: string | null): string[] {
   return word.split(/\s+/).filter((token) => token.length > 0);
 }
 
-function longestTokenLength(word: string | null): number {
-  const tokens = wordTokens(word);
-  if (tokens.length === 0) return 1;
-  return tokens.reduce((longest, token) => Math.max(longest, token.length), 1);
+/** Break after a hyphen and keep that hyphen on the preceding piece. */
+function hyphenPieces(token: string): string[] {
+  const pieces = token.split(/(?<=-)/).filter((piece) => piece.length > 0);
+  return pieces.length > 0 ? pieces : [token];
+}
+
+function longestPieceLength(word: string | null): number {
+  const pieces = wordTokens(word).flatMap(hyphenPieces);
+  if (pieces.length === 0) return 1;
+  return pieces.reduce((longest, piece) => Math.max(longest, piece.length), 1);
 }
 
 export function PlayerApp() {
@@ -305,11 +311,15 @@ function Card({
             >
               <span
                 className="bb-cell-word"
-                style={{ "--bb-chars": longestTokenLength(cell.word) } as CSSProperties}
+                style={{ "--bb-chars": longestPieceLength(cell.word) } as CSSProperties}
               >
                 {wordTokens(cell.word).map((token, index) => (
                   <span key={`${token}-${index}`} className="bb-token">
-                    {token}
+                    {hyphenPieces(token).map((piece, pieceIndex) => (
+                      <span key={`${piece}-${pieceIndex}`} className="bb-piece">
+                        {piece}
+                      </span>
+                    ))}
                   </span>
                 ))}
               </span>

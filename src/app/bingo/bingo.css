@@ -336,11 +336,22 @@
   hyphens: none;
   overflow-wrap: normal;
   word-break: keep-all;
-  /* Longest token, in characters, sets the size. 0.64em covers wide letters; the 4.2em floor keeps short words like Mummy inside the square. */
+  /* Longest piece, in characters, sets the size. Hyphens are piece breaks. 0.64em covers wide letters; the 4.2em floor keeps short words like Mummy inside the square. */
   font-size: min(0.92rem, calc((100cqi - 2px) / max(var(--bb-chars, 8) * 0.64, 4.2)));
 }
 
 .bb-token {
+  display: inline-flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+.bb-piece {
   white-space: nowrap;
   hyphens: none;
   overflow-wrap: normal;

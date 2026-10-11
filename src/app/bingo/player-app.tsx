@@ -22,6 +22,17 @@ import { PumpkinMark } from "./decorations";
 
 const COLUMNS = ["B", "I", "N", "G", "O"] as const;
 
+function wordTokens(word: string | null): string[] {
+  if (!word) return [];
+  return word.split(/\s+/).filter((token) => token.length > 0);
+}
+
+function longestTokenLength(word: string | null): number {
+  const tokens = wordTokens(word);
+  if (tokens.length === 0) return 1;
+  return tokens.reduce((longest, token) => Math.max(longest, token.length), 1);
+}
+
 export function PlayerApp() {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
@@ -288,12 +299,20 @@ function Card({
               key={cell.index}
               type="button"
               className={cell.marked ? "bb-cell bb-marked" : "bb-cell"}
-              data-long={cell.word != null && cell.word.length >= 12 ? "true" : "false"}
               aria-pressed={cell.marked}
               aria-label={`${cell.word ?? "Square"}, ${cell.marked ? "marked" : "not marked"}`}
               onClick={() => toggle(cell)}
             >
-              <span className="bb-cell-word">{cell.word}</span>
+              <span
+                className="bb-cell-word"
+                style={{ "--bb-chars": longestTokenLength(cell.word) } as CSSProperties}
+              >
+                {wordTokens(cell.word).map((token, index) => (
+                  <span key={`${token}-${index}`} className="bb-token">
+                    {token}
+                  </span>
+                ))}
+              </span>
             </button>
           ),
         )}

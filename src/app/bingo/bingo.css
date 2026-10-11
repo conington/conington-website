@@ -305,6 +305,7 @@
 
 .bb-cell {
   container-type: inline-size;
+  min-width: 0;
   min-height: 4.6rem;
   border: 2px solid var(--bb-ink);
   border-radius: 12px;
@@ -321,15 +322,29 @@
 }
 
 .bb-cell-word {
-  font-size: clamp(0.62rem, 11cqi, 0.92rem);
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 0.18em;
+  row-gap: 0.04em;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   font-weight: 800;
   line-height: 1.05;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  /* Longest token, in characters, sets the size. 0.64em covers wide letters; the 4.2em floor keeps short words like Mummy inside the square. */
+  font-size: min(0.92rem, calc((100cqi - 2px) / max(var(--bb-chars, 8) * 0.64, 4.2)));
 }
 
-.bb-cell[data-long="true"] .bb-cell-word {
-  font-size: clamp(0.55rem, 9.5cqi, 0.75rem);
+.bb-token {
+  white-space: nowrap;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .bb-marked {

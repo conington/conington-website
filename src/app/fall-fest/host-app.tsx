@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { HostHubPayload } from "@/lib/fall-fest/host-hub";
 import {
@@ -141,8 +141,14 @@ function HostGate({
 function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: () => void }) {
   const shareUrl = dashboard.playerHub.url;
   const [copied, setCopied] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const confirmRef = useRef<HTMLParagraphElement>(null);
   const booths = dashboard.games.filter((game) => game.tone !== "escape");
   const escape = dashboard.games.find((game) => game.tone === "escape");
+
+  useEffect(() => {
+    if (closing) confirmRef.current?.focus();
+  }, [closing]);
 
   return (
     <>
@@ -170,9 +176,34 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
           >
             {copied ? "Copied" : "Copy link"}
           </button>
-          <button className="ff-stamp ff-stamp-btn" type="button" onClick={onLock}>
-            Close the games
-          </button>
+        </div>
+        <div className="ff-close">
+          {closing ? (
+            <div
+              className="ff-close-confirm"
+              role="group"
+              aria-labelledby="ff-close-question"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setClosing(false);
+              }}
+            >
+              <p id="ff-close-question" ref={confirmRef} tabIndex={-1}>
+                Close the games for everyone?
+              </p>
+              <div className="ff-close-choices">
+                <button className="ff-close-yes" type="button" onClick={onLock}>
+                  Close the games
+                </button>
+                <button className="ff-close-no" type="button" onClick={() => setClosing(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="ff-close-btn" type="button" onClick={() => setClosing(true)}>
+              Close the games
+            </button>
+          )}
         </div>
       </section>
       <div className="ff-host-grid">

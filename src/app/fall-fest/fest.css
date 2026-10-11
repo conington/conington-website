@@ -92,7 +92,7 @@
 
 .ff-nameplate {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(8rem, 1fr) auto;
   align-items: center;
   column-gap: 0.55rem;
   row-gap: 0.1rem;
@@ -128,16 +128,28 @@
 }
 
 .ff-nameplate input {
+  box-sizing: border-box;
   font: inherit;
   font-weight: 700;
   font-size: 1.05rem;
   color: #2a1838;
-  background: transparent;
-  border: none;
+  background: #fff6ee;
+  border: 2px solid #2a1838;
   min-width: 0;
   width: 100%;
   min-height: 44px;
-  padding: 0.15rem 0.1rem;
+  padding: 0.35rem 0.6rem;
+}
+
+.ff-nameplate input::placeholder {
+  color: #4d3b42;
+  font-weight: 600;
+  opacity: 1;
+}
+
+.ff-nameplate input:focus {
+  outline: 3px solid #d0122d;
+  outline-offset: 2px;
 }
 
 .ff-nameplate .ff-stamp {
@@ -180,7 +192,11 @@
   align-items: end;
 }
 
-.ff-midway { animation: ff-rise 0.9s ease 0.22s both; }
+/* Player booths stay solid cream. A fade composites them over the purple page. */
+.ff-midway,
+.ff-midway .ff-booth {
+  opacity: 1;
+}
 
 .ff-booth {
   position: relative;

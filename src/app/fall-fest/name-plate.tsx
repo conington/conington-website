@@ -58,6 +58,7 @@ export function NamePlate() {
         autoComplete="nickname"
         autoCapitalize="words"
         spellCheck={false}
+        placeholder="Type your name"
         onChange={(event) => setDraft(event.target.value)}
       />
       <button className="ff-stamp" type="submit">

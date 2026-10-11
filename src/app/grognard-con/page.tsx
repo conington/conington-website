@@ -271,6 +271,46 @@ const PAGE_STYLE = `
   .form-msg.ok{color:var(--ok);}
   .form-msg.err{color:#7a2020;}
   .toggle-row{display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.9rem;}
+
+  .quest-log{
+    list-style:none;
+    margin:0;
+    padding:0;
+  }
+  .quest-entry{
+    position:relative;
+    padding:0 0 1.15rem 1.85rem;
+  }
+  .quest-entry:last-child{padding-bottom:0;}
+  .quest-entry::before{
+    content:"";
+    position:absolute;
+    left:5px;
+    top:0.55rem;
+    bottom:-0.15rem;
+    width:2px;
+    background:var(--line);
+  }
+  .quest-entry:last-child::before{display:none;}
+  .quest-entry::after{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0.28rem;
+    width:12px;
+    height:12px;
+    border-radius:50%;
+    background:var(--gold);
+    box-shadow:0 0 0 3px var(--accent-soft);
+  }
+  .quest-when{
+    margin:0 0 0.4rem;
+    font-size:0.92rem;
+    font-weight:700;
+    color:var(--accent-dark);
+  }
+  .quest-card{margin:0;}
+  .quest-card p{margin:0;}
 `;
 
 const PAGE_BODY = `
@@ -287,8 +327,7 @@ const PAGE_BODY = `
   <a href="#location">Location</a>
   <a href="#attendees">Attendees</a>
   <a href="#meals">Meals</a>
-  <a href="#gaming">Gaming Schedule</a>
-  <a href="#games">Game Submissions and Signups</a>
+  <a href="#quest-log">The Quest Log</a>
   <a href="#dietary">Dietary Restrictions</a>
 </nav>
 
@@ -371,95 +410,35 @@ const PAGE_BODY = `
     </div>
   </section>
 
-  <section id="gaming">
-    <h2>Gaming Schedule</h2>
-    <p class="section-sub">Friday evening and all day Saturday &mdash; no gaming Sunday (travel day).</p>
-    <div class="card">
-      <div id="gaming-wrap" class="table-wrap"><div class="loading">Loading gaming schedule&hellip;</div></div>
-      <div class="status-line" id="gaming-status"></div>
-    </div>
-  </section>
-
-  <section id="games">
-    <h2>Game Submissions and Signups</h2>
-    <p class="section-sub">Running a game? Add it below. Want to play? Sign yourself up. Everything here happens right on this page.</p>
-    <div class="card">
-      <div id="games-wrap" class="table-wrap"><div class="loading">Loading game submissions&hellip;</div></div>
-      <div class="status-line" id="games-status"></div>
-      <div class="toggle-row">
-        <button class="btn" onclick="toggleForm('addgame-form')" type="button">+ Add a Game</button>
-        <button class="btn secondary" onclick="toggleForm('signup-form')" type="button">+ Sign Up for a Game</button>
-      </div>
-
-      <form class="inline-form" id="addgame-form" onsubmit="return handleAddGame(event)">
-        <h3>Add a Game</h3>
-        <div class="form-grid">
-          <div class="form-row">
-            <label for="ag-title">Title</label>
-            <input type="text" id="ag-title" required>
-          </div>
-          <div class="form-row">
-            <label for="ag-system">System</label>
-            <input type="text" id="ag-system" placeholder="e.g. D&amp;D 5e, Catan, Warhammer" required>
-          </div>
-          <div class="form-row">
-            <label for="ag-type">Type</label>
-            <select id="ag-type" required>
-              <option value="">Choose one&hellip;</option>
-              <option>RPG</option>
-              <option>Board Game</option>
-              <option>Card Game</option>
-              <option>Wargame / Miniatures</option>
-              <option>Party Game</option>
-              <option>Other</option>
-            </select>
-          </div>
-          <div class="form-row">
-            <label for="ag-slot">Day / Time Slot <span style="font-weight:400;">(2 games max per slot)</span></label>
-            <select id="ag-slot" required>
-              <option value="">Choose one&hellip;</option>
-              <option value="Friday 8:00 PM – Midnight">Friday 8:00 PM – Midnight</option>
-              <option value="Saturday 10:00 AM – 2:00 PM">Saturday 10:00 AM – 2:00 PM</option>
-              <option value="Saturday 2:00 PM – 6:00 PM">Saturday 2:00 PM – 6:00 PM</option>
-              <option value="Saturday 6:00 PM – 10:00 PM">Saturday 6:00 PM – 10:00 PM</option>
-            </select>
-            <div id="ag-slot-counts" style="font-size:0.8rem;color:var(--ink-soft);margin-top:0.3rem;"></div>
-          </div>
-          <div class="form-row">
-            <label for="ag-time">Time Allotted</label>
-            <input type="text" id="ag-time" placeholder="e.g. 2 hours" required>
-          </div>
-          <div class="form-row">
-            <label for="ag-max">Max Players</label>
-            <input type="number" id="ag-max" min="1" required>
-          </div>
-          <div class="form-row">
-            <label for="ag-host">Hosted By</label>
-            <input type="text" id="ag-host" required>
-          </div>
+  <section id="quest-log">
+    <h2>The Quest Log</h2>
+    <p class="section-sub">How the weekend unfolds.</p>
+    <ol class="quest-log">
+      <li class="quest-entry">
+        <p class="quest-when">Friday, October 23</p>
+        <div class="card quest-card">
+          <p>Everyone arrives. Check-in starts at 4:00 PM.</p>
         </div>
-        <div class="form-row">
-          <label for="ag-desc">Description</label>
-          <textarea id="ag-desc" rows="3" required></textarea>
+      </li>
+      <li class="quest-entry">
+        <p class="quest-when">Saturday, October 24, early evening</p>
+        <div class="card quest-card">
+          <p>Live concert by Dick Tingle &amp; the Drips.</p>
         </div>
-        <button class="btn" type="submit">Submit Game</button>
-        <div class="form-msg" id="ag-msg"></div>
-      </form>
-
-      <form class="inline-form" id="signup-form" onsubmit="return handleSignUp(event)">
-        <h3>Sign Up for a Game</h3>
-        <div class="form-row">
-          <label for="su-game">Game</label>
-          <select id="su-game" required><option value="">Loading games&hellip;</option></select>
+      </li>
+      <li class="quest-entry">
+        <p class="quest-when">Saturday night</p>
+        <div class="card quest-card">
+          <p>The giant Castles &amp; Crusades game. Don't have a character in the campaign? One will be provided.</p>
         </div>
-        <div class="form-row">
-          <label for="su-name">Your Name</label>
-          <input type="text" id="su-name" required>
+      </li>
+      <li class="quest-entry">
+        <p class="quest-when">Sunday, October 25</p>
+        <div class="card quest-card">
+          <p>Check-out at 10:00 AM (as of now).</p>
         </div>
-        <button class="btn" type="submit">Sign Me Up</button>
-        <div class="form-msg" id="su-msg"></div>
-      </form>
-    </div>
+      </li>
+    </ol>
   </section>
 
   <section id="dietary">
@@ -653,121 +632,6 @@ async function loadMeals(){
   }
 }
 
-async function loadGaming(){
-  try{
-    const headers = ["Day","Time","Block","Notes"];
-    const { data } = await loadTab("GamingSchedule", headers);
-    renderTable("gaming-wrap", headers, data, r =>
-      "<tr><td>" + esc(r["Day"]) + "</td><td>" + esc(r["Time"]) + "</td><td>" + esc(r["Block"]) + "</td><td>" + esc(r["Notes"]) + "</td></tr>"
-    );
-    setStatus("gaming-status", true);
-  } catch(e){
-    document.getElementById("gaming-wrap").innerHTML = "";
-    setStatus("gaming-status", false);
-  }
-}
-
-let latestGames = [];
-
-async function loadSignupsMap(){
-  // Signups tab is created lazily by the backend on first submission — may not exist yet.
-  try{
-    const { data } = await loadTab("Signups", ["Game Title","Player Name"]);
-    const map = {};
-    data.forEach(r => {
-      const key = (r["Game Title"] || "").trim().toLowerCase();
-      if (!key) return;
-      if (!map[key]) map[key] = [];
-      const name = (r["Player Name"] || "").trim();
-      if (name) map[key].push(name);
-    });
-    return map;
-  } catch(e){
-    return {};
-  }
-}
-
-async function loadGames(){
-  try{
-    const headers = ["Title","System","Type","Description","Time Allotted","Max Players","Hosted By","Day / Time Slot","Signed-Up Players"];
-    const [{ data }, signupsMap] = await Promise.all([ loadTab("GameLibrary", headers), loadSignupsMap() ]);
-
-    data.forEach(r => {
-      const key = (r["Title"] || "").trim().toLowerCase();
-      const original = (r["Signed-Up Players"] || "").split(",").map(s => s.trim()).filter(Boolean);
-      const fromSignups = signupsMap[key] || [];
-      const combined = Array.from(new Set(original.concat(fromSignups)));
-      r["Signed-Up Players"] = combined.join(", ");
-    });
-
-    latestGames = data;
-    populateGameDropdown(data);
-    updateSlotCounts(data);
-
-    renderTable("games-wrap", headers, data, r =>
-      "<tr><td>" + esc(r["Title"]) + "</td><td>" + esc(r["System"]) + "</td><td>" + esc(r["Type"]) + "</td><td>" + esc(r["Description"]) +
-      "</td><td>" + esc(r["Time Allotted"]) + "</td><td>" + esc(r["Max Players"]) + "</td><td>" + esc(r["Hosted By"]) +
-      "</td><td>" + esc(r["Day / Time Slot"]) + "</td><td>" + esc(r["Signed-Up Players"]) + "</td></tr>"
-    );
-    setStatus("games-status", true);
-  } catch(e){
-    document.getElementById("games-wrap").innerHTML = "";
-    setStatus("games-status", false);
-  }
-}
-
-function populateGameDropdown(games){
-  const sel = document.getElementById("su-game");
-  if (!sel) return;
-  const current = sel.value;
-  if (!games.length){
-    sel.innerHTML = '<option value="">No games added yet</option>';
-    return;
-  }
-  sel.innerHTML = '<option value="">Choose a game&hellip;</option>' +
-    games.map(g => '<option value="' + esc(g["Title"]) + '">' + esc(g["Title"]) + (g["Hosted By"] ? " (hosted by " + esc(g["Hosted By"]) + ")" : "") + '</option>').join("");
-  if (current) sel.value = current;
-}
-
-const SLOT_CAP = 2;
-const ALL_SLOTS = [
-  "Friday 8:00 PM – Midnight",
-  "Saturday 10:00 AM – 2:00 PM",
-  "Saturday 2:00 PM – 6:00 PM",
-  "Saturday 6:00 PM – 10:00 PM"
-];
-
-function slotCounts(games){
-  const counts = {};
-  ALL_SLOTS.forEach(s => counts[s] = 0);
-  games.forEach(g => {
-    const slot = (g["Day / Time Slot"] || "").trim();
-    if (slot in counts) counts[slot]++;
-  });
-  return counts;
-}
-
-function updateSlotCounts(games){
-  const counts = slotCounts(games);
-  const sel = document.getElementById("ag-slot");
-  const noteEl = document.getElementById("ag-slot-counts");
-  if (sel){
-    Array.from(sel.options).forEach(opt => {
-      if (!opt.value) return;
-      const n = counts[opt.value] || 0;
-      const full = n >= SLOT_CAP;
-      opt.disabled = full;
-      opt.textContent = opt.value + (full ? " — FULL" : " (" + n + "/" + SLOT_CAP + ")");
-    });
-  }
-  if (noteEl){
-    noteEl.textContent = "Friday: " + counts[ALL_SLOTS[0]] + "/" + SLOT_CAP +
-      "  ·  Sat 10-2: " + counts[ALL_SLOTS[1]] + "/" + SLOT_CAP +
-      "  ·  Sat 2-6: " + counts[ALL_SLOTS[2]] + "/" + SLOT_CAP +
-      "  ·  Sat 6-10: " + counts[ALL_SLOTS[3]] + "/" + SLOT_CAP;
-  }
-}
-
 async function loadDietary(){
   try{
     const headers = ["Name","Restrictions / Allergies / Notes"];
@@ -785,8 +649,6 @@ async function loadDietary(){
 function refreshAll(){
   loadAttendees();
   loadMeals();
-  loadGaming();
-  loadGames();
   loadDietary();
 }
 
@@ -826,64 +688,6 @@ function showFormMsg(id, ok, text){
   const el = document.getElementById(id);
   el.className = "form-msg " + (ok ? "ok" : "err");
   el.textContent = text;
-}
-
-async function handleAddGame(evt){
-  evt.preventDefault();
-  const btn = evt.target.querySelector('button[type=submit]');
-  const slot = document.getElementById("ag-slot").value;
-  const counts = slotCounts(latestGames);
-  if ((counts[slot] || 0) >= SLOT_CAP){
-    showFormMsg("ag-msg", false, "That slot already has " + SLOT_CAP + " games — pick a different one.");
-    return false;
-  }
-  btn.disabled = true;
-  try{
-    await submitToBackend({
-      action: "addGame",
-      title: document.getElementById("ag-title").value.trim(),
-      system: document.getElementById("ag-system").value.trim(),
-      type: document.getElementById("ag-type").value,
-      description: document.getElementById("ag-desc").value.trim(),
-      timeAllotted: document.getElementById("ag-time").value.trim(),
-      maxPlayers: document.getElementById("ag-max").value,
-      hostedBy: document.getElementById("ag-host").value.trim(),
-      slot: slot
-    });
-    showFormMsg("ag-msg", true, "Added! It'll show in the table above in a few seconds.");
-    evt.target.reset();
-    setTimeout(loadGames, 2500);
-    setTimeout(loadGames, 8000);
-  } catch(e){
-    showFormMsg("ag-msg", false, e.message);
-  } finally {
-    btn.disabled = false;
-  }
-  return false;
-}
-
-async function handleSignUp(evt){
-  evt.preventDefault();
-  const btn = evt.target.querySelector('button[type=submit]');
-  btn.disabled = true;
-  try{
-    const game = document.getElementById("su-game").value;
-    if (!game) throw new Error("Pick a game first.");
-    await submitToBackend({
-      action: "signUp",
-      gameTitle: game,
-      playerName: document.getElementById("su-name").value.trim()
-    });
-    showFormMsg("su-msg", true, "You're signed up! It'll show in the table above in a few seconds.");
-    document.getElementById("su-name").value = "";
-    setTimeout(loadGames, 2500);
-    setTimeout(loadGames, 8000);
-  } catch(e){
-    showFormMsg("su-msg", false, e.message);
-  } finally {
-    btn.disabled = false;
-  }
-  return false;
 }
 
 async function handleAddDietary(evt){

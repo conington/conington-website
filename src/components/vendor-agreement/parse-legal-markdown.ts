@@ -1,7 +1,87 @@
+import { generalTermsSectionId } from "./anchors";
+
 export type Inline =
   | { type: "text"; text: string }
   | { type: "strong"; text: string }
-  | { type: "mailto"; label: string; href: string };
+  | { type: "mailto"; label: string; href: string }
+  | { type: "section"; label: string; href: string };
+
+// Longer citations first. Alternation uses the first match, not the longest.
+const SECTION_CITE =
+  /[Ss]ection \d+ \([^)]+\)(?: of the General Terms)?|[Ss]ection \d+ or \d+(?: of the General Terms)?|[Ss]ections? \d+ (?:through|to) \d+(?:, \d+ (?:through|to) \d+)*(?:, \d+)*(?:, and \d+)?|[Ss]ection \d+ of the General Terms|[Ss]ections? \d+(?:, \d+)*(?:, or \d+)?|[Ss]ection \d+/g;
+
+function splitCitation(citation: string): Inline[] {
+  const numbers = [...citation.matchAll(/\d+/g)];
+  if (numbers.length === 0) {
+    throw new Error(`Section citation has no number: ${citation}`);
+  }
+
+  if (numbers.length === 1) {
+    return [
+      {
+        type: "section",
+        label: citation,
+        href: `#${generalTermsSectionId(numbers[0][0])}`,
+      },
+    ];
+  }
+
+  const inlines: Inline[] = [];
+  let cursor = 0;
+  numbers.forEach((match, index) => {
+    const start = match.index ?? 0;
+    const numberEnd = start + match[0].length;
+    let linkStart = start;
+    if (index === 0 && /^[Ss]ections?\s+$/.test(citation.slice(0, start))) {
+      linkStart = 0;
+    }
+    if (linkStart > cursor) {
+      inlines.push({ type: "text", text: citation.slice(cursor, linkStart) });
+    }
+    let linkEnd = numberEnd;
+    const parenthetical = /^\s+\([^)]+\)/.exec(citation.slice(numberEnd));
+    if (parenthetical) linkEnd += parenthetical[0].length;
+    inlines.push({
+      type: "section",
+      label: citation.slice(linkStart, linkEnd),
+      href: `#${generalTermsSectionId(match[0])}`,
+    });
+    cursor = linkEnd;
+  });
+  if (cursor < citation.length) {
+    inlines.push({ type: "text", text: citation.slice(cursor) });
+  }
+
+  const rebuilt = inlines
+    .map((inline) => {
+      if (inline.type === "text") return inline.text;
+      if (inline.type === "section") return inline.label;
+      throw new Error("Citation split produced an unexpected inline.");
+    })
+    .join("");
+  if (rebuilt !== citation) {
+    throw new Error(`Section link split changed wording: ${citation}`);
+  }
+  return inlines;
+}
+
+function linkSectionCites(text: string): Inline[] {
+  const inlines: Inline[] = [];
+  const cites = new RegExp(SECTION_CITE.source, "g");
+  let last = 0;
+  for (const match of text.matchAll(cites)) {
+    const start = match.index ?? 0;
+    if (start > last) {
+      inlines.push({ type: "text", text: text.slice(last, start) });
+    }
+    inlines.push(...splitCitation(match[0]));
+    last = start + match[0].length;
+  }
+  if (last < text.length) {
+    inlines.push({ type: "text", text: text.slice(last) });
+  }
+  return inlines;
+}
 
 export type ParagraphBlock = { type: "p"; inlines: Inline[] };
 export type ListBlock = { type: "ul"; items: Inline[][] };
@@ -30,7 +110,7 @@ function parseInlines(text: string): Inline[] {
   for (const match of text.matchAll(INLINE)) {
     const start = match.index ?? 0;
     if (start > last) {
-      inlines.push({ type: "text", text: text.slice(last, start) });
+      inlines.push(...linkSectionCites(text.slice(last, start)));
     }
 
     const token = match[0];
@@ -48,13 +128,19 @@ function parseInlines(text: string): Inline[] {
   }
 
   if (last < text.length) {
-    inlines.push({ type: "text", text: text.slice(last) });
+    inlines.push(...linkSectionCites(text.slice(last)));
   }
 
   for (const inline of inlines) {
-    if (inline.type === "text" && (inline.text.includes("**") || inline.text.includes("](mailto:"))) {
+    if (inline.type !== "text") continue;
+    if (inline.text.includes("**") || inline.text.includes("](mailto:")) {
       throw new Error(
         `Unparsed markdown left in vendor agreement text: ${inline.text.slice(0, 120)}`,
+      );
+    }
+    if (/[Ss]ection \d+/.test(inline.text)) {
+      throw new Error(
+        `Unlinked section reference in vendor agreement: ${inline.text.slice(0, 160)}`,
       );
     }
   }

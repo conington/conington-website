@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PAGE_TOP_ID, numberedSectionId, partAnchorId } from "./anchors";
 import {
   parseLegalMarkdown,
   type Inline,
@@ -9,7 +10,7 @@ import {
   type SectionBlock,
 } from "./parse-legal-markdown";
 
-const linkClassName =
+export const legalLinkClassName =
   "break-words font-medium text-ink underline decoration-pink decoration-2 underline-offset-2 hover:decoration-ink";
 
 function Inlines({ inlines }: { inlines: Inline[] }) {
@@ -28,7 +29,7 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
       return;
     }
     nodes.push(
-      <a key={index} href={inline.href} className={linkClassName}>
+      <a key={index} href={inline.href} className={legalLinkClassName}>
         {inline.label}
       </a>,
     );
@@ -61,9 +62,18 @@ function Flow({ block }: { block: ParagraphBlock | ListBlock }) {
   return <BulletList block={block} />;
 }
 
-function Section({ block }: { block: SectionBlock }) {
+function Section({
+  block,
+  partHeading,
+}: {
+  block: SectionBlock;
+  partHeading: string;
+}) {
   return (
-    <section className="flex flex-col gap-3">
+    <section
+      id={numberedSectionId(partHeading, block.heading)}
+      className="flex scroll-mt-6 flex-col gap-3"
+    >
       <h3 className="font-sans text-lg leading-snug font-semibold text-ink">
         {block.heading}
       </h3>
@@ -75,28 +85,31 @@ function Section({ block }: { block: SectionBlock }) {
 }
 
 function Part({ block }: { block: PartBlock }) {
-  const headingId = block.heading
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  const headingId = partAnchorId(block.heading);
 
   return (
     <section className="flex flex-col gap-8" aria-labelledby={headingId}>
       <h2
         id={headingId}
-        className="font-display border-t-4 border-pink pt-6 text-3xl leading-tight tracking-wide text-balance text-ink uppercase"
+        className="font-display scroll-mt-6 border-t-4 border-pink pt-6 text-3xl leading-tight tracking-wide text-balance text-ink uppercase"
       >
         {block.heading}
       </h2>
       <div className="flex flex-col gap-8">
         {block.blocks.map((child, index) =>
           child.type === "section" ? (
-            <Section key={child.heading} block={child} />
+            <Section key={child.heading} block={child} partHeading={block.heading} />
           ) : (
             <Flow key={index} block={child} />
           ),
         )}
       </div>
+      <a
+        href={`#${PAGE_TOP_ID}`}
+        className={`${legalLinkClassName} inline-block self-start py-1 font-mono text-sm tracking-wide print:hidden`}
+      >
+        Back to top
+      </a>
     </section>
   );
 }

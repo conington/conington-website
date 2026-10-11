@@ -1,0 +1,306 @@
+/* Fall Fest hub: cozy twilight harvest. Distinct from bingo, trivia, and doodles. */
+
+.ff-root {
+  --ff-cream: #fff6ee;
+  --ff-ink: #2a1838;
+  min-height: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: var(--ff-cream);
+  background:
+    radial-gradient(ellipse at 50% 12%, #ffd7b0 0%, rgba(255, 180, 140, 0.2) 28%, transparent 46%),
+    linear-gradient(180deg, #24143f 0%, #6a3568 26%, #e28b78 58%, #f0a15a 78%, #2c3a28 100%);
+  font-family: var(--font-fest-body), "Outfit", "Segoe UI", sans-serif;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.ff-root :focus-visible {
+  outline: 3px solid #fff6ee;
+  outline-offset: 3px;
+}
+
+.ff-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ff-star {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff6ee;
+  opacity: 0.8;
+}
+
+.ff-star-a { top: 8%; left: 18%; }
+.ff-star-b { top: 14%; left: 72%; }
+.ff-star-c { top: 6%; left: 48%; width: 3px; height: 3px; }
+
+.ff-leaf {
+  position: absolute;
+  top: -10%;
+  width: 22px;
+  height: 22px;
+  animation: ff-drift linear infinite;
+}
+
+.ff-leaf-svg { width: 22px; height: 22px; }
+
+.ff-shell {
+  position: relative;
+  z-index: 1;
+  order: 1;
+  width: min(68rem, calc(100% - 1.5rem));
+  margin: 0 auto;
+  padding: 2.2rem 0 1.5rem;
+  flex: 1;
+}
+
+.ff-kicker {
+  margin: 0 0 0.4rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffe7c8;
+}
+
+.ff-title {
+  margin: 0;
+  max-width: 16ch;
+  font-family: var(--font-fest-display), Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(2.7rem, 8vw, 5.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  animation: ff-rise 0.9s ease both;
+}
+
+.ff-sub {
+  margin: 0.9rem 0 0;
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+  line-height: 1.45;
+  color: #fff1e4;
+  animation: ff-rise 0.9s ease 0.12s both;
+}
+
+.ff-games {
+  margin-top: 1.6rem;
+  display: grid;
+  gap: 0.9rem;
+  animation: ff-rise 0.9s ease 0.22s both;
+}
+
+.ff-teaser,
+.ff-host-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 22px;
+  padding: 1.15rem 1.1rem 1.2rem;
+  min-height: 9.5rem;
+  box-shadow: 0 16px 30px rgba(36, 16, 48, 0.18);
+}
+
+.ff-teaser h2,
+.ff-host-link strong {
+  display: block;
+  margin: 0.35rem 0 0.25rem;
+  font-family: var(--font-fest-display), Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ff-teaser p,
+.ff-host-link span {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.35;
+}
+
+.ff-stub {
+  display: inline-block;
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.ff-teaser-bingo {
+  background:
+    radial-gradient(circle at 0 12px, transparent 8px, #16110f 8.5px) left / 18px 100% repeat-y,
+    radial-gradient(circle at 100% 12px, transparent 8px, #16110f 8.5px) right / 18px 100% repeat-y,
+    #f4efe2;
+  color: #1a100e;
+  border: 3px solid #d0122d;
+  box-shadow: 8px 8px 0 #c6f25a;
+}
+
+.ff-teaser-bingo h2 { font-family: var(--font-bingo-display, "Limelight"), Georgia, serif; color: #d0122d; }
+.ff-teaser-bingo .ff-stub { color: #6f9a16; }
+
+.ff-teaser-trivia {
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgba(227, 107, 44, 0.35), transparent 55%),
+    #fff6e8;
+  color: #3a1d38;
+  border: 3px solid #e2b33c;
+}
+
+.ff-teaser-trivia h2 { color: #c44e12; }
+
+.ff-teaser-doodles {
+  background-color: #10203f;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 26px,
+    rgba(186, 214, 255, 0.16) 27px
+  );
+  color: #e7f0ff;
+  border: 3px solid #d7e6ff;
+}
+
+.ff-teaser-doodles h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, serif; font-weight: 600; }
+
+.ff-mini { width: 42px; height: 42px; }
+
+.ff-landscape {
+  position: relative;
+  z-index: 1;
+  order: 2;
+  margin-top: auto;
+  height: 34vw;
+  min-height: 180px;
+  max-height: 320px;
+}
+
+.ff-hills { width: 100%; height: 100%; display: block; }
+
+.ff-ghost {
+  position: absolute;
+  right: 8%;
+  bottom: 28%;
+  width: 92px;
+}
+
+.ff-ghost-arm {
+  transform-origin: 78px 74px;
+  animation: ff-wave 1.7s ease-in-out infinite;
+}
+
+.ff-host-shell { padding-bottom: 2rem; }
+
+.ff-host-grid {
+  margin-top: 1.2rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.ff-tone-bingo { background: #16110f; color: #f6f0e4; border: 3px solid #d0122d; }
+.ff-tone-trivia { background: #fff6e8; color: #3a1d38; border: 3px solid #e36b2c; }
+.ff-tone-doodles { background: #10203f; color: #e7f0ff; border: 3px solid #9eb6de; }
+
+.ff-share {
+  margin-top: 1.2rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: rgba(36, 16, 48, 0.35);
+  border: 1px solid rgba(255, 246, 238, 0.35);
+}
+
+.ff-share h2 {
+  margin: 0;
+  font-family: var(--font-fest-display), Georgia, serif;
+  font-size: 1.7rem;
+}
+
+.ff-share p { margin: 0.25rem 0 0; }
+.ff-url {
+  margin-top: 0.45rem;
+  word-break: break-all;
+  font-weight: 700;
+}
+
+.ff-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+
+.ff-btn,
+.ff-input {
+  font: inherit;
+  border-radius: 999px;
+  border: 2px solid #fff6ee;
+}
+
+.ff-btn {
+  background: #fff6ee;
+  color: #2a1838;
+  font-weight: 700;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+}
+
+.ff-btn:disabled { opacity: 0.6; cursor: wait; }
+
+.ff-btn-ghost {
+  background: transparent;
+  color: #fff6ee;
+}
+
+.ff-form { display: grid; gap: 0.7rem; margin-top: 1rem; max-width: 28rem; }
+.ff-label { display: grid; gap: 0.35rem; font-weight: 700; }
+
+.ff-input {
+  background: rgba(255, 246, 238, 0.92);
+  color: #2a1838;
+  padding: 0.75rem 1rem;
+  font-size: 1.05rem;
+}
+
+.ff-error {
+  margin: 0.8rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(90, 16, 32, 0.55);
+}
+
+.ff-note { margin-top: 0.9rem; max-width: 38rem; color: #fff1e4; }
+
+@media (min-width: 800px) {
+  .ff-games,
+  .ff-host-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ff-title { max-width: 14ch; }
+}
+
+@keyframes ff-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ff-drift {
+  0% { transform: translate3d(0, -10vh, 0) rotate(-12deg); }
+  100% { transform: translate3d(-30px, 110vh, 0) rotate(24deg); }
+}
+
+@keyframes ff-wave {
+  0%, 100% { transform: rotate(12deg); }
+  50% { transform: rotate(-22deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-title,
+  .ff-sub,
+  .ff-games,
+  .ff-leaf,
+  .ff-ghost-arm {
+    animation: none;
+  }
+}

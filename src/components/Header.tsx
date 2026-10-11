@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PrimaryNavLink } from "@/components/PrimaryNavLink";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -7,11 +8,18 @@ const NAV_LINKS = [
   { href: "/the-conington-post", label: "The CONington Post" },
   { href: "/community-events", label: "CONington in the Community" },
   { href: "/gaming-calendar", label: "Gaming Calendar" },
+  { href: "/code-of-conduct", label: "Code of Conduct" },
 ] as const;
+
+const desktopLinkClassName =
+  "transition-colors hover:text-pink aria-[current=page]:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink";
+
+const menuLinkClassName =
+  "mx-auto block w-full max-w-6xl px-6 py-3 font-display text-base leading-none uppercase tracking-wide transition-colors hover:text-pink aria-[current=page]:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink md:px-12";
 
 export function Header() {
   return (
-    <header className="relative bg-ink text-paper">
+    <header className="relative z-40 bg-ink text-paper">
       {/* Dateline strip -- newspaper masthead convention. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-ink px-6 py-1.5 text-paper md:px-12">
         <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-paper/70">
@@ -25,7 +33,7 @@ export function Header() {
       {/* Masthead lockup -- the logo badge tilts and overlaps into the
           wordmark rather than sitting in its own tidy box. */}
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-8 gap-y-4 px-6 py-6 md:px-12 md:py-8">
-        <Link href="/" className="flex items-end gap-2 md:gap-3">
+        <Link href="/" className="flex min-w-0 items-end gap-2 md:gap-3">
           <Image
             src="/logo-v2.png"
             alt="CONington dragon knight mascot"
@@ -41,7 +49,7 @@ export function Header() {
 
         <nav
           aria-label="Primary"
-          className="flex flex-wrap items-center gap-y-2 font-display text-sm uppercase tracking-wide"
+          className="hidden min-w-0 flex-wrap items-center gap-y-2 font-display text-sm uppercase tracking-wide xl:flex"
         >
           {NAV_LINKS.map((link, i) => (
             <span key={link.href} className="flex items-center">
@@ -50,15 +58,36 @@ export function Header() {
                   /
                 </span>
               )}
-              <Link
-                href={link.href}
-                className="transition-colors hover:text-pink"
-              >
+              <PrimaryNavLink href={link.href} className={desktopLinkClassName}>
                 {link.label}
-              </Link>
+              </PrimaryNavLink>
             </span>
           ))}
         </nav>
+
+        {/* Phones and narrow laptops: a disclosure menu instead of a wrapping
+            row of links. The panel is positioned against the header so it
+            runs the full width of the masthead, under the pink bar. */}
+        <details className="group ml-auto shrink-0 xl:hidden">
+          <summary className="cut-corners flex cursor-pointer list-none items-center border-2 border-paper px-4 py-2 font-display text-base tracking-widest uppercase focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Menu</span>
+            <span className="hidden group-open:inline">Close</span>
+          </summary>
+          <nav
+            aria-label="Primary"
+            className="absolute inset-x-0 top-full z-30 bg-ink"
+          >
+            <ul className="flex flex-col">
+              {NAV_LINKS.map((link) => (
+                <li key={link.href} className="border-b-2 border-pink">
+                  <PrimaryNavLink href={link.href} className={menuLinkClassName}>
+                    {link.label}
+                  </PrimaryNavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
       </div>
 
       {/* Masthead rule -- thick pink over thin black, newspaper double-rule. */}

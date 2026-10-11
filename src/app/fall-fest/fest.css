@@ -317,6 +317,16 @@
 
 .ff-host-shell { padding-bottom: 0.4rem; }
 
+.ff-host-shell .ff-title {
+  color: #fff6ee;
+  opacity: 1;
+  animation: none;
+}
+
+@media (max-width: 899px) {
+  .ff-host-shell .ff-top { padding-bottom: 0.9rem; }
+}
+
 .ff-share {
   margin-top: 1.15rem;
   padding: 1.15rem 1.5rem 1.2rem;

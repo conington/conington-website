@@ -73,11 +73,11 @@
 
 .ff-title {
   margin: 0;
-  max-width: 16ch;
+  max-width: 12em;
   font-family: var(--font-fest-display), Georgia, serif;
   font-weight: 700;
-  font-size: clamp(2.7rem, 8vw, 5.5rem);
-  line-height: 0.92;
+  font-size: clamp(2.15rem, 5.4vw, 4.15rem);
+  line-height: 0.98;
   letter-spacing: -0.03em;
   text-wrap: balance;
   animation: ff-rise 0.9s ease both;
@@ -95,84 +95,121 @@
 .ff-games {
   margin-top: 1.6rem;
   display: grid;
+  grid-template-columns: 1fr;
   gap: 0.9rem;
+  align-items: stretch;
   animation: ff-rise 0.9s ease 0.22s both;
 }
 
-.ff-teaser,
-.ff-host-link {
-  display: block;
-  text-decoration: none;
-  color: inherit;
+.ff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  height: 100%;
+  min-height: 11.5rem;
+  padding: 1.05rem 1.05rem 1rem;
   border-radius: 22px;
-  padding: 1.15rem 1.1rem 1.2rem;
-  min-height: 9.5rem;
-  box-shadow: 0 16px 30px rgba(36, 16, 48, 0.18);
+  text-decoration: none;
+  color: #2a1838;
+  background: linear-gradient(180deg, #fffaf4 0%, #fff1e4 100%);
+  border: 2px solid rgba(255, 236, 214, 0.95);
+  box-shadow: 0 16px 32px rgba(36, 16, 48, 0.18);
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.ff-teaser h2,
-.ff-host-link strong {
-  display: block;
-  margin: 0.35rem 0 0.25rem;
+.ff-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 1.1rem;
+  bottom: 1.1rem;
+  width: 5px;
+  border-radius: 0 6px 6px 0;
+}
+
+.ff-card-bingo::before { background: #d0122d; }
+.ff-card-trivia::before { background: #e36b2c; }
+.ff-card-doodles::before { background: #8eaae6; }
+.ff-card-escape::before { background: #1f8f62; }
+
+.ff-card:hover {
+  transform: translateY(-3px);
+  border-color: #fff;
+  box-shadow: 0 22px 36px rgba(36, 16, 48, 0.28);
+}
+
+.ff-card:focus-visible {
+  outline: 3px solid #fff6ee;
+  outline-offset: 4px;
+}
+
+.ff-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.ff-card-icon {
+  flex: 0 0 auto;
+  width: 3.35rem;
+  height: 3.35rem;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+
+.ff-card-bingo .ff-card-icon { background: #1a120f; }
+.ff-card-trivia .ff-card-icon { background: #fff6ea; border: 2px solid #e2b33c; }
+.ff-card-doodles .ff-card-icon { background: #10203f; }
+.ff-card-escape .ff-card-icon { background: #14342f; }
+
+.ff-glyph { width: 2.35rem; height: 2.35rem; display: block; }
+
+.ff-card h2 {
+  margin: 0;
+  min-width: 0;
   font-family: var(--font-fest-display), Georgia, serif;
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-size: clamp(1.28rem, 2.2vw, 1.6rem);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
-.ff-teaser p,
-.ff-host-link span {
+.ff-card p {
   margin: 0;
-  font-size: 1.02rem;
+  min-height: 1.35em;
+  font-size: 0.98rem;
   line-height: 1.35;
+  color: #5c4468;
+  white-space: nowrap;
 }
 
-.ff-stub {
-  display: inline-block;
-  margin: 0;
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.ff-card-cta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  background: #2a1838;
+  color: #fff6ee;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
-.ff-teaser-bingo {
-  background:
-    radial-gradient(circle at 0 12px, transparent 8px, #16110f 8.5px) left / 18px 100% repeat-y,
-    radial-gradient(circle at 100% 12px, transparent 8px, #16110f 8.5px) right / 18px 100% repeat-y,
-    #f4efe2;
-  color: #1a100e;
-  border: 3px solid #d0122d;
-  box-shadow: 8px 8px 0 #c6f25a;
+.ff-card-bingo .ff-card-cta { background: #d0122d; }
+.ff-card-trivia .ff-card-cta { background: #c44e12; }
+.ff-card-doodles .ff-card-cta { background: #10203f; }
+.ff-card-escape .ff-card-cta { background: #146b4a; }
+
+.ff-card:hover .ff-card-cta,
+.ff-card:focus-visible .ff-card-cta {
+  filter: brightness(1.08);
 }
-
-.ff-teaser-bingo h2 { font-family: var(--font-bingo-display, "Limelight"), Georgia, serif; color: #d0122d; }
-.ff-teaser-bingo .ff-stub { color: #6f9a16; }
-
-.ff-teaser-trivia {
-  background:
-    radial-gradient(420px 180px at 100% 0%, rgba(227, 107, 44, 0.35), transparent 55%),
-    #fff6e8;
-  color: #3a1d38;
-  border: 3px solid #e2b33c;
-}
-
-.ff-teaser-trivia h2 { color: #c44e12; }
-
-.ff-teaser-doodles {
-  background-color: #10203f;
-  background-image: repeating-linear-gradient(
-    transparent,
-    transparent 26px,
-    rgba(186, 214, 255, 0.16) 27px
-  );
-  color: #e7f0ff;
-  border: 3px solid #d7e6ff;
-}
-
-.ff-teaser-doodles h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, serif; font-weight: 600; }
-
-.ff-mini { width: 42px; height: 42px; }
 
 .ff-landscape {
   position: relative;
@@ -203,12 +240,10 @@
 .ff-host-grid {
   margin-top: 1.2rem;
   display: grid;
-  gap: 0.8rem;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+  align-items: stretch;
 }
-
-.ff-tone-bingo { background: #16110f; color: #f6f0e4; border: 3px solid #d0122d; }
-.ff-tone-trivia { background: #fff6e8; color: #3a1d38; border: 3px solid #e36b2c; }
-.ff-tone-doodles { background: #10203f; color: #e7f0ff; border: 3px solid #9eb6de; }
 
 .ff-share {
   margin-top: 1.2rem;
@@ -274,10 +309,9 @@
 
 .ff-note { margin-top: 0.9rem; max-width: 38rem; color: #fff1e4; }
 
-@media (min-width: 800px) {
+@media (min-width: 900px) {
   .ff-games,
-  .ff-host-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ff-title { max-width: 14ch; }
+  .ff-host-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @keyframes ff-rise {
@@ -300,7 +334,11 @@
   .ff-sub,
   .ff-games,
   .ff-leaf,
-  .ff-ghost-arm {
+  .ff-ghost-arm,
+  .ff-card {
     animation: none;
+    transition: none;
   }
+
+  .ff-card:hover { transform: none; }
 }

@@ -70,21 +70,61 @@ function Ghost() {
   );
 }
 
-export function TriviaPumpkin() {
+export function BingoMark() {
   return (
-    <svg viewBox="0 0 64 64" className="ff-mini" aria-hidden="true">
-      <path d="M32 10c2 0 3 4 2 7 8 2 14 10 14 18 0 12-8 20-16 20S16 47 16 35c0-8 6-16 14-18 0-3 1-7 2-7z" fill="#e36b2c" />
-      <path d="M30 8h5l-1 8h-3z" fill="#2f6b4f" />
+    <svg viewBox="0 0 64 64" className="ff-glyph" aria-hidden="true">
+      <circle cx="32" cy="32" r="22" fill="#f6f0e4" stroke="#d0122d" strokeWidth="4" />
+      <circle cx="32" cy="32" r="15" fill="none" stroke="#b6e04a" strokeWidth="3" />
+      <text x="32" y="40" textAnchor="middle" fontSize="22" fontWeight="700" fill="#d0122d" fontFamily="Georgia, serif">
+        B
+      </text>
     </svg>
   );
 }
 
-export function DoodleMoon() {
+export function TriviaMark() {
   return (
-    <svg viewBox="0 0 64 64" className="ff-mini" aria-hidden="true">
-      <circle cx="32" cy="32" r="18" fill="none" stroke="#d7e6ff" strokeWidth="3" />
-      <circle cx="40" cy="26" r="14" fill="#10203f" />
-      <path d="M18 46c6 4 14 4 22-2" stroke="#d7e6ff" strokeWidth="2" fill="none" />
+    <svg viewBox="0 0 64 64" className="ff-glyph" aria-hidden="true">
+      <path
+        d="M32 14c1.6 0 2.4 3.2 1.6 6 7.2 1.6 12.4 8.2 12.4 15.2 0 10-6.6 16.8-14 16.8s-14-6.8-14-16.8c0-7 5.2-13.6 12.4-15.2-.8-2.8 0-6 1.6-6z"
+        fill="#e36b2c"
+      />
+      <path d="M30.2 11h4.2l-.8 8h-2.6z" fill="#2f6b4f" />
+      <path d="M24 30c2-4 6-6 8-6s6 2 8 6" fill="none" stroke="#fff6ee" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function DoodleMark() {
+  return (
+    <svg viewBox="0 0 64 64" className="ff-glyph" aria-hidden="true">
+      <path
+        d="M32 12c8 0 14 6 14 14v12l-4-3-3 4-3-4-4 4-3-4-3 4-4-3V26c0-8 5-14 10-14z"
+        fill="none"
+        stroke="#d7e6ff"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="27" cy="26" r="1.7" fill="#d7e6ff" />
+      <circle cx="37" cy="26" r="1.7" fill="#d7e6ff" />
+      <path d="M42 40l12 12" stroke="#f2c14e" strokeWidth="3" strokeLinecap="round" />
+      <path d="M52 50l4 6-6-2z" fill="#f2c14e" />
+    </svg>
+  );
+}
+
+export function EscapeMark() {
+  return (
+    <svg viewBox="0 0 64 64" className="ff-glyph" aria-hidden="true">
+      <path
+        d="M33 8c5 0 8 4 8 9v6l-2.4-1.6-2 2.4-2-2.4-2.6 2.4-2-2.4-2 2.4L26 21v-4c0-5 3-9 7-9z"
+        fill="#fff6ee"
+      />
+      <rect x="14" y="30" width="36" height="20" rx="3" fill="#d9fff0" />
+      <rect x="18" y="35" width="22" height="3.2" rx="1" fill="#14342f" />
+      <rect x="18" y="41" width="22" height="3.2" rx="1" fill="#14342f" />
+      <circle cx="44" cy="36.6" r="1.6" fill="#1f8f62" />
+      <circle cx="44" cy="42.6" r="1.6" fill="#7dffa1" />
     </svg>
   );
 }

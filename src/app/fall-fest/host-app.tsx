@@ -12,6 +12,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
+import { GameCard, type FestTone } from "./game-card";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -150,10 +151,14 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
       </header>
       <div className="ff-host-grid">
         {dashboard.games.map((game) => (
-          <a key={game.href} className={`ff-host-link ff-tone-${toneOf(game.tone)}`} href={game.href}>
-            <strong>{game.title}</strong>
-            <span>{game.note}</span>
-          </a>
+          <GameCard
+            key={game.href}
+            href={game.href}
+            tone={toneOf(game.tone)}
+            title={game.title}
+            description={game.note}
+            action={game.action}
+          />
         ))}
       </div>
       <p className="ff-note">{dashboard.sameCodeNote}</p>
@@ -186,7 +191,7 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
   );
 }
 
-function toneOf(tone: string): "bingo" | "trivia" | "doodles" {
-  if (tone === "trivia" || tone === "doodles" || tone === "bingo") return tone;
+function toneOf(tone: string): FestTone {
+  if (tone === "trivia" || tone === "doodles" || tone === "bingo" || tone === "escape") return tone;
   return "bingo";
 }

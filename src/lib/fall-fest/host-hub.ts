@@ -8,27 +8,29 @@ export type HostHubGame = {
   note: string;
   action: string;
   tone: "bingo" | "trivia" | "doodles" | "escape";
+  codeNote?: string;
 };
 
 export type HostHubPayload = {
   playerHub: {
     path: string;
+    url: string;
     label: string;
     note: string;
   };
-  sameCodeNote: string;
   games: HostHubGame[];
 };
+
+const SAME_CODE = "Asks for the host code again. It's the same code.";
 
 export function hostHubPayload(): HostHubPayload {
   return {
     playerHub: {
       path: "/fall-fest",
+      url: "https://conington.org/fall-fest",
       label: "Player hub",
       note: "Share this in Webex so the team can open the games.",
     },
-    sameCodeNote:
-      "Trivia and Monster Doodles ask for their own host code on those screens. It's the same code.",
     games: [
       {
         href: "/bingo/host",
@@ -43,6 +45,7 @@ export function hostHubPayload(): HostHubPayload {
         note: "Run live on the call",
         action: "Open booth",
         tone: "trivia",
+        codeNote: SAME_CODE,
       },
       {
         href: "/monster-doodles/host",
@@ -50,6 +53,7 @@ export function hostHubPayload(): HostHubPayload {
         note: "One round, 2 minutes to draw",
         action: "Open booth",
         tone: "doodles",
+        codeNote: SAME_CODE,
       },
       {
         href: "/haunted-server-room",

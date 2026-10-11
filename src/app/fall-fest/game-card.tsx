@@ -1,40 +1,34 @@
 import Link from "next/link";
 
-import { BingoMark, DoodleMark, EscapeMark, TriviaMark } from "./decorations";
+import { BoothDrawing } from "./decorations";
 
 export type FestTone = "bingo" | "trivia" | "doodles" | "escape";
 
-const ICONS = {
-  bingo: BingoMark,
-  trivia: TriviaMark,
-  doodles: DoodleMark,
-  escape: EscapeMark,
-} as const;
-
-export function GameCard({
+export function Booth({
   href,
   title,
   description,
   action,
   tone,
+  featured = false,
+  detail,
 }: {
   href: string;
   title: string;
   description: string;
   action: string;
   tone: FestTone;
+  featured?: boolean;
+  detail?: string;
 }) {
-  const Icon = ICONS[tone];
   return (
-    <Link className={`ff-card ff-card-${tone}`} href={href}>
-      <span className="ff-card-top">
-        <span className="ff-card-icon">
-          <Icon />
-        </span>
-        <h2>{title}</h2>
-      </span>
-      <p>{description}</p>
-      <span className="ff-card-cta">{action}</span>
+    <Link className={`ff-booth ff-booth-${tone}${featured ? " ff-booth-feature" : ""}`} href={href}>
+      <BoothDrawing tone={tone} />
+      {featured ? <p className="ff-admit">All day</p> : null}
+      <h2>{title}</h2>
+      <p className="ff-booth-line">{description}</p>
+      {detail ? <p className="ff-booth-aside">{detail}</p> : null}
+      <span className="ff-stamp">{action}</span>
     </Link>
   );
 }

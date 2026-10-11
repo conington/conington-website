@@ -12,7 +12,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { GameCard, type FestTone } from "./game-card";
+import { Booth, type FestTone } from "./game-card";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -139,9 +139,10 @@ function HostGate({
 }
 
 function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: () => void }) {
-  const hydrated = useHydrated();
-  const href = hydrated ? new URL(dashboard.playerHub.path, window.location.origin).href : dashboard.playerHub.path;
+  const shareUrl = dashboard.playerHub.url;
   const [copied, setCopied] = useState(false);
+  const booths = dashboard.games.filter((game) => game.tone !== "escape");
+  const escape = dashboard.games.find((game) => game.tone === "escape");
 
   return (
     <>
@@ -149,29 +150,16 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
         <p className="ff-kicker">Host booth</p>
         <h1 className="ff-title">Run the fair</h1>
       </header>
-      <div className="ff-host-grid">
-        {dashboard.games.map((game) => (
-          <GameCard
-            key={game.href}
-            href={game.href}
-            tone={toneOf(game.tone)}
-            title={game.title}
-            description={game.note}
-            action={game.action}
-          />
-        ))}
-      </div>
-      <p className="ff-note">{dashboard.sameCodeNote}</p>
       <section className="ff-share">
         <h2>{dashboard.playerHub.label}</h2>
         <p>{dashboard.playerHub.note}</p>
-        <p className="ff-url">{href}</p>
+        <p className="ff-url">{shareUrl}</p>
         <div className="ff-actions">
           <button
-            className="ff-btn"
+            className="ff-stamp ff-stamp-btn"
             type="button"
             onClick={() => {
-              void navigator.clipboard.writeText(href).then(
+              void navigator.clipboard.writeText(shareUrl).then(
                 () => {
                   setCopied(true);
                   window.setTimeout(() => setCopied(false), 1600);
@@ -182,11 +170,30 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
           >
             {copied ? "Copied" : "Copy link"}
           </button>
-          <button className="ff-btn ff-btn-ghost" type="button" onClick={onLock}>
-            Lock
+          <button className="ff-stamp ff-stamp-btn" type="button" onClick={onLock}>
+            Close the games
           </button>
         </div>
       </section>
+      <div className="ff-host-grid">
+        {booths.map((game) => (
+          <Booth
+            key={game.href}
+            href={game.href}
+            tone={toneOf(game.tone)}
+            title={game.title}
+            description={game.note}
+            action={game.action}
+            detail={game.codeNote}
+          />
+        ))}
+      </div>
+      {escape ? (
+        <p className="ff-side-link">
+          <a href={escape.href}>{escape.title}</a>
+          <span>{escape.note}</span>
+        </p>
+      ) : null}
     </>
   );
 }

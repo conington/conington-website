@@ -206,6 +206,14 @@ body:has(.ff-root)::after {
   color: inherit;
 }
 
+.ff-entry-timed .ff-entry-link {
+  grid-template-areas:
+    "when when when"
+    "title leaders go"
+    "line line line"
+    "aside aside aside";
+}
+
 .ff-entry-feature .ff-entry-link {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -503,7 +511,8 @@ body:has(.ff-root)::after {
 
 @media (max-width: 560px) {
   .ff-entry-link,
-  .ff-entry-feature .ff-entry-link {
+  .ff-entry-feature .ff-entry-link,
+  .ff-entry-timed .ff-entry-link {
     grid-template-columns: 1fr;
     grid-template-areas:
       "when"

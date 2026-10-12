@@ -14,9 +14,11 @@ export default function FallFestPage() {
   return (
     <main className="ff-sheet">
       <header className="ff-mast">
-        <p className="ff-kicker">Harvest program</p>
         <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
-        <p className="ff-sub">Bingo runs all day. Trivia, doodles, and a haunted room when you want them.</p>
+        <p className="ff-sub">
+          Bingo runs all day. Trivia, Monster Doodles, and the Haunted Server Room are played together live at our
+          virtual party.
+        </p>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <NamePlate />
@@ -32,20 +34,23 @@ export default function FallFestPage() {
         />
         <ProgramEntry
           href="/fall-trivia"
+          when="At the party"
           title="Fall Trivia"
           description="Ten questions, live on the call"
           action="Play trivia"
         />
         <ProgramEntry
           href="/monster-doodles"
+          when="At the party"
           title="Monster Doodles"
           description="Draw a ghost, then vote"
           action="Start drawing"
         />
         <ProgramEntry
           href="/haunted-server-room"
+          when="At the party"
           title="Haunted Server Room"
-          description="A self-paced escape"
+          description="Escape room, live at the party"
           action="Enter the room"
         />
       </ol>

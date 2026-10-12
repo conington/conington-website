@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_NAME_LENGTH, PLAYER_POLL_MS } from "@/lib/bingo/constants";
 import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
@@ -23,9 +23,23 @@ import { Dauber } from "./decorations";
 
 const COLUMNS = ["B", "I", "N", "G", "O"] as const;
 
+/**
+ * Single long words break only here, with the hyphen left visible.
+ * Jack-o'-Lantern already breaks on its own hyphens.
+ */
+const DISPLAY_BREAKS: Record<string, string> = {
+  Broomstick: "Broom-stick",
+  Cauldron: "Caul-dron",
+  Scarecrow: "Scare-crow",
+  Skeleton: "Skele-ton",
+  Tombstone: "Tomb-stone",
+  Werewolf: "Were-wolf",
+};
+
 function wordTokens(word: string | null): string[] {
   if (!word) return [];
-  return word.split(/\s+/).filter((token) => token.length > 0);
+  const shown = DISPLAY_BREAKS[word] ?? word;
+  return shown.split(/\s+/).filter((token) => token.length > 0);
 }
 
 /** Break after a hyphen and keep that hyphen on the preceding piece. */
@@ -34,10 +48,19 @@ function hyphenPieces(token: string): string[] {
   return pieces.length > 0 ? pieces : [token];
 }
 
-function longestPieceLength(word: string | null): number {
-  const pieces = wordTokens(word).flatMap(hyphenPieces);
-  if (pieces.length === 0) return 1;
-  return pieces.reduce((longest, piece) => Math.max(longest, piece.length), 1);
+/** Center cell of the winning line. The stamp anchors there and runs along the line. */
+function stampPlacement(line: string): { index: number; kind: string } {
+  const row = /^Row ([1-5])$/.exec(line);
+  if (row) {
+    const number = Number(row[1]);
+    return { index: (number - 1) * 5 + 2, kind: "row" };
+  }
+  const columns: Record<string, number> = { B: 10, I: 11, N: 12, G: 13, O: 14 };
+  const column = /^Column ([BINGO])$/.exec(line);
+  const columnIndex = column ? columns[column[1]] : undefined;
+  if (columnIndex != null) return { index: columnIndex, kind: "col" };
+  if (line === "Diagonal up") return { index: 12, kind: "up" };
+  return { index: 12, kind: "down" };
 }
 
 /** Printed card number. Display only — derived from the seat id, not stored. */
@@ -298,6 +321,7 @@ function Card({
   }
 
   const stampClass = celebrate ? "bb-stamp bb-stamp-land" : "bb-stamp";
+  const stamp = won && seat.bingo ? stampPlacement(seat.bingo.line) : null;
 
   return (
     <div className="bb-card-wrap">
@@ -316,6 +340,11 @@ function Card({
               <div key={cell.index} className="bb-cell bb-free" role="img" aria-label="Free square">
                 <Dauber index={cell.index} />
                 <span className="bb-free-label">Free</span>
+                {stamp?.index === cell.index ? (
+                  <div className={`${stampClass} bb-stamp-${stamp.kind}`} aria-hidden="true">
+                    BINGO!
+                  </div>
+                ) : null}
               </div>
             ) : (
               <button
@@ -327,10 +356,7 @@ function Card({
                 onClick={() => toggle(cell)}
               >
                 {cell.marked ? <Dauber index={cell.index} /> : null}
-                <span
-                  className="bb-cell-word"
-                  style={{ "--bb-chars": longestPieceLength(cell.word) } as CSSProperties}
-                >
+                <span className="bb-cell-word">
                   {wordTokens(cell.word).map((token, index) => (
                     <span key={`${token}-${index}`} className="bb-token">
                       {hyphenPieces(token).map((piece, pieceIndex) => (
@@ -341,15 +367,15 @@ function Card({
                     </span>
                   ))}
                 </span>
+                {stamp?.index === cell.index ? (
+                  <div className={`${stampClass} bb-stamp-${stamp.kind}`} aria-hidden="true">
+                    BINGO!
+                  </div>
+                ) : null}
               </button>
             ),
           )}
         </div>
-        {won ? (
-          <div className={stampClass} aria-hidden="true">
-            BINGO!
-          </div>
-        ) : null}
       </div>
       <button
         className={won ? "bb-bingo bb-bingo-won" : lineReady ? "bb-bingo bb-bingo-ready" : "bb-bingo"}

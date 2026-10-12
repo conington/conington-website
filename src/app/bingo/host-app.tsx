@@ -204,6 +204,7 @@ function HostBoard({
   }
 
   const latestId = called.length > 0 ? called[called.length - 1]?.id : null;
+  const claims = presentClaims(view);
 
   return (
     <>
@@ -213,7 +214,7 @@ function HostBoard({
           <h1 className="bb-title">Spooky Bingo</h1>
         </div>
         <button className="bb-text-btn" type="button" onClick={onLock}>
-          Lock
+          Lock this screen
         </button>
       </header>
       <p className="bb-count">
@@ -233,12 +234,15 @@ function HostBoard({
 
       <section className="bb-panel">
         <h2 className="bb-h2">Confirmed</h2>
-        {view.winners.length === 0 ? <p className="bb-muted">No one has stamped a bingo.</p> : null}
+        {claims.confirmed.length === 0 ? <p className="bb-muted">No one has stamped a bingo.</p> : null}
         <ol className="bb-results">
-          {view.winners.map((winner) => (
+          {claims.confirmed.map((winner) => (
             <li key={`${winner.name}-${winner.at}`}>
               <span>{winner.name}</span>
-              <span>{winner.line}</span>
+              <span>
+                {winner.line}
+                {winner.retried ? <span className="bb-claim-note">Rejected, then confirmed</span> : null}
+              </span>
               <time dateTime={new Date(winner.at).toISOString()}>{formatWhen(winner.at)}</time>
             </li>
           ))}
@@ -247,9 +251,9 @@ function HostBoard({
 
       <section className="bb-panel">
         <h2 className="bb-h2">Rejected claims</h2>
-        {view.failedClaims.length === 0 ? <p className="bb-muted">None yet.</p> : null}
+        {claims.rejected.length === 0 ? <p className="bb-muted">None yet.</p> : null}
         <ol className="bb-results">
-          {view.failedClaims.map((claim, index) => (
+          {claims.rejected.map((claim, index) => (
             <li key={`${claim.name}-${claim.at}-${index}`}>
               <span>{claim.name}</span>
               <span>{claim.line}</span>
@@ -376,4 +380,26 @@ function WordCard({
 
 function formatWhen(ms: number): string {
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(ms);
+}
+
+function claimKey(name: string, line: string): string {
+  return `${name}\n${line}`;
+}
+
+/**
+ * A false claim stays in the log when that line is later confirmed.
+ * Show the line once, under the outcome that stands.
+ */
+function presentClaims(view: HostView): {
+  confirmed: Array<HostView["winners"][number] & { retried: boolean }>;
+  rejected: HostView["failedClaims"];
+} {
+  const confirmedKeys = new Set(view.winners.map((winner) => claimKey(winner.name, winner.line)));
+  return {
+    confirmed: view.winners.map((winner) => ({
+      ...winner,
+      retried: view.failedClaims.some((claim) => claimKey(claim.name, claim.line) === claimKey(winner.name, winner.line)),
+    })),
+    rejected: view.failedClaims.filter((claim) => !confirmedKeys.has(claimKey(claim.name, claim.line))),
+  };
 }

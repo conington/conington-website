@@ -50,20 +50,33 @@ export function PlayerApp() {
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}
         </p>
-        {!hydrated || (!view && !error) ? <p className="md-lede">Sharpening a pencil…</p> : null}
+        {!hydrated || (Boolean(playerId) && !view && !error) ? <p className="md-lede">Sharpening a pencil…</p> : null}
         {error ? (
           <p className="md-error" role="alert">
             {error}
           </p>
         ) : null}
-        {view ? (
+        {hydrated && view && !view.you && rejoining ? (
+          <p className="md-lede">Holding your place on the next page…</p>
+        ) : null}
+        {hydrated && !(Boolean(playerId) && !view && !error) && !view?.you && !rejoining ? (
+          <JoinForm
+            started={view != null && view.phase !== "lobby"}
+            staleSeat={Boolean(playerId) && view != null && view.you == null}
+            initialName={readFallFestName() || storedName || ""}
+            onError={setError}
+            onJoined={(id, name, next) => {
+              writeFallFestName(name);
+              writeStoredPlayer(id, name);
+              apply(next);
+            }}
+          />
+        ) : null}
+        {view?.you ? (
           <PlayerBody
             view={view}
             playerId={playerId}
-            storedName={storedName}
             remaining={remaining}
-            rejoining={rejoining}
-            staleSeat={Boolean(playerId) && view.you == null}
             onError={setError}
             onView={apply}
             onLeave={() => {
@@ -155,48 +168,19 @@ function useAutoRejoin(
 function PlayerBody({
   view,
   playerId,
-  storedName,
   remaining,
-  rejoining,
-  staleSeat,
   onError,
   onView,
   onLeave,
 }: {
   view: PlayerView;
   playerId: string | null;
-  storedName: string | null;
   remaining: number | null;
-  rejoining: boolean;
-  staleSeat: boolean;
   onError: (message: string | null) => void;
   onView: (view: PlayerView) => void;
   onLeave: () => void;
 }) {
-  if (!view.you) {
-    if (rejoining) {
-      return (
-        <>
-          <Prompt prompt={view.prompt} kicker="Still here" />
-          <p className="md-lede">Holding your place on the next page…</p>
-        </>
-      );
-    }
-    return (
-      <JoinForm
-        prompt={view.prompt}
-        started={view.phase !== "lobby"}
-        staleSeat={staleSeat}
-        initialName={readFallFestName() || storedName || ""}
-        onError={onError}
-        onJoined={(id, name, next) => {
-          writeFallFestName(name);
-          writeStoredPlayer(id, name);
-          onView(next);
-        }}
-      />
-    );
-  }
+  if (!view.you) return null;
 
   if (view.phase === "lobby") {
     return <Lobby view={view} onLeave={async () => leaveSeat(playerId, onError, onLeave)} />;
@@ -258,14 +242,12 @@ function WatchNote() {
 }
 
 function JoinForm({
-  prompt,
   started,
   staleSeat,
   initialName,
   onError,
   onJoined,
 }: {
-  prompt: string;
   started: boolean;
   staleSeat: boolean;
   initialName: string;
@@ -277,20 +259,17 @@ function JoinForm({
 
   return (
     <>
-      <Prompt prompt={prompt} kicker="Tonight" />
-      <p className="md-lede">
-        {started
-          ? "This round already started. Sign in to watch. You draw next round."
-          : staleSeat
-            ? "That name isn't on this page anymore. Sign again."
-            : "Sign the page. The host starts the clock when the room is ready. No account."}
-      </p>
+      {started ? (
+        <p className="md-lede">This round already started. Continue to watch. You draw next round.</p>
+      ) : staleSeat ? (
+        <p className="md-lede">That name isn&apos;t on this page anymore. Enter it again.</p>
+      ) : null}
       <form
         className="md-form"
         onSubmit={(event) => {
           event.preventDefault();
           const trimmed = name.trim();
-          if (!trimmed) return;
+          if (!trimmed || pending) return;
           setPending(true);
           onError(null);
           void postJson<{ playerId: string; view: PlayerView }>("/api/monster-doodles/join", { name: trimmed })
@@ -302,21 +281,23 @@ function JoinForm({
         }}
       >
         <label className="md-label" htmlFor="player-name">
-          Your name
+          Enter your name
           <input
             id="player-name"
             className="md-input"
             value={name}
-            placeholder="Write your name here"
+            placeholder="Your name"
             maxLength={MAX_NAME_LENGTH}
             autoComplete="nickname"
             autoCapitalize="words"
+            spellCheck={false}
+            autoFocus
             required
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button className="md-btn" type="submit" disabled={pending}>
-          {pending ? "Signing…" : started ? "Watch this page" : "Sign the page"}
+        <button className="md-btn" type="submit" disabled={pending || name.trim().length === 0}>
+          {pending ? "Continuing…" : "Continue"}
         </button>
       </form>
     </>

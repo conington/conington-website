@@ -57,18 +57,27 @@ export function PlayerApp() {
           <p className="ft-sr" aria-live="polite">
             {liveMessage(view)}
           </p>
-          {!hydrated || (!view && !error) ? <p className="ft-lede">Stand by…</p> : null}
+          {!hydrated || (Boolean(playerId) && !view && !error) ? <p className="ft-lede">Stand by…</p> : null}
           {error ? (
             <p className="ft-error" role="alert">
               {error}
             </p>
           ) : null}
-          {view ? (
+          {hydrated && !(Boolean(playerId) && !view && !error) && !view?.you ? (
+            <JoinForm
+              staleSeat={Boolean(playerId) && view != null && view.you == null}
+              onError={setError}
+              onJoined={(id, next) => {
+                writeStoredPlayerId(id);
+                apply(next);
+              }}
+            />
+          ) : null}
+          {view?.you ? (
             <PlayerBody
               view={view}
               playerId={playerId}
               remaining={remaining}
-              staleSeat={Boolean(playerId) && view.you == null}
               onError={setError}
               onView={apply}
               onLeave={() => {
@@ -125,7 +134,6 @@ function PlayerBody({
   view,
   playerId,
   remaining,
-  staleSeat,
   onError,
   onView,
   onLeave,
@@ -133,23 +141,11 @@ function PlayerBody({
   view: PlayerView;
   playerId: string | null;
   remaining: number | null;
-  staleSeat: boolean;
   onError: (message: string | null) => void;
   onView: (view: PlayerView) => void;
   onLeave: () => void;
 }) {
-  if (!view.you) {
-    return (
-      <JoinForm
-        staleSeat={staleSeat}
-        onError={onError}
-        onJoined={(id, next) => {
-          writeStoredPlayerId(id);
-          onView(next);
-        }}
-      />
-    );
-  }
+  if (!view.you) return null;
 
   if (view.phase === "lobby") {
     return (
@@ -225,22 +221,18 @@ function JoinForm({
 
   return (
     <>
-      <p className="ft-kicker">Before we go on</p>
-      <h1 className="ft-title">Take your seat</h1>
-      <p className="ft-lede">
-        {staleSeat
-          ? "That name isn't on this show anymore. Sign in again."
-          : "Write the name you want on the board. The host starts when the studio is ready."}
-      </p>
+      {staleSeat ? <p className="ft-lede">That name isn&apos;t on this show anymore. Enter it again.</p> : null}
       <form
         className="ft-form"
         onSubmit={(event) => {
           event.preventDefault();
+          const trimmed = name.trim();
+          if (!trimmed || pending) return;
           setPending(true);
           onError(null);
-          void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name })
+          void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: trimmed })
             .then((result) => {
-              writeFallFestName(result.view.you?.name ?? name);
+              writeFallFestName(result.view.you?.name ?? trimmed);
               onJoined(result.playerId, result.view);
             })
             .catch((err: unknown) => {
@@ -250,7 +242,7 @@ function JoinForm({
         }}
       >
         <label className="ft-label" htmlFor="player-name">
-          Name on the board
+          Enter your name
           <input
             id="player-name"
             className="ft-input"
@@ -258,12 +250,15 @@ function JoinForm({
             maxLength={MAX_NAME_LENGTH}
             autoComplete="nickname"
             autoCapitalize="words"
+            spellCheck={false}
+            placeholder="Your name"
+            autoFocus
             required
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button className="ft-key ft-key-go" type="submit" disabled={pending}>
-          {pending ? "Joining…" : "Take your seat"}
+        <button className="ft-key ft-key-go" type="submit" disabled={pending || name.trim().length === 0}>
+          {pending ? "Continuing…" : "Continue"}
         </button>
       </form>
     </>

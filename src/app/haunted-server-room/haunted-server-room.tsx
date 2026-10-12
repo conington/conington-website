@@ -11,6 +11,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+
 type Tone = "dim" | "text" | "warn" | "good" | "input" | "hint" | "accent";
 
 type LogItem = { text: string; tone: Tone };
@@ -48,7 +50,7 @@ type Particle = {
 
 type Overlay = { kicker: string; piece: string; note: string } | null;
 
-type Phase = "boot" | "title" | "play" | "victory";
+type Phase = "name" | "boot" | "title" | "play" | "victory";
 
 type ResetMode = "off" | "dialog" | "typed";
 
@@ -208,7 +210,7 @@ const KONAMI = [
 
 function createState(soundOn = false, bootRun = 0): GameState {
   return {
-    phase: "boot",
+    phase: "name",
     bootRun,
     bootLines: [],
     storyText: "",
@@ -848,6 +850,8 @@ function prefersReducedMotion(): boolean {
 
 export function HauntedServerRoom() {
   const [state, setState] = useState(createState);
+  const savedName = useFallFestName();
+  const [nameEdited, setNameEdited] = useState(false);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -1097,6 +1101,7 @@ export function HauntedServerRoom() {
     lock.current = false;
     solving.current = false;
     konamiRef.current = [];
+    setNameEdited(false);
     setState((current) => createState(current.soundOn, current.bootRun + 1));
   }
 
@@ -1110,6 +1115,22 @@ export function HauntedServerRoom() {
         ? { ...current, storyText: STORY, storyDone: true }
         : current,
     );
+  }
+
+  function confirmName(): void {
+    const typed = nameEdited ? stateRef.current.teamDraft : savedName || stateRef.current.teamDraft;
+    const name = writeFallFestName(typed.replace(/[\r\n|]+/g, " "));
+    if (!name) {
+      setState((current) => ({ ...current, teamError: "Enter your name to continue." }));
+      return;
+    }
+    setState((current) => ({
+      ...current,
+      phase: "boot",
+      teamDraft: name,
+      teamError: "",
+      bootLines: [],
+    }));
   }
 
   function startGame(): void {
@@ -1405,6 +1426,46 @@ export function HauntedServerRoom() {
           {state.announcement}
         </div>
 
+        {state.phase === "name" && (
+          <div className="hsr-title-screen">
+            <div className="hsr-boot-bar">{soundButton}</div>
+            <h1 className="hsr-title" data-text="The Haunted Server Room">
+              The Haunted Server Room
+            </h1>
+            <form
+              className="hsr-team"
+              onSubmit={(event) => {
+                event.preventDefault();
+                confirmName();
+              }}
+            >
+              <label htmlFor="hsr-name">Enter your name</label>
+              <input
+                id="hsr-name"
+                value={nameEdited ? state.teamDraft : savedName}
+                maxLength={20}
+                autoFocus
+                autoComplete="nickname"
+                autoCapitalize="words"
+                spellCheck={false}
+                placeholder="Your name"
+                onChange={(event) => {
+                  setNameEdited(true);
+                  setState((current) => ({ ...current, teamDraft: event.target.value, teamError: "" }));
+                }}
+              />
+              <button type="submit" className="hsr-btn hsr-btn-go">
+                Continue
+              </button>
+              {state.teamError ? (
+                <p className="hsr-error" role="alert">
+                  {state.teamError}
+                </p>
+              ) : null}
+            </form>
+          </div>
+        )}
+
         {state.phase === "boot" && (
           <div className="hsr-boot" onClick={skipBoot}>
             <div className="hsr-boot-bar">{soundButton}</div>
@@ -1457,30 +1518,14 @@ export function HauntedServerRoom() {
                     startGame();
                   }}
                 >
-                  <label htmlFor="hsr-team">Team name</label>
-                  <input
-                    id="hsr-team"
-                    value={state.teamDraft}
-                    maxLength={48}
-                    autoFocus
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="Your team name"
-                    onChange={(event) => {
-                      playClick();
-                      setState((current) => ({ ...current, teamDraft: event.target.value, teamError: "" }));
-                    }}
-                  />
                   <button type="submit" className="hsr-btn hsr-btn-go">
                     Start
                   </button>
-                  {state.teamError && (
+                  {state.teamError ? (
                     <p className="hsr-error" role="alert">
                       {state.teamError}
                     </p>
-                  )}
+                  ) : null}
                 </form>
               </>
             )}
@@ -1874,6 +1919,7 @@ const PAGE_CSS = `
   caret-color: var(--amber);
 }
 .hsr-team input { flex: 1 1 180px; }
+.hsr-team input::placeholder { color: var(--green-dim); opacity: 1; }
 .hsr-btn {
   font: inherit;
   font-size: 13px;
@@ -1888,6 +1934,7 @@ const PAGE_CSS = `
 .hsr-btn:hover { background: rgba(221, 198, 255, 0.12); }
 .hsr-btn:disabled { opacity: 0.45; cursor: default; }
 .hsr-btn-go { color: #071208; background: var(--green); border-color: var(--green); font-weight: 700; }
+.hsr-team .hsr-btn-go { min-height: 44px; padding: 10px 18px; }
 .hsr-btn-go:hover { background: #d8ffe8; }
 .hsr-btn:focus-visible, .hsr-input:focus-visible, .hsr-team input:focus-visible {
   outline: 2px solid var(--amber);

@@ -84,7 +84,6 @@ export function PlayerApp() {
         </div>
         {seat?.you && playerId ? <p className="bb-serial">No. {cardSerial(playerId)}</p> : <p className="bb-serial">All day</p>}
       </header>
-      <p className="bb-how">{HOW_TO_PLAY}</p>
       {error ? (
         <p className="bb-error" role="alert">
           {error}
@@ -102,7 +101,9 @@ export function PlayerApp() {
         />
       ) : null}
       {seat?.you && playerId ? (
-        <Card
+        <>
+          <p className="bb-how">{HOW_TO_PLAY}</p>
+          <Card
           view={seat}
           playerId={playerId}
           onError={setError}
@@ -113,6 +114,7 @@ export function PlayerApp() {
           begin={begin}
           end={end}
         />
+        </>
       ) : null}
     </main>
   );
@@ -222,7 +224,7 @@ function JoinForm({
       }}
     >
       <label className="bb-label" htmlFor="bingo-name">
-        Name on the card
+        Enter your name
         <input
           id="bingo-name"
           className="bb-input"
@@ -232,11 +234,13 @@ function JoinForm({
           autoComplete="nickname"
           autoCapitalize="words"
           spellCheck={false}
+          placeholder="Your name"
+          autoFocus
           required
         />
       </label>
       <button className="bb-btn" type="submit" disabled={pending || name.trim().length === 0}>
-        {pending ? "Pulling a card…" : "Take a card"}
+        {pending ? "Continuing…" : "Continue"}
       </button>
     </form>
   );

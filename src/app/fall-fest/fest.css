@@ -314,8 +314,8 @@ body:has(.ff-root)::after {
 }
 
 .ff-pumpkin {
-  width: 1.85rem;
-  height: 1.5rem;
+  width: 3.75rem;
+  height: auto;
   flex: none;
 }
 
@@ -508,10 +508,15 @@ body:has(.ff-root)::after {
     grid-template-areas:
       "when"
       "title"
-      "go"
       "line"
-      "aside";
+      "aside"
+      "go";
     align-items: start;
+    row-gap: 0.45rem;
+  }
+
+  .ff-go {
+    margin-top: 0.15rem;
   }
 
   .ff-leaders {

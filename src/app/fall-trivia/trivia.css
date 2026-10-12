@@ -28,8 +28,9 @@
    over every page. They read as a big X on this set, so drop them here.
    This file only loads for /fall-trivia, and :has() keeps the override
    on while the broadcast is open. */
+html:has(.ft-root),
 body:has(.ft-root) {
-  background: #d4893a;
+  background: #3a2614;
 }
 
 body:has(.ft-root)::before,
@@ -58,7 +59,7 @@ body:has(.ft-root)::after {
 }
 
 .ft-set {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;

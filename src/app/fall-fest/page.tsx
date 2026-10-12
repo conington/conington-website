@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 
 import { NamePlate } from "./name-plate";
-import { Imprint } from "./press";
 import { ProgramEntry } from "./program-entry";
 
 export const metadata: Metadata = {
   title: "Fall Fest",
-  description: "A printed harvest program for Automation & Innovation.",
+  description: "Fall Fest games for the Automation & Innovation Team.",
   robots: { index: false, follow: false },
 };
 
@@ -54,7 +53,6 @@ export default function FallFestPage() {
           action="Enter the room"
         />
       </ol>
-      <Imprint />
     </main>
   );
 }

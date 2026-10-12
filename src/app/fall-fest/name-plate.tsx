@@ -17,7 +17,7 @@ export function NamePlate() {
   if (saved && !editing) {
     return (
       <p className="ff-admit ff-admit-set">
-        <span className="ff-admit-label">Admit one:</span>
+        <span className="ff-admit-label">Enter your name</span>
         <strong className="ff-admit-name">{saved}</strong>
         <button
           className="ff-quiet"
@@ -47,7 +47,7 @@ export function NamePlate() {
       }}
     >
       <label className="ff-admit-label" htmlFor="fallfest-name">
-        Admit one:
+        Enter your name
       </label>
       <input
         ref={inputRef}
@@ -57,6 +57,7 @@ export function NamePlate() {
         autoComplete="nickname"
         autoCapitalize="words"
         spellCheck={false}
+        placeholder="Your name"
         aria-describedby="fallfest-name-hint"
         onChange={(event) => setDraft(event.target.value)}
       />
@@ -64,7 +65,7 @@ export function NamePlate() {
         Save
       </button>
       <p className="ff-hint" id="fallfest-name-hint">
-        Optional. The games in this browser will use it.
+        Type your name once and every game will fill it in.
       </p>
     </form>
   );

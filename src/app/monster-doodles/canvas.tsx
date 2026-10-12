@@ -262,18 +262,20 @@ export function DoodleCanvas({
 
   return (
     <div className="md-studio">
-      <div className="md-canvas-wrap" ref={wrapRef}>
-        <canvas
-          ref={canvasRef}
-          className="md-canvas"
-          aria-label="Drawing canvas"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={finishStroke}
-          onPointerCancel={finishStroke}
-          onContextMenu={(event) => event.preventDefault()}
-        />
-        {disabled ? <p className="md-canvas-lock">Sheet&apos;s closed</p> : null}
+      <div className="md-canvas-slot">
+        <div className="md-canvas-wrap" ref={wrapRef}>
+          <canvas
+            ref={canvasRef}
+            className="md-canvas"
+            aria-label="Drawing canvas"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={finishStroke}
+            onPointerCancel={finishStroke}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+          {disabled ? <p className="md-canvas-lock">Sheet&apos;s closed</p> : null}
+        </div>
       </div>
       <div className="md-desk-tools">
         <div className="md-tin" role="group" aria-label="Ink colors">

@@ -79,9 +79,13 @@ body:has(.md-root)::after {
 }
 
 .md-shell-draw {
-  width: min(calc(100% - 1.25rem), 76rem);
-  padding-top: 0.5rem;
-  padding-bottom: 1rem;
+  width: min(calc(100% - 0.75rem), 76rem);
+  height: 100svh;
+  padding: 0.3rem 0 0.35rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: auto;
 }
 
 p.md-shell {
@@ -753,17 +757,14 @@ p.md-shell {
   filter: drop-shadow(2px 3px 0 rgba(40, 24, 10, 0.28));
 }
 
-.md-card:nth-child(3n + 1),
 .md-winner:nth-child(3n + 1) {
   transform: rotate(-1.15deg);
 }
 
-.md-card:nth-child(3n + 2),
 .md-winner:nth-child(3n + 2) {
   transform: rotate(0.9deg);
 }
 
-.md-card:nth-child(3n),
 .md-winner:nth-child(3n) {
   transform: rotate(-0.25deg);
 }
@@ -840,9 +841,9 @@ p.md-shell {
     94% 100%,
     70% 97%,
     42% 100%,
-    16% 98%,
-    0% 94%,
-    1.5% 50%
+    18% 98%,
+    7% 96%,
+    7% 40%
   );
 }
 
@@ -872,8 +873,16 @@ p.md-shell {
 
 .md-card-foot {
   display: grid;
+  justify-items: center;
   gap: 0.35rem;
   margin-top: 0.35rem;
+  padding-inline: 0.7rem;
+}
+
+.md-card-foot .md-btn-small {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .md-yours,
@@ -1216,12 +1225,148 @@ p.md-shell {
   margin-top: 0.35rem;
 }
 
-.md-shell-draw .md-top {
-  margin-bottom: 0.35rem;
+.md-shell-draw .md-sheet[data-surface="book"] {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.5rem 0.3rem 1.8rem;
+  overflow: visible;
 }
 
-.md-shell-draw .md-sheet[data-surface="book"] {
-  padding: 0.7rem 0.7rem 0.85rem 2.15rem;
+.md-shell-draw .md-top {
+  flex: 0 0 auto;
+  margin-bottom: 0.15rem;
+}
+
+.md-shell-draw .md-mark svg {
+  width: 2.15rem;
+}
+
+.md-shell-draw .md-brand {
+  font-size: 1.35rem;
+}
+
+.md-shell-draw .md-row {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0.45rem 0.65rem;
+}
+
+.md-shell-draw .md-timer {
+  margin-top: 0.35rem;
+}
+
+.md-shell-draw .md-prompt-block {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+
+.md-shell-draw .md-prompt {
+  transform: none;
+}
+
+.md-shell-draw .md-count {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  font-size: 1.15rem;
+}
+
+.md-shell-draw .md-studio {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.md-shell-draw .md-canvas-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.md-shell-draw .md-canvas-wrap {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  margin: 0;
+}
+
+.md-shell-draw .md-desk-tools {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
+.md-shell-draw .md-turn-in {
+  flex: 0 0 auto;
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 700px) {
+  .md-shell-draw .md-timer {
+    width: 3.9rem;
+    height: 3.9rem;
+    margin-top: 0.15rem;
+  }
+
+  .md-shell-draw .md-timer-num {
+    font-size: 1.25rem;
+  }
+
+  .md-shell-draw .md-kicker {
+    margin-bottom: 0.15rem;
+    font-size: 1.05rem;
+  }
+
+  .md-shell-draw .md-prompt {
+    font-size: 1.4rem;
+    padding: 0.22rem 0.5rem 0.28rem;
+  }
+
+  .md-shell-draw .md-turn-in {
+    position: sticky;
+    bottom: 0.2rem;
+    z-index: 3;
+  }
+}
+
+@media (min-width: 900px) {
+  .md-shell-draw .md-desk-tools {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 1rem 1.15rem;
+  }
+
+  .md-shell-draw .md-marker {
+    width: 3rem;
+    min-width: 3rem;
+    height: 5.35rem;
+  }
+
+  .md-shell-draw .md-marker-cap {
+    width: 1.55rem;
+    height: 1.55rem;
+  }
+
+  .md-shell-draw .md-marker-barrel {
+    width: 1.85rem;
+  }
+
+  .md-shell-draw .md-nib {
+    width: 5.4rem;
+    min-height: 3.5rem;
+    font-size: 1.2rem;
+  }
+
+  .md-shell-draw .md-nib-tip {
+    width: 1.15rem;
+  }
 }
 
 @media (min-width: 900px) {

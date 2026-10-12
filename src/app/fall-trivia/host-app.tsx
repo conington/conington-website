@@ -239,8 +239,10 @@ function HostBoard({
           ? `${view.answerCount} of ${view.playerCount} answers in`
           : `${view.playerCount} players`;
 
+  const showBoard = view.phase !== "podium";
+
   return (
-    <div className="ft-host">
+    <div className={`ft-host${showBoard ? "" : " is-over"}`}>
       <div className="ft-play">
         {view.phase === "lobby" ? (
           <div className="ft-cue">
@@ -303,14 +305,14 @@ function HostBoard({
         {confirm === "reset" ? (
           <div className="ft-slate" role="dialog" aria-labelledby="reset-title">
             <h2 id="reset-title" className="ft-title ft-title-sm">
-              Reset the show?
+              Reset the game for everyone?
             </h2>
             <p>Scores go back to zero and everyone returns to the lobby. Contestants stay joined.</p>
-            <div className="ft-keys">
+            <div className="ft-confirm-actions">
               <button className="ft-key" type="button" onClick={() => setConfirm(null)} autoFocus>
                 Keep playing
               </button>
-              <button className="ft-key ft-key-stop" type="button" onClick={() => run("reset")}>
+              <button className="ft-quiet" type="button" onClick={() => run("reset")}>
                 Yes, reset
               </button>
             </div>
@@ -355,15 +357,18 @@ function HostBoard({
             >
               {advance ? (pending === advance.action ? "Working…" : advance.label) : "Next"}
             </button>
-            <button className="ft-key ft-key-stop" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
-              Reset
-            </button>
           </div>
         ) : null}
+        {confirm == null ? (
+          <button className="ft-quiet" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
+            Reset
+          </button>
+        ) : null}
         <button className="ft-textbtn" type="button" onClick={onLock}>
-          Lock the booth
+          Forget the host code
         </button>
       </div>
+      {showBoard ? (
       <aside className="ft-contestants">
         <h2 className="ft-board-title">Contestants</h2>
         <p className="ft-tally">{countLabel}</p>
@@ -397,6 +402,7 @@ function HostBoard({
         </ul>
         {view.players.length === 0 ? <p className="ft-muted">Nobody has taken a seat.</p> : null}
       </aside>
+      ) : null}
     </div>
   );
 }

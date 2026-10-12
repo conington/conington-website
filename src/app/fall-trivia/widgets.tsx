@@ -277,7 +277,10 @@ export function ResultBanner({ view }: { view: PlayerView }) {
   return (
     <>
       <div className={`ft-result ${you?.correct ? "is-correct" : "is-miss"}`}>
-        <p className="ft-verdict">{headline}</p>
+        <p className="ft-verdict">
+          {you?.correct ? <RightMark /> : null}
+          {headline}
+        </p>
         {you ? (
           <p className="ft-points">
             <FlipReadout value={formatPoints(points)} label={`${formatPoints(points)} points`} />
@@ -306,14 +309,23 @@ export function DidYouKnow({ fact }: { fact: string }) {
   );
 }
 
+function RightMark() {
+  return (
+    <svg className="ft-check" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="14" fill="#145c34" />
+      <path d="M8.5 16.5 13.5 21.5 23.5 10.5" fill="none" stroke="#f4efe4" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Paperclip() {
   return (
-    <svg className="ft-clip" viewBox="0 0 24 48" aria-hidden="true">
+    <svg className="ft-clip" viewBox="0 0 48 88" aria-hidden="true">
       <path
-        d="M16 10c0-3.2-2.2-5.4-5-5.4S6 6.8 6 10v22c0 4.2 3.1 7.6 7 7.6s7-3.4 7-7.6V16"
+        d="M34 22c0-8.2-5.6-14-12.4-14S9.2 13.8 9.2 22v42c0 9.4 6.6 16 15.2 16s15.2-6.6 15.2-16V28.5c0-5.6-3.8-9.6-8.6-9.6s-8.6 4-8.6 9.6V58"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2.6"
+        strokeWidth="4.5"
         strokeLinecap="round"
       />
     </svg>

@@ -10,7 +10,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Spooky Bingo",
-  description: "Mark your unlisted Halloween bingo card.",
+  description: "An unlisted community-hall bingo card.",
   robots: { index: false, follow: false },
 };
 

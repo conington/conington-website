@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import { Limelight, Nunito } from "next/font/google";
+import { Alfa_Slab_One, Newsreader } from "next/font/google";
 import { Suspense } from "react";
 
-import { Decorations } from "./decorations";
 import "./bingo.css";
 
-const display = Limelight({
+const display = Alfa_Slab_One({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-bingo-display",
   display: "swap",
 });
 
-const body = Nunito({
-  weight: ["500", "700", "800"],
+const body = Newsreader({
   subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
   variable: "--font-bingo-body",
   display: "swap",
 });
@@ -27,16 +27,15 @@ const body = Nunito({
 
 export const metadata: Metadata = {
   title: "Spooky Bingo",
-  description: "An unlisted all-day Halloween bingo card.",
+  description: "An unlisted community-hall bingo card.",
   robots: { index: false, follow: false },
 };
 
 export default function BingoLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={`bb-root ${display.variable} ${body.variable}`}>
-      <Decorations />
       <div className="bb-content">
-        <Suspense fallback={<p className="bb-shell">Opening the fair…</p>}>{children}</Suspense>
+        <Suspense fallback={<p className="bb-sheet bb-wait">Setting out the cards…</p>}>{children}</Suspense>
       </div>
     </div>
   );

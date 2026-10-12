@@ -18,7 +18,7 @@ export function ProgramEntry({
   when?: string;
 }) {
   return (
-    <li className={featured ? "ff-entry ff-entry-feature" : "ff-entry"}>
+    <li className={featured ? "ff-entry ff-entry-feature" : when ? "ff-entry ff-entry-timed" : "ff-entry"}>
       <Link className="ff-entry-link" href={href}>
         {when ? <p className="ff-when">{when}</p> : null}
         <h3 className="ff-entry-title">{title}</h3>

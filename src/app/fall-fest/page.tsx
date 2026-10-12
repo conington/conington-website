@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { NamePlate } from "./name-plate";
-import { PressMark } from "./press";
+import { Imprint } from "./press";
 import { ProgramEntry } from "./program-entry";
 
 export const metadata: Metadata = {
@@ -13,11 +13,10 @@ export const metadata: Metadata = {
 export default function FallFestPage() {
   return (
     <main className="ff-sheet">
-      <PressMark />
       <header className="ff-mast">
-        <p className="ff-kicker">Fall Fest · Harvest program</p>
+        <p className="ff-kicker">Harvest program</p>
         <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
-        <p className="ff-sub">Four attractions on one sheet, and a little bit of spooky.</p>
+        <p className="ff-sub">Bingo runs all day. Trivia, doodles, and a haunted room when you want them.</p>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <NamePlate />
@@ -50,7 +49,7 @@ export default function FallFestPage() {
           action="Enter the room"
         />
       </ol>
-      <p className="ff-colo">Set in wood type for the harvest. One sheet for the team.</p>
+      <Imprint />
     </main>
   );
 }

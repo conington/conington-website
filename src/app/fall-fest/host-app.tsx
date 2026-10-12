@@ -12,7 +12,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { PressMark } from "./press";
+import { Imprint } from "./press";
 import { ProgramEntry } from "./program-entry";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
@@ -41,13 +41,13 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
   if (!hostCodeConfigured) {
     return (
       <main className="ff-sheet">
-        <PressMark />
-        <p className="ff-kicker">Fall Fest · Committee copy</p>
+        <p className="ff-kicker">Committee copy</p>
         <h1 className="ff-title ff-title-long">The host code isn&apos;t configured yet</h1>
         <p className="ff-sub">
           Add FALL_FEST_HOST_CODE in the project settings, then refresh this page. The floor links stay locked until
           then.
         </p>
+        <Imprint />
       </main>
     );
   }
@@ -56,7 +56,6 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
 
   return (
     <main className="ff-sheet">
-      <PressMark />
       {error ? (
         <p className="ff-error" role="alert">
           {error}
@@ -64,7 +63,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       ) : null}
       {!hydrated || (code && !dashboard && !error) ? (
         <>
-          <p className="ff-kicker">Fall Fest · Committee copy</p>
+          <p className="ff-kicker">Committee copy</p>
           <p className="ff-sub">Checking the booth…</p>
         </>
       ) : null}
@@ -88,6 +87,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           }}
         />
       ) : null}
+      <Imprint />
     </main>
   );
 }
@@ -104,9 +104,9 @@ function HostGate({
 
   return (
     <>
-      <p className="ff-kicker">Fall Fest · Committee copy</p>
+      <p className="ff-kicker">Committee copy</p>
       <h1 className="ff-title">Enter the host code</h1>
-      <p className="ff-sub">This stays in this browser tab. The floor links print after the code checks out.</p>
+      <p className="ff-sub">It stays in this tab. The booth links open after the code checks out.</p>
       <form
         className="ff-form"
         onSubmit={(event) => {
@@ -161,7 +161,7 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
   return (
     <>
       <header className="ff-mast">
-        <p className="ff-kicker">Fall Fest · Committee copy</p>
+        <p className="ff-kicker">Committee copy</p>
         <h1 className="ff-title">Run the fair</h1>
       </header>
       <hr className="ff-rule ff-rule-heavy" />

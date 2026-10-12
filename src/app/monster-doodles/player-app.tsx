@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import { MAX_NAME_LENGTH, POLL_MS } from "@/lib/monster-doodles/constants";
 import type { PlayerView } from "@/lib/monster-doodles/view-types";
 import { DoodleCanvas, type DoodleCanvasHandle } from "./canvas";
@@ -25,9 +25,14 @@ export function PlayerApp() {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
   const storedName = usePlayerName();
+  const savedName = useFallFestName();
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
   const rejoining = useAutoRejoin(view, hydrated, playerId, storedName, apply, setError);
+  const autoJoin = useSharedJoin(hydrated, savedName, playerId, view, rejoining, apply, setError);
+  const waiting = !hydrated || (Boolean(playerId) && !view && !error);
+  const joining = Boolean(savedName) && !autoJoin.failed && !view?.you;
+  const showName = hydrated && !waiting && !rejoining && !view?.you && (!savedName || autoJoin.failed);
   const surface =
     view?.you && (view.phase === "voting" || view.phase === "results")
       ? "wall"
@@ -50,7 +55,7 @@ export function PlayerApp() {
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}
         </p>
-        {!hydrated || (Boolean(playerId) && !view && !error) ? <p className="md-lede">Sharpening a pencil…</p> : null}
+        {waiting || joining ? <p className="md-lede">Sharpening a pencil…</p> : null}
         {error ? (
           <p className="md-error" role="alert">
             {error}
@@ -59,11 +64,11 @@ export function PlayerApp() {
         {hydrated && view && !view.you && rejoining ? (
           <p className="md-lede">Holding your place on the next page…</p>
         ) : null}
-        {hydrated && !(Boolean(playerId) && !view && !error) && !view?.you && !rejoining ? (
+        {showName ? (
           <JoinForm
             started={view != null && view.phase !== "lobby"}
             staleSeat={Boolean(playerId) && view != null && view.you == null}
-            initialName={readFallFestName() || storedName || ""}
+            initialName={savedName || storedName || ""}
             onError={setError}
             onJoined={(id, name, next) => {
               writeFallFestName(name);
@@ -126,6 +131,38 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   }, [enabled, playerId, apply]);
 
   return { view, error, setError, apply, forget };
+}
+
+function useSharedJoin(
+  hydrated: boolean,
+  savedName: string,
+  playerId: string | null,
+  view: PlayerView | null,
+  rejoining: boolean,
+  apply: (view: PlayerView) => void,
+  setError: (message: string | null) => void,
+) {
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated || !savedName || view?.you || rejoining || started.current) return;
+    if (playerId && view == null) return;
+    started.current = true;
+    void postJson<{ playerId: string; view: PlayerView }>("/api/monster-doodles/join", { name: savedName })
+      .then((result) => {
+        const name = result.view.you?.name ?? savedName;
+        writeFallFestName(name);
+        writeStoredPlayer(result.playerId, name);
+        apply(result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        setError(err instanceof Error ? err.message : "Could not join.");
+      });
+  }, [hydrated, savedName, playerId, view, rejoining, apply, setError]);
+
+  return { failed };
 }
 
 function useAutoRejoin(

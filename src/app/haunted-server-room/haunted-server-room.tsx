@@ -50,7 +50,7 @@ type Particle = {
 
 type Overlay = { kicker: string; piece: string; note: string } | null;
 
-type Phase = "name" | "boot" | "title" | "play" | "victory";
+type Phase = "boot" | "title" | "play" | "victory";
 
 type ResetMode = "off" | "dialog" | "typed";
 
@@ -210,7 +210,7 @@ const KONAMI = [
 
 function createState(soundOn = false, bootRun = 0): GameState {
   return {
-    phase: "name",
+    phase: "boot",
     bootRun,
     bootLines: [],
     storyText: "",
@@ -851,7 +851,6 @@ function prefersReducedMotion(): boolean {
 export function HauntedServerRoom() {
   const [state, setState] = useState(createState);
   const savedName = useFallFestName();
-  const [nameEdited, setNameEdited] = useState(false);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -964,6 +963,16 @@ export function HauntedServerRoom() {
       window.clearTimeout(timer);
     };
   }, [state.phase, state.storyDone, state.bootRun]);
+
+  useEffect(() => {
+    if (!savedName || state.phase !== "title" || !state.storyDone) return;
+    const timer = window.setTimeout(() => {
+      if (stateRef.current.phase !== "title") return;
+      stateRef.current = { ...stateRef.current, teamDraft: savedName };
+      startGame();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [savedName, state.phase, state.storyDone]);
 
   useEffect(() => {
     if (state.phase !== "boot") return;
@@ -1101,7 +1110,6 @@ export function HauntedServerRoom() {
     lock.current = false;
     solving.current = false;
     konamiRef.current = [];
-    setNameEdited(false);
     setState((current) => createState(current.soundOn, current.bootRun + 1));
   }
 
@@ -1115,22 +1123,6 @@ export function HauntedServerRoom() {
         ? { ...current, storyText: STORY, storyDone: true }
         : current,
     );
-  }
-
-  function confirmName(): void {
-    const typed = nameEdited ? stateRef.current.teamDraft : savedName || stateRef.current.teamDraft;
-    const name = writeFallFestName(typed.replace(/[\r\n|]+/g, " "));
-    if (!name) {
-      setState((current) => ({ ...current, teamError: "Enter your name to continue." }));
-      return;
-    }
-    setState((current) => ({
-      ...current,
-      phase: "boot",
-      teamDraft: name,
-      teamError: "",
-      bootLines: [],
-    }));
   }
 
   function startGame(): void {
@@ -1426,46 +1418,6 @@ export function HauntedServerRoom() {
           {state.announcement}
         </div>
 
-        {state.phase === "name" && (
-          <div className="hsr-title-screen">
-            <div className="hsr-boot-bar">{soundButton}</div>
-            <h1 className="hsr-title" data-text="The Haunted Server Room">
-              The Haunted Server Room
-            </h1>
-            <form
-              className="hsr-team"
-              onSubmit={(event) => {
-                event.preventDefault();
-                confirmName();
-              }}
-            >
-              <label htmlFor="hsr-name">Enter your name</label>
-              <input
-                id="hsr-name"
-                value={nameEdited ? state.teamDraft : savedName}
-                maxLength={20}
-                autoFocus
-                autoComplete="nickname"
-                autoCapitalize="words"
-                spellCheck={false}
-                placeholder="Your name"
-                onChange={(event) => {
-                  setNameEdited(true);
-                  setState((current) => ({ ...current, teamDraft: event.target.value, teamError: "" }));
-                }}
-              />
-              <button type="submit" className="hsr-btn hsr-btn-go">
-                Continue
-              </button>
-              {state.teamError ? (
-                <p className="hsr-error" role="alert">
-                  {state.teamError}
-                </p>
-              ) : null}
-            </form>
-          </div>
-        )}
-
         {state.phase === "boot" && (
           <div className="hsr-boot" onClick={skipBoot}>
             <div className="hsr-boot-bar">{soundButton}</div>
@@ -1505,19 +1457,45 @@ export function HauntedServerRoom() {
               {!state.storyDone && <span className="hsr-cursor" aria-hidden="true" />}
             </p>
             {!state.storyDone && <p className="hsr-skip">Click or press Enter to skip</p>}
-            {state.storyDone && (
+            {state.storyDone && savedName ? (
+              <p className="hsr-rules">
+                One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2 minutes to
+                your score.
+              </p>
+            ) : null}
+            {state.storyDone && !savedName ? (
               <>
                 <p className="hsr-rules">
-                  One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2
-                  minutes to your score.
+                  One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2 minutes to
+                  your score.
                 </p>
                 <form
                   className="hsr-team"
                   onSubmit={(event) => {
                     event.preventDefault();
+                    const name = writeFallFestName(state.teamDraft.replace(/[\r\n|]+/g, " "));
+                    if (!name) {
+                      setState((current) => ({ ...current, teamError: "Enter your name to continue." }));
+                      return;
+                    }
+                    stateRef.current = { ...stateRef.current, teamDraft: name };
                     startGame();
                   }}
                 >
+                  <label htmlFor="hsr-name">Enter your name</label>
+                  <input
+                    id="hsr-name"
+                    value={state.teamDraft}
+                    maxLength={20}
+                    autoFocus
+                    autoComplete="nickname"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    placeholder="Your name"
+                    onChange={(event) => {
+                      setState((current) => ({ ...current, teamDraft: event.target.value, teamError: "" }));
+                    }}
+                  />
                   <button type="submit" className="hsr-btn hsr-btn-go">
                     Start
                   </button>
@@ -1528,7 +1506,7 @@ export function HauntedServerRoom() {
                   ) : null}
                 </form>
               </>
-            )}
+            ) : null}
             {state.konamiMessage && <p className="hsr-konami">{state.konamiMessage}</p>}
           </div>
         )}

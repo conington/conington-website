@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/fall-trivia/constants";
-import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import type { PlayerView } from "@/lib/fall-trivia/view-types";
 import {
   clearStoredPlayerId,
@@ -28,8 +28,13 @@ import {
 export function PlayerApp() {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
+  const savedName = useFallFestName();
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
+  const autoJoin = useSharedJoin(hydrated, savedName, playerId, view, error, apply, setError);
+  const waiting = !hydrated || (Boolean(playerId) && !view && !error);
+  const joining = Boolean(savedName) && !autoJoin.failed && !view?.you;
+  const showName = hydrated && !waiting && !view?.you && (!savedName || autoJoin.failed);
 
   return (
     <main className="ft-shell">
@@ -57,14 +62,15 @@ export function PlayerApp() {
           <p className="ft-sr" aria-live="polite">
             {liveMessage(view)}
           </p>
-          {!hydrated || (Boolean(playerId) && !view && !error) ? <p className="ft-lede">Stand by…</p> : null}
+          {waiting || joining ? <p className="ft-lede">Stand by…</p> : null}
           {error ? (
             <p className="ft-error" role="alert">
               {error}
             </p>
           ) : null}
-          {hydrated && !(Boolean(playerId) && !view && !error) && !view?.you ? (
+          {showName ? (
             <JoinForm
+              initialName={savedName}
               staleSeat={Boolean(playerId) && view != null && view.you == null}
               onError={setError}
               onJoined={(id, next) => {
@@ -128,6 +134,37 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   }, [enabled, playerId, apply]);
 
   return { view, error, setError, apply, forget };
+}
+
+function useSharedJoin(
+  hydrated: boolean,
+  savedName: string,
+  playerId: string | null,
+  view: PlayerView | null,
+  error: string | null,
+  apply: (view: PlayerView) => void,
+  setError: (message: string | null) => void,
+) {
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated || !savedName || view?.you || started.current) return;
+    if (playerId && view == null && !error) return;
+    started.current = true;
+    void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: savedName })
+      .then((result) => {
+        writeFallFestName(result.view.you?.name ?? savedName);
+        writeStoredPlayerId(result.playerId);
+        apply(result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        setError(err instanceof Error ? err.message : "Could not join.");
+      });
+  }, [hydrated, savedName, playerId, view, error, apply, setError]);
+
+  return { failed };
 }
 
 function PlayerBody({
@@ -208,15 +245,17 @@ function PlayerBody({
 }
 
 function JoinForm({
+  initialName,
   staleSeat,
   onError,
   onJoined,
 }: {
+  initialName: string;
   staleSeat: boolean;
   onError: (message: string | null) => void;
   onJoined: (playerId: string, view: PlayerView) => void;
 }) {
-  const [name, setName] = useState(readFallFestName);
+  const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
 
   return (

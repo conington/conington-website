@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_NAME_LENGTH, PLAYER_POLL_MS } from "@/lib/bingo/constants";
-import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import { hasReadyLine } from "@/lib/bingo/lines";
 import { BINGO_CONFIRMED_MESSAGE, HOW_TO_PLAY } from "@/lib/bingo/messages";
 import type { ClaimResponse, PlayerCell, PlayerView } from "@/lib/bingo/view-types";
@@ -74,6 +74,9 @@ export function PlayerApp() {
   const { view, error, setError, apply, begin, end } = usePlayerPoll(playerId, hydrated);
   const seat = resolveSeat(hydrated, view, cache, playerId);
   const loading = !hydrated || (Boolean(playerId) && view == null && error == null && seat == null);
+  const savedName = useFallFestName();
+  const autoJoin = useSharedJoin(hydrated, loading, seat, savedName, playerId, apply, setError);
+  const showName = hydrated && !loading && !seat && (!savedName || autoJoin.failed);
 
   return (
     <main className="bb-sheet">
@@ -84,14 +87,18 @@ export function PlayerApp() {
         </div>
         {seat?.you && playerId ? <p className="bb-serial">No. {cardSerial(playerId)}</p> : <p className="bb-serial">All day</p>}
       </header>
+      <p className="bb-how">{HOW_TO_PLAY}</p>
       {error ? (
         <p className="bb-error" role="alert">
           {error}
         </p>
       ) : null}
-      {loading ? <p className="bb-lede">Looking for your card…</p> : null}
-      {hydrated && !loading && !seat ? (
+      {loading || (Boolean(savedName) && !autoJoin.failed && !seat) ? (
+        <p className="bb-lede">Looking for your card…</p>
+      ) : null}
+      {showName ? (
         <JoinForm
+          initialName={savedName}
           onJoined={(id, next) => {
             writeStoredPlayerId(id);
             writeSeatCache(next, id);
@@ -101,9 +108,7 @@ export function PlayerApp() {
         />
       ) : null}
       {seat?.you && playerId ? (
-        <>
-          <p className="bb-how">{HOW_TO_PLAY}</p>
-          <Card
+        <Card
           view={seat}
           playerId={playerId}
           onError={setError}
@@ -114,10 +119,43 @@ export function PlayerApp() {
           begin={begin}
           end={end}
         />
-        </>
       ) : null}
     </main>
   );
+}
+
+function useSharedJoin(
+  hydrated: boolean,
+  loading: boolean,
+  seat: PlayerView | null,
+  savedName: string,
+  playerId: string | null,
+  apply: (view: PlayerView) => void,
+  setError: (message: string | null) => void,
+) {
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated || loading || seat || !savedName || started.current) return;
+    started.current = true;
+    void postJson<{ playerId: string; view: PlayerView }>("/api/bingo/join", {
+      name: savedName,
+      ...(playerId ? { playerId } : {}),
+    })
+      .then((result) => {
+        writeFallFestName(result.view.you?.name ?? savedName);
+        writeStoredPlayerId(result.playerId);
+        writeSeatCache(result.view, result.playerId);
+        apply(result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        setError(err instanceof Error ? err.message : "That name didn't work.");
+      });
+  }, [hydrated, loading, seat, savedName, playerId, apply, setError]);
+
+  return { failed };
 }
 
 function resolveSeat(
@@ -190,13 +228,15 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
 }
 
 function JoinForm({
+  initialName,
   onJoined,
   onError,
 }: {
+  initialName: string;
   onJoined: (playerId: string, view: PlayerView) => void;
   onError: (message: string | null) => void;
 }) {
-  const [name, setName] = useState(readFallFestName);
+  const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
   const storedId = usePlayerId();
 

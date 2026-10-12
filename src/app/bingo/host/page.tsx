@@ -11,7 +11,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Spooky Bingo Host",
-  description: "Host controls for the unlisted Halloween bingo game.",
+  description: "The caller's board for the unlisted bingo night.",
   robots: { index: false, follow: false },
 };
 

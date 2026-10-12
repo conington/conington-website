@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_NAME_LENGTH, PLAYER_POLL_MS } from "@/lib/bingo/constants";
 import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
@@ -19,25 +19,52 @@ import {
   writeStoredPlayerId,
   type SeatCache,
 } from "./client";
-import { PumpkinMark } from "./decorations";
+import { Dauber } from "./decorations";
 
 const COLUMNS = ["B", "I", "N", "G", "O"] as const;
 
-function wordTokens(word: string | null): string[] {
-  if (!word) return [];
-  return word.split(/\s+/).filter((token) => token.length > 0);
+/**
+ * Optional breaks for long single words. The hyphen is a soft hyphen, so it
+ * shows only when the square actually wraps. Jack-o'-Lantern keeps its real hyphens.
+ */
+const SOFT_BREAKS: Record<string, readonly [string, string]> = {
+  Broomstick: ["Broom", "stick"],
+  Cauldron: ["Caul", "dron"],
+  Scarecrow: ["Scare", "crow"],
+  Skeleton: ["Skele", "ton"],
+  Tombstone: ["Tomb", "stone"],
+  Werewolf: ["Were", "wolf"],
+};
+
+function displayWord(word: string): string {
+  const parts = SOFT_BREAKS[word];
+  if (!parts) return word;
+  return `${parts[0]}\u00AD${parts[1]}`;
 }
 
-/** Break after a hyphen and keep that hyphen on the preceding piece. */
-function hyphenPieces(token: string): string[] {
-  const pieces = token.split(/(?<=-)/).filter((piece) => piece.length > 0);
-  return pieces.length > 0 ? pieces : [token];
+/** Center cell of the winning line. The stamp anchors there and runs along the line. */
+function stampPlacement(line: string): { index: number; kind: string } {
+  const row = /^Row ([1-5])$/.exec(line);
+  if (row) {
+    const number = Number(row[1]);
+    return { index: (number - 1) * 5 + 2, kind: "row" };
+  }
+  const columns: Record<string, number> = { B: 10, I: 11, N: 12, G: 13, O: 14 };
+  const column = /^Column ([BINGO])$/.exec(line);
+  const columnIndex = column ? columns[column[1]] : undefined;
+  if (columnIndex != null) return { index: columnIndex, kind: "col" };
+  if (line === "Diagonal up") return { index: 12, kind: "up" };
+  return { index: 12, kind: "down" };
 }
 
-function longestPieceLength(word: string | null): number {
-  const pieces = wordTokens(word).flatMap(hyphenPieces);
-  if (pieces.length === 0) return 1;
-  return pieces.reduce((longest, piece) => Math.max(longest, piece.length), 1);
+/** Printed card number. Display only — derived from the seat id, not stored. */
+function cardSerial(playerId: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < playerId.length; i += 1) {
+    hash ^= playerId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return String(((hash >>> 0) % 900000) + 100000);
 }
 
 export function PlayerApp() {
@@ -49,44 +76,44 @@ export function PlayerApp() {
   const loading = !hydrated || (Boolean(playerId) && view == null && error == null && seat == null);
 
   return (
-    <main className="bb-shell">
-      <article className="bb-ticket">
-        <header className="bb-top">
-          <p className="bb-brand">Haunted Harvest Fair</p>
-          <p className="bb-admit">Admit one</p>
-        </header>
-        <h1 className="bb-title">Spooky Bingo</h1>
-        <p className="bb-how">{HOW_TO_PLAY}</p>
-        {error ? (
-          <p className="bb-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {loading ? <p className="bb-lede">Finding your card…</p> : null}
-        {hydrated && !loading && !seat ? (
-          <JoinForm
-            onJoined={(id, next) => {
-              writeStoredPlayerId(id);
-              writeSeatCache(next, id);
-              apply(next);
-            }}
-            onError={setError}
-          />
-        ) : null}
-        {seat?.you && playerId ? (
-          <Card
-            view={seat}
-            playerId={playerId}
-            onError={setError}
-            onView={(next) => {
-              if (next.you) writeSeatCache(next, playerId);
-              apply(next);
-            }}
-            begin={begin}
-            end={end}
-          />
-        ) : null}
-      </article>
+    <main className="bb-sheet">
+      <header className="bb-mast">
+        <div>
+          <p className="bb-hall">Community Hall</p>
+          <h1 className="bb-title">Spooky Bingo</h1>
+        </div>
+        {seat?.you && playerId ? <p className="bb-serial">No. {cardSerial(playerId)}</p> : <p className="bb-serial">All day</p>}
+      </header>
+      <p className="bb-how">{HOW_TO_PLAY}</p>
+      {error ? (
+        <p className="bb-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {loading ? <p className="bb-lede">Looking for your card…</p> : null}
+      {hydrated && !loading && !seat ? (
+        <JoinForm
+          onJoined={(id, next) => {
+            writeStoredPlayerId(id);
+            writeSeatCache(next, id);
+            apply(next);
+          }}
+          onError={setError}
+        />
+      ) : null}
+      {seat?.you && playerId ? (
+        <Card
+          view={seat}
+          playerId={playerId}
+          onError={setError}
+          onView={(next) => {
+            if (next.you) writeSeatCache(next, playerId);
+            apply(next);
+          }}
+          begin={begin}
+          end={end}
+        />
+      ) : null}
     </main>
   );
 }
@@ -195,7 +222,7 @@ function JoinForm({
       }}
     >
       <label className="bb-label" htmlFor="bingo-name">
-        Your name
+        Name on the card
         <input
           id="bingo-name"
           className="bb-input"
@@ -209,7 +236,7 @@ function JoinForm({
         />
       </label>
       <button className="bb-btn" type="submit" disabled={pending || name.trim().length === 0}>
-        {pending ? "Dealing…" : "Deal my card"}
+        {pending ? "Pulling a card…" : "Take a card"}
       </button>
     </form>
   );
@@ -287,52 +314,57 @@ function Card({
       });
   }
 
+  const stampClass = celebrate ? "bb-stamp bb-stamp-land" : "bb-stamp";
+  const stamp = won && seat.bingo ? stampPlacement(seat.bingo.line) : null;
+
   return (
     <div className="bb-card-wrap">
       <p className="bb-player">
-        Playing as <strong>{seat.name}</strong>
+        Card for <strong>{seat.name}</strong>
       </p>
-      <div className="bb-heads" aria-hidden="true">
-        {COLUMNS.map((letter) => (
-          <span key={letter}>{letter}</span>
-        ))}
-      </div>
-      <div className="bb-grid" role="group" aria-label="Your bingo card">
-        {seat.cells.map((cell) =>
-          cell.free ? (
-            <div key={cell.index} className="bb-cell bb-free" role="img" aria-label="Free square">
-              <PumpkinMark />
-              <span className="bb-free-label">Free</span>
-            </div>
-          ) : (
-            <button
-              key={cell.index}
-              type="button"
-              className={cell.marked ? "bb-cell bb-marked" : "bb-cell"}
-              aria-pressed={cell.marked}
-              aria-label={`${cell.word ?? "Square"}, ${cell.marked ? "marked" : "not marked"}`}
-              onClick={() => toggle(cell)}
-            >
-              <span
-                className="bb-cell-word"
-                style={{ "--bb-chars": longestPieceLength(cell.word) } as CSSProperties}
+      <div className="bb-card">
+        <div className="bb-grid" role="group" aria-label="Your bingo card">
+          <div className="bb-heads" aria-hidden="true">
+            {COLUMNS.map((letter) => (
+              <span key={letter}>{letter}</span>
+            ))}
+          </div>
+          {seat.cells.map((cell) =>
+            cell.free ? (
+              <div key={cell.index} className="bb-cell bb-free" role="img" aria-label="Free square">
+                <Dauber index={cell.index} />
+                <span className="bb-free-label">Free</span>
+                {stamp?.index === cell.index ? (
+                  <div className={`${stampClass} bb-stamp-${stamp.kind}`} aria-hidden="true">
+                    BINGO!
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <button
+                key={cell.index}
+                type="button"
+                className={cell.marked ? "bb-cell bb-marked" : "bb-cell"}
+                aria-pressed={cell.marked}
+                aria-label={`${cell.word ?? "Square"}, ${cell.marked ? "marked" : "not marked"}`}
+                onClick={() => toggle(cell)}
               >
-                {wordTokens(cell.word).map((token, index) => (
-                  <span key={`${token}-${index}`} className="bb-token">
-                    {hyphenPieces(token).map((piece, pieceIndex) => (
-                      <span key={`${piece}-${pieceIndex}`} className="bb-piece">
-                        {piece}
-                      </span>
-                    ))}
-                  </span>
-                ))}
-              </span>
-            </button>
-          ),
-        )}
+                {cell.marked ? <Dauber index={cell.index} /> : null}
+                <span className="bb-cell-word" lang="en">
+                  {displayWord(cell.word ?? "")}
+                </span>
+                {stamp?.index === cell.index ? (
+                  <div className={`${stampClass} bb-stamp-${stamp.kind}`} aria-hidden="true">
+                    BINGO!
+                  </div>
+                ) : null}
+              </button>
+            ),
+          )}
+        </div>
       </div>
       <button
-        className={lineReady && !won ? "bb-bingo bb-bingo-ready" : "bb-bingo"}
+        className={won ? "bb-bingo bb-bingo-won" : lineReady ? "bb-bingo bb-bingo-ready" : "bb-bingo"}
         type="button"
         disabled={!lineReady || won || claiming}
         onClick={claim}
@@ -349,17 +381,6 @@ function Card({
           {note}
         </p>
       ) : null}
-      {celebrate ? <Celebration /> : null}
-    </div>
-  );
-}
-
-function Celebration() {
-  return (
-    <div className="bb-celebrate" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, index) => (
-        <span key={index} className="bb-confetti" style={{ "--bb-i": `${index}` } as CSSProperties} />
-      ))}
     </div>
   );
 }

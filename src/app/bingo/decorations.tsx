@@ -1,71 +1,49 @@
 import type { CSSProperties } from "react";
 
-const BALLS = [
-  { letter: "B", className: "bb-orb bb-orb-a", tone: "red" },
-  { letter: "I", className: "bb-orb bb-orb-b", tone: "lime" },
-  { letter: "N", className: "bb-orb bb-orb-c", tone: "bone" },
-  { letter: "G", className: "bb-orb bb-orb-d", tone: "red" },
-  { letter: "O", className: "bb-orb bb-orb-e", tone: "lime" },
+/** Whole dauber blots. Each path stays inside the viewBox so the stamp is a full splotch. */
+const BLOTS = [
+  "M50 14c11-1 20 3 27 11 7 8 10 16 9 27-1 12-6 20-15 27-9 7-18 9-28 8-12-1-21-7-28-16-7-9-9-18-8-29 1-12 7-21 16-27 8-5 17-2 27-1z",
+  "M48 12c13 1 22 5 28 14 6 9 8 17 7 28-1 11-6 21-15 27-10 6-19 8-30 6-11-2-20-8-26-17-6-10-7-19-5-30 2-11 8-20 17-26 7-4 15-3 24-2z",
+  "M52 13c10 0 19 4 26 12 6 8 9 17 8 27-1 11-7 20-15 26-9 7-18 9-29 8-11-1-20-7-26-16-6-9-8-18-6-29 2-11 8-20 17-26 8-4 16-3 25-2z",
+  "M49 15c12-2 21 2 28 10 7 8 9 16 8 27-1 12-7 21-16 27-9 6-18 8-29 7-11-1-20-8-26-17-6-9-7-18-5-29 2-12 9-21 18-26 8-4 14-1 22 1z",
+  "M51 12c11 1 20 5 26 13 6 9 8 17 7 28-2 11-7 20-16 26-9 6-18 8-29 7-12-2-21-8-27-17-6-9-7-18-5-29 2-12 9-21 18-27 8-4 16-2 26-1z",
 ] as const;
 
-export function Decorations() {
+export function Dauber({ index, tick = false }: { index: number; tick?: boolean }) {
+  const rot = ((index * 47) % 13) - 6;
+  const scale = 0.94 + ((index * 5) % 6) / 100;
   return (
-    <div className="bb-sky" aria-hidden="true">
-      <div className="bb-awning" />
-      <div className="bb-marquee">
-        {Array.from({ length: 16 }, (_, index) => (
-          <span key={index} className="bb-bulb" style={{ "--bb-delay": `${index * 0.14}s` } as CSSProperties} />
-        ))}
-      </div>
-      {BALLS.map((ball) => (
-        <div key={ball.letter + ball.className} className={`${ball.className} bb-tone-${ball.tone}`}>
-          <span className="bb-orb-spin" />
-          <span className="bb-orb-letter">{ball.letter}</span>
-        </div>
-      ))}
-      <div className="bb-lantern bb-lantern-a">
-        <Lantern />
-      </div>
-      <div className="bb-lantern bb-lantern-b">
-        <Lantern />
-      </div>
-      <div className="bb-hat">
-        <WitchHat />
-      </div>
-    </div>
-  );
-}
-
-export function PumpkinMark() {
-  return (
-    <svg className="bb-pumpkin" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 8c1.2 0 2.2 2.4 2.6 5.2 2.2-.8 4.4-2.6 5.2-1.2.6 1.2-1.4 3.2-3.6 4.2 4.8 1.6 8.2 5.2 8.2 9.2 0 8-6.4 16-14.4 16S16 33.4 16 25.4c0-4 3.2-7.6 8-9.2-1.6-1-3-2.8-2.4-3.8.8-1.2 3 .2 5 1.2C27.2 10.2 29.6 8 32 8z" fill="#ff7a1a" />
-      <path d="M32 14c.4 4 .4 8 0 14" stroke="#c2410c" strokeWidth="2" fill="none" />
-      <path d="M24 28h6l-3 5zM34 28h6l-3 5z" fill="#1a100e" />
-      <path d="M26 38c2 3 4 4 6 4s4-1 6-4c-2 2-4 2.4-6 2.4S28 40 26 38z" fill="#1a100e" />
-      <path d="M30 6h4l-1 8h-2z" fill="#6ea318" />
+    <svg
+      className={tick ? "bb-blot bb-tick" : "bb-blot"}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+      style={
+        {
+          "--bb-rot": `${rot}deg`,
+          "--bb-sc": scale,
+        } as CSSProperties
+      }
+    >
+      <path d={BLOTS[index % BLOTS.length]} />
     </svg>
   );
 }
 
-function Lantern() {
+/** One small cage, used once on the caller's count. */
+export function CageMark() {
   return (
-    <svg viewBox="0 0 72 80" className="bb-lantern-svg">
-      <path d="M36 6h4l-1 10h-2z" fill="#6ea318" />
-      <path d="M36 16c10 1 22 12 22 28 0 16-10 28-22 30C24 72 14 60 14 44 14 28 26 17 36 16z" fill="#ff7a1a" />
-      <path d="M36 18c2 10 2 22 0 40" stroke="#c2410c" strokeWidth="2" fill="none" />
-      <path className="bb-lantern-glow" d="M28 36h8l-4 7zM40 36h8l-4 7zM30 52c3 5 5 6 8 6s5-1 8-6c-3 3-5 4-8 4s-5-1-8-4z" fill="#f6d56b" />
-    </svg>
-  );
-}
-
-function WitchHat() {
-  return (
-    <svg viewBox="0 0 120 90" className="bb-hat-svg">
-      <ellipse cx="60" cy="70" rx="46" ry="12" fill="#1a100e" />
-      <path d="M60 8 86 66H34z" fill="#241816" />
-      <path d="M42 58h36l-4 8H46z" fill="#b6f24a" />
-      <path d="M58 10c6 8 8 16 6 28" stroke="#3a2a24" strokeWidth="2" fill="none" />
+    <svg className="bb-cage" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="17" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path
+        d="M16 6.5v21M9.2 10.5c1.8 3.6 1.8 8.4 0 12M22.8 10.5c-1.8 3.6-1.8 8.4 0 12M8 17h16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+      <path d="M13 7.5h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="13.2" cy="19" r="1.35" />
+      <circle cx="18.4" cy="15.2" r="1.35" />
     </svg>
   );
 }

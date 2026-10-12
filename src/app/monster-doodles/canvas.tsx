@@ -13,14 +13,12 @@ export const INK_COLORS = [
   { id: "pumpkin", label: "Pumpkin", value: "#e36b2c" },
   { id: "mustard", label: "Mustard", value: "#e2b33c" },
   { id: "forest", label: "Forest", value: "#1f6b45" },
-  { id: "cream", label: "Cream", value: "#f3e2c4" },
-  { id: "white", label: "White", value: "#ffffff" },
 ] as const;
 
 export const BRUSHES = [
-  { id: "thin", label: "Thin brush", size: 0.012 },
-  { id: "medium", label: "Medium brush", size: 0.03 },
-  { id: "thick", label: "Thick brush", size: 0.062 },
+  { id: "thin", label: "Thin brush", name: "Thin", size: 0.012 },
+  { id: "medium", label: "Medium brush", name: "Medium", size: 0.03 },
+  { id: "thick", label: "Thick brush", name: "Thick", size: 0.062 },
 ] as const;
 
 type Point = { x: number; y: number };
@@ -264,57 +262,60 @@ export function DoodleCanvas({
 
   return (
     <div className="md-studio">
-      <div className="md-canvas-wrap" ref={wrapRef}>
-        <canvas
-          ref={canvasRef}
-          className="md-canvas"
-          aria-label="Drawing canvas"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={finishStroke}
-          onPointerCancel={finishStroke}
-          onContextMenu={(event) => event.preventDefault()}
-        />
-        {disabled ? <p className="md-canvas-lock">Locked</p> : null}
+      <div className="md-canvas-slot">
+        <div className="md-canvas-wrap" ref={wrapRef}>
+          <canvas
+            ref={canvasRef}
+            className="md-canvas"
+            aria-label="Drawing canvas"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={finishStroke}
+            onPointerCancel={finishStroke}
+            onContextMenu={(event) => event.preventDefault()}
+          />
+          {disabled ? <p className="md-canvas-lock">Sheet&apos;s closed</p> : null}
+        </div>
       </div>
-      <div className="md-tools">
-        <div className="md-colors" role="group" aria-label="Ink colors">
+      <div className="md-desk-tools">
+        <div className="md-tin" role="group" aria-label="Ink colors">
           {INK_COLORS.map((swatch) => (
             <button
               key={swatch.id}
               type="button"
-              className={`md-swatch${color === swatch.value ? " is-on" : ""}`}
-              style={{ background: swatch.value }}
+              className={`md-marker${color === swatch.value ? " is-on" : ""}`}
               aria-label={swatch.label}
               aria-pressed={color === swatch.value}
               disabled={disabled}
               onClick={() => chooseColor(swatch.value)}
-            />
+            >
+              <span className="md-marker-cap" style={{ background: swatch.value }} />
+              <span className="md-marker-barrel" />
+            </button>
           ))}
         </div>
-        <div className="md-brushes" role="group" aria-label="Brush size">
+        <div className="md-nibs" role="group" aria-label="Brush size">
           {BRUSHES.map((entry) => (
             <button
               key={entry.id}
               type="button"
-              className={`md-brush${brush === entry.id ? " is-on" : ""}`}
+              className={`md-nib${brush === entry.id ? " is-on" : ""}`}
               aria-label={entry.label}
               aria-pressed={brush === entry.id}
               disabled={disabled}
               onClick={() => chooseBrush(entry)}
             >
-              <span style={{ width: `${10 + entry.size * 150}px`, height: `${10 + entry.size * 150}px` }} />
+              <span className="md-nib-tip" style={{ height: `${16 + entry.size * 280}px` }} />
+              <span className="md-nib-name">{entry.name}</span>
             </button>
           ))}
         </div>
-        <div className="md-tool-actions">
-          <button className="md-btn md-btn-secondary" type="button" onClick={undo} disabled={disabled || !canUndo}>
-            Undo
-          </button>
-          <button className="md-btn md-btn-secondary" type="button" onClick={clear} disabled={disabled || !canUndo}>
-            Clear
-          </button>
-        </div>
+        <button className="md-eraser-tool" type="button" onClick={undo} disabled={disabled || !canUndo} aria-label="Undo">
+          Undo
+        </button>
+        <button className="md-scrap" type="button" onClick={clear} disabled={disabled || !canUndo} aria-label="Clear drawing">
+          Clear
+        </button>
       </div>
     </div>
   );

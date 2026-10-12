@@ -23,36 +23,35 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
 
   if (!hostCodeConfigured) {
     return (
-      <main className="md-shell md-shell-host">
-        <section className="md-stage">
-          <p className="md-kicker">Host booth</p>
-          <h1 className="md-title">The host code isn&apos;t configured yet</h1>
+      <main className="md-shell">
+        <article className="md-sheet" data-surface="book">
+          <p className="md-kicker">Host</p>
+          <h1 className="md-title">The host code isn&apos;t set</h1>
           <p className="md-lede">
-            Add DOODLE_HOST_CODE in the project settings, then refresh this page. Host controls stay locked until
-            then.
+            Add DOODLE_HOST_CODE in the project settings, then refresh this page. The desk stays locked until then.
           </p>
-        </section>
+        </article>
       </main>
     );
   }
 
   return (
     <main className="md-shell md-shell-host">
-      <section className="md-stage">
-        <header className="md-top">
-          <p className="md-brand">
-            <DoodleMark />
-            Monster Doodles
-          </p>
-          <p className="md-score">Host</p>
-        </header>
-        {error ? (
-          <p className="md-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {!hydrated || (code && !view && !error) ? <p className="md-lede">Opening the booth…</p> : null}
-        {hydrated && !code ? (
+      <header className="md-mast">
+        <p className="md-brand">
+          <DoodleMark />
+          Monster Doodles
+        </p>
+        <p className="md-stamp">Host</p>
+      </header>
+      {error ? (
+        <p className="md-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {!hydrated || (code && !view && !error) ? <p className="md-wait">Switching on the lamp…</p> : null}
+      {hydrated && !code ? (
+        <article className="md-sheet" data-surface="book">
           <HostGate
             onUnlocked={(nextCode, nextView) => {
               writeStoredHostCode(nextCode);
@@ -60,20 +59,20 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
             }}
             onError={setError}
           />
-        ) : null}
-        {view && code ? (
-          <HostBoard
-            view={view}
-            code={code}
-            onError={setError}
-            onView={apply}
-            onLock={() => {
-              clearStoredHostCode();
-              setError(null);
-            }}
-          />
-        ) : null}
-      </section>
+        </article>
+      ) : null}
+      {view && code ? (
+        <HostBoard
+          view={view}
+          code={code}
+          onError={setError}
+          onView={apply}
+          onLock={() => {
+            clearStoredHostCode();
+            setError(null);
+          }}
+        />
+      ) : null}
     </main>
   );
 }
@@ -126,11 +125,10 @@ function HostGate({
 
   return (
     <>
-      <p className="md-kicker">Host booth</p>
-      <h1 className="md-title">Enter the host code</h1>
+      <p className="md-kicker">Studio key</p>
+      <h1 className="md-title">Unlock the desk</h1>
       <p className="md-lede">
-        This stays on your machine for the tab session. Players never see it. Screen-share this page when you want the
-        room to see the board.
+        This stays in the tab. Players never see it. Share the screen when the room should see the drawings.
       </p>
       <form
         className="md-form"
@@ -149,7 +147,7 @@ function HostGate({
         }}
       >
         <label className="md-label" htmlFor="host-code">
-          Secret code
+          Key
           <input
             id="host-code"
             className="md-input"
@@ -163,7 +161,7 @@ function HostGate({
           />
         </label>
         <button className="md-btn" type="submit" disabled={pending}>
-          {pending ? "Checking…" : "Open the booth"}
+          {pending ? "Checking…" : "Unlock"}
         </button>
       </form>
     </>
@@ -206,16 +204,22 @@ function HostBoard({
 
   const progress =
     view.phase === "drawing"
-      ? `${view.drawingCount} of ${view.playerCount} doodles in`
+      ? `${view.drawingCount} of ${view.playerCount} pages in`
       : view.phase === "voting"
-        ? `${view.voteCount} of ${view.playerCount} votes in`
+        ? `${view.voteCount} of ${view.playerCount} ribbons in`
         : view.phase === "lobby"
-          ? `${view.playerCount} joined`
-          : `${view.playerCount} players`;
+          ? `${view.playerCount} signed`
+          : `${view.playerCount} at the desk`;
+
+  const sheet =
+    view.phase === "voting" || view.phase === "results" ? "wall" : view.phase === "podium" ? "board" : "book";
+
+  const scoring = view.phase === "podium" && view.podium != null;
 
   return (
-    <div className="md-host-grid">
+    <div className={scoring ? "md-host-stage" : "md-host-grid"}>
       <div>
+        <div className="md-sheet" data-surface={sheet}>
         <Prompt prompt={view.prompt} kicker={kickerFor(view.phase)} />
         <div className="md-row">
           <p className="md-count">{progress}</p>
@@ -225,34 +229,43 @@ function HostBoard({
         </div>
         {view.spectatorCount > 0 ? (
           <p className="md-muted">
-            {view.spectatorCount} {view.spectatorCount === 1 ? "person is" : "people are"} watching for the next game.
+            {view.spectatorCount} {view.spectatorCount === 1 ? "person is" : "people are"} waiting for the next page.
           </p>
         ) : null}
         {view.phase === "lobby" ? (
-          <p className="md-lede">Start when the room is ready. Anyone who joins after that watches this round.</p>
+          <p className="md-lede">Start the clock when the room is ready. Anyone who signs after that watches this page.</p>
         ) : null}
         {view.phase === "voting" ? (
-          <p className="md-lede">Names stay off the doodles until you reveal the winner. A missing vote doesn&apos;t hold the room.</p>
+          <p className="md-lede">Names stay off the pages until you pin the winner. A missing ribbon doesn&apos;t hold the room.</p>
         ) : null}
-        {view.winners ? <Winners winners={view.winners} /> : null}
-        {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
-        {view.podium ? <Podium places={view.podium.places} everyone={view.podium.everyone} /> : null}
+        {scoring && view.podium ? (
+          <div className="md-reveal">
+            {view.winners ? <Winners winners={view.winners} /> : null}
+            <Podium places={view.podium.places} everyone={view.podium.everyone} />
+          </div>
+        ) : (
+          <>
+            {view.winners ? <Winners winners={view.winners} /> : null}
+            {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+          </>
+        )}
+        </div>
 
+        <div className="md-tray">
         {confirmReset ? (
           <div className="md-dialog" role="dialog" aria-labelledby="reset-title">
             <h2 id="reset-title" className="md-title md-title-sm">
-              Reset the game?
+              Reset the game for everyone?
             </h2>
             <p>
-              This clears every drawing, vote, score, and player so a fresh game can start. Anyone still on the page
-              takes a seat in the next round.
+              This clears every page, ribbon, score, and name. Anyone still here takes a seat on the next page.
             </p>
             <div className="md-actions">
               <button className="md-btn md-btn-secondary" type="button" onClick={() => setConfirmReset(false)} autoFocus>
-                Keep playing
+                Keep the pages
               </button>
-              <button className="md-btn md-btn-danger" type="button" onClick={() => run("reset")}>
-                Yes, reset
+              <button className="md-btn" type="button" onClick={() => run("reset")}>
+                Reset the game
               </button>
             </div>
           </div>
@@ -277,43 +290,44 @@ function HostBoard({
             >
               {pending === "reveal" ? "Revealing…" : "Reveal"}
             </button>
-            <button className="md-btn md-btn-danger" type="button" disabled={pending != null} onClick={() => setConfirmReset(true)}>
+            <button className="md-btn md-btn-quiet" type="button" disabled={pending != null} onClick={() => setConfirmReset(true)}>
               Reset
             </button>
           </div>
         )}
         <button className="md-btn md-btn-ghost" type="button" onClick={onLock}>
-          Lock the booth
+          Forget the host code
         </button>
+        </div>
       </div>
+      {scoring ? null : (
       <aside>
-        <p className="md-kicker">Room</p>
-        <p className="md-lede">{progress}</p>
+        <p className="md-kicker">Sign-in</p>
         <ul className="md-players">
           {view.players.map((player) => {
-            const marked = view.phase === "voting" || view.phase === "results" || view.phase === "podium" ? player.voted : player.submitted;
+            const marked = view.phase === "voting" || view.phase === "results" ? player.voted : player.submitted;
             return (
               <li key={player.name}>
                 <span>
                   <span className={`md-dot${marked && !player.spectator ? " is-on" : ""}`} />
                   {player.name}
-                  {player.spectator ? " · next game" : ""}
-                  {view.phase === "results" || view.phase === "podium" ? ` · ${player.score}` : ""}
+                  {player.spectator ? " · next page" : ""}
                 </span>
               </li>
             );
           })}
         </ul>
-        {view.players.length === 0 ? <p className="md-muted">Nobody has joined yet.</p> : null}
+        {view.players.length === 0 ? <p className="md-muted">The page is blank.</p> : null}
       </aside>
+      )}
     </div>
   );
 }
 
 function kickerFor(phase: HostView["phase"]): string {
-  if (phase === "lobby") return "Lobby";
-  if (phase === "drawing") return "Drawing round";
-  if (phase === "voting") return "Voting";
-  if (phase === "results") return "Results";
-  return "Podium";
+  if (phase === "lobby") return "Pencils up";
+  if (phase === "drawing") return "Draw this";
+  if (phase === "voting") return "Pick a favorite";
+  if (phase === "results") return "The ribbon";
+  return "Scores";
 }

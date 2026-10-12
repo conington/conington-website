@@ -10,7 +10,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Monster Doodles",
-  description: "Join the unlisted live Halloween drawing game.",
+  description: "Join the unlisted live drawing game.",
   robots: { index: false, follow: false },
 };
 

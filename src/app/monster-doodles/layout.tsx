@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Caveat } from "next/font/google";
+import { Kalam, Literata } from "next/font/google";
 import { Suspense } from "react";
 
 import { Decorations } from "./decorations";
@@ -11,27 +11,34 @@ import "./doodles.css";
 // out of any future one. Players join with a display name. The host code
 // stays on the server.
 //
-// Caveat is a handwritten display face for this game only. Body copy stays
-// on the site sans so instructions stay easy to read.
+// Kalam is the pen on the tape and the tool labels. Literata is the note
+// written beside the drawing. This pair belongs to the night desk only.
 
-const doodleHand = Caveat({
-  variable: "--font-md-hand",
+const hand = Kalam({
+  weight: ["400", "700"],
   subsets: ["latin"],
+  variable: "--font-md-hand",
+  display: "swap",
+});
+
+const text = Literata({
+  subsets: ["latin"],
+  variable: "--font-md-text",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "Monster Doodles",
-  description: "An unlisted live Halloween drawing game.",
+  description: "An unlisted live drawing game.",
   robots: { index: false, follow: false },
 };
 
 export default function MonsterDoodlesLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`${doodleHand.variable} md-root`}>
+    <div className={`${hand.variable} ${text.variable} md-root`}>
       <Decorations />
       <div className="md-content">
-        <Suspense fallback={<p className="md-shell">Warming up the crayons…</p>}>{children}</Suspense>
+        <Suspense fallback={<p className="md-shell">Sharpening a pencil…</p>}>{children}</Suspense>
       </div>
     </div>
   );

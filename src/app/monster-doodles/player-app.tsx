@@ -28,10 +28,18 @@ export function PlayerApp() {
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
   const rejoining = useAutoRejoin(view, hydrated, playerId, storedName, apply, setError);
+  const surface =
+    view?.you && (view.phase === "voting" || view.phase === "results")
+      ? "wall"
+      : view?.you && view.phase === "podium"
+        ? "board"
+        : "book";
+  const drawing = Boolean(view?.you && view.phase === "drawing");
+  const wide = surface === "wall" || surface === "board";
 
   return (
-    <main className="md-shell">
-      <article className="md-card-panel">
+    <main className={`md-shell${drawing ? " md-shell-draw" : ""}${wide ? " md-shell-wide" : ""}`}>
+      <article className="md-sheet" data-surface={surface}>
         <header className="md-top">
           <p className="md-brand">
             <DoodleMark />
@@ -42,7 +50,7 @@ export function PlayerApp() {
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}
         </p>
-        {!hydrated || (!view && !error) ? <p className="md-lede">Warming up the crayons…</p> : null}
+        {!hydrated || (!view && !error) ? <p className="md-lede">Sharpening a pencil…</p> : null}
         {error ? (
           <p className="md-error" role="alert">
             {error}
@@ -169,8 +177,8 @@ function PlayerBody({
     if (rejoining) {
       return (
         <>
-          <Prompt prompt={view.prompt} kicker="Monster doodles" />
-          <p className="md-lede">Saving your seat for the next round…</p>
+          <Prompt prompt={view.prompt} kicker="Still here" />
+          <p className="md-lede">Holding your place on the next page…</p>
         </>
       );
     }
@@ -207,14 +215,14 @@ function PlayerBody({
       ) : null}
       {view.phase === "results" && view.winners ? (
         <>
-          <Prompt prompt={view.prompt} kicker="Results" />
+          <Prompt prompt={view.prompt} kicker="The ribbon" />
           <Winners winners={view.winners} />
           {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
         </>
       ) : null}
       {view.phase === "podium" && view.podium ? (
         <>
-          <Prompt prompt={view.prompt} kicker="That's a wrap" />
+          <Prompt prompt={view.prompt} kicker="Scores" />
           {view.winners ? <Winners winners={view.winners} /> : null}
           <Podium places={view.podium.places} everyone={view.podium.everyone} />
         </>
@@ -242,10 +250,10 @@ async function leaveSeat(
 
 function WatchNote() {
   return (
-    <p className="md-banner">
-      <strong>You&apos;re in for the next game</strong>
-      This round is watch-only. When the host resets, you&apos;ll be a player without joining again.
-    </p>
+      <p className="md-banner">
+        <strong>Next page</strong>
+        This round is look-only. When the host clears the desk, you draw without signing in again.
+      </p>
   );
 }
 
@@ -269,14 +277,13 @@ function JoinForm({
 
   return (
     <>
-      <p className="md-kicker">Live · unlisted</p>
-      <Prompt prompt={prompt} kicker="Tonight's doodle" />
+      <Prompt prompt={prompt} kicker="Tonight" />
       <p className="md-lede">
         {started
-          ? "This round already started. Join to watch the gallery — you'll draw on the next game."
+          ? "This round already started. Sign in to watch. You draw next round."
           : staleSeat
-            ? "That seat isn't in this game anymore. Join again with your name."
-            : "Type your name. The host starts when the room is ready. No account needed."}
+            ? "That name isn't on this page anymore. Sign again."
+            : "Sign the page. The host starts the clock when the room is ready. No account."}
       </p>
       <form
         className="md-form"
@@ -300,6 +307,7 @@ function JoinForm({
             id="player-name"
             className="md-input"
             value={name}
+            placeholder="Write your name here"
             maxLength={MAX_NAME_LENGTH}
             autoComplete="nickname"
             autoCapitalize="words"
@@ -308,7 +316,7 @@ function JoinForm({
           />
         </label>
         <button className="md-btn" type="submit" disabled={pending}>
-          {pending ? "Joining…" : started ? "Watch this round" : "Join the game"}
+          {pending ? "Signing…" : started ? "Watch this page" : "Sign the page"}
         </button>
       </form>
     </>
@@ -319,13 +327,11 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   const players = view.roster.filter((person) => !person.spectator);
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="Get ready to draw" />
-      <h2 className="md-title md-title-sm">You&apos;re in, {view.you?.name}</h2>
+      <Prompt prompt={view.prompt} kicker="Pencils up" />
+      <h2 className="md-title md-title-sm">You&apos;re on the page, {view.you?.name}</h2>
       <p className="md-lede">
-        {view.playerCount === 1
-          ? "You're the first one here."
-          : `${view.playerCount} players are at the table.`}{" "}
-        The host will start the round.
+        {view.playerCount === 1 ? "Just you and the paper." : `${view.playerCount} names on the page.`} The host starts
+        the clock.
       </p>
       <ul className="md-roster">
         {players.map((person) => (
@@ -374,16 +380,16 @@ function DrawingRound({
       try {
         const image = await canvasRef.current?.toImage();
         if (!image) {
-          if (reason === "timer") setNote("Time's up. A blank page stays out of the gallery.");
-          else onError("Draw something first.");
+          if (reason === "timer") setNote("Time's up. A blank sheet stays out.");
+          else onError("Put some ink on the page first.");
           return;
         }
         const result = await postJson<{ view: PlayerView }>("/api/monster-doodles/drawing", { playerId, image });
         onView(result.view);
-        setNote(reason === "timer" ? "Time's up — your doodle is in." : "Doodle turned in.");
+        setNote(reason === "timer" ? "Time's up. Your page is in." : "Page turned in.");
       } catch (err) {
         if (err instanceof RequestError && err.status === 409) {
-          setNote("Your doodle is already in.");
+          setNote("Your page is already in.");
           return;
         }
         attempted.current = false;
@@ -412,31 +418,31 @@ function DrawingRound({
         {remaining != null ? <Timer remainingMs={remaining} totalMs={view.durationMs} /> : null}
       </div>
       <p className="md-count">
-        {view.drawingCount} of {view.playerCount} doodles in
+        {view.drawingCount} of {view.playerCount} pages in
       </p>
       {watching ? (
-        <p className="md-lede">Hang out and watch the clock. You&apos;ll draw next time.</p>
+        <p className="md-lede">The clock is running. Your sheet is the next one.</p>
       ) : (
         <>
           {sent ? (
             <p className="md-banner">
-              <strong>Turned in</strong>
-              Eyes up — voting opens when the host is ready.
+              <strong>Torn out</strong>
+              It&apos;s in. Voting starts when the host is ready.
             </p>
           ) : null}
           {note ? <p className="md-muted">{note}</p> : null}
           <DoodleCanvas ref={canvasRef} disabled={sent || timeUp} onInkChange={onInkChange} />
           <button
-            className="md-btn"
+            className="md-btn md-turn-in"
             type="button"
             disabled={sent || sending || timeUp || !ink || !playerId}
             onClick={() => void submit("done")}
           >
-            {sending ? "Sending…" : "I'm done"}
+            {sending ? "Sending…" : "Turn it in"}
           </button>
           {timeUp && !sent && !sending ? (
             <button className="md-btn md-btn-secondary" type="button" onClick={() => void submit("timer")}>
-              Send again
+              Send the page again
             </button>
           ) : null}
         </>
@@ -464,16 +470,16 @@ function VotingRound({
 
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="Vote for the funniest" />
+      <Prompt prompt={view.prompt} kicker="Pick a favorite" />
       <p className="md-lede">
         {watching
-          ? "Doodles stay anonymous. You can look, but this vote isn't yours."
+          ? "Pages stay anonymous. You can look, but this ribbon isn't yours."
           : voted
-            ? "Vote's in. Names stay hidden until the host reveals the winner."
-            : "Tap a doodle to enlarge it. You get one vote, and it can't be your own."}
+            ? "Ribbon's on. Names stay off the pages until the host pins the winner."
+            : "Tap a page to look closer. Pin one ribbon. It can't be your own."}
       </p>
       <p className="md-count">
-        {view.voteCount} of {view.playerCount} votes in
+        {view.voteCount} of {view.playerCount} ribbons in
       </p>
       {view.gallery ? (
         <Gallery

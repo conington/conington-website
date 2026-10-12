@@ -12,8 +12,8 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { PumpkinMark } from "./decorations";
-import { Leaderboard, Options, Podium, Timer, useCountdown } from "./widgets";
+import { ShowMast } from "./decorations";
+import { Chyron, DidYouKnow, FlipReadout, Leaderboard, Options, Podium, useCountdown } from "./widgets";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -23,57 +23,64 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
   if (!hostCodeConfigured) {
     return (
       <main className="ft-shell ft-shell-host">
-        <section className="ft-stage">
-          <p className="ft-kicker">Host booth</p>
-          <h1 className="ft-title">The host code isn&apos;t configured yet</h1>
-          <p className="ft-lede">
-            Add TRIVIA_HOST_CODE in the project settings, then refresh this page. Host controls stay
-            locked until then.
-          </p>
-        </section>
+        <div className="ft-frame">
+          <section className="ft-desk ft-desk-host">
+            <ShowMast eyebrow="From the podium" plate={<HostPlate />} />
+            <p className="ft-kicker">Booth</p>
+            <h1 className="ft-title">The booth is dark</h1>
+            <p className="ft-lede">
+              Add TRIVIA_HOST_CODE in the project settings, then refresh the booth.
+            </p>
+          </section>
+        </div>
       </main>
     );
   }
 
   return (
     <main className="ft-shell ft-shell-host">
-      <section className="ft-stage">
-        <header className="ft-top">
-          <p className="ft-brand">
-            <PumpkinMark />
-            Fall Trivia
-          </p>
-          <p className="ft-score">Host</p>
-        </header>
-        {error ? (
-          <p className="ft-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {!hydrated || (code && !view && !error) ? <p className="ft-lede">Opening the booth…</p> : null}
-        {hydrated && !code ? (
-          <HostGate
-            onUnlocked={(nextCode, nextView) => {
-              writeStoredHostCode(nextCode);
-              apply(nextView);
-            }}
-            onError={setError}
-          />
-        ) : null}
-        {view && code ? (
-          <HostBoard
-            view={view}
-            code={code}
-            onError={setError}
-            onView={apply}
-            onLock={() => {
-              clearStoredHostCode();
-              setError(null);
-            }}
-          />
-        ) : null}
-      </section>
+      <div className="ft-frame">
+        <section className="ft-desk ft-desk-host">
+          <ShowMast eyebrow="From the podium" plate={<HostPlate />} />
+          {error ? (
+            <p className="ft-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {!hydrated || (code && !view && !error) ? <p className="ft-lede">Opening the booth…</p> : null}
+          {hydrated && !code ? (
+            <HostGate
+              onUnlocked={(nextCode, nextView) => {
+                writeStoredHostCode(nextCode);
+                apply(nextView);
+              }}
+              onError={setError}
+            />
+          ) : null}
+          {view && code ? (
+            <HostBoard
+              view={view}
+              code={code}
+              onError={setError}
+              onView={apply}
+              onLock={() => {
+                clearStoredHostCode();
+                setError(null);
+              }}
+            />
+          ) : null}
+        </section>
+      </div>
     </main>
+  );
+}
+
+function HostPlate() {
+  return (
+    <p className="ft-liveplate">
+      <span className="ft-liveplate-k">Booth</span>
+      <span className="ft-liveplate-v">Host</span>
+    </p>
   );
 }
 
@@ -125,11 +132,11 @@ function HostGate({
 
   return (
     <>
-      <p className="ft-kicker">Host booth</p>
-      <h1 className="ft-title">Enter the host code</h1>
+      <p className="ft-kicker">Booth</p>
+      <h1 className="ft-title">Open the booth</h1>
       <p className="ft-lede">
-        This stays on your machine for the tab session. Players never see it. Screen-share this page
-        when you want the room to see the board.
+        Players never see this code. Keep it in the booth, and turn the screen to the room when the
+        board goes up.
       </p>
       <form
         className="ft-form"
@@ -148,7 +155,7 @@ function HostGate({
         }}
       >
         <label className="ft-label" htmlFor="host-code">
-          Secret code
+          Host code
           <input
             id="host-code"
             className="ft-input"
@@ -161,7 +168,7 @@ function HostGate({
             required
           />
         </label>
-        <button className="ft-btn" type="submit" disabled={pending}>
+        <button className="ft-key ft-key-go" type="submit" disabled={pending}>
           {pending ? "Checking…" : "Open the booth"}
         </button>
       </form>
@@ -232,87 +239,80 @@ function HostBoard({
           ? `${view.answerCount} of ${view.playerCount} answers in`
           : `${view.playerCount} players`;
 
+  const showBoard = view.phase !== "podium";
+
   return (
-    <div className="ft-host-grid">
-      <div>
+    <div className={`ft-host${showBoard ? "" : " is-over"}`}>
+      <div className="ft-play">
         {view.phase === "lobby" ? (
-          <>
+          <div className="ft-cue">
             <p className="ft-kicker">Lobby</p>
-            <h1 className="ft-title">Waiting for the room</h1>
-            <p className="ft-count">{countLabel}</p>
-          </>
+            <h1 className="ft-title">Waiting on the studio</h1>
+            <p className="ft-tally ft-tally-lg">{countLabel}</p>
+          </div>
         ) : null}
 
         {view.phase === "wager" ? (
-          <>
-            <p className="ft-kicker">Question 10 · wager</p>
+          <div className="ft-cue">
+            <p className="ft-kicker">Question 10 · double or nothing</p>
             <h1 className="ft-title">{view.question?.category}</h1>
             <p className="ft-lede">
-              Players can see the category only. When the bets are in, show the question.
+              Contestants see the category only. When the stakes are in, show the question.
             </p>
-            <p className="ft-count">{countLabel}</p>
-          </>
+            <p className="ft-tally">{countLabel}</p>
+          </div>
         ) : null}
 
         {view.phase === "question" || view.phase === "reveal" ? (
-          <>
-            <div className="ft-row">
-              <p className="ft-kicker">
-                {view.question?.category} · Question {view.questionNumber} of {view.questionCount}
-              </p>
-              {view.phase === "question" && remaining != null ? (
-                <Timer remainingMs={remaining} totalMs={view.durationMs} large />
-              ) : null}
-            </div>
+          <div className="ft-cue">
+            <Chyron
+              category={view.question?.category}
+              questionNumber={view.questionNumber}
+              questionCount={view.questionCount}
+              remaining={view.phase === "question" ? remaining : null}
+              totalMs={view.durationMs}
+              largeClock
+            />
             <h1 className="ft-prompt">{view.question?.prompt}</h1>
-            <p className="ft-count">{countLabel}</p>
+            <p className="ft-tally">{countLabel}</p>
             {view.question?.options ? (
-              <div style={{ marginTop: "0.9rem" }}>
-                <Options
-                  options={view.question.options}
-                  picked={null}
-                  correctIndex={view.reveal?.correctIndex ?? null}
-                  disabled
-                />
-              </div>
+              <Options
+                options={view.question.options}
+                picked={null}
+                correctIndex={view.reveal?.correctIndex ?? null}
+                disabled
+              />
             ) : null}
-            {view.reveal ? (
-              <div className="ft-result is-correct" style={{ marginTop: "0.9rem" }}>
-                <p className="ft-kicker">Fun fact</p>
-                <p className="ft-fact">{view.reveal.funFact}</p>
-              </div>
-            ) : null}
-          </>
+            {view.reveal ? <DidYouKnow fact={view.reveal.funFact} /> : null}
+          </div>
         ) : null}
 
-        {view.leaderboard ? <Leaderboard title="Leaderboard" rows={view.leaderboard} /> : null}
+        {view.leaderboard ? <Leaderboard title="Scoreboard" rows={view.leaderboard} /> : null}
         {view.podium ? (
           <>
             {view.reveal ? (
-              <div className="ft-result is-correct">
+              <div className="ft-cue ft-cue-answer">
                 <p className="ft-kicker">The answer</p>
-                <p className="ft-points">{view.question?.options?.[view.reveal.correctIndex]}</p>
-                <p className="ft-fact">
-                  <span>Fun fact. </span>
-                  {view.reveal.funFact}
-                </p>
+                <p className="ft-answer-call">{view.question?.options?.[view.reveal.correctIndex]}</p>
+                <DidYouKnow fact={view.reveal.funFact} />
               </div>
             ) : null}
             <Podium places={view.podium.places} everyone={view.podium.everyone} />
           </>
         ) : null}
-
+      </div>
+      <div className="ft-controls">
         {confirm === "reset" ? (
-          <div className="ft-dialog" role="dialog" aria-labelledby="reset-title">
+          <div className="ft-slate" role="dialog" aria-labelledby="reset-title">
             <h2 id="reset-title" className="ft-title ft-title-sm">
-              Reset the game?
+              Reset the game for everyone?
             </h2>
-            <p>Scores go back to zero and everyone returns to the lobby. Players stay joined.</p>
-            <div className="ft-actions">
-              <button className="ft-btn ft-btn-secondary" type="button" onClick={() => setConfirm(null)} autoFocus>
+            <p>Scores go back to zero and everyone returns to the lobby. Contestants stay joined.</p>
+            <div className="ft-confirm-actions">
+              <button className="ft-key" type="button" onClick={() => setConfirm(null)} autoFocus>
                 Keep playing
               </button>
-              <button className="ft-btn ft-btn-danger" type="button" onClick={() => run("reset")}>
+              <button className="ft-quiet" type="button" onClick={() => run("reset")}>
                 Yes, reset
               </button>
             </div>
@@ -320,16 +320,16 @@ function HostBoard({
         ) : null}
 
         {confirm === "reveal" ? (
-          <div className="ft-dialog" role="dialog" aria-labelledby="reveal-title">
+          <div className="ft-slate" role="dialog" aria-labelledby="reveal-title">
             <h2 id="reveal-title" className="ft-title ft-title-sm">
               Reveal early?
             </h2>
-            <p>The timer is still running and not everyone has answered.</p>
-            <div className="ft-actions">
-              <button className="ft-btn ft-btn-secondary" type="button" onClick={() => setConfirm(null)} autoFocus>
-                Keep the timer
+            <p>The clock is still running and not everyone has answered.</p>
+            <div className="ft-keys">
+              <button className="ft-key" type="button" onClick={() => setConfirm(null)} autoFocus>
+                Keep the clock
               </button>
-              <button className="ft-btn" type="button" onClick={() => run("reveal")}>
+              <button className="ft-key ft-key-go" type="button" onClick={() => run("reveal")}>
                 Reveal now
               </button>
             </div>
@@ -337,12 +337,12 @@ function HostBoard({
         ) : null}
 
         {confirm == null ? (
-          <div className="ft-actions" style={{ marginTop: "1rem" }}>
-            <button className="ft-btn" type="button" disabled={view.phase !== "lobby" || pending != null} onClick={() => run("start")}>
+          <div className="ft-keys">
+            <button className="ft-key ft-key-go" type="button" disabled={view.phase !== "lobby" || pending != null} onClick={() => run("start")}>
               {pending === "start" ? "Starting…" : "Start"}
             </button>
             <button
-              className="ft-btn ft-btn-forest"
+              className="ft-key ft-key-reveal"
               type="button"
               disabled={view.phase !== "question" || pending != null}
               onClick={requestReveal}
@@ -350,47 +350,61 @@ function HostBoard({
               {pending === "reveal" ? "Revealing…" : "Reveal"}
             </button>
             <button
-              className="ft-btn ft-btn-secondary"
+              className="ft-key"
               type="button"
               disabled={advance == null || pending != null}
               onClick={advance ? () => run(advance.action) : undefined}
             >
               {advance ? (pending === advance.action ? "Working…" : advance.label) : "Next"}
             </button>
-            <button className="ft-btn ft-btn-danger" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
-              Reset
-            </button>
           </div>
         ) : null}
-        <button className="ft-btn ft-btn-ghost" type="button" onClick={onLock}>
-          Lock the booth
-        </button>
+        <div className="ft-secondary">
+          {confirm == null ? (
+            <button className="ft-quiet" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
+              Reset
+            </button>
+          ) : null}
+          <button className="ft-textbtn" type="button" onClick={onLock}>
+            Forget the host code
+          </button>
+        </div>
       </div>
-      <aside>
-        <p className="ft-kicker">Players</p>
-        <p className="ft-lede">{countLabel}</p>
+      {showBoard ? (
+      <aside className="ft-contestants">
+        <h2 className="ft-board-title">Contestants</h2>
+        <p className="ft-tally">{countLabel}</p>
         <ul className="ft-players">
           {view.players.map((player) => {
             const marked = view.phase === "wager" ? player.wager != null : player.answered;
+            const bits: string[] = [];
+            if (view.phase === "wager" && player.wager != null) {
+              bits.push(`bet ${player.wager.toLocaleString("en-US")}`);
+            }
+            if (player.points != null && player.points !== 0) {
+              bits.push(`${player.points > 0 ? "+" : "−"}${Math.abs(player.points).toLocaleString("en-US")}`);
+            }
             return (
               <li key={player.name}>
-                <span>
-                  <span className={`ft-dot${marked ? " is-on" : ""}`} />
-                  {player.name}
-                  {view.phase === "wager" && player.wager != null
-                    ? ` · bet ${player.wager.toLocaleString("en-US")}`
-                    : ""}
-                  {player.points != null && player.points !== 0
-                    ? ` · ${player.points > 0 ? "+" : "−"}${Math.abs(player.points).toLocaleString("en-US")}`
-                    : ""}
+                <span className={`ft-lamp${marked ? " is-on" : ""}`} aria-hidden="true" />
+                <span className="ft-who">
+                  <span className="ft-who-name">
+                    {player.name}
+                    <span className="ft-sr">{marked ? ", in" : ", waiting"}</span>
+                  </span>
+                  {bits.length > 0 ? <span className="ft-who-meta">{bits.join(" · ")}</span> : null}
                 </span>
-                <span>{player.score.toLocaleString("en-US")}</span>
+                <FlipReadout
+                  value={player.score.toLocaleString("en-US")}
+                  label={`${player.name} ${player.score.toLocaleString("en-US")}`}
+                />
               </li>
             );
           })}
         </ul>
-        {view.players.length === 0 ? <p className="ft-muted">Nobody has joined yet.</p> : null}
+        {view.players.length === 0 ? <p className="ft-muted">Nobody has taken a seat.</p> : null}
       </aside>
+      ) : null}
     </div>
   );
 }

@@ -25,8 +25,8 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
     return (
       <main className="md-shell">
         <article className="md-sheet" data-surface="book">
-          <p className="md-kicker">Studio drawer</p>
-          <h1 className="md-title">The studio key isn&apos;t in the drawer</h1>
+          <p className="md-kicker">Host</p>
+          <h1 className="md-title">The host code isn&apos;t set</h1>
           <p className="md-lede">
             Add DOODLE_HOST_CODE in the project settings, then refresh this page. The desk stays locked until then.
           </p>
@@ -128,7 +128,7 @@ function HostGate({
       <p className="md-kicker">Studio key</p>
       <h1 className="md-title">Unlock the desk</h1>
       <p className="md-lede">
-        This stays in the tab. Players never see it. Share the screen when the room should see the wall.
+        This stays in the tab. Players never see it. Share the screen when the room should see the drawings.
       </p>
       <form
         className="md-form"
@@ -316,9 +316,9 @@ function HostBoard({
 }
 
 function kickerFor(phase: HostView["phase"]): string {
-  if (phase === "lobby") return "Blank page";
-  if (phase === "drawing") return "Clock's running";
-  if (phase === "voting") return "The wall";
-  if (phase === "results") return "Ribbon";
-  return "The board";
+  if (phase === "lobby") return "Pencils up";
+  if (phase === "drawing") return "Draw this";
+  if (phase === "voting") return "Pick a favorite";
+  if (phase === "results") return "The ribbon";
+  return "Scores";
 }

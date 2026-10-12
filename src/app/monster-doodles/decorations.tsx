@@ -1,7 +1,7 @@
 export function Decorations() {
   return (
     <div className="md-lamp" aria-hidden="true">
-      <svg viewBox="0 0 200 140" width="168" height="118">
+      <svg viewBox="0 0 200 140" width="150" height="92">
         <path d="M36 0v34h78" fill="none" stroke="#8a7044" strokeWidth="7" strokeLinecap="square" />
         <circle cx="36" cy="8" r="5" fill="#6e5834" />
         <path d="M86 30h78l-12 58H98z" fill="#c6a15a" stroke="#2a2118" strokeWidth="3" strokeLinejoin="miter" />

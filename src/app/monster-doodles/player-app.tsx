@@ -175,7 +175,7 @@ function PlayerBody({
     if (rejoining) {
       return (
         <>
-          <Prompt prompt={view.prompt} kicker="The desk" />
+          <Prompt prompt={view.prompt} kicker="Still here" />
           <p className="md-lede">Holding your place on the next page…</p>
         </>
       );
@@ -213,14 +213,14 @@ function PlayerBody({
       ) : null}
       {view.phase === "results" && view.winners ? (
         <>
-          <Prompt prompt={view.prompt} kicker="Pinned up" />
+          <Prompt prompt={view.prompt} kicker="The ribbon" />
           <Winners winners={view.winners} />
           {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
         </>
       ) : null}
       {view.phase === "podium" && view.podium ? (
         <>
-          <Prompt prompt={view.prompt} kicker="Clipped to the board" />
+          <Prompt prompt={view.prompt} kicker="Scores" />
           {view.winners ? <Winners winners={view.winners} /> : null}
           <Podium places={view.podium.places} everyone={view.podium.everyone} />
         </>
@@ -275,10 +275,10 @@ function JoinForm({
 
   return (
     <>
-      <Prompt prompt={prompt} kicker="Tonight's prompt" />
+      <Prompt prompt={prompt} kicker="Tonight" />
       <p className="md-lede">
         {started
-          ? "This page is already going. Sign in to watch the wall. You draw on the next sheet."
+          ? "This round already started. Sign in to watch. You draw next round."
           : staleSeat
             ? "That name isn't on this page anymore. Sign again."
             : "Sign the page. The host starts the clock when the room is ready. No account."}
@@ -324,7 +324,7 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   const players = view.roster.filter((person) => !person.spectator);
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="Blank page" />
+      <Prompt prompt={view.prompt} kicker="Pencils up" />
       <h2 className="md-title md-title-sm">You&apos;re on the page, {view.you?.name}</h2>
       <p className="md-lede">
         {view.playerCount === 1 ? "Just you and the paper." : `${view.playerCount} names on the page.`} The host starts
@@ -377,7 +377,7 @@ function DrawingRound({
       try {
         const image = await canvasRef.current?.toImage();
         if (!image) {
-          if (reason === "timer") setNote("Time's up. A blank sheet stays off the wall.");
+          if (reason === "timer") setNote("Time's up. A blank sheet stays out.");
           else onError("Put some ink on the page first.");
           return;
         }
@@ -411,7 +411,7 @@ function DrawingRound({
   return (
     <>
       <div className="md-row">
-        <Prompt prompt={view.prompt} kicker="On the tape" />
+        <Prompt prompt={view.prompt} kicker="Draw this" />
         {remaining != null ? <Timer remainingMs={remaining} totalMs={view.durationMs} /> : null}
       </div>
       <p className="md-count">
@@ -424,7 +424,7 @@ function DrawingRound({
           {sent ? (
             <p className="md-banner">
               <strong>Torn out</strong>
-              It&apos;s in the pile. Ribbons go up when the host pins the wall.
+              It&apos;s in. Voting starts when the host is ready.
             </p>
           ) : null}
           {note ? <p className="md-muted">{note}</p> : null}
@@ -467,7 +467,7 @@ function VotingRound({
 
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="The wall" />
+      <Prompt prompt={view.prompt} kicker="Pick a favorite" />
       <p className="md-lede">
         {watching
           ? "Pages stay anonymous. You can look, but this ribbon isn't yours."

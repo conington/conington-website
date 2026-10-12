@@ -29,7 +29,7 @@ const text = Literata({
 
 export const metadata: Metadata = {
   title: "Monster Doodles",
-  description: "An unlisted live drawing game on a sketchbook at the night desk.",
+  description: "An unlisted live drawing game.",
   robots: { index: false, follow: false },
 };
 

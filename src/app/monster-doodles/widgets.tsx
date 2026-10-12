@@ -123,7 +123,7 @@ export function Gallery({
   }, [open]);
 
   if (cards.length === 0) {
-    return <p className="md-muted">No pages made the wall.</p>;
+    return <p className="md-muted">No pages came in.</p>;
   }
 
   return (
@@ -169,7 +169,7 @@ export function Gallery({
           <div className="md-lightbox-card">
             <DoodleImage drawingId={open.drawingId} alt={open.artist ? `${open.artist}'s doodle` : "Doodle"} />
             <button type="button" className="md-btn md-btn-secondary" onClick={() => setOpenId(null)} autoFocus>
-              Put it back
+              Close
             </button>
           </div>
         </div>
@@ -180,7 +180,7 @@ export function Gallery({
 
 export function Winners({ winners }: { winners: WinnerCard[] }) {
   if (winners.length === 0) {
-    return <p className="md-lede">No pages made the wall this round.</p>;
+    return <p className="md-lede">No pages came in this round.</p>;
   }
   const tied = winners.length > 1;
   return (
@@ -216,8 +216,8 @@ export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone:
   const ordered = visualOrder(places);
   return (
     <section className="md-board" aria-label="Podium">
-      <h2 className="md-title md-title-sm">The board</h2>
-      {ordered.length === 0 ? <p className="md-muted">Nothing&apos;s clipped up.</p> : null}
+      <h2 className="md-title md-title-sm">Scores</h2>
+      {ordered.length === 0 ? <p className="md-muted">Nobody scored this round.</p> : null}
       <ol className="md-podium">
         {ordered.map((place) => (
           <li key={place.name} className={`md-place md-place-${Math.min(place.rank, 3)}${place.isYou ? " is-you" : ""}`}>
@@ -246,11 +246,11 @@ export function liveMessage(view: PlayerView | null): string {
   if (!view) return "";
   if (view.phase === "lobby") return "Waiting with a blank page.";
   if (view.phase === "drawing") return `Draw ${view.prompt}.`;
-  if (view.phase === "voting") return "The wall is up. Pin a ribbon.";
+  if (view.phase === "voting") return "Voting is open. Pin a ribbon.";
   if (view.phase === "results") {
     const names = view.winners?.map((winner) => winner.artist).join(" and ");
     return names ? `Gold ribbon: ${names}.` : "Results are up.";
   }
-  if (view.phase === "podium") return "The board is up.";
+  if (view.phase === "podium") return "Scores are up.";
   return "";
 }

@@ -432,6 +432,26 @@ body:has(.ft-root)::after {
   color: var(--ft-cream);
 }
 
+.ft-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.85rem;
+}
+
+.ft-secondary .ft-quiet,
+.ft-secondary .ft-textbtn {
+  margin-top: 0;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+}
+
+.ft-secondary .ft-textbtn {
+  margin-left: auto;
+}
+
 .ft-roster {
   display: grid;
   gap: 0.45rem;
@@ -916,16 +936,20 @@ body:has(.ft-root)::after {
 .ft-riser {
   display: flex;
   align-items: flex-end;
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.75rem auto 0;
   gap: 0.4rem;
-  margin-top: 0.75rem;
   border-bottom: 8px solid #2a1c10;
 }
 
 .ft-step {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 5.5rem;
   flex-direction: column;
   justify-content: flex-end;
+  width: 5.5rem;
   min-width: 0;
   padding: 0.55rem 0.3rem 0.65rem;
   border: 2px solid var(--ft-ink);
@@ -1181,9 +1205,19 @@ body:has(.ft-root)::after {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "lamp title score";
   }
+
+  .ft-step {
+    flex-basis: 7.5rem;
+    width: 7.5rem;
+  }
 }
 
 @media (min-width: 720px) {
+  .ft-step {
+    flex-basis: 8.75rem;
+    width: 8.75rem;
+  }
+
   .ft-desk {
     padding: 1rem 1rem 1.15rem;
   }

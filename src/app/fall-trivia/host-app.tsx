@@ -359,14 +359,16 @@ function HostBoard({
             </button>
           </div>
         ) : null}
-        {confirm == null ? (
-          <button className="ft-quiet" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
-            Reset
+        <div className="ft-secondary">
+          {confirm == null ? (
+            <button className="ft-quiet" type="button" disabled={pending != null} onClick={() => setConfirm("reset")}>
+              Reset
+            </button>
+          ) : null}
+          <button className="ft-textbtn" type="button" onClick={onLock}>
+            Forget the host code
           </button>
-        ) : null}
-        <button className="ft-textbtn" type="button" onClick={onLock}>
-          Forget the host code
-        </button>
+        </div>
       </div>
       {showBoard ? (
       <aside className="ft-contestants">

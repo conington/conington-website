@@ -214,8 +214,10 @@ function HostBoard({
   const sheet =
     view.phase === "voting" || view.phase === "results" ? "wall" : view.phase === "podium" ? "board" : "book";
 
+  const scoring = view.phase === "podium" && view.podium != null;
+
   return (
-    <div className="md-host-grid">
+    <div className={scoring ? "md-host-stage" : "md-host-grid"}>
       <div>
         <div className="md-sheet" data-surface={sheet}>
         <Prompt prompt={view.prompt} kicker={kickerFor(view.phase)} />
@@ -236,27 +238,34 @@ function HostBoard({
         {view.phase === "voting" ? (
           <p className="md-lede">Names stay off the pages until you pin the winner. A missing ribbon doesn&apos;t hold the room.</p>
         ) : null}
-        {view.winners ? <Winners winners={view.winners} /> : null}
-        {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
-        {view.podium ? <Podium places={view.podium.places} everyone={view.podium.everyone} /> : null}
+        {scoring && view.podium ? (
+          <div className="md-reveal">
+            {view.winners ? <Winners winners={view.winners} /> : null}
+            <Podium places={view.podium.places} everyone={view.podium.everyone} />
+          </div>
+        ) : (
+          <>
+            {view.winners ? <Winners winners={view.winners} /> : null}
+            {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+          </>
+        )}
         </div>
 
         <div className="md-tray">
         {confirmReset ? (
           <div className="md-dialog" role="dialog" aria-labelledby="reset-title">
             <h2 id="reset-title" className="md-title md-title-sm">
-              Clear the desk?
+              Reset the game for everyone?
             </h2>
             <p>
-              This clears every page, ribbon, score, and name so a fresh game can start. Anyone still here takes a seat
-              on the next page.
+              This clears every page, ribbon, score, and name. Anyone still here takes a seat on the next page.
             </p>
             <div className="md-actions">
               <button className="md-btn md-btn-secondary" type="button" onClick={() => setConfirmReset(false)} autoFocus>
                 Keep the pages
               </button>
-              <button className="md-btn md-btn-danger" type="button" onClick={() => run("reset")}>
-                Yes, clear it
+              <button className="md-btn" type="button" onClick={() => run("reset")}>
+                Reset the game
               </button>
             </div>
           </div>
@@ -281,29 +290,28 @@ function HostBoard({
             >
               {pending === "reveal" ? "Revealing…" : "Reveal"}
             </button>
-            <button className="md-btn md-btn-danger" type="button" disabled={pending != null} onClick={() => setConfirmReset(true)}>
+            <button className="md-btn md-btn-quiet" type="button" disabled={pending != null} onClick={() => setConfirmReset(true)}>
               Reset
             </button>
           </div>
         )}
         <button className="md-btn md-btn-ghost" type="button" onClick={onLock}>
-          Lock the desk
+          Forget the host code
         </button>
         </div>
       </div>
+      {scoring ? null : (
       <aside>
         <p className="md-kicker">Sign-in</p>
-        <p className="md-lede">{progress}</p>
         <ul className="md-players">
           {view.players.map((player) => {
-            const marked = view.phase === "voting" || view.phase === "results" || view.phase === "podium" ? player.voted : player.submitted;
+            const marked = view.phase === "voting" || view.phase === "results" ? player.voted : player.submitted;
             return (
               <li key={player.name}>
                 <span>
                   <span className={`md-dot${marked && !player.spectator ? " is-on" : ""}`} />
                   {player.name}
                   {player.spectator ? " · next page" : ""}
-                  {view.phase === "results" || view.phase === "podium" ? ` · ${player.score}` : ""}
                 </span>
               </li>
             );
@@ -311,6 +319,7 @@ function HostBoard({
         </ul>
         {view.players.length === 0 ? <p className="md-muted">The page is blank.</p> : null}
       </aside>
+      )}
     </div>
   );
 }

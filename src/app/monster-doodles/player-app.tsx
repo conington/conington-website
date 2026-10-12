@@ -34,9 +34,11 @@ export function PlayerApp() {
       : view?.you && view.phase === "podium"
         ? "board"
         : "book";
+  const drawing = Boolean(view?.you && view.phase === "drawing");
+  const wide = surface === "wall" || surface === "board";
 
   return (
-    <main className="md-shell">
+    <main className={`md-shell${drawing ? " md-shell-draw" : ""}${wide ? " md-shell-wide" : ""}`}>
       <article className="md-sheet" data-surface={surface}>
         <header className="md-top">
           <p className="md-brand">
@@ -305,6 +307,7 @@ function JoinForm({
             id="player-name"
             className="md-input"
             value={name}
+            placeholder="Write your name here"
             maxLength={MAX_NAME_LENGTH}
             autoComplete="nickname"
             autoCapitalize="words"
@@ -430,7 +433,7 @@ function DrawingRound({
           {note ? <p className="md-muted">{note}</p> : null}
           <DoodleCanvas ref={canvasRef} disabled={sent || timeUp} onInkChange={onInkChange} />
           <button
-            className="md-btn"
+            className="md-btn md-turn-in"
             type="button"
             disabled={sent || sending || timeUp || !ink || !playerId}
             onClick={() => void submit("done")}

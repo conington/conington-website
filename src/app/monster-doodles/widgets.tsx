@@ -128,7 +128,7 @@ export function Gallery({
 
   return (
     <>
-      <ul className="md-grid">
+      <ul className="md-grid" style={{ ["--md-min" as string]: galleryMin(cards.length) }}>
         {cards.map((card, index) => {
           const named = card.artist != null;
           const alt = named ? `${card.artist}'s doodle` : `Doodle ${index + 1}`;
@@ -212,11 +212,18 @@ function visualOrder(places: RankedPlayer[]): RankedPlayer[] {
   return [second, first, third];
 }
 
+function galleryMin(count: number): string {
+  if (count <= 2) return "18rem";
+  if (count <= 4) return "14rem";
+  if (count <= 9) return "11.5rem";
+  if (count <= 16) return "9.5rem";
+  return "8.25rem";
+}
+
 export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone: RankedPlayer[] }) {
   const ordered = visualOrder(places);
   return (
     <section className="md-board" aria-label="Podium">
-      <h2 className="md-title md-title-sm">Scores</h2>
       {ordered.length === 0 ? <p className="md-muted">Nobody scored this round.</p> : null}
       <ol className="md-podium">
         {ordered.map((place) => (

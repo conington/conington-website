@@ -17,6 +17,7 @@
   --md-hand: var(--font-md-hand), "Segoe Print", "Bradley Hand", cursive;
   --md-text: var(--font-md-text), Georgia, "Iowan Old Style", serif;
   --md-tooth: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22  0 0 0 0 0.16  0 0 0 0 0.1  0 0 0 0.16 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --md-cork-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.28  0 0 0 0 0.12  0 0 0 0.28 0'/></filter><rect width='100%25' height='100%25' filter='url(%23c)'/></svg>");
   min-height: 100%;
   color: #f6efe4;
   background-color: #6b4b34;
@@ -66,7 +67,17 @@ body:has(.md-root)::after {
 }
 
 .md-shell-host {
-  width: min(76rem, calc(100% - 2rem));
+  width: min(80rem, calc(100% - 1.25rem));
+}
+
+.md-shell-wide {
+  width: min(80rem, calc(100% - 1.25rem));
+}
+
+.md-shell-draw {
+  width: min(calc(100% - 1rem), calc(100svh - 13.5rem));
+  padding-top: 0.65rem;
+  padding-bottom: 1rem;
 }
 
 p.md-shell {
@@ -115,7 +126,8 @@ p.md-shell {
 .md-sheet[data-surface="board"] {
   padding: 1.55rem 0.95rem 1.2rem;
   background-color: var(--md-cork);
-  background-image: none;
+  background-image: var(--md-cork-grain);
+  background-size: 240px 240px;
   box-shadow:
     inset 0 0 0 12px #6b4b30,
     0 16px 26px rgba(0, 0, 0, 0.38);
@@ -291,17 +303,23 @@ p.md-shell {
 
 .md-input {
   width: 100%;
-  min-height: 3rem;
-  padding: 0.45rem 0.1rem;
-  border: 0;
-  border-bottom: 2px solid var(--md-ink);
+  min-height: 3.25rem;
+  padding: 0.45rem 0.7rem 0.4rem;
+  border: 2px solid var(--md-ink);
+  border-bottom-width: 3px;
   border-radius: 0;
-  background: transparent;
+  background: #fffdf8;
   color: var(--md-ink);
   font-family: var(--md-hand);
   font-size: 1.55rem;
   font-weight: 700;
   line-height: 1.2;
+}
+
+.md-input::placeholder {
+  color: #3f362c;
+  font-weight: 700;
+  opacity: 1;
 }
 
 .md-input:focus-visible {
@@ -347,18 +365,17 @@ p.md-shell {
   border-color: #140e0b;
 }
 
-.md-btn-danger {
-  background: var(--md-oxide);
-  color: #f6efe6;
-  border-color: #140e0b;
+.md-btn-quiet {
+  background: transparent;
+  color: #f6efe4;
+  border-color: rgba(246, 239, 228, 0.72);
+  box-shadow: none;
+  font-size: 1.2rem;
 }
 
-.md-eraser {
-  background:
-    linear-gradient(#f7f4ef, #f7f4ef) center / 38% 100% no-repeat,
-    #e7b7b0;
-  color: var(--md-ink);
-  border-color: var(--md-ink);
+.md-turn-in {
+  width: 100%;
+  margin-top: 0.85rem;
 }
 
 .md-btn-ghost {
@@ -383,12 +400,6 @@ p.md-shell {
   border-color: #6e655c;
   box-shadow: none;
   cursor: not-allowed;
-}
-
-.md-swatch:disabled,
-.md-brush:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .md-btn:active:not(:disabled) {
@@ -537,8 +548,8 @@ p.md-shell {
 
 .md-canvas-wrap {
   position: relative;
-  width: min(100%, 70dvh, 36rem);
-  margin-inline: auto;
+  width: 100%;
+  margin-top: 0.55rem;
   aspect-ratio: 1;
   overflow: hidden;
   border: 1px solid rgba(60, 48, 30, 0.45);
@@ -586,101 +597,145 @@ p.md-shell {
   pointer-events: none;
 }
 
-.md-tools {
-  display: grid;
-  gap: 0.7rem;
-  margin: 0.15rem -0.15rem 0;
-  padding: 0.7rem 0.65rem 0.75rem;
-  background-color: var(--md-walnut);
-  box-shadow: inset 0 1px 0 rgba(255, 220, 180, 0.16);
-}
-
-.md-tool-block {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.md-tool-label {
-  margin: 0;
-  color: #f4efe4;
-  font-family: var(--md-hand);
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.md-colors,
-.md-brushes,
-.md-tool-actions {
+.md-desk-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  align-items: center;
+  align-items: flex-end;
+  gap: 0.85rem 1rem;
+  margin-top: 0.85rem;
 }
 
-.md-brushes {
-  width: fit-content;
+.md-tin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.28rem;
   max-width: 100%;
-  padding: 0.35rem;
-  background: #d5d2cb;
+  padding: 0.55rem 0.45rem 0.35rem;
+  background: linear-gradient(#e4e7ea, #b7bcc2 38%, #aeb3b8);
   border: 2px solid var(--md-ink);
-  box-shadow: 2px 2px 0 rgba(20, 14, 11, 0.4);
+  border-radius: 2px 2px 5px 5px;
+  box-shadow: 2px 3px 0 rgba(20, 14, 11, 0.28);
 }
 
-.md-swatch,
-.md-brush {
-  width: 2.75rem;
-  height: 2.75rem;
+.md-marker,
+.md-nib,
+.md-eraser-tool,
+.md-scrap {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--md-ink);
+  border: 0;
+  background: transparent;
+  color: var(--md-ink);
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.md-swatch {
-  border-radius: 42% 42% 48% 48%;
+.md-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.15rem;
+  height: 4.4rem;
+}
+
+.md-marker-cap {
+  display: block;
+  width: 1.2rem;
+  height: 1.25rem;
+  border: 2px solid var(--md-ink);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+}
+
+.md-marker-barrel {
+  display: block;
+  width: 1.45rem;
+  flex: 1;
   background:
-    linear-gradient(#c9c4ba, #c9c4ba) top / 100% 0.42rem no-repeat,
-    #efeae3;
-  box-shadow: 2px 2px 0 rgba(20, 14, 11, 0.4);
+    linear-gradient(var(--md-ink), var(--md-ink)) center 38% / 100% 2px no-repeat,
+    #f6f1e6;
+  border: 2px solid var(--md-ink);
+  border-radius: 0 0 2px 2px;
 }
 
-.md-ink {
+.md-marker.is-on {
+  transform: translateY(-0.4rem);
+}
+
+.md-marker.is-on .md-marker-cap {
+  box-shadow: 0 0 0 3px var(--md-lamp);
+}
+
+.md-nibs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.md-nib {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 0.2rem;
+  width: 4.4rem;
+  padding-bottom: 0.1rem;
+  font-family: var(--md-hand);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.md-nib-tip {
   display: block;
-  width: 1.35rem;
-  height: 1.15rem;
-  margin-top: 0.28rem;
-  border-radius: 40%;
-  box-shadow:
-    inset 0 0 0 1px rgba(28, 22, 18, 0.4),
-    inset 0 3px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -4px 0 rgba(0, 0, 0, 0.14);
+  width: 0.85rem;
+  background: linear-gradient(#f4efe4, #c5c8cc 45%, #8e9398);
+  border: 2px solid var(--md-ink);
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
 }
 
-.md-brush {
-  border-radius: 2px;
-  background: #efeae3;
+.md-nib.is-on .md-nib-name {
+  background: var(--md-tape);
+  padding: 0.15rem 0.28rem;
 }
 
-.md-brush span {
-  display: block;
-  border-radius: 50%;
-  background: var(--md-ink);
+.md-eraser-tool {
+  padding: 0.45rem 0.85rem;
+  background:
+    linear-gradient(#f7f4ef, #f7f4ef) center / 38% 100% no-repeat,
+    #f0a8ad;
+  border: 2px solid var(--md-ink);
+  box-shadow: 2px 2px 0 rgba(20, 14, 11, 0.28);
+  font-family: var(--md-hand);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.md-swatch.is-on,
-.md-brush.is-on {
-  box-shadow: 0 0 0 3px var(--md-lamp), 2px 2px 0 rgba(20, 14, 11, 0.4);
+.md-scrap {
+  padding: 0.55rem 0.75rem;
+  background: var(--md-paper-bright);
+  box-shadow: 2px 3px 0 rgba(40, 24, 10, 0.22);
+  font-family: var(--md-hand);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-3deg);
+}
+
+.md-marker:disabled,
+.md-nib:disabled,
+.md-eraser-tool:disabled,
+.md-scrap:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .md-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 1rem 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--md-min, 12rem)), 1fr));
+  gap: 1.4rem 1.15rem;
   margin: 0.85rem 0 0;
   padding: 0.85rem 0.15rem 0.2rem;
   list-style: none;
@@ -1153,7 +1208,35 @@ p.md-shell {
   }
 }
 
+.md-reveal {
+  margin-top: 0.35rem;
+}
+
+.md-shell-draw .md-top {
+  margin-bottom: 0.35rem;
+}
+
+.md-shell-draw .md-sheet[data-surface="book"] {
+  padding: 0.7rem 0.7rem 0.85rem 2.15rem;
+}
+
 @media (min-width: 900px) {
+  .md-reveal {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(17rem, 0.85fr);
+    gap: 1.25rem 1.5rem;
+    align-items: start;
+  }
+
+  .md-reveal .md-winners,
+  .md-reveal .md-board {
+    margin-top: 0;
+  }
+
+  .md-reveal .md-winner-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .md-host-grid {
     grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 0.8fr);
   }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ordinal } from "@/lib/fall-trivia/format";
 import type { GalleryCard, PlayerView, RankedPlayer, WinnerCard } from "@/lib/monster-doodles/view-types";
+import { BinderClip, GoldRibbon } from "./decorations";
 
 type CountdownSource = {
   phase: string;
@@ -122,7 +123,7 @@ export function Gallery({
   }, [open]);
 
   if (cards.length === 0) {
-    return <p className="md-muted">No doodles made it into the gallery.</p>;
+    return <p className="md-muted">No pages made the wall.</p>;
   }
 
   return (
@@ -133,27 +134,30 @@ export function Gallery({
           const alt = named ? `${card.artist}'s doodle` : `Doodle ${index + 1}`;
           return (
             <li key={card.drawingId} className={`md-card${card.isYours ? " is-yours" : ""}`}>
-              <button type="button" className="md-thumb" onClick={() => setOpenId(card.drawingId)} aria-label={`Enlarge ${alt}`}>
-                <DoodleImage drawingId={card.drawingId} alt={alt} />
-              </button>
-              <div className="md-card-foot">
-                {card.isYours ? <p className="md-yours">Your doodle</p> : null}
-                {named ? (
-                  <p className="md-artist">
-                    {card.artist}
-                    {card.votes != null ? ` · ${card.votes} ${card.votes === 1 ? "vote" : "votes"}` : ""}
-                  </p>
-                ) : null}
-                {canVote && !card.isYours && onVote ? (
-                  <button
-                    type="button"
-                    className="md-btn md-btn-small"
-                    disabled={pendingId != null}
-                    onClick={() => onVote(card.drawingId)}
-                  >
-                    {pendingId === card.drawingId ? "Voting…" : "Vote"}
-                  </button>
-                ) : null}
+              <span className="md-pushpin" aria-hidden="true" />
+              <div className="md-torn">
+                <button type="button" className="md-thumb" onClick={() => setOpenId(card.drawingId)} aria-label={`Enlarge ${alt}`}>
+                  <DoodleImage drawingId={card.drawingId} alt={alt} />
+                </button>
+                <div className="md-card-foot">
+                  {card.isYours ? <p className="md-yours">Your page</p> : null}
+                  {named ? (
+                    <p className="md-artist">
+                      {card.artist}
+                      {card.votes != null ? ` · ${card.votes} ${card.votes === 1 ? "vote" : "votes"}` : ""}
+                    </p>
+                  ) : null}
+                  {canVote && !card.isYours && onVote ? (
+                    <button
+                      type="button"
+                      className="md-btn md-btn-small"
+                      disabled={pendingId != null}
+                      onClick={() => onVote(card.drawingId)}
+                    >
+                      {pendingId === card.drawingId ? "Pinning…" : "Pin"}
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </li>
           );
@@ -165,7 +169,7 @@ export function Gallery({
           <div className="md-lightbox-card">
             <DoodleImage drawingId={open.drawingId} alt={open.artist ? `${open.artist}'s doodle` : "Doodle"} />
             <button type="button" className="md-btn md-btn-secondary" onClick={() => setOpenId(null)} autoFocus>
-              Close
+              Put it back
             </button>
           </div>
         </div>
@@ -176,20 +180,23 @@ export function Gallery({
 
 export function Winners({ winners }: { winners: WinnerCard[] }) {
   if (winners.length === 0) {
-    return <p className="md-lede">No doodles made it into the gallery this round.</p>;
+    return <p className="md-lede">No pages made the wall this round.</p>;
   }
   const tied = winners.length > 1;
   return (
     <div className="md-winners">
-      <p className="md-kicker">{tied ? "Tied for funniest" : "Funniest doodle"}</p>
+      <p className="md-kicker">{tied ? "Tied for the ribbon" : "Gold ribbon"}</p>
       <ul className="md-winner-list">
         {winners.map((winner) => (
-          <li key={winner.drawingId}>
-            <DoodleImage drawingId={winner.drawingId} alt={`${winner.artist}'s winning doodle`} />
-            <p className="md-winner-name">{winner.artist}</p>
-            <p className="md-winner-score">
-              {winner.votes} {winner.votes === 1 ? "vote" : "votes"} · {winner.points} points
-            </p>
+          <li key={winner.drawingId} className="md-winner">
+            <GoldRibbon />
+            <div className="md-torn">
+              <DoodleImage drawingId={winner.drawingId} alt={`${winner.artist}'s winning doodle`} />
+              <p className="md-winner-name">{winner.artist}</p>
+              <p className="md-winner-score">
+                {winner.votes} {winner.votes === 1 ? "vote" : "votes"} · {winner.points} points
+              </p>
+            </div>
           </li>
         ))}
       </ul>
@@ -209,18 +216,19 @@ export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone:
   const ordered = visualOrder(places);
   return (
     <section className="md-board" aria-label="Podium">
-      <h2 className="md-title md-title-sm">Podium</h2>
-      {ordered.length === 0 ? <p className="md-muted">Nobody scored this round.</p> : null}
+      <h2 className="md-title md-title-sm">The board</h2>
+      {ordered.length === 0 ? <p className="md-muted">Nothing&apos;s clipped up.</p> : null}
       <ol className="md-podium">
         {ordered.map((place) => (
           <li key={place.name} className={`md-place md-place-${Math.min(place.rank, 3)}${place.isYou ? " is-you" : ""}`}>
+            <BinderClip brass={place.rank === 1} />
             <p className="md-place-label">{ordinal(place.rank)}</p>
             <p className="md-place-name">{place.name}</p>
             <p className="md-place-score">{place.score} pts</p>
           </li>
         ))}
       </ol>
-      <h3 className="md-subhead">Everyone</h3>
+      <h3 className="md-subhead">Every name</h3>
       <ol className="md-ranks">
         {everyone.map((player) => (
           <li key={player.name} className={player.isYou ? "is-you" : undefined}>
@@ -236,13 +244,13 @@ export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone:
 
 export function liveMessage(view: PlayerView | null): string {
   if (!view) return "";
-  if (view.phase === "lobby") return "Waiting in the lobby.";
+  if (view.phase === "lobby") return "Waiting with a blank page.";
   if (view.phase === "drawing") return `Draw ${view.prompt}.`;
-  if (view.phase === "voting") return "Voting is open.";
+  if (view.phase === "voting") return "The wall is up. Pin a ribbon.";
   if (view.phase === "results") {
     const names = view.winners?.map((winner) => winner.artist).join(" and ");
-    return names ? `Funniest doodle: ${names}.` : "Results are up.";
+    return names ? `Gold ribbon: ${names}.` : "Results are up.";
   }
-  if (view.phase === "podium") return "The podium is up.";
+  if (view.phase === "podium") return "The board is up.";
   return "";
 }

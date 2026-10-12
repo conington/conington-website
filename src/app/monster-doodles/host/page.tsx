@@ -11,7 +11,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Monster Doodles Host",
-  description: "Host controls for the unlisted Halloween drawing game.",
+  description: "Host controls for the unlisted drawing game.",
   robots: { index: false, follow: false },
 };
 

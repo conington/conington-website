@@ -275,44 +275,61 @@ export function DoodleCanvas({
           onPointerCancel={finishStroke}
           onContextMenu={(event) => event.preventDefault()}
         />
-        {disabled ? <p className="md-canvas-lock">Locked</p> : null}
+        {disabled ? <p className="md-canvas-lock">Sheet&apos;s closed</p> : null}
       </div>
       <div className="md-tools">
-        <div className="md-colors" role="group" aria-label="Ink colors">
-          {INK_COLORS.map((swatch) => (
-            <button
-              key={swatch.id}
-              type="button"
-              className={`md-swatch${color === swatch.value ? " is-on" : ""}`}
-              style={{ background: swatch.value }}
-              aria-label={swatch.label}
-              aria-pressed={color === swatch.value}
-              disabled={disabled}
-              onClick={() => chooseColor(swatch.value)}
-            />
-          ))}
+        <div className="md-tool-block">
+          <p className="md-tool-label" aria-hidden="true">
+            Inks
+          </p>
+          <div className="md-colors" role="group" aria-label="Ink colors">
+            {INK_COLORS.map((swatch) => (
+              <button
+                key={swatch.id}
+                type="button"
+                className={`md-swatch${color === swatch.value ? " is-on" : ""}`}
+                aria-label={swatch.label}
+                aria-pressed={color === swatch.value}
+                disabled={disabled}
+                onClick={() => chooseColor(swatch.value)}
+              >
+                <span className="md-ink" style={{ background: swatch.value }} />
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="md-brushes" role="group" aria-label="Brush size">
-          {BRUSHES.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`md-brush${brush === entry.id ? " is-on" : ""}`}
-              aria-label={entry.label}
-              aria-pressed={brush === entry.id}
-              disabled={disabled}
-              onClick={() => chooseBrush(entry)}
-            >
-              <span style={{ width: `${10 + entry.size * 150}px`, height: `${10 + entry.size * 150}px` }} />
-            </button>
-          ))}
+        <div className="md-tool-block">
+          <p className="md-tool-label" aria-hidden="true">
+            Point
+          </p>
+          <div className="md-brushes" role="group" aria-label="Brush size">
+            {BRUSHES.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`md-brush${brush === entry.id ? " is-on" : ""}`}
+                aria-label={entry.label}
+                aria-pressed={brush === entry.id}
+                disabled={disabled}
+                onClick={() => chooseBrush(entry)}
+              >
+                <span style={{ width: `${10 + entry.size * 150}px`, height: `${10 + entry.size * 150}px` }} />
+              </button>
+            ))}
+          </div>
         </div>
         <div className="md-tool-actions">
-          <button className="md-btn md-btn-secondary" type="button" onClick={undo} disabled={disabled || !canUndo}>
-            Undo
+          <button className="md-btn md-eraser" type="button" onClick={undo} disabled={disabled || !canUndo} aria-label="Undo">
+            Eraser
           </button>
-          <button className="md-btn md-btn-secondary" type="button" onClick={clear} disabled={disabled || !canUndo}>
-            Clear
+          <button
+            className="md-btn md-btn-secondary"
+            type="button"
+            onClick={clear}
+            disabled={disabled || !canUndo}
+            aria-label="Clear drawing"
+          >
+            New sheet
           </button>
         </div>
       </div>

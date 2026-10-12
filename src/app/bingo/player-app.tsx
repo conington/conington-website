@@ -24,28 +24,22 @@ import { Dauber } from "./decorations";
 const COLUMNS = ["B", "I", "N", "G", "O"] as const;
 
 /**
- * Single long words break only here, with the hyphen left visible.
- * Jack-o'-Lantern already breaks on its own hyphens.
+ * Optional breaks for long single words. The hyphen is a soft hyphen, so it
+ * shows only when the square actually wraps. Jack-o'-Lantern keeps its real hyphens.
  */
-const DISPLAY_BREAKS: Record<string, string> = {
-  Broomstick: "Broom-stick",
-  Cauldron: "Caul-dron",
-  Scarecrow: "Scare-crow",
-  Skeleton: "Skele-ton",
-  Tombstone: "Tomb-stone",
-  Werewolf: "Were-wolf",
+const SOFT_BREAKS: Record<string, readonly [string, string]> = {
+  Broomstick: ["Broom", "stick"],
+  Cauldron: ["Caul", "dron"],
+  Scarecrow: ["Scare", "crow"],
+  Skeleton: ["Skele", "ton"],
+  Tombstone: ["Tomb", "stone"],
+  Werewolf: ["Were", "wolf"],
 };
 
-function wordTokens(word: string | null): string[] {
-  if (!word) return [];
-  const shown = DISPLAY_BREAKS[word] ?? word;
-  return shown.split(/\s+/).filter((token) => token.length > 0);
-}
-
-/** Break after a hyphen and keep that hyphen on the preceding piece. */
-function hyphenPieces(token: string): string[] {
-  const pieces = token.split(/(?<=-)/).filter((piece) => piece.length > 0);
-  return pieces.length > 0 ? pieces : [token];
+function displayWord(word: string): string {
+  const parts = SOFT_BREAKS[word];
+  if (!parts) return word;
+  return `${parts[0]}\u00AD${parts[1]}`;
 }
 
 /** Center cell of the winning line. The stamp anchors there and runs along the line. */
@@ -356,16 +350,8 @@ function Card({
                 onClick={() => toggle(cell)}
               >
                 {cell.marked ? <Dauber index={cell.index} /> : null}
-                <span className="bb-cell-word">
-                  {wordTokens(cell.word).map((token, index) => (
-                    <span key={`${token}-${index}`} className="bb-token">
-                      {hyphenPieces(token).map((piece, pieceIndex) => (
-                        <span key={`${piece}-${pieceIndex}`} className="bb-piece">
-                          {piece}
-                        </span>
-                      ))}
-                    </span>
-                  ))}
+                <span className="bb-cell-word" lang="en">
+                  {displayWord(cell.word ?? "")}
                 </span>
                 {stamp?.index === cell.index ? (
                   <div className={`${stampClass} bb-stamp-${stamp.kind}`} aria-hidden="true">

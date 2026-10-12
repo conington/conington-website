@@ -267,7 +267,7 @@ function HostBoard({
         <section className="bb-panel">
           <h2 className="bb-h2">Still to call</h2>
           {remaining.length === 0 ? <p className="bb-muted">Every word has been called.</p> : null}
-          <div className="bb-words">
+          <div className="bb-words bb-words-open">
             {remaining.map((word) => (
               <WordCard
                 key={word.id}
@@ -283,7 +283,7 @@ function HostBoard({
           </div>
         </section>
 
-        <section className="bb-panel">
+        <section className="bb-panel bb-called">
           <h2 className="bb-h2">Called</h2>
           {called.length === 0 ? (
             <p className="bb-muted">Nothing called yet. Copy a clue into Webex, then mark it called.</p>
@@ -346,7 +346,7 @@ function WordCard({
   const called = word.calledAt != null;
   const busy = pending != null;
   return (
-    <article className={called ? "bb-word bb-word-called" : "bb-word"}>
+    <article className={called ? "bb-word bb-word-called" : "bb-word bb-word-open"}>
       <div className="bb-word-main">
         <h3>
           {called ? <Dauber index={word.id} tick /> : null}
@@ -361,16 +361,16 @@ function WordCard({
         ) : null}
       </div>
       <div className="bb-word-actions">
-        <button className="bb-btn bb-btn-quiet" type="button" onClick={onCopy}>
-          {copied ? "Copied" : "Copy clue"}
+        <button className="bb-btn bb-btn-quiet bb-btn-tight" type="button" onClick={onCopy}>
+          {copied ? "Copied" : "Copy"}
         </button>
         {called ? (
-          <button className="bb-btn bb-btn-quiet" type="button" disabled={busy} onClick={onUndo}>
+          <button className="bb-btn bb-btn-quiet bb-btn-tight" type="button" disabled={busy} onClick={onUndo}>
             {pending === `uncall:${word.id}` ? "Undoing…" : "Undo"}
           </button>
         ) : (
-          <button className="bb-btn" type="button" disabled={busy} onClick={onCall}>
-            {pending === `call:${word.id}` ? "Calling…" : "Mark called"}
+          <button className="bb-btn bb-btn-tight" type="button" disabled={busy} onClick={onCall}>
+            {pending === `call:${word.id}` ? "Calling…" : "Call"}
           </button>
         )}
       </div>

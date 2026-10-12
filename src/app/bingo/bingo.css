@@ -218,6 +218,12 @@ body:has(.bb-root) {
   line-height: 1.2;
 }
 
+.bb-btn-tight {
+  min-height: 44px;
+  padding: 0.28rem 0.4rem;
+  font-size: 1rem;
+}
+
 .bb-btn-quiet {
   background: transparent;
   color: var(--bb-ink);
@@ -324,44 +330,21 @@ body:has(.bb-root) {
 .bb-cell-word {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-flow: row wrap;
-  justify-content: center;
-  align-items: center;
-  column-gap: 0.15em;
-  row-gap: 0.02em;
+  display: block;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   font-weight: 650;
-  line-height: 1.02;
+  line-height: 1.05;
   letter-spacing: -0.02em;
-  hyphens: none;
-  -webkit-hyphens: none;
+  text-align: center;
+  white-space: normal;
+  /* Manual: break only at soft hyphens and at Jack-o'-Lantern's real hyphens. */
+  hyphens: manual;
+  -webkit-hyphens: manual;
   overflow-wrap: normal;
   word-break: keep-all;
-  /* One size on every square. Long words wrap only at their hyphens. */
   font-size: 1rem;
-}
-
-.bb-token {
-  display: inline-flex;
-  flex-flow: row wrap;
-  justify-content: center;
-  max-width: 100%;
-  min-width: 0;
-  hyphens: none;
-  -webkit-hyphens: none;
-  overflow-wrap: normal;
-  word-break: keep-all;
-}
-
-.bb-piece {
-  white-space: nowrap;
-  hyphens: none;
-  -webkit-hyphens: none;
-  overflow-wrap: normal;
-  word-break: keep-all;
 }
 
 .bb-blot {
@@ -566,24 +549,42 @@ body:has(.bb-root) {
   display: grid;
 }
 
+.bb-words-open {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 0.9rem;
+  align-items: start;
+}
+
 .bb-word {
   display: grid;
-  gap: 0.45rem;
-  padding: 0.7rem 0;
+  align-content: start;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.45rem 0 0.5rem;
   border-bottom: 1px solid rgba(28, 22, 18, 0.45);
 }
 
 .bb-word h3 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.15;
 }
 
 .bb-word p {
-  margin: 0.2rem 0 0;
-  font-size: 1.0625rem;
-  line-height: 1.4;
+  margin: 0.12rem 0 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.bb-word-open .bb-word-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.bb-word-open .bb-btn {
+  width: 100%;
 }
 
 .bb-tick {
@@ -608,7 +609,8 @@ body:has(.bb-root) {
 .bb-word-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.35rem;
+  margin-top: 0.1rem;
 }
 
 .bb-reset {
@@ -662,9 +664,20 @@ body:has(.bb-root) {
 
   .bb-board {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-    column-gap: 2.25rem;
+    grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 20rem);
+    column-gap: 1.75rem;
     align-items: start;
+  }
+
+  .bb-words-open {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bb-called {
+    position: sticky;
+    top: 0.75rem;
+    max-height: calc(100dvh - 1.5rem);
+    overflow: auto;
   }
 }
 

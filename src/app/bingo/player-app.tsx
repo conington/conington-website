@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { MAX_NAME_LENGTH, PLAYER_POLL_MS } from "@/lib/bingo/constants";
+import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import { hasReadyLine } from "@/lib/bingo/lines";
 import { BINGO_CONFIRMED_MESSAGE, HOW_TO_PLAY } from "@/lib/bingo/messages";
 import type { ClaimResponse, PlayerCell, PlayerView } from "@/lib/bingo/view-types";
@@ -166,7 +167,7 @@ function JoinForm({
   onJoined: (playerId: string, view: PlayerView) => void;
   onError: (message: string | null) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(readFallFestName);
   const [pending, setPending] = useState(false);
   const storedId = usePlayerId();
 
@@ -183,7 +184,10 @@ function JoinForm({
           name: trimmed,
           ...(storedId ? { playerId: storedId } : {}),
         })
-          .then((result) => onJoined(result.playerId, result.view))
+          .then((result) => {
+            writeFallFestName(result.view.you?.name ?? trimmed);
+            onJoined(result.playerId, result.view);
+          })
           .catch((err: unknown) => {
             onError(err instanceof Error ? err.message : "That name didn't work.");
           })

@@ -23,12 +23,15 @@
   line-height: 1.4;
 }
 
-/* The site grain and diagonal scratch overlays sit on body. This broadcast
-   does not use them — they would cut across the cue cards and small type. */
+/* The site layout paints a fixed grain and a pair of diagonal scratches
+   over every page. They read as a big X on this set, so drop them here.
+   This file only loads for /fall-trivia, and :has() keeps the override
+   on while the broadcast is open. */
 body:has(.ft-root)::before,
 body:has(.ft-root)::after {
   content: none;
   display: none;
+  background-image: none;
 }
 
 .ft-root :focus-visible {

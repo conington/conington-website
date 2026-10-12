@@ -74,9 +74,13 @@ body:has(.md-root)::after {
   width: min(80rem, calc(100% - 1.25rem));
 }
 
+.md-shell-wide .md-sheet {
+  min-height: calc(100svh - 2.5rem);
+}
+
 .md-shell-draw {
-  width: min(calc(100% - 1rem), calc(100svh - 13.5rem));
-  padding-top: 0.65rem;
+  width: min(calc(100% - 1.25rem), 76rem);
+  padding-top: 0.5rem;
   padding-bottom: 1rem;
 }
 

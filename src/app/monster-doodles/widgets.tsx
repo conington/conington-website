@@ -213,11 +213,11 @@ function visualOrder(places: RankedPlayer[]): RankedPlayer[] {
 }
 
 function galleryMin(count: number): string {
-  if (count <= 2) return "18rem";
-  if (count <= 4) return "14rem";
-  if (count <= 9) return "11.5rem";
-  if (count <= 16) return "9.5rem";
-  return "8.25rem";
+  if (count <= 2) return "16rem";
+  if (count <= 6) return "9.75rem";
+  if (count <= 12) return "8.5rem";
+  if (count <= 20) return "7.75rem";
+  return "7rem";
 }
 
 export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone: RankedPlayer[] }) {

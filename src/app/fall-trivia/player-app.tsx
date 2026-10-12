@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/fall-trivia/constants";
 import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
@@ -136,6 +136,8 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   return { view, error, setError, apply, forget };
 }
 
+const triviaJoinFlights = new Map<string, Promise<{ playerId: string; view: PlayerView }>>();
+
 function useSharedJoin(
   hydrated: boolean,
   savedName: string,
@@ -145,23 +147,36 @@ function useSharedJoin(
   apply: (view: PlayerView) => void,
   setError: (message: string | null) => void,
 ) {
-  const started = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!hydrated || !savedName || view?.you || started.current) return;
+    if (!hydrated || !savedName || view?.you) return;
     if (playerId && view == null && !error) return;
-    started.current = true;
-    void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: savedName })
+    let cancelled = false;
+    let flight = triviaJoinFlights.get(savedName);
+    if (!flight) {
+      flight = postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: savedName }).finally(
+        () => {
+          triviaJoinFlights.delete(savedName);
+        },
+      );
+      triviaJoinFlights.set(savedName, flight);
+    }
+    void flight
       .then((result) => {
+        if (cancelled) return;
         writeFallFestName(result.view.you?.name ?? savedName);
         writeStoredPlayerId(result.playerId);
         apply(result.view);
       })
       .catch((err: unknown) => {
+        if (cancelled) return;
         setFailed(true);
         setError(err instanceof Error ? err.message : "Could not join.");
       });
+    return () => {
+      cancelled = true;
+    };
   }, [hydrated, savedName, playerId, view, error, apply, setError]);
 
   return { failed };

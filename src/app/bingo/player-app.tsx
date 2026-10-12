@@ -124,6 +124,8 @@ export function PlayerApp() {
   );
 }
 
+const bingoJoinFlights = new Map<string, Promise<{ playerId: string; view: PlayerView }>>();
+
 function useSharedJoin(
   hydrated: boolean,
   loading: boolean,
@@ -133,26 +135,38 @@ function useSharedJoin(
   apply: (view: PlayerView) => void,
   setError: (message: string | null) => void,
 ) {
-  const started = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!hydrated || loading || seat || !savedName || started.current) return;
-    started.current = true;
-    void postJson<{ playerId: string; view: PlayerView }>("/api/bingo/join", {
-      name: savedName,
-      ...(playerId ? { playerId } : {}),
-    })
+    if (!hydrated || loading || seat || !savedName) return;
+    let cancelled = false;
+    const key = `${savedName}:${playerId ?? ""}`;
+    let flight = bingoJoinFlights.get(key);
+    if (!flight) {
+      flight = postJson<{ playerId: string; view: PlayerView }>("/api/bingo/join", {
+        name: savedName,
+        ...(playerId ? { playerId } : {}),
+      }).finally(() => {
+        bingoJoinFlights.delete(key);
+      });
+      bingoJoinFlights.set(key, flight);
+    }
+    void flight
       .then((result) => {
+        if (cancelled) return;
         writeFallFestName(result.view.you?.name ?? savedName);
         writeStoredPlayerId(result.playerId);
         writeSeatCache(result.view, result.playerId);
         apply(result.view);
       })
       .catch((err: unknown) => {
+        if (cancelled) return;
         setFailed(true);
         setError(err instanceof Error ? err.message : "That name didn't work.");
       });
+    return () => {
+      cancelled = true;
+    };
   }, [hydrated, loading, seat, savedName, playerId, apply, setError]);
 
   return { failed };

@@ -133,6 +133,8 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   return { view, error, setError, apply, forget };
 }
 
+const doodleJoinFlights = new Map<string, Promise<{ playerId: string; view: PlayerView }>>();
+
 function useSharedJoin(
   hydrated: boolean,
   savedName: string,
@@ -142,24 +144,37 @@ function useSharedJoin(
   apply: (view: PlayerView) => void,
   setError: (message: string | null) => void,
 ) {
-  const started = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!hydrated || !savedName || view?.you || rejoining || started.current) return;
+    if (!hydrated || !savedName || view?.you || rejoining) return;
     if (playerId && view == null) return;
-    started.current = true;
-    void postJson<{ playerId: string; view: PlayerView }>("/api/monster-doodles/join", { name: savedName })
+    let cancelled = false;
+    let flight = doodleJoinFlights.get(savedName);
+    if (!flight) {
+      flight = postJson<{ playerId: string; view: PlayerView }>("/api/monster-doodles/join", { name: savedName }).finally(
+        () => {
+          doodleJoinFlights.delete(savedName);
+        },
+      );
+      doodleJoinFlights.set(savedName, flight);
+    }
+    void flight
       .then((result) => {
+        if (cancelled) return;
         const name = result.view.you?.name ?? savedName;
         writeFallFestName(name);
         writeStoredPlayer(result.playerId, name);
         apply(result.view);
       })
       .catch((err: unknown) => {
+        if (cancelled) return;
         setFailed(true);
         setError(err instanceof Error ? err.message : "Could not join.");
       });
+    return () => {
+      cancelled = true;
+    };
   }, [hydrated, savedName, playerId, view, rejoining, apply, setError]);
 
   return { failed };

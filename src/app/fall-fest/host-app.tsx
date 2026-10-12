@@ -12,7 +12,8 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { Booth, type FestTone } from "./game-card";
+import { Imprint } from "./press";
+import { ProgramEntry } from "./program-entry";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -39,13 +40,14 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
 
   if (!hostCodeConfigured) {
     return (
-      <main className="ff-shell ff-host-shell">
-        <p className="ff-kicker">Host booth</p>
-        <h1 className="ff-title">The host code isn&apos;t configured yet</h1>
+      <main className="ff-sheet">
+        <p className="ff-kicker">Committee copy</p>
+        <h1 className="ff-title ff-title-long">The host code isn&apos;t configured yet</h1>
         <p className="ff-sub">
-          Add FALL_FEST_HOST_CODE in the project settings, then refresh this page. Host links stay locked until
+          Add FALL_FEST_HOST_CODE in the project settings, then refresh this page. The floor links stay locked until
           then.
         </p>
+        <Imprint />
       </main>
     );
   }
@@ -53,13 +55,18 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
   const unlocked = Boolean(code && dashboard);
 
   return (
-    <main className="ff-shell ff-host-shell">
+    <main className="ff-sheet">
       {error ? (
         <p className="ff-error" role="alert">
           {error}
         </p>
       ) : null}
-      {!hydrated || (code && !dashboard && !error) ? <p className="ff-sub">Checking the booth…</p> : null}
+      {!hydrated || (code && !dashboard && !error) ? (
+        <>
+          <p className="ff-kicker">Committee copy</p>
+          <p className="ff-sub">Checking the booth…</p>
+        </>
+      ) : null}
       {hydrated && !code ? (
         <HostGate
           onUnlocked={(nextCode, nextDashboard) => {
@@ -80,6 +87,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           }}
         />
       ) : null}
+      <Imprint />
     </main>
   );
 }
@@ -96,9 +104,9 @@ function HostGate({
 
   return (
     <>
-      <p className="ff-kicker">Host booth</p>
+      <p className="ff-kicker">Committee copy</p>
       <h1 className="ff-title">Enter the host code</h1>
-      <p className="ff-sub">This stays in this browser tab. The game links open after the code checks out.</p>
+      <p className="ff-sub">It stays in this tab. The booth links open after the code checks out.</p>
       <form
         className="ff-form"
         onSubmit={(event) => {
@@ -117,7 +125,7 @@ function HostGate({
         }}
       >
         <label className="ff-label" htmlFor="fest-host-code">
-          Secret code
+          Host code
           <input
             id="fest-host-code"
             className="ff-input"
@@ -130,7 +138,7 @@ function HostGate({
             required
           />
         </label>
-        <button className="ff-btn" type="submit" disabled={pending}>
+        <button className="ff-press" type="submit" disabled={pending}>
           {pending ? "Checking…" : "Open the booth"}
         </button>
       </form>
@@ -152,17 +160,18 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
 
   return (
     <>
-      <header className="ff-top">
-        <p className="ff-kicker">Host booth</p>
+      <header className="ff-mast">
+        <p className="ff-kicker">Committee copy</p>
         <h1 className="ff-title">Run the fair</h1>
       </header>
+      <hr className="ff-rule ff-rule-heavy" />
       <section className="ff-share">
         <h2>{dashboard.playerHub.label}</h2>
         <p>{dashboard.playerHub.note}</p>
         <p className="ff-url">{shareUrl}</p>
         <div className="ff-actions">
           <button
-            className="ff-stamp ff-stamp-btn"
+            className="ff-press"
             type="button"
             onClick={() => {
               void navigator.clipboard.writeText(shareUrl).then(
@@ -177,59 +186,54 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
             {copied ? "Copied" : "Copy link"}
           </button>
         </div>
-        <div className="ff-close">
-          {closing ? (
-            <div
-              className="ff-close-confirm"
-              role="group"
-              aria-labelledby="ff-close-question"
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setClosing(false);
-              }}
-            >
-              <p id="ff-close-question" ref={confirmRef} tabIndex={-1}>
-                Close the games for everyone?
-              </p>
-              <div className="ff-close-choices">
-                <button className="ff-close-yes" type="button" onClick={onLock}>
-                  Close the games
-                </button>
-                <button className="ff-close-no" type="button" onClick={() => setClosing(false)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button className="ff-close-btn" type="button" onClick={() => setClosing(true)}>
-              Close the games
-            </button>
-          )}
-        </div>
       </section>
-      <div className="ff-host-grid">
+      <h2 className="ff-section">Host links</h2>
+      <ol className="ff-program">
         {booths.map((game) => (
-          <Booth
+          <ProgramEntry
             key={game.href}
             href={game.href}
-            tone={toneOf(game.tone)}
             title={game.title}
             description={game.note}
             action={game.action}
             detail={game.codeNote}
           />
         ))}
-      </div>
+      </ol>
       {escape ? (
         <p className="ff-side-link">
           <a href={escape.href}>{escape.title}</a>
           <span>{escape.note}</span>
         </p>
       ) : null}
+      <div className="ff-close">
+        {closing ? (
+          <div
+            className="ff-close-confirm"
+            role="group"
+            aria-labelledby="ff-close-question"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setClosing(false);
+            }}
+          >
+            <p id="ff-close-question" ref={confirmRef} tabIndex={-1}>
+              Close the games for everyone?
+            </p>
+            <div className="ff-close-choices">
+              <button className="ff-press ff-close-yes" type="button" onClick={onLock}>
+                Close the games
+              </button>
+              <button className="ff-quiet" type="button" onClick={() => setClosing(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="ff-quiet ff-close-btn" type="button" onClick={() => setClosing(true)}>
+            Close the games
+          </button>
+        )}
+      </div>
     </>
   );
-}
-
-function toneOf(tone: string): FestTone {
-  if (tone === "trivia" || tone === "doodles" || tone === "bingo" || tone === "escape") return tone;
-  return "bingo";
 }

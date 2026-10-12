@@ -1,52 +1,55 @@
 import type { Metadata } from "next";
 
-import { Booth } from "./game-card";
 import { NamePlate } from "./name-plate";
+import { Imprint } from "./press";
+import { ProgramEntry } from "./program-entry";
 
 export const metadata: Metadata = {
   title: "Fall Fest",
-  description: "Games, goodies, and a little bit of spooky for Automation & Innovation.",
+  description: "A printed harvest program for Automation & Innovation.",
   robots: { index: false, follow: false },
 };
 
 export default function FallFestPage() {
   return (
-    <main className="ff-shell">
-      <p className="ff-kicker">Fall Fest</p>
-      <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
-      <p className="ff-sub">Our Fall Fest: games, goodies, and a little bit of spooky.</p>
+    <main className="ff-sheet">
+      <header className="ff-mast">
+        <p className="ff-kicker">Harvest program</p>
+        <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
+        <p className="ff-sub">Bingo runs all day. Trivia, doodles, and a haunted room when you want them.</p>
+      </header>
+      <hr className="ff-rule ff-rule-heavy" />
       <NamePlate />
-      <div className="ff-midway">
-        <Booth
+      <h2 className="ff-section">Program of events</h2>
+      <ol className="ff-program">
+        <ProgramEntry
           href="/bingo"
-          tone="bingo"
           featured
+          when="All day"
           title="Spooky Bingo"
           description="Watch Webex and play all day"
           action="Play bingo"
         />
-        <Booth
+        <ProgramEntry
           href="/fall-trivia"
-          tone="trivia"
           title="Fall Trivia"
           description="Ten questions, live on the call"
           action="Play trivia"
         />
-        <Booth
+        <ProgramEntry
           href="/monster-doodles"
-          tone="doodles"
           title="Monster Doodles"
           description="Draw a ghost, then vote"
           action="Start drawing"
         />
-        <Booth
+        <ProgramEntry
           href="/haunted-server-room"
-          tone="escape"
           title="Haunted Server Room"
           description="A self-paced escape"
           action="Enter the room"
         />
-      </div>
+      </ol>
+      <Imprint />
     </main>
   );
 }

@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Rye, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 
-import { Decorations } from "./decorations";
 import "./fest.css";
 
-const display = Fraunces({
-  weight: ["600", "700"],
+const wood = Rye({
+  weight: "400",
   subsets: ["latin"],
   variable: "--font-fest-display",
   display: "swap",
 });
 
-const body = Outfit({
+const text = Source_Serif_4({
   weight: ["400", "600", "700"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
   variable: "--font-fest-body",
   display: "swap",
@@ -26,15 +26,14 @@ const body = Outfit({
 
 export const metadata: Metadata = {
   title: "Fall Fest",
-  description: "An unlisted welcome page for the Automation & Innovation fall party.",
+  description: "An unlisted harvest program for the Automation & Innovation fall party.",
   robots: { index: false, follow: false },
 };
 
 export default function FallFestLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`ff-root ${display.variable} ${body.variable}`}>
-      <Decorations />
-      <Suspense fallback={<p className="ff-shell">Lighting the lanterns…</p>}>{children}</Suspense>
+    <div className={`ff-root ${wood.variable} ${text.variable}`}>
+      <Suspense fallback={<p className="ff-sheet ff-loading">Inking the press…</p>}>{children}</Suspense>
     </div>
   );
 }

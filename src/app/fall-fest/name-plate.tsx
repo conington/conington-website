@@ -16,12 +16,11 @@ export function NamePlate() {
 
   if (saved && !editing) {
     return (
-      <p className="ff-nameplate ff-nameplate-set">
-        <span>
-          Playing as <strong>{saved}</strong>
-        </span>
+      <p className="ff-admit ff-admit-set">
+        <span className="ff-admit-label">Admit one:</span>
+        <strong className="ff-admit-name">{saved}</strong>
         <button
-          className="ff-name-change"
+          className="ff-quiet"
           type="button"
           onClick={() => {
             setDraft(saved);
@@ -36,7 +35,7 @@ export function NamePlate() {
 
   return (
     <form
-      className="ff-nameplate"
+      className="ff-admit"
       onSubmit={(event) => {
         event.preventDefault();
         const name = writeFallFestName(draft);
@@ -47,8 +46,8 @@ export function NamePlate() {
         setEditing(false);
       }}
     >
-      <label htmlFor="fallfest-name">
-        Your name <span className="ff-name-optional">optional</span>
+      <label className="ff-admit-label" htmlFor="fallfest-name">
+        Admit one:
       </label>
       <input
         ref={inputRef}
@@ -58,12 +57,15 @@ export function NamePlate() {
         autoComplete="nickname"
         autoCapitalize="words"
         spellCheck={false}
-        placeholder="Type your name"
+        aria-describedby="fallfest-name-hint"
         onChange={(event) => setDraft(event.target.value)}
       />
-      <button className="ff-stamp" type="submit">
+      <button className="ff-quiet" type="submit">
         Save
       </button>
+      <p className="ff-hint" id="fallfest-name-hint">
+        Optional. The games in this browser will use it.
+      </p>
     </form>
   );
 }

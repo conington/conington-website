@@ -13,13 +13,14 @@ import {
   usePlayerId,
   writeStoredPlayerId,
 } from "./client";
-import { PumpkinMark } from "./decorations";
+import { ShowMast } from "./decorations";
 import {
+  Chyron,
+  FlipReadout,
   Leaderboard,
   Options,
   Podium,
   ResultBanner,
-  Timer,
   liveMessage,
   useCountdown,
 } from "./widgets";
@@ -32,40 +33,52 @@ export function PlayerApp() {
 
   return (
     <main className="ft-shell">
-      <article className="ft-card">
-        <header className="ft-top">
-          <p className="ft-brand">
-            <PumpkinMark />
-            Fall Trivia
-          </p>
-          {view?.you ? (
-            <p className="ft-score">You · {view.you.score.toLocaleString("en-US")}</p>
-          ) : null}
-        </header>
-        <p className="ft-sr" aria-live="polite">
-          {liveMessage(view)}
-        </p>
-        {!hydrated || (!view && !error) ? <p className="ft-lede">Loading the patch…</p> : null}
-        {error ? (
-          <p className="ft-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {view ? (
-          <PlayerBody
-            view={view}
-            playerId={playerId}
-            remaining={remaining}
-            staleSeat={Boolean(playerId) && view.you == null}
-            onError={setError}
-            onView={apply}
-            onLeave={() => {
-              forget();
-              clearStoredPlayerId();
-            }}
+      <div className="ft-frame">
+        <article className="ft-desk">
+          <ShowMast
+            eyebrow="Live from the studio"
+            plate={
+              view?.you ? (
+                <p className="ft-liveplate">
+                  <span className="ft-liveplate-k">Your score</span>
+                  <FlipReadout
+                    value={view.you.score.toLocaleString("en-US")}
+                    label={`Your score ${view.you.score.toLocaleString("en-US")}`}
+                  />
+                </p>
+              ) : (
+                <p className="ft-liveplate">
+                  <span className="ft-liveplate-k">Studio</span>
+                  <span className="ft-liveplate-v">Live</span>
+                </p>
+              )
+            }
           />
-        ) : null}
-      </article>
+          <p className="ft-sr" aria-live="polite">
+            {liveMessage(view)}
+          </p>
+          {!hydrated || (!view && !error) ? <p className="ft-lede">Stand by…</p> : null}
+          {error ? (
+            <p className="ft-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {view ? (
+            <PlayerBody
+              view={view}
+              playerId={playerId}
+              remaining={remaining}
+              staleSeat={Boolean(playerId) && view.you == null}
+              onError={setError}
+              onView={apply}
+              onLeave={() => {
+                forget();
+                clearStoredPlayerId();
+              }}
+            />
+          ) : null}
+        </article>
+      </div>
     </main>
   );
 }
@@ -172,6 +185,7 @@ function PlayerBody({
     return (
       <>
         <QuestionHeader view={view} remaining={null} />
+        <h1 className="ft-prompt">{view.question?.prompt}</h1>
         <ResultBanner view={view} />
         {view.question?.options ? (
           <Options
@@ -181,7 +195,7 @@ function PlayerBody({
             disabled
           />
         ) : null}
-        {view.leaderboard ? <Leaderboard title="Leaderboard" rows={view.leaderboard} /> : null}
+        {view.leaderboard ? <Leaderboard title="Scoreboard" rows={view.leaderboard} /> : null}
       </>
     );
   }
@@ -211,12 +225,12 @@ function JoinForm({
 
   return (
     <>
-      <p className="ft-kicker">Live · unlisted</p>
-      <h1 className="ft-title">Grab a seat</h1>
+      <p className="ft-kicker">Before we go on</p>
+      <h1 className="ft-title">Take your seat</h1>
       <p className="ft-lede">
         {staleSeat
-          ? "That seat isn't in this game anymore. Join again with your name."
-          : "Type your name. The host will start when the room is ready. No account needed."}
+          ? "That name isn't on this show anymore. Sign in again."
+          : "Write the name you want on the board. The host starts when the studio is ready."}
       </p>
       <form
         className="ft-form"
@@ -236,7 +250,7 @@ function JoinForm({
         }}
       >
         <label className="ft-label" htmlFor="player-name">
-          Your name
+          Name on the board
           <input
             id="player-name"
             className="ft-input"
@@ -248,8 +262,8 @@ function JoinForm({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button className="ft-btn" type="submit" disabled={pending}>
-          {pending ? "Joining…" : "Join the game"}
+        <button className="ft-key ft-key-go" type="submit" disabled={pending}>
+          {pending ? "Joining…" : "Take your seat"}
         </button>
       </form>
     </>
@@ -259,20 +273,20 @@ function JoinForm({
 function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   return (
     <>
-      <p className="ft-kicker">Lobby</p>
-      <h1 className="ft-title">You&apos;re in, {view.you?.name}</h1>
+      <p className="ft-kicker">In the studio</p>
+      <h1 className="ft-title">You&apos;re on, {view.you?.name}</h1>
       <p className="ft-lede">
         {view.playerCount === 1
-          ? "You're the first one here. Others will pop in beside you."
-          : `${view.playerCount} people are in the patch.`}{" "}
-        The host starts the first question.
+          ? "First one in the studio. The others will take their seats."
+          : `${view.playerCount} contestants on the call.`}{" "}
+        The host opens question one.
       </p>
       <ul className="ft-roster">
         {view.roster.map((player) => (
           <li key={player.name}>{player.name}</li>
         ))}
       </ul>
-      <button className="ft-btn ft-btn-ghost" type="button" onClick={onLeave}>
+      <button className="ft-textbtn" type="button" onClick={onLeave}>
         That&apos;s not my name
       </button>
     </>
@@ -281,14 +295,13 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
 
 function QuestionHeader({ view, remaining }: { view: PlayerView; remaining: number | null }) {
   return (
-    <div className="ft-row">
-      <div>
-        <p className="ft-kicker">
-          {view.question?.category} · Question {view.questionNumber} of {view.questionCount}
-        </p>
-      </div>
-      {remaining != null ? <Timer remainingMs={remaining} totalMs={view.durationMs} /> : null}
-    </div>
+    <Chyron
+      category={view.question?.category}
+      questionNumber={view.questionNumber}
+      questionCount={view.questionCount}
+      remaining={remaining}
+      totalMs={view.durationMs}
+    />
   );
 }
 
@@ -314,16 +327,21 @@ function QuestionPlay({
     <>
       <QuestionHeader view={view} remaining={remaining} />
       <h1 className="ft-prompt">{view.question?.prompt}</h1>
+      {view.scoring === "wager" && view.you?.wager != null ? (
+        <p className="ft-stake">
+          Stake on the board <strong>{view.you.wager.toLocaleString("en-US")}</strong>
+        </p>
+      ) : null}
       {locked ? (
-        <p className="ft-banner">
+        <p className="ft-plate">
           <strong>Locked in</strong>
-          No take-backs. Eyes up for the reveal.
+          No take-backs. Eyes on the host.
         </p>
       ) : null}
       {timeUp && !locked ? (
-        <p className="ft-banner">
+        <p className="ft-plate">
           <strong>Time&apos;s up</strong>
-          This one will score as no answer.
+          This one scores as no answer.
         </p>
       ) : null}
       {options ? (
@@ -371,26 +389,28 @@ function WagerForm({
 
   return (
     <>
-      <p className="ft-kicker">Question 10 of 10 · wager</p>
-      <h1 className="ft-title">Bet, then look</h1>
+      <p className="ft-kicker">Question 10 of 10</p>
+      <h1 className="ft-title">Double or nothing</h1>
       <p className="ft-lede">
-        The question stays hidden. You only get the category. A correct answer adds your wager. A
-        miss, or no answer, subtracts it. No speed bonus.
+        The question stays in the envelope. You only see the category. A right answer adds your stake.
+        A miss, or no answer, takes it away. No speed bonus.
       </p>
-      <p className="ft-banner">
-        <strong>{view.question?.category}</strong>
-        Your score: {(view.you?.score ?? 0).toLocaleString("en-US")}
-      </p>
-      <p className="ft-wager-readout" aria-live="polite">
-        {amount.toLocaleString("en-US")}
-      </p>
+      <div className="ft-envelope">
+        <p className="ft-kicker">In the envelope</p>
+        <p className="ft-envelope-cat">{view.question?.category}</p>
+        <p className="ft-envelope-score">Your score {(view.you?.score ?? 0).toLocaleString("en-US")}</p>
+      </div>
+      <p className="ft-stake-label">Your stake</p>
+      <div className="ft-stake-readout" aria-live="polite">
+        <FlipReadout value={amount.toLocaleString("en-US")} label={`Stake ${amount.toLocaleString("en-US")}`} />
+      </div>
       {max > 0 ? (
         <>
           <label className="ft-label" htmlFor="wager">
-            Wager from 0 to {max.toLocaleString("en-US")}
+            Stake, from 0 to {max.toLocaleString("en-US")}
             <input
               id="wager"
-              className="ft-slider"
+              className="ft-fader"
               type="range"
               min={0}
               max={max}
@@ -400,26 +420,22 @@ function WagerForm({
             />
           </label>
           <div className="ft-quick">
-            <button className="ft-btn ft-btn-secondary" type="button" onClick={() => choose(0)}>
+            <button className="ft-key" type="button" onClick={() => choose(0)}>
               Safe
             </button>
-            <button
-              className="ft-btn ft-btn-secondary"
-              type="button"
-              onClick={() => choose(Math.floor(max / 2))}
-            >
+            <button className="ft-key" type="button" onClick={() => choose(Math.floor(max / 2))}>
               Half
             </button>
-            <button className="ft-btn ft-btn-secondary" type="button" onClick={() => choose(max)}>
+            <button className="ft-key" type="button" onClick={() => choose(max)}>
               All in
             </button>
           </div>
         </>
       ) : (
-        <p className="ft-muted">You&apos;re at 0 points, so this bet stays at 0.</p>
+        <p className="ft-muted">You&apos;re at 0, so the stake stays at 0.</p>
       )}
       <button
-        className="ft-btn"
+        className="ft-key ft-key-go"
         type="button"
         disabled={pending || !playerId}
         onClick={() => {
@@ -434,7 +450,7 @@ function WagerForm({
             .finally(() => setPending(false));
         }}
       >
-        {pending ? "Locking…" : locked ? "Update wager" : "Lock in wager"}
+        {pending ? "Locking…" : locked ? "Update stake" : "Lock the stake"}
       </button>
     </>
   );

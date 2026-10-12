@@ -1,13 +1,26 @@
+import { ShowMast } from "./decorations";
+
 export function NotReady() {
   return (
     <main className="ft-shell">
-      <article className="ft-card">
-        <p className="ft-kicker">Fall trivia</p>
-        <h1 className="ft-title">The game isn&apos;t set up yet</h1>
-        <p className="ft-lede">
-          The scoreboard isn&apos;t connected. Check back once your host has finished setting it up.
-        </p>
-      </article>
+      <div className="ft-frame">
+        <article className="ft-desk">
+          <ShowMast eyebrow="Please stand by" plate={<LivePlate />} />
+          <h1 className="ft-title">The booth is dark</h1>
+          <p className="ft-lede">
+            The scoreboard isn&apos;t connected. Check back once the booth is set up.
+          </p>
+        </article>
+      </div>
     </main>
+  );
+}
+
+function LivePlate() {
+  return (
+    <p className="ft-liveplate">
+      <span className="ft-liveplate-k">Studio</span>
+      <span className="ft-liveplate-v">Live</span>
+    </p>
   );
 }

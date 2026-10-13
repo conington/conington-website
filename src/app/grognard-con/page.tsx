@@ -620,10 +620,17 @@ function jumpToDietaryForm(){
 
 async function loadMeals(){
   try{
-    const headers = ["Day","Meal","Team (responsible for cooking)","Menu / Notes"];
-    const { data } = await loadTab("MealSchedule", headers);
+    const headers = ["Day","Meal","Team (responsible for cooking)","Menu / Notes","Dish Duty"];
+    let { headers: found, data } = await loadTab("MealSchedule", headers);
+    // The sheet may not have a Dish Duty column yet. Header detection
+    // requires every name, so a missing column would hide the schedule.
+    // Re-read the original columns and leave Dish Duty cells blank.
+    if (!found.length){
+      const fallback = await loadTab("MealSchedule", headers.slice(0, 4));
+      data = fallback.data;
+    }
     renderTable("meals-wrap", headers, data, r =>
-      "<tr><td>" + esc(r["Day"]) + "</td><td>" + esc(r["Meal"]) + "</td><td>" + esc(r["Team (responsible for cooking)"]) + "</td><td>" + esc(r["Menu / Notes"]) + "</td></tr>"
+      "<tr><td>" + esc(r["Day"]) + "</td><td>" + esc(r["Meal"]) + "</td><td>" + esc(r["Team (responsible for cooking)"]) + "</td><td>" + esc(r["Menu / Notes"]) + "</td><td>" + esc(r["Dish Duty"]) + "</td></tr>"
     );
     setStatus("meals-status", true);
   } catch(e){

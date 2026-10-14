@@ -11,6 +11,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+
 type Tone = "dim" | "text" | "warn" | "good" | "input" | "hint" | "accent";
 
 type LogItem = { text: string; tone: Tone };
@@ -848,6 +850,7 @@ function prefersReducedMotion(): boolean {
 
 export function HauntedServerRoom() {
   const [state, setState] = useState(createState);
+  const savedName = useFallFestName();
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -960,6 +963,16 @@ export function HauntedServerRoom() {
       window.clearTimeout(timer);
     };
   }, [state.phase, state.storyDone, state.bootRun]);
+
+  useEffect(() => {
+    if (!savedName || state.phase !== "title" || !state.storyDone) return;
+    const timer = window.setTimeout(() => {
+      if (stateRef.current.phase !== "title") return;
+      stateRef.current = { ...stateRef.current, teamDraft: savedName };
+      startGame();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [savedName, state.phase, state.storyDone]);
 
   useEffect(() => {
     if (state.phase !== "boot") return;
@@ -1444,46 +1457,56 @@ export function HauntedServerRoom() {
               {!state.storyDone && <span className="hsr-cursor" aria-hidden="true" />}
             </p>
             {!state.storyDone && <p className="hsr-skip">Click or press Enter to skip</p>}
-            {state.storyDone && (
+            {state.storyDone && savedName ? (
+              <p className="hsr-rules">
+                One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2 minutes to
+                your score.
+              </p>
+            ) : null}
+            {state.storyDone && !savedName ? (
               <>
                 <p className="hsr-rules">
-                  One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2
-                  minutes to your score.
+                  One puzzle at a time. Target time is 30:00. The clock does not stop you. Each hint adds 2 minutes to
+                  your score.
                 </p>
                 <form
                   className="hsr-team"
                   onSubmit={(event) => {
                     event.preventDefault();
+                    const name = writeFallFestName(state.teamDraft.replace(/[\r\n|]+/g, " "));
+                    if (!name) {
+                      setState((current) => ({ ...current, teamError: "Enter your name to continue." }));
+                      return;
+                    }
+                    stateRef.current = { ...stateRef.current, teamDraft: name };
                     startGame();
                   }}
                 >
-                  <label htmlFor="hsr-team">Team name</label>
+                  <label htmlFor="hsr-name">Enter your name</label>
                   <input
-                    id="hsr-team"
+                    id="hsr-name"
                     value={state.teamDraft}
-                    maxLength={48}
+                    maxLength={20}
                     autoFocus
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    autoCorrect="off"
+                    autoComplete="nickname"
+                    autoCapitalize="words"
                     spellCheck={false}
-                    placeholder="Your team name"
+                    placeholder="Your name"
                     onChange={(event) => {
-                      playClick();
                       setState((current) => ({ ...current, teamDraft: event.target.value, teamError: "" }));
                     }}
                   />
                   <button type="submit" className="hsr-btn hsr-btn-go">
                     Start
                   </button>
-                  {state.teamError && (
+                  {state.teamError ? (
                     <p className="hsr-error" role="alert">
                       {state.teamError}
                     </p>
-                  )}
+                  ) : null}
                 </form>
               </>
-            )}
+            ) : null}
             {state.konamiMessage && <p className="hsr-konami">{state.konamiMessage}</p>}
           </div>
         )}
@@ -1874,6 +1897,7 @@ const PAGE_CSS = `
   caret-color: var(--amber);
 }
 .hsr-team input { flex: 1 1 180px; }
+.hsr-team input::placeholder { color: var(--green-dim); opacity: 1; }
 .hsr-btn {
   font: inherit;
   font-size: 13px;
@@ -1888,6 +1912,7 @@ const PAGE_CSS = `
 .hsr-btn:hover { background: rgba(221, 198, 255, 0.12); }
 .hsr-btn:disabled { opacity: 0.45; cursor: default; }
 .hsr-btn-go { color: #071208; background: var(--green); border-color: var(--green); font-weight: 700; }
+.hsr-team .hsr-btn-go { min-height: 44px; padding: 10px 18px; }
 .hsr-btn-go:hover { background: #d8ffe8; }
 .hsr-btn:focus-visible, .hsr-input:focus-visible, .hsr-team input:focus-visible {
   outline: 2px solid var(--amber);

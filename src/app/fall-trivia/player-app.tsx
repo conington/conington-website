@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/fall-trivia/constants";
-import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
+import { useFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import type { PlayerView } from "@/lib/fall-trivia/view-types";
 import {
   clearStoredPlayerId,
@@ -28,8 +28,13 @@ import {
 export function PlayerApp() {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
+  const savedName = useFallFestName();
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
+  const autoJoin = useSharedJoin(hydrated, savedName, playerId, view, error, apply, setError);
+  const waiting = !hydrated || (Boolean(playerId) && !view && !error);
+  const joining = Boolean(savedName) && !autoJoin.failed && !view?.you;
+  const showName = hydrated && !waiting && !view?.you && (!savedName || autoJoin.failed);
 
   return (
     <main className="ft-shell">
@@ -57,18 +62,28 @@ export function PlayerApp() {
           <p className="ft-sr" aria-live="polite">
             {liveMessage(view)}
           </p>
-          {!hydrated || (!view && !error) ? <p className="ft-lede">Stand by…</p> : null}
+          {waiting || joining ? <p className="ft-lede">Stand by…</p> : null}
           {error ? (
             <p className="ft-error" role="alert">
               {error}
             </p>
           ) : null}
-          {view ? (
+          {showName ? (
+            <JoinForm
+              initialName={savedName}
+              staleSeat={Boolean(playerId) && view != null && view.you == null}
+              onError={setError}
+              onJoined={(id, next) => {
+                writeStoredPlayerId(id);
+                apply(next);
+              }}
+            />
+          ) : null}
+          {view?.you ? (
             <PlayerBody
               view={view}
               playerId={playerId}
               remaining={remaining}
-              staleSeat={Boolean(playerId) && view.you == null}
               onError={setError}
               onView={apply}
               onLeave={() => {
@@ -121,11 +136,56 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   return { view, error, setError, apply, forget };
 }
 
+const triviaJoinFlights = new Map<string, Promise<{ playerId: string; view: PlayerView }>>();
+
+function useSharedJoin(
+  hydrated: boolean,
+  savedName: string,
+  playerId: string | null,
+  view: PlayerView | null,
+  error: string | null,
+  apply: (view: PlayerView) => void,
+  setError: (message: string | null) => void,
+) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated || !savedName || view?.you) return;
+    if (playerId && view == null && !error) return;
+    let cancelled = false;
+    let flight = triviaJoinFlights.get(savedName);
+    if (!flight) {
+      flight = postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: savedName }).finally(
+        () => {
+          triviaJoinFlights.delete(savedName);
+        },
+      );
+      triviaJoinFlights.set(savedName, flight);
+    }
+    void flight
+      .then((result) => {
+        if (cancelled) return;
+        writeFallFestName(result.view.you?.name ?? savedName);
+        writeStoredPlayerId(result.playerId);
+        apply(result.view);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setFailed(true);
+        setError(err instanceof Error ? err.message : "Could not join.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, savedName, playerId, view, error, apply, setError]);
+
+  return { failed };
+}
+
 function PlayerBody({
   view,
   playerId,
   remaining,
-  staleSeat,
   onError,
   onView,
   onLeave,
@@ -133,23 +193,11 @@ function PlayerBody({
   view: PlayerView;
   playerId: string | null;
   remaining: number | null;
-  staleSeat: boolean;
   onError: (message: string | null) => void;
   onView: (view: PlayerView) => void;
   onLeave: () => void;
 }) {
-  if (!view.you) {
-    return (
-      <JoinForm
-        staleSeat={staleSeat}
-        onError={onError}
-        onJoined={(id, next) => {
-          writeStoredPlayerId(id);
-          onView(next);
-        }}
-      />
-    );
-  }
+  if (!view.you) return null;
 
   if (view.phase === "lobby") {
     return (
@@ -212,35 +260,33 @@ function PlayerBody({
 }
 
 function JoinForm({
+  initialName,
   staleSeat,
   onError,
   onJoined,
 }: {
+  initialName: string;
   staleSeat: boolean;
   onError: (message: string | null) => void;
   onJoined: (playerId: string, view: PlayerView) => void;
 }) {
-  const [name, setName] = useState(readFallFestName);
+  const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);
 
   return (
     <>
-      <p className="ft-kicker">Before we go on</p>
-      <h1 className="ft-title">Take your seat</h1>
-      <p className="ft-lede">
-        {staleSeat
-          ? "That name isn't on this show anymore. Sign in again."
-          : "Write the name you want on the board. The host starts when the studio is ready."}
-      </p>
+      {staleSeat ? <p className="ft-lede">That name isn&apos;t on this show anymore. Enter it again.</p> : null}
       <form
         className="ft-form"
         onSubmit={(event) => {
           event.preventDefault();
+          const trimmed = name.trim();
+          if (!trimmed || pending) return;
           setPending(true);
           onError(null);
-          void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name })
+          void postJson<{ playerId: string; view: PlayerView }>("/api/fall-trivia/join", { name: trimmed })
             .then((result) => {
-              writeFallFestName(result.view.you?.name ?? name);
+              writeFallFestName(result.view.you?.name ?? trimmed);
               onJoined(result.playerId, result.view);
             })
             .catch((err: unknown) => {
@@ -250,7 +296,7 @@ function JoinForm({
         }}
       >
         <label className="ft-label" htmlFor="player-name">
-          Name on the board
+          Enter your name
           <input
             id="player-name"
             className="ft-input"
@@ -258,12 +304,15 @@ function JoinForm({
             maxLength={MAX_NAME_LENGTH}
             autoComplete="nickname"
             autoCapitalize="words"
+            spellCheck={false}
+            placeholder="Your name"
+            autoFocus
             required
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button className="ft-key ft-key-go" type="submit" disabled={pending}>
-          {pending ? "Joining…" : "Take your seat"}
+        <button className="ft-key ft-key-go" type="submit" disabled={pending || name.trim().length === 0}>
+          {pending ? "Continuing…" : "Continue"}
         </button>
       </form>
     </>

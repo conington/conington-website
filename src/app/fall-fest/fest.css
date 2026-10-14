@@ -309,22 +309,10 @@ body:has(.ff-root)::after {
   color: var(--ff-paper);
 }
 
-.ff-imprint {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.55rem;
-  margin: 1.7rem 0 0;
-  color: var(--ff-red);
-  font-size: 1rem;
+.ff-admit input::placeholder {
+  color: var(--ff-ink-soft);
   font-weight: 600;
-  line-height: 1.3;
-}
-
-.ff-pumpkin {
-  width: 3.75rem;
-  height: auto;
-  flex: none;
+  opacity: 1;
 }
 
 .ff-share h2 {

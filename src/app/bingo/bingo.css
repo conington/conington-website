@@ -197,6 +197,11 @@ body:has(.bb-root) {
   padding: 0.4rem 0.1rem;
 }
 
+.bb-input::placeholder {
+  color: var(--bb-ink-soft);
+  opacity: 1;
+}
+
 .bb-btn,
 .bb-bingo {
   display: inline-flex;

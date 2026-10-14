@@ -577,32 +577,123 @@ function setStatus(id, ok, extra){
   }
 }
 
-async function loadDietaryMap(){
+function normalizeName(s){
+  const raw = (s || "").trim().toLowerCase();
+  let out = "";
+  let pendingSpace = false;
+  for (let i = 0; i < raw.length; i++){
+    const code = raw.charCodeAt(i);
+    const isSpace = code === 32 || code === 9 || code === 10 || code === 13 || code === 160;
+    if (isSpace){
+      pendingSpace = out.length > 0;
+    } else {
+      if (pendingSpace) out += " ";
+      pendingSpace = false;
+      out += raw[i];
+    }
+  }
+  return out;
+}
+
+function editDistance(a, b){
+  const m = a.length;
+  const n = b.length;
+  const dp = [];
+  for (let i = 0; i <= m; i++){
+    dp[i] = [];
+    for (let j = 0; j <= n; j++){
+      if (i === 0) dp[i][j] = j;
+      else if (j === 0) dp[i][j] = i;
+      else {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        const del = dp[i - 1][j] + 1;
+        const ins = dp[i][j - 1] + 1;
+        const sub = dp[i - 1][j - 1] + cost;
+        dp[i][j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      }
+    }
+  }
+  return dp[m][n];
+}
+
+function splitName(name){
+  const parts = name.split(" ");
+  return { first: parts[0] || "", last: parts.slice(1).join(" ") };
+}
+
+// Same first name with a last name one or two edits away (Corbet / Corbett),
+// or a Steve/Steven-style first-name prefix with the same last name.
+function namesClose(a, b){
+  const pa = splitName(a);
+  const pb = splitName(b);
+  if (!pa.first || !pb.first || !pa.last || !pb.last) return false;
+  if (pa.first === pb.first){
+    const dist = editDistance(pa.last, pb.last);
+    return dist >= 1 && dist <= 2;
+  }
+  if (pa.last !== pb.last) return false;
+  const short = pa.first.length < pb.first.length ? pa.first : pb.first;
+  const longer = pa.first.length < pb.first.length ? pb.first : pa.first;
+  return short.length >= 4 && longer.indexOf(short) === 0;
+}
+
+function notesForName(entries, key){
+  const notes = [];
+  entries.forEach(e => {
+    if (normalizeName(e.name) === key) notes.push(e.note);
+  });
+  return notes.join("; ");
+}
+
+// Exact normalized name first. A close spelling is used only when that
+// dietary name lines up with exactly one attendee.
+function dietaryNoteFor(attendeeName, entries, attendeeNames){
+  const key = normalizeName(attendeeName);
+  if (!key) return "";
+  const exact = notesForName(entries, key);
+  if (exact) return exact;
+  const closeKeys = [];
+  entries.forEach(e => {
+    const dietKey = normalizeName(e.name);
+    if (!dietKey || !namesClose(key, dietKey)) return;
+    if (closeKeys.indexOf(dietKey) === -1) closeKeys.push(dietKey);
+  });
+  if (closeKeys.length !== 1) return "";
+  const dietKey = closeKeys[0];
+  const matched = attendeeNames.filter(n => {
+    const nk = normalizeName(n);
+    return nk === dietKey || namesClose(nk, dietKey);
+  });
+  if (matched.length !== 1 || normalizeName(matched[0]) !== key) return "";
+  return notesForName(entries, dietKey);
+}
+
+async function loadDietaryEntries(){
   try{
     const { data } = await loadTab("DietaryRestrictions", ["Name","Restrictions / Allergies / Notes"]);
-    const map = {};
+    const entries = [];
     data.forEach(r => {
-      const key = (r["Name"] || "").trim().toLowerCase();
-      if (!key) return;
+      const name = (r["Name"] || "").trim();
       const note = (r["Restrictions / Allergies / Notes"] || "").trim();
-      if (!note) return;
-      map[key] = map[key] ? map[key] + "; " + note : note;
+      if (!name || !note) return;
+      entries.push({ name: name, note: note });
     });
-    return map;
+    return entries;
   } catch(e){
-    return {};
+    return [];
   }
 }
 
 async function loadAttendees(){
   try{
-    const [{ data }, dietaryMap] = await Promise.all([
-      loadTab("Attendees", ["Name","Status","Notes"]), loadDietaryMap()
+    const [{ data }, entries] = await Promise.all([
+      loadTab("Attendees", ["Name","Status","Notes"]), loadDietaryEntries()
     ]);
+    const attendeeNames = data.map(r => r.Name || "");
     const headers = ["Name","Status","Notes","Dietary Restrictions"];
     renderTable("attendees-wrap", headers, data, r => {
       const pillClass = r.Status.toLowerCase() === "confirmed" ? "confirmed" : "maybe";
-      const diet = dietaryMap[(r.Name || "").trim().toLowerCase()] || "—";
+      const diet = dietaryNoteFor(r.Name, entries, attendeeNames) || "—";
       return "<tr><td>" + esc(r.Name) + "</td><td><span class='pill " + pillClass + "'>" + esc(r.Status) + "</span></td><td>" + esc(r.Notes) +
         "</td><td>" + esc(diet) + "</td></tr>";
     });
@@ -618,19 +709,34 @@ function jumpToDietaryForm(){
   document.getElementById("dietary").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function dishDutyFor(row){
+  const fromSheet = (row["Dish Duty"] || "").trim();
+  if (fromSheet) return fromSheet;
+  const crews = {
+    "friday|dinner": "Scott Nichols, Neal Dunsieth",
+    "saturday|breakfast": "Travis Kahly, Tori Bartlett",
+    "saturday|lunch": "Hannah Corbet, Ryan Henry",
+    "saturday|dinner": "Brandon Galaes, Michael Roark",
+    "saturday|dessert": "Jeremiah Rose, Rick Tingle",
+    "sunday|breakfast": "Derek Priester, Shaun Smith"
+  };
+  const key = normalizeName(row["Day"]) + "|" + normalizeName(row["Meal"]);
+  return crews[key] || "";
+}
+
 async function loadMeals(){
   try{
     const headers = ["Day","Meal","Team (responsible for cooking)","Menu / Notes","Dish Duty"];
     let { headers: found, data } = await loadTab("MealSchedule", headers);
     // The sheet may not have a Dish Duty column yet. Header detection
     // requires every name, so a missing column would hide the schedule.
-    // Re-read the original columns and leave Dish Duty cells blank.
+    // Re-read the original columns; a blank cell uses the built-in crew.
     if (!found.length){
       const fallback = await loadTab("MealSchedule", headers.slice(0, 4));
       data = fallback.data;
     }
     renderTable("meals-wrap", headers, data, r =>
-      "<tr><td>" + esc(r["Day"]) + "</td><td>" + esc(r["Meal"]) + "</td><td>" + esc(r["Team (responsible for cooking)"]) + "</td><td>" + esc(r["Menu / Notes"]) + "</td><td>" + esc(r["Dish Duty"]) + "</td></tr>"
+      "<tr><td>" + esc(r["Day"]) + "</td><td>" + esc(r["Meal"]) + "</td><td>" + esc(r["Team (responsible for cooking)"]) + "</td><td>" + esc(r["Menu / Notes"]) + "</td><td>" + esc(dishDutyFor(r)) + "</td></tr>"
     );
     setStatus("meals-status", true);
   } catch(e){

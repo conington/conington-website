@@ -279,10 +279,33 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
   .race li{grid-template-columns:1fr auto}
   .race .track{grid-column:1/-1;order:3}
 }
+.mock-note{font:11px/1.2 var(--type);padding:3px 8px;letter-spacing:0;border-bottom:1px solid rgba(13,13,13,.22);background:transparent;color:rgba(13,13,13,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.events{align-items:stretch}
+.up-col{display:flex;flex-direction:column;min-height:100%}
+.up-col .vendor-card{margin-top:auto;max-width:none;width:100%}
+.ft-video{min-width:0}
+.reel-frame{position:relative;background:transparent}
+.reel-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center;text-decoration:none;color:var(--paper);background:repeating-linear-gradient(45deg,rgba(253,252,248,.08) 0 12px,transparent 12px 24px),var(--ink)}
+.reel-fallback .play{margin:0}
+.reel-fallback-label{font:22px/1.15 var(--display);letter-spacing:.03em;max-width:12em}
+.reel-frame iframe{position:relative;z-index:1;background:transparent}
+.watch-fb{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:14px;padding:12px 16px;background:var(--pink);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);font:22px/1 var(--display);letter-spacing:.03em;text-decoration:none;text-align:center}
+.example-banner{margin:14px 0 8px;background:var(--pink);color:var(--ink);border:3px solid var(--paper);box-shadow:5px 5px 0 var(--paper);font:clamp(22px,3.2vw,36px)/1.05 var(--display);letter-spacing:.03em;text-align:center;padding:12px 12px 8px;transform:rotate(-1deg)}
+@media (min-width:1101px){
+  .cards{display:flex;flex-wrap:wrap;justify-content:center;align-items:start}
+  .cards>.card{flex:0 0 calc((100% - 78px)/4);width:calc((100% - 78px)/4);max-width:calc((100% - 78px)/4)}
+}
+@media (max-width:560px){
+  .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
+  .cards .card .art{width:100%}
+  .cards .card .art img{width:100%;height:auto;max-width:100%;max-height:none}
+  #vendor-apply,.cal .more,.watch-fb{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;box-sizing:border-box;background:var(--pink);color:var(--ink);border:3px solid var(--ink);text-decoration:none;text-align:center;padding:10px 12px;box-shadow:4px 4px 0 var(--ink)}
+  .ballot{min-height:44px;width:100%}
+}
 </style>
 </head>
 <body>
-<p class="mock-note">Home page mockup v8 for review. The poll shows example numbers only. Voting opens when the new site goes live. Tap "Comment" to leave notes.</p>
+<p class="mock-note">Mockup v8. Tap Comment to leave notes.</p>
 
 <header class="site-header">
   <div class="wrap">
@@ -333,7 +356,7 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
         <p>No need to wait for con weekend. CONington Community keeps the tables open all year.</p>
       </div>
       <div class="events">
-        <div>
+        <div class="up-col">
           <div class="ev-list">
             <article class="ticket">
               <a class="stub" href="https://conington.org/community-events" aria-hidden="true" tabindex="-1"><span class="mo">Oct</span><span class="day">21</span><span class="adm">Admit one</span></a>
@@ -356,6 +379,12 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
               </div>
             </article>
           </div>
+          <article class="vendor-card" id="vendor-card">
+            <p class="eyebrow">Vendors</p>
+            <h3>Bring a table to the Cov</h3>
+            <p>Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.</p>
+            <a class="btn-ks dark-shadow" id="vendor-apply" href="https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth" target="_blank" rel="noopener noreferrer">Apply on Cardboard Connect<span class="sr-only"> (opens in a new tab)</span></a>
+          </article>
         </div>
         <aside class="cal" aria-labelledby="cal-h">
           <h3 id="cal-h">Gaming Calendar</h3>
@@ -376,12 +405,6 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
           <a class="more" href="https://conington.org/gaming-calendar">See the whole calendar</a>
         </aside>
       </div>
-      <article class="vendor-card" id="vendor-card">
-        <p class="eyebrow">Vendors</p>
-        <h3>Bring a table to the Cov</h3>
-        <p>Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.</p>
-        <a class="btn-ks dark-shadow" id="vendor-apply" href="https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth" target="_blank" rel="noopener noreferrer">Apply on Cardboard Connect<span class="sr-only"> (opens in a new tab)</span></a>
-      </article>
     </div>
   </section>
 
@@ -392,10 +415,17 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
         <p>The latest from The Face's video series.</p>
       </div>
       <div class="ft">
+        <div class="ft-video">
         <div class="video-slot reel" data-video="face-time-latest">
           <div class="reel-frame">
+            <a class="reel-fallback" href="https://www.facebook.com/reel/1123735260416426/" target="_blank" rel="noopener noreferrer">
+              <span class="play" aria-hidden="true"></span>
+              <span class="reel-fallback-label">Watch The Face on Facebook</span>
+            </a>
             <iframe src="https://www.facebook.com/plugins/video.php?height=476&amp;href=https%3A%2F%2Fwww.facebook.com%2Freel%2F1123735260416426%2F&amp;show_text=false&amp;width=267&amp;t=0" width="267" height="476" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" title="Face Time latest episode"></iframe>
           </div>
+        </div>
+        <a class="watch-fb" href="https://www.facebook.com/reel/1123735260416426/" target="_blank" rel="noopener noreferrer">Watch on Facebook<span class="sr-only"> (opens in a new tab)</span></a>
         </div>
         <div class="ft-notes">
           <h3 id="ft-title">Castles &amp; Crusades</h3>
@@ -490,6 +520,7 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
           <span class="stamp">Example</span>
         </div>
         <p class="tally-note">EXAMPLE numbers. Not real votes.</p>
+        <p class="example-banner">EXAMPLE RESULTS. Voting opens at launch</p>
         <ol class="race">
           <li><span class="who">Trixy</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">92 <i>EXAMPLE</i></span></li>
           <li><span class="who">Ari</span><span class="track"><span class="fill" style="width:80%"></span></span><span class="num">74 <i>EXAMPLE</i></span></li>

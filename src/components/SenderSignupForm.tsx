@@ -43,12 +43,17 @@ const SRC_DOC = `<!DOCTYPE html>
 </body>
 </html>`;
 
-export function SenderSignupForm() {
+export function SenderSignupForm({ height = 600 }: { height?: number }) {
   return (
     <iframe
       title="Sign up for The CONington Post"
       srcDoc={SRC_DOC}
-      style={{ width: "100%", height: 600, border: 0, display: "block" }}
+      style={{
+        width: "100%",
+        height: `var(--sender-form-height, ${height}px)`,
+        border: 0,
+        display: "block",
+      }}
       className="mx-auto max-w-md"
     />
   );

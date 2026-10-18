@@ -19,7 +19,7 @@ const menuLinkClassName =
 
 export function Header() {
   return (
-    <header className="relative z-40 bg-ink text-paper">
+    <header id="top" className="relative z-40 bg-ink text-paper">
       {/* Dateline strip -- newspaper masthead convention. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-ink px-6 py-1.5 text-paper md:px-12">
         <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-paper/70">
@@ -49,7 +49,7 @@ export function Header() {
 
         <nav
           aria-label="Primary"
-          className="hidden min-w-0 flex-wrap items-center gap-y-2 font-display text-sm uppercase tracking-wide xl:flex"
+          className="hidden min-w-0 flex-nowrap items-center gap-y-2 font-display text-base uppercase tracking-wide xl:flex"
         >
           {NAV_LINKS.map((link, i) => (
             <span key={link.href} className="flex items-center">

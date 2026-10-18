@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bebas_Neue, Inter, Pirata_One, Space_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+import "@/styles/v14-home.css";
 
 // Blackletter/gothic face that matches the "CONington" wordmark on the logo
 // badge itself. Reserved for the wordmark/masthead treatment and very short

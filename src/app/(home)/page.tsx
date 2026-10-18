@@ -514,6 +514,8 @@ export default function Home() {
             </ul>
           </nav>
           <div className="fineprint">
+            <a href="#top">&#8593; Back to Top</a>
+            <a href="mailto:shaunsmith@conington.org">Get in touch: shaunsmith@conington.org</a>
             <span>&copy; 2026 CONington, LLC</span>
             <span>Indie Tabletop Gaming Convention | Covington, KY</span>
           </div>

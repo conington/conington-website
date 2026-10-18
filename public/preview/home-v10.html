@@ -553,6 +553,65 @@ main > section::before{
   .ticker{overflow:visible}
   .card,.ks-flyer,.vendor-card,.cal,.quest-band{transform:none}
 }
+/* v10 UX: full character art, names that fit, phone menu, calmer small frames, larger Face Time */
+.nav-toggle{display:none}
+.cards .card .art{width:100%;max-width:100%;height:auto;aspect-ratio:auto;overflow:visible}
+.cards .card .art img{display:block;width:100%;height:auto;max-width:100%;max-height:none;object-fit:contain;object-position:center center}
+.cards .card .art .nametag h3{font-size:clamp(18px,2.1vw,30px);line-height:1.05;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.ft-video{display:flex;flex-direction:column;align-items:stretch}
+.video-slot.reel{width:100%;box-sizing:border-box}
+.reel-frame{width:100%}
+.reel-frame iframe{max-width:none;max-height:none;width:100%;height:100%}
+.reel-fallback{z-index:2}
+.ft .watch-fb{box-sizing:border-box;width:100%;max-width:none}
+@media (min-width:861px){
+  .ft-video{width:380px}
+  .ft-notes{width:min(420px,100%);flex-basis:420px}
+}
+@media (max-width:860px){
+  body{padding-top:64px}
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:80;
+    background:var(--ink);flex-wrap:nowrap;align-items:center;
+    min-height:64px;padding:8px 16px;box-sizing:border-box;
+    border-bottom:4px solid var(--pink);
+  }
+  .nav-toggle{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-height:44px;min-width:44px;margin-left:8px;padding:10px 16px;
+    background:transparent;color:var(--paper);border:3px solid var(--paper);
+    font:18px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;
+  }
+  .topbar nav{
+    display:none;position:absolute;left:0;right:0;top:100%;z-index:70;
+    background:var(--ink);border-bottom:4px solid var(--ink);
+  }
+  .topbar nav.is-open{display:block}
+  .nav{flex-direction:column;flex-wrap:nowrap;gap:0;font-size:18px}
+  .nav li{border-bottom:2px solid var(--pink)}
+  .nav a{display:flex;align-items:center;min-height:44px;padding:10px 18px;border-bottom:0}
+  .nav a[aria-current="page"]{color:var(--pink);border-bottom-color:transparent}
+  .vendor-card,.con-side .vendor-card,.pollbox,.ft-notes{
+    border:5px solid var(--ink);
+    background-color:var(--paper);
+    background-image:none;
+    box-shadow:6px 6px 0 var(--ink);
+  }
+  .ticker{
+    border:5px solid var(--ink);
+    background-color:var(--ink);
+    background-image:none;
+    box-shadow:6px 6px 0 var(--ink);
+  }
+  .cards .card .art .nametag{margin:6px 4px;padding:6px 6px 5px}
+  .cards .card .art .nametag h3{font-size:16px}
+  .cards .card .art .nametag p{font-size:12px;line-height:1.25}
+  #cm-bar{position:static;margin-left:auto;right:auto;bottom:auto;z-index:81}
+  #cm-panel{position:absolute;top:calc(100% + 8px);right:0;background:var(--ink);padding:8px;z-index:82}
+}
+@media (max-width:560px){
+  .watch-fb{box-sizing:border-box;width:100%;max-width:none}
+}
 </style>
 </head>
 <body>
@@ -562,7 +621,18 @@ main > section::before{
   <div class="wrap">
     <div class="topbar">
       <a class="mini" href="https://conington.org/">CON<b>ington</b></a>
-      <nav aria-label="Primary">
+      <div id="cm-bar">
+        <div id="cm-panel" hidden>
+          <button id="cm-send" type="button">Send my comments</button>
+          <div id="cm-actions">
+            <button id="cm-clear" type="button">Clear my comments</button>
+            <button id="cm-toggle" type="button" aria-pressed="false">Comment</button>
+          </div>
+        </div>
+        <button id="cm-launch" type="button" aria-expanded="false" aria-controls="cm-panel">Comment</button>
+      </div>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+      <nav id="primary-nav" aria-label="Primary">
         <ul class="nav">
           <li><a href="https://conington.org/" aria-current="page">Home</a></li>
           <li><a href="https://conington.org/conington-2026-in-review">CONington 2026 in Review</a></li>
@@ -819,6 +889,11 @@ main > section::before{
 <style>
 #cm-bar{position:fixed;right:14px;bottom:14px;z-index:9000;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 #cm-bar #cm-launch{font:14px/1 var(--type);letter-spacing:.02em;min-height:44px;min-width:44px;padding:8px 12px;border:3px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:3px 3px 0 var(--pink);cursor:pointer}
+@media (max-width:860px){
+  #cm-bar{position:static;margin-left:auto;right:auto;bottom:auto;z-index:81;flex-direction:row}
+  #cm-panel{position:absolute;top:calc(100% + 8px);right:12px;background:var(--ink);padding:8px;z-index:82}
+  #cm-bar #cm-launch{min-height:44px;min-width:44px}
+}
 #cm-panel{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 #cm-panel[hidden]{display:none}
 #cm-bar button,.cm-pop button,.cm-modal button{font:20px/1 var(--display);letter-spacing:.04em;min-height:52px;padding:14px 18px 12px;border:3px solid var(--ink);cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
@@ -847,16 +922,6 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
 </style>
 <div id="cm-banner">Comment mode: tap anywhere to drop a pin. Tap "Done" when finished.</div>
 <div id="cm-layer" aria-hidden="false"></div>
-<div id="cm-bar">
-  <div id="cm-panel" hidden>
-    <button id="cm-send" type="button">Send my comments</button>
-    <div id="cm-actions">
-      <button id="cm-clear" type="button">Clear my comments</button>
-      <button id="cm-toggle" type="button" aria-pressed="false">Comment</button>
-    </div>
-  </div>
-  <button id="cm-launch" type="button" aria-expanded="false" aria-controls="cm-panel">Comment</button>
-</div>
 <script>
 (function(){
   var KEY='conington-v10-comments';
@@ -869,6 +934,15 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
     if(open)panel.removeAttribute('hidden'); else panel.setAttribute('hidden','');
     launch.setAttribute('aria-expanded',open?'true':'false');
   });
+  var navBtn=document.querySelector('.nav-toggle'), primaryNav=document.getElementById('primary-nav');
+  if(navBtn&&primaryNav){
+    navBtn.addEventListener('click',function(){
+      var open=navBtn.getAttribute('aria-expanded')==='true';
+      navBtn.setAttribute('aria-expanded',open?'false':'true');
+      navBtn.textContent=open?'Menu':'Close';
+      primaryNav.classList.toggle('is-open',!open);
+    });
+  }
   function save(){try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}}
   function docH(){return Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)}
   function render(){

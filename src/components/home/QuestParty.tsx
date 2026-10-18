@@ -120,7 +120,8 @@ export function QuestParty() {
           <img
             src="/home/trixy.webp"
             alt="Trixy, a green-skinned half-orc with a dark ponytail and war paint, in a leather vest, sash, and wrapped legs, holding a long curved falchion"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Trixy</h3>
@@ -171,7 +172,8 @@ export function QuestParty() {
           <img
             src="/home/ari.webp"
             alt="Ari, a red-bearded druid in an antlered headdress, riding Mittens the cave lion cub"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Ari</h3>
@@ -213,7 +215,8 @@ export function QuestParty() {
           <img
             src="/home/vilburg.webp"
             alt="Vilburg, a young wizard in a tall blue pointed hat and long blue coat, holding a tall walking staff"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Vilburg</h3>
@@ -252,7 +255,8 @@ export function QuestParty() {
           <img
             src="/home/diarmuid.webp"
             alt="Diarmuid, a bearded bard in a green plaid kilt, holding a stringed instrument and a bow"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Diarmuid</h3>
@@ -288,7 +292,8 @@ export function QuestParty() {
           <img
             src="/home/eoin.webp"
             alt="Eoin, a soft-spoken rune caster in a steel helmet, blue cloak, and green tunic, holding a long-handled weapon with a curved blade"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Eoin</h3>
@@ -322,7 +327,8 @@ export function QuestParty() {
           <img
             src="/home/alexa.webp"
             alt="Alexa Monger, an archer in a bright embroidered red coat and fur-trimmed hat, carrying a bow and leading a saddled horse"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Alexa Monger</h3>
@@ -361,7 +367,8 @@ export function QuestParty() {
           <img
             src="/home/connor.webp"
             alt="Connor McDougal, an armored warrior priest with a red scarf and a long sword resting on his shoulder"
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
           />
           <div className="nametag">
             <h3>Connor McDougal</h3>

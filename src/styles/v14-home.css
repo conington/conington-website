@@ -345,6 +345,16 @@
 }
 .v14-home .vote-soon .bname,
 .v14-home .vote-soon .bcls{grid-column:1}
+.v14-home .fineprint a{
+  color:var(--paper);
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  text-decoration:underline;
+  text-decoration-color:var(--pink);
+  text-decoration-thickness:2px;
+  text-underline-offset:4px;
+}
 .v14-home .vote-soon-status{
   grid-column:1/-1;
   justify-self:start;

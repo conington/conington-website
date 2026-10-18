@@ -191,6 +191,7 @@ export default function Home() {
                     CON<b>ington</b>
                   </h1>
                   <p className="tagline">Indie Tabletop Gaming Convention</p>
+                  <p className="welcome">Where All Are Welcome At Our Tables!</p>
                 </div>
               </div>
               <p className="hero-copy">

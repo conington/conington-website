@@ -133,9 +133,8 @@ export default function TheConingtonPostPage() {
         </section>
       )}
 
-      {/* Newsletter signup -- same Sender.net form as the home page, so
-          readers who land here directly can still sign up for new issues. */}
-      <section className="relative overflow-hidden bg-ink text-paper">
+      {/* Newsletter signup. The home strip links here. The form itself is unchanged. */}
+      <section id="signup" className="relative overflow-hidden bg-ink text-paper">
         <TornEdge fill="pink" />
         <div
           aria-hidden="true"

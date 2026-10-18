@@ -106,12 +106,9 @@ a.stub{text-decoration:none}
 .cal li b{display:block;font-weight:800;font-size:17px}
 .cal li span{font-size:15px}
 .cal .star{color:var(--pink)}
-.cal-q{width:100%;font:15px var(--body);padding:10px 12px;border:2px solid var(--paper);background:var(--paper);color:var(--ink);margin:6px 0 10px;border-radius:0}
-.cal-q:focus{outline:3px solid var(--pink);outline-offset:2px}
 .cal ul{max-height:330px;overflow:auto}
 .cal li{padding:7px 0;grid-template-columns:118px 1fr}
 .cal li .d{font-size:13px}.cal li b{font-size:15px}.cal li span{font-size:14px}
-.cal-none{font:14px var(--type);margin:8px 0 0}
 .cal .more{display:inline-block;margin-top:14px;font:19px var(--marker);color:var(--paper);border-bottom:3px solid var(--pink);text-decoration:none}
 
 /* ===== quest ===== */
@@ -703,7 +700,6 @@ main > section{position:relative;padding-top:8px}
     scroll-margin-top:88px;
   }
   #cal-list li:nth-child(n+7){display:none}
-  #cal-list.is-filtered li:not([hidden]){display:grid}
 }
 
 /* v13: vote mark, Face Time scale, calendar match, tape, doodles, vendor tilt */
@@ -724,13 +720,16 @@ main > section{position:relative;padding-top:8px}
 #face-time .ft{position:relative}
 #face-time .ft-notes{padding-top:36px}
 .ft-prev a{
-  display:flex;flex-direction:column;justify-content:center;gap:2px;
-  min-height:44px;padding:6px 0;text-decoration:none;color:var(--ink);
+  display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;
+  min-height:44px;padding:6px 2px;text-decoration:none;color:var(--ink);
 }
+.ft-prev a::after{content:"\2192";grid-column:2;grid-row:1 / span 2;font:26px/1 var(--display);color:var(--ink)}
 .ft-prev li{padding:0}
-.ft-prev .ep-title{font:20px/1.1 var(--display);letter-spacing:.02em}
-.ft-prev .ep-date{font:12px/1.3 var(--type)}
-.ft-prev a:hover .ep-title{text-decoration:underline}
+.ft-prev .ep-title{
+  grid-column:1;font:22px/1.1 var(--display);letter-spacing:.02em;
+  text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:3px;text-underline-offset:4px;
+}
+.ft-prev .ep-date{grid-column:1;font:12px/1.3 var(--type)}
 .con-side .vendor-card{transform:rotate(-1deg)}
 @media (min-width:861px){
   .events{align-items:stretch}
@@ -743,23 +742,26 @@ main > section{position:relative;padding-top:8px}
     height:100%;
     overflow:hidden;
   }
-  .cal h3,.cal-cover,.cal-q,.cal .more{flex:0 0 auto}
+  .cal h3,.cal-cover,.cal .more{flex:0 0 auto}
+  #cal-list li:nth-child(n+5){display:none}
+  #cal-list li{padding-top:3px;padding-bottom:3px}
+  #cal-list li .d,#cal-list li b,#cal-list li span{line-height:1.25}
   .cal ul{
+    position:relative;
     flex:1 1 auto;
     min-height:0;
     max-height:none;
-    overflow-y:auto;
-    overscroll-behavior:contain;
-    padding-right:8px;
-    padding-bottom:22px;
-    scrollbar-width:thin;
-    scrollbar-color:var(--pink) rgba(242,237,226,.16);
-    mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 18px),transparent 100%);
-    -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 18px),transparent 100%);
+    overflow:hidden;
+    padding-right:0;
+    padding-bottom:0;
   }
-  .cal ul::-webkit-scrollbar{width:8px}
-  .cal ul::-webkit-scrollbar-track{background:rgba(242,237,226,.12)}
-  .cal ul::-webkit-scrollbar-thumb{background:var(--pink);border:2px solid #000}
+  .cal ul::after{
+    content:"";
+    position:absolute;left:0;right:0;bottom:0;height:18px;
+    background:linear-gradient(to bottom, rgba(0,0,0,0), #000 88%);
+    pointer-events:none;
+  }
+  .cal .more{margin-top:auto}
   #face-time .ft{
     width:100%;
     max-width:100%;
@@ -784,7 +786,7 @@ main > section{position:relative;padding-top:8px}
   #face-time .d-bolt{width:46px;right:16%;top:8%;transform:rotate(8deg)}
   #face-time .d-skull-b{width:58px;left:10%;top:30%}
   #face-time .d-heart{width:50px;right:14%;top:52%;transform:rotate(8deg)}
-  #face-time .d-bones{width:86px;right:4%;bottom:8%;transform:rotate(-10deg)}
+  #face-time .d-d20{width:78px;right:6%;bottom:8%;transform:rotate(-8deg)}
   #face-time .d-star-b{width:28px;left:14%;bottom:30%;transform:rotate(-8deg)}
 }
 @media (max-width:860px){
@@ -909,8 +911,6 @@ main > section{position:relative;padding-top:8px}
         <aside class="cal" aria-labelledby="cal-h">
           <h3 id="cal-h">Gaming Calendar</h3>
           <p class="cal-cover" id="cal-cover"></p>
-          <label class="sr-only" for="cal-q">Search the gaming calendar</label>
-          <input id="cal-q" class="cal-q" type="search" placeholder="Search events, cities..." autocomplete="off">
           <ul id="cal-list">
             <li data-city="Cincinnati, OH"><span class="d">Oct 15, 2026</span><div><b>Thursday Board Game Night</b><span>TimeWarp Cards &amp; Comics, Cincinnati, OH</span></div></li>
             <li data-city="Dayton, OH"><span class="d">Oct 16-18, 2026</span><div><b>Tsukicon</b><span>Dayton, OH</span></div></li>
@@ -921,7 +921,6 @@ main > section{position:relative;padding-top:8px}
             <li data-city="Columbus, OH"><span class="d">Dec 4-6, 2026</span><div><b>GalaxyCon Columbus</b><span>Columbus, OH</span></div></li>
             <li data-city="Covington, KY"><span class="d">Oct 8-10, 2027</span><div><b><span class="star">&#9733;</span> CONington 2027</b><span>Covington, KY</span></div></li>
           </ul>
-          <p class="cal-none" id="cal-none" hidden>No matches. Try the whole calendar.</p>
           <a class="more" href="https://conington.org/gaming-calendar">See the whole calendar</a>
         </aside>
         </div>
@@ -966,7 +965,7 @@ main > section{position:relative;padding-top:8px}
         <div class="ft-side ft-side-r" aria-hidden="true">
           <svg class="doodle d-bolt" viewBox="0 0 48 84"><path d="M30 4L6 40h16L10 80l32-42H24L30 4z" fill="#ea4383" stroke="#000" stroke-width="3" stroke-linejoin="round"/></svg>
           <svg class="doodle d-skull d-skull-b" viewBox="0 0 64 76"><path d="M32 6c-12 2-22 12-21 26 1 9 5 15 9 19l-2 11 6 2 2-7h5l2 8h6l2-8h5l2 7 6-2-2-11c4-4 8-10 9-19 1-14-9-24-21-26z" fill="#000" stroke="#f2ede2" stroke-width="2.5"/><path d="M22 30h7v7h-7zM36 30h7v7h-7zM29 46h6l-3 7z" fill="#f2ede2"/></svg>
-          <svg class="doodle d-bones" viewBox="0 0 86 46"><path d="M10 10c16 6 46 18 66 22" stroke="#f2ede2" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M10 36c16-6 46-18 66-22" stroke="#f2ede2" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="10" cy="10" r="6" fill="#f2ede2" stroke="#000" stroke-width="2"/><circle cx="76" cy="32" r="6" fill="#f2ede2" stroke="#000" stroke-width="2"/><circle cx="10" cy="36" r="6" fill="#f2ede2" stroke="#000" stroke-width="2"/><circle cx="76" cy="10" r="6" fill="#f2ede2" stroke="#000" stroke-width="2"/></svg>
+          <svg class="doodle d-d20" viewBox="0 0 80 88"><path d="M40 5l33 19-7 40-26 19L13 64 6 24z" fill="#f2ede2" stroke="#000" stroke-width="3" stroke-linejoin="round"/><path d="M40 5v29M6 24l34 10 33-10M13 64l27-20 26 19M40 34v44" fill="none" stroke="#ea4383" stroke-width="2.2" stroke-linejoin="round"/><path d="M30 42h8c4 0 6 2 6 5 0 3-2 4-5 5l6 7h-5l-5-6h-2v6h-3V42zm3 3v5h5c2 0 3-1 3-2.5S40 45 38 45h-5zM48 42h8c5 0 8 3 8 8s-3 8-8 8h-8V42zm3 3v10h5c3 0 5-2 5-5s-2-5-5-5h-5z" fill="#000"/></svg>
           <svg class="doodle d-heart" viewBox="0 0 64 86"><path d="M32 30c-3-12-18-12-18 2 0 14 18 24 18 24s18-10 18-24c0-14-15-14-18-2z" fill="#ea4383" stroke="#000" stroke-width="3" stroke-linejoin="round"/><path d="M32 6v70M22 70h20" stroke="#f2ede2" stroke-width="3" stroke-linecap="square"/></svg>
           <svg class="doodle d-star d-star-b" viewBox="0 0 36 36"><path d="M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z" fill="#f2ede2" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
         </div>
@@ -1268,18 +1267,6 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
     if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(function(){done(true)},fallback)}else fallback();
   });
   window.addEventListener('resize',render); window.addEventListener('load',render); render();
-})();
-// Gaming Calendar live search
-(function(){
-  var q=document.getElementById('cal-q'); if(!q)return;
-  var items=[].slice.call(document.querySelectorAll('#cal-list li')), none=document.getElementById('cal-none'), list=document.getElementById('cal-list');
-  q.addEventListener('input',function(){
-    var v=q.value.toLowerCase().trim(), shown=0;
-    var narrow=window.matchMedia("(max-width:860px)").matches;
-    items.forEach(function(li,i){var hit=!v||li.textContent.toLowerCase().indexOf(v)>-1;if(!v&&narrow&&i>=6)hit=false;li.hidden=!hit;if(hit)shown++});
-    if(list) list.classList.toggle('is-filtered', v.length>0);
-    none.hidden=shown>0;
-  });
 })();
 </script>
 <script>

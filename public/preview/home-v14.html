@@ -733,15 +733,19 @@ h3.sub-head{margin-top:48px}
   .pollbox{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
 }
 #face-time .ft{position:relative}
-#face-time .tape-x{position:absolute;width:0;height:0;pointer-events:none}
+#face-time .ft-video,#face-time .ft-notes{position:relative;z-index:2}
+#face-time .ft-side{z-index:4}
+#face-time .tape-x{position:absolute;z-index:1;width:0;height:0;pointer-events:none}
 #face-time .tape{
   position:absolute;left:0;top:0;display:block;pointer-events:none;
-  background:repeating-linear-gradient(90deg,var(--pink) 0 8px,var(--ink) 8px 16px);
+  background:repeating-conic-gradient(var(--pink) 0% 25%, var(--ink) 0% 50%) 0 0 / 12px 12px;
+  filter:drop-shadow(3px 4px 0 rgba(242,237,226,.82));
 }
 #face-time .tape-1{clip-path:polygon(1% 42%,0 62%,3% 18%,7% 8%,16% 0,28% 14%,44% 2%,58% 12%,74% 0,86% 10%,94% 4%,100% 28%,98% 58%,100% 78%,93% 96%,78% 84%,60% 100%,42% 86%,24% 98%,10% 82%,4% 96%,2% 70%)}
 #face-time .tape-2{clip-path:polygon(0 48%,4% 16%,11% 2%,22% 14%,38% 0,54% 12%,70% 2%,84% 16%,96% 4%,100% 36%,98% 66%,100% 86%,88% 100%,68% 78%,48% 98%,30% 80%,14% 100%,5% 72%)}
 #face-time .tape-3{clip-path:polygon(2% 36%,0 58%,5% 12%,14% 0,26% 16%,42% 2%,58% 14%,72% 0,86% 8%,100% 22%,97% 54%,100% 76%,90% 98%,74% 82%,56% 100%,38% 84%,20% 96%,8% 78%,1% 64%)}
 #face-time .tape-4{clip-path:polygon(0 52%,3% 22%,9% 6%,20% 0,34% 14%,52% 2%,68% 16%,82% 0,94% 10%,100% 34%,98% 62%,100% 84%,84% 100%,64% 76%,46% 98%,28% 82%,12% 100%,4% 70%)}
+#face-time .tape-5{clip-path:polygon(1% 38%,0 60%,4% 14%,12% 0,24% 12%,40% 2%,56% 14%,70% 0,84% 8%,96% 2%,100% 26%,98% 52%,100% 74%,88% 96%,70% 80%,52% 100%,34% 82%,18% 98%,8% 76%,2% 58%)}
 #face-time .ft-notes{padding-top:36px}
 .ft-prev a{
   display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;
@@ -812,23 +816,27 @@ h3.sub-head{margin-top:48px}
   #face-time .d-star-f{width:40px;right:10%;top:8%;transform:rotate(8deg)}
   #face-time .d-star-g{width:18px;right:28%;top:38%;transform:rotate(-20deg)}
   #face-time .d-star-h{width:24px;left:20%;bottom:8%;transform:rotate(14deg)}
-  #face-time .tape-x-l{left:46%;top:62%}
-  #face-time .tape-x-r{left:44%;top:58%}
+  #face-time .tape-x-l{left:52px;top:46%}
+  #face-time .tape-x-r{left:auto;right:18px;top:52%}
   #face-time .tape-1{
-    width:108px;height:18px;margin:-9px 0 0 -70px;
-    transform-origin:70px 50%;transform:rotate(-28deg);
+    width:228px;height:24px;margin:-12px 0 0 -156px;
+    transform-origin:156px 50%;transform:rotate(28deg);
   }
   #face-time .tape-2{
-    width:76px;height:14px;margin:-7px 0 0 -20px;
-    transform-origin:20px 50%;transform:rotate(15deg);
+    width:196px;height:24px;margin:-12px 0 0 -148px;
+    transform-origin:148px 50%;transform:rotate(-61deg);
   }
   #face-time .tape-3{
-    width:118px;height:20px;margin:-10px 0 0 -34px;
-    transform-origin:34px 50%;transform:rotate(23deg);
+    width:190px;height:24px;margin:-12px 0 0 -64px;
+    transform-origin:64px 50%;transform:rotate(-22deg);
   }
   #face-time .tape-4{
-    width:84px;height:15px;margin:-8px 0 0 -58px;
-    transform-origin:58px 50%;transform:rotate(-36deg);
+    width:188px;height:26px;margin:-13px 0 0 -132px;
+    transform-origin:132px 50%;transform:rotate(54deg);
+  }
+  #face-time .tape-5{
+    width:168px;height:22px;margin:-11px 0 0 -34px;
+    transform-origin:34px 50%;transform:rotate(-67deg);
   }
 }
 @media (max-width:860px){
@@ -855,15 +863,16 @@ h3.sub-head{margin-top:48px}
   #face-time .d-star-g{
     display:block;position:absolute;width:16px;height:auto;top:300px;left:8px;transform:rotate(-16deg);
   }
+  #face-time .tape{background-size:8px 8px;filter:drop-shadow(2px 3px 0 rgba(242,237,226,.82))}
   #face-time .tape-x-r{display:none}
-  #face-time .tape-x-l{left:16px;top:204px}
+  #face-time .tape-x-l{left:48px;top:112px}
   #face-time .tape-x-l .tape-1{
-    width:42px;height:10px;margin:-5px 0 0 -26px;
-    transform-origin:26px 50%;transform:rotate(-34deg);
+    width:104px;height:16px;margin:-8px 0 0 -68px;
+    transform-origin:68px 50%;transform:rotate(28deg);
   }
   #face-time .tape-x-l .tape-2{
-    width:32px;height:9px;margin:-4px 0 0 -9px;
-    transform-origin:9px 50%;transform:rotate(17deg);
+    width:96px;height:16px;margin:-8px 0 0 -60px;
+    transform-origin:60px 50%;transform:rotate(-61deg);
   }
 }
 @media (prefers-reduced-motion:reduce){
@@ -994,8 +1003,9 @@ h3.sub-head{margin-top:48px}
         <p>The latest from The Face's video series.</p>
       </div>
       <div class="ft">
+        <div class="tape-x tape-x-l" aria-hidden="true"><span class="tape tape-1"></span><span class="tape tape-2"></span></div>
+        <div class="tape-x tape-x-r" aria-hidden="true"><span class="tape tape-3"></span><span class="tape tape-4"></span><span class="tape tape-5"></span></div>
         <div class="ft-side ft-side-l" aria-hidden="true">
-          <div class="tape-x tape-x-l" aria-hidden="true"><span class="tape tape-1"></span><span class="tape tape-2"></span></div>
           <svg class="doodle d-star d-star-a" viewBox="0 0 40 40"><path d="M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z" fill="#ea4383" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
           <svg class="doodle d-star d-star-c" viewBox="0 0 40 40"><path d="M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z" fill="#f2ede2" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
           <svg class="doodle d-star d-star-d" viewBox="0 0 40 40"><path d="M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z" fill="#ea4383" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -1024,7 +1034,6 @@ h3.sub-head{margin-top:48px}
           </div>
         </div>
         <div class="ft-side ft-side-r" aria-hidden="true">
-          <div class="tape-x tape-x-r" aria-hidden="true"><span class="tape tape-3"></span><span class="tape tape-4"></span></div>
           <svg class="doodle d-star d-star-b" viewBox="0 0 36 36"><path d="M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z" fill="#f2ede2" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
           <svg class="doodle d-star d-star-f" viewBox="0 0 40 40"><path d="M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z" fill="#ea4383" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>
           <svg class="doodle d-star d-star-g" viewBox="0 0 40 40"><path d="M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z" fill="#f2ede2" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>

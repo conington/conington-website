@@ -654,13 +654,15 @@ main > section{position:relative;padding-top:8px}
     width:min(100%,920px);
     max-width:100%;
     justify-content:center;
-    align-items:stretch;
+    align-items:center;
     gap:36px;
   }
   .ft-video{width:300px;flex:0 0 300px}
   .ft .watch-fb{width:100%;max-width:300px}
   .ft-notes{
     flex:1 1 auto;
+    align-self:center;
+    height:auto;
     width:auto;
     max-width:none;
     min-width:0;
@@ -676,11 +678,28 @@ main > section{position:relative;padding-top:8px}
   .ft .watch-fb{width:100%;max-width:240px}
 }
 .quest-band{justify-items:center;text-align:center}
-.quest-band > div{width:min(100%,46rem);text-align:center}
-.qtitle,.quest-band .lede{text-align:center}
-.quest-band .lede{margin-inline:auto;max-width:44rem}
+.quest-band > div{width:min(100%,46rem)}
+.qtitle{text-align:center}
+.quest-band .lede{display:block;text-align:left;margin-inline:auto;max-width:60ch}
 .quest-band .when{justify-content:center}
 .con-side .vendor-card h3{font-size:clamp(28px,6.6vw,40px);line-height:.95}
+.vendor-card h3 .epic{
+  display:inline-block;
+  background:var(--pink);
+  color:var(--ink);
+  padding:0 .16em .02em;
+  line-height:.92;
+  vertical-align:.02em;
+}
+.cal{display:flex;flex-direction:column;align-items:stretch}
+.cal ul{max-height:none;overflow:visible}
+.cal .more{position:static;display:flex;width:100%;box-sizing:border-box;margin-top:18px;flex:0 0 auto}
+@media (max-width:860px){
+  html{overflow-y:auto}
+  #community,#face-time,#quest,#poll-h,#quest-h,#ft-h,#comm-h,#cal-h,.sub-head{
+    scroll-margin-top:88px;
+  }
+}
 </style>
 </head>
 <body>
@@ -737,7 +756,7 @@ main > section{position:relative;padding-top:8px}
       </div>
       <article class="vendor-card" id="vendor-card">
         <p class="eyebrow">Vendors</p>
-        <h3>Want to join our EPIC vendor list?</h3>
+        <h3>Want to join our <span class="epic">EPIC</span> vendor list?</h3>
         <p>Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.</p>
         <a class="btn-ks dark-shadow" id="vendor-apply" href="https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth" target="_blank" rel="noopener noreferrer">Apply on Cardboard Connect<span class="sr-only"> (opens in a new tab)</span></a>
       </article>
@@ -839,7 +858,7 @@ main > section{position:relative;padding-top:8px}
           <h2 class="qtitle" id="quest-h"><span class="q1">Quest</span><br><span class="q2">through the</span><span class="q3">Cov</span></h2>
         </div>
         <div>
-          <p class="lede">Quest through the Cov is CONington's immersive adventure for badge holders, mixing role-playing game, choose-your-own-adventure story, and scavenger hunt. Pick one of seven heroes and follow their story through historic downtown Covington, making choices at every stop, with light RPG rules inspired by Castles &amp; Crusades from <a class="tlg" href="https://trolllord.com/">Troll Lord Games</a>. It's built from the Celtic campaign CONington's organizers have played together for three years. Back at CONington 2027, October 8-10, 2027. Look over the 7 characters below.</p>
+          <p class="lede">Quest through the Cov is CONington's immersive adventure for badge holders, mixing role-playing game, choose-your-own-adventure story, and scavenger hunt. Pick one of seven heroes and follow their story through historic downtown Covington, making choices at every stop, with light RPG rules inspired by Castles &amp; Crusades from <a class="tlg" href="https://trolllord.com/">Troll Lord Games</a>. It's built from the Celtic campaign CONington's organizers have been playing for three years. Look over the 7 characters below.</p>
           <div class="when"><span class="chip">At CONington 2027</span><span class="chip">October 8-10, 2027</span></div>
         </div>
       </div>

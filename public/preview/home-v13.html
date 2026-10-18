@@ -1334,10 +1334,17 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
 // Face Time episodes, newest first. Index 0 is the featured reel.
 // Older episodes list themselves when this array has 2 or more.
 // A card is optional. The notes card uses the newest episode that has one.
-// Episode 2 still needs card.title, card.blurb, card.cta, and card.ctaUrl.
 (function(){
   var FACE_TIME_EPISODES=[
-    {title:"Episode 2", url:"https://www.facebook.com/reel/944933168344345/"},
+    {title:"Vast Grimm", url:"https://www.facebook.com/reel/944933168344345/", card:{
+      title:"Vast Grimm",
+      blurbBefore:"Host The Face spotlights Vast Grimm from ",
+      blurbLinkLabel:"Creature Curation",
+      blurbLinkUrl:"https://creaturecuration.com/",
+      blurbAfter:": a rules-light, art-filled, punk-fueled sci-fi horror RPG about the last humans surviving a universe overrun by parasitic würms.",
+      cta:"Check out Vast Grimm",
+      ctaUrl:"https://creaturecuration.com/vast-grimm/"
+    }},
     {title:"Castles & Crusades", url:"https://www.facebook.com/reel/1123735260416426/", card:{
       title:"Castles & Crusades",
       blurbBefore:"Host The Face spotlights Castles & Crusades, the tabletop RPG from ",

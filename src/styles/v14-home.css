@@ -347,6 +347,9 @@
 .v14-home .vote-soon .bcls{grid-column:1}
 .v14-home .vote-soon-status{
   grid-column:1/-1;
+  justify-self:start;
+  width:max-content;
+  max-width:100%;
   display:inline-flex;
   align-items:center;
   justify-content:center;

@@ -9,7 +9,7 @@ export function Footer() {
 
       <div className="flex justify-center pt-8">
         <a
-          href="#"
+          href="#top"
           className="cut-corners font-display border-2 border-paper/40 px-5 py-2 text-xs tracking-widest text-paper uppercase transition-colors hover:border-pink hover:text-pink"
         >
           &#8593; Back to Top

@@ -378,6 +378,12 @@
 }
 .v14-home .post-signup p{margin:14px 0 0;max-width:36em;font-size:17px;line-height:1.4}
 .v14-home .post-signup iframe{margin-top:8px}
+/* The Sender card grows as the column narrows. 720px fits from a small
+   phone upward; the shortest phones need a taller frame so Subscribe
+   stays on screen. */
+@media (max-width:339px){
+  .v14-home .post-signup{--sender-form-height:840px}
+}
 @media (min-width:861px){
   .v14-home .fineprint{flex-direction:column;align-items:stretch;gap:2px}
   .v14-home .fine-links,

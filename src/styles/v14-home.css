@@ -355,6 +355,40 @@
   text-decoration-thickness:2px;
   text-underline-offset:4px;
 }
+/* Phone keeps the four items in one wrapping row. Laptop stacks the
+   legal line under the links so the heights match. */
+.v14-home .fine-links,
+.v14-home .fine-meta{display:contents}
+.v14-home .post-signup{padding:20px 0 0}
+.v14-home .post-signup h2{
+  margin:0;
+  font-family:var(--display);
+  font-weight:400;
+  font-size:clamp(36px,5vw,64px);
+  line-height:.9;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  display:inline-block;
+  max-width:100%;
+  background:var(--paper);
+  color:var(--ink);
+  padding:6px 12px 2px;
+  border:3px solid var(--ink);
+  box-shadow:5px 5px 0 var(--pink);
+}
+.v14-home .post-signup p{margin:14px 0 0;max-width:36em;font-size:17px;line-height:1.4}
+.v14-home .post-signup iframe{margin-top:8px}
+@media (min-width:861px){
+  .v14-home .fineprint{flex-direction:column;align-items:stretch;gap:2px}
+  .v14-home .fine-links,
+  .v14-home .fine-meta{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:16px 28px;
+    width:100%;
+  }
+}
 .v14-home .vote-soon-status{
   grid-column:1/-1;
   justify-self:start;

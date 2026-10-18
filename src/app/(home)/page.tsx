@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
+import { SenderSignupForm } from "@/components/SenderSignupForm";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
@@ -14,6 +15,7 @@ const CASTLES_REEL = "https://www.facebook.com/reel/1123735260416426/";
 const CREATURE_CURATION_URL = "https://creaturecuration.com/";
 const VAST_GRIMM_URL = "https://creaturecuration.com/vast-grimm/";
 const TROLL_LORD_URL = "https://trolllord.com/";
+const DISCORD_URL = "https://discord.gg/6R25Yua66";
 const COMMUNITY_EVENTS_HREF = "/community-events";
 
 const VAST_GRIMM_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(VAST_GRIMM_REEL)}&show_text=false&width=267&t=0`;
@@ -229,7 +231,7 @@ export default function Home() {
                 </p>
                 <p className="deadline">Kickstarter ends November 7, 2026.</p>
                 <ExternalLink className="btn-ks" href={KICKSTARTER_URL}>
-                  Get your badge
+                  Get your badge on Kickstarter
                 </ExternalLink>
               </div>
               <article className="vendor-card" id="vendor-card">
@@ -471,7 +473,7 @@ export default function Home() {
           <div className="pollbox vote-soon" aria-describedby="poll-note">
             <h3 id="poll-h">Who would you play?</h3>
             <div className="intro">
-              <p>Seven characters. The choice is yours when voting opens.</p>
+              <p>Seven characters. One vote.</p>
               <p className="small" id="poll-note">
                 Mittens comes with Ari, so Mittens is not on the ballot. Voting opens soon.
               </p>
@@ -486,6 +488,14 @@ export default function Home() {
             </div>
             <p className="vote-soon-status">Voting opens soon</p>
           </div>
+        </div>
+      </section>
+
+      <section className="post-signup" aria-labelledby="post-signup-h">
+        <div className="wrap">
+          <h2 id="post-signup-h">Get The CONington Post</h2>
+          <p>Drop your email and we&rsquo;ll let you know when a new issue lands.</p>
+          <SenderSignupForm height={720} />
         </div>
       </section>
 
@@ -511,13 +521,20 @@ export default function Home() {
               <li>
                 <ExternalLink href={INSTAGRAM_URL}>Instagram</ExternalLink>
               </li>
+              <li>
+                <ExternalLink href={DISCORD_URL}>Discord</ExternalLink>
+              </li>
             </ul>
           </nav>
           <div className="fineprint">
-            <a href="#top">&#8593; Back to Top</a>
-            <a href="mailto:shaunsmith@conington.org">Get in touch: shaunsmith@conington.org</a>
-            <span>&copy; 2026 CONington, LLC</span>
-            <span>Indie Tabletop Gaming Convention | Covington, KY</span>
+            <div className="fine-links">
+              <a href="#top">&#8593; Back to Top</a>
+              <a href="mailto:shaunsmith@conington.org">Get in touch: shaunsmith@conington.org</a>
+            </div>
+            <div className="fine-meta">
+              <span>&copy; 2026 CONington, LLC</span>
+              <span>Indie Tabletop Gaming Convention | Covington, KY</span>
+            </div>
           </div>
         </div>
       </div>

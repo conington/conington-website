@@ -49,7 +49,7 @@ export function Header() {
 
         <nav
           aria-label="Primary"
-          className="hidden min-w-0 flex-wrap items-center gap-y-2 font-display text-sm uppercase tracking-wide xl:flex"
+          className="hidden min-w-0 flex-nowrap items-center gap-y-2 font-display text-base uppercase tracking-wide xl:flex"
         >
           {NAV_LINKS.map((link, i) => (
             <span key={link.href} className="flex items-center">

@@ -227,6 +227,9 @@ export function QuestVote() {
         </div>
       ) : (
         <div className="ballots" role="group" aria-labelledby="poll-h">
+          <p className="vote-prompt" id="vote-prompt">
+            Cast your vote
+          </p>
           {phase.message ? (
             <p className="vote-status" role="alert">
               {phase.message}
@@ -243,6 +246,7 @@ export function QuestVote() {
             >
               <span className="bname">{character.name}</span>
               <span className="bcls">{character.role}</span>
+              <span className="vote-tag">Vote</span>
             </button>
           ))}
         </div>

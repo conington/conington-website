@@ -314,19 +314,60 @@
   background-size:9px 9px,220px 220px;
   font:400 17px/1.55 var(--body);
 }
+.v14-home .vote-prompt{
+  grid-column:1 / -1;
+  margin:0 0 2px;
+  font:400 28px/1 var(--display);
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  color:var(--paper);
+}
 .v14-home button.ballot{
   width:100%;
   text-align:left;
   font:inherit;
   color:var(--ink);
-  grid-template-columns:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) auto;
+  column-gap:10px;
+  cursor:pointer;
 }
 .v14-home button.ballot .bname,
 .v14-home button.ballot .bcls{grid-column:1}
+.v14-home button.ballot .vote-tag{
+  grid-column:2;
+  grid-row:1 / span 2;
+  align-self:center;
+  font:16px/1 var(--display);
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  background:var(--pink);
+  color:var(--ink);
+  border:2px solid var(--ink);
+  padding:6px 8px 4px;
+}
+.v14-home button.ballot:hover{
+  background:var(--pink);
+  transform:translate(-2px,-2px);
+  box-shadow:6px 6px 0 var(--ink);
+}
+.v14-home button.ballot:hover .vote-tag{
+  background:var(--ink);
+  color:var(--paper);
+}
+.v14-home button.ballot:focus-visible{
+  outline:3px solid var(--paper);
+  outline-offset:3px;
+}
+.v14-home button.ballot:active,
 .v14-home button.ballot[aria-pressed="true"]{
   background:var(--pink);
-  transform:none;
-  box-shadow:6px 6px 0 var(--ink);
+  transform:translate(2px,2px);
+  box-shadow:2px 2px 0 var(--ink);
+}
+.v14-home button.ballot:active .vote-tag,
+.v14-home button.ballot[aria-pressed="true"] .vote-tag{
+  background:var(--ink);
+  color:var(--paper);
 }
 .v14-home button.ballot:disabled:not([aria-pressed="true"]){opacity:.55}
 .v14-home button.ballot:disabled{cursor:wait}
@@ -421,10 +462,10 @@
 }
 .v14-home .race li.is-you .fill{background:var(--pink);box-shadow:none}
 .v14-home .welcome{
-  margin:12px 0 0;
+  margin:16px 0 0;
   max-width:100%;
-  font:400 clamp(15px,4.55vw,28px)/1.2 var(--display);
-  letter-spacing:.01em;
+  font:400 24px/1.15 var(--display);
+  letter-spacing:.02em;
   text-transform:uppercase;
   background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#5856d6,#af52de);
   -webkit-background-clip:text;
@@ -434,7 +475,7 @@
   paint-order:stroke fill;
 }
 @media (min-width:861px){
-  .v14-home .welcome{font-size:clamp(18px,1.35vw,26px)}
+  .v14-home .welcome{font-size:34px;line-height:1.05}
 }
 .v14-home .race .your-vote{
   font:13px var(--type);

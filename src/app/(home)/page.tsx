@@ -191,9 +191,9 @@ export default function Home() {
                     CON<b>ington</b>
                   </h1>
                   <p className="tagline">Indie Tabletop Gaming Convention</p>
-                  <p className="welcome">Where All Are Welcome At Our Tables!</p>
                 </div>
               </div>
+              <p className="welcome">Where All Are Welcome At Our Tables!</p>
               <p className="hero-copy">
                 Built by gamers, for gamers, all year round. A convention and a community rooted right here in Covington, KY.
               </p>

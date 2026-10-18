@@ -10,9 +10,10 @@ import {
   type VoteCounts,
 } from "./characters";
 
-const COUNT_PREFIX = "quest-vote:count:";
-const VOTER_PREFIX = "quest-vote:voter:";
-const RATE_PREFIX = "quest-vote:rl:";
+/* Fresh 2027 namespace. The earlier quest-vote: keys hold a test ballot and stay untouched. */
+const COUNT_PREFIX = "quest-vote:2027:count:";
+const VOTER_PREFIX = "quest-vote:2027:voter:";
+const RATE_PREFIX = "quest-vote:2027:rl:";
 const RATE_LIMIT = 20;
 const RATE_WINDOW_SECONDS = 600;
 

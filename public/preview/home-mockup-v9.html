@@ -326,7 +326,7 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
 .ticker-label{margin:0;padding:14px 16px;background:var(--pink);color:var(--ink);font:clamp(20px,2.4vw,28px)/1.05 var(--display);letter-spacing:.02em;flex:0 0 17rem;width:17rem;max-width:46%;box-sizing:border-box;position:relative;z-index:2;overflow:hidden}
 .ticker-viewport{overflow:hidden;min-width:0;flex:1 1 0;display:flex;align-items:center;position:relative;z-index:1;contain:paint}
 .ticker-track{display:flex;flex-wrap:nowrap;width:max-content;animation:ticker 32s linear infinite}
-.ticker:hover .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
+.ticker:hover .ticker-track,.ticker:focus-visible .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
 .ticker-row{display:flex;flex-wrap:nowrap;flex-shrink:0;list-style:none;margin:0;padding:0}
 .ticker-row li{display:flex;flex-wrap:nowrap;flex:0 0 auto;align-items:baseline;gap:8px;padding:12px 22px;font:22px/1 var(--display);white-space:nowrap;border-left:2px solid var(--pink)}
 .ticker-row .who,.ticker-row .arr,.ticker-row .num,.ticker-row .ex{white-space:nowrap;flex:none}
@@ -860,22 +860,18 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
 (function(){
   var t=document.querySelector('.ticker');
   if(!t)return;
-  var tapped=false, keys=false;
-  function sync(){
-    var focused=keys&&t.matches(':focus');
-    var paused=tapped||focused;
+  function setPaused(paused){
     t.classList.toggle('is-paused',paused);
     t.setAttribute('aria-pressed',paused?'true':'false');
   }
-  t.addEventListener('pointerdown',function(){keys=false;});
-  t.addEventListener('focus',sync);
-  t.addEventListener('blur',function(){keys=false;sync();});
   t.addEventListener('keydown',function(e){
-    if(e.key==='Tab'){keys=true;return;}
-    if(e.key===' '||e.key==='Enter'){e.preventDefault();tapped=!tapped;sync();}
+    if(e.key!==' '&&e.key!=='Enter')return;
+    e.preventDefault();
+    setPaused(!t.classList.contains('is-paused'));
   });
-  document.addEventListener('keydown',function(e){if(e.key==='Tab')keys=true;},true);
-  t.addEventListener('click',function(){tapped=!tapped;sync();});
+  t.addEventListener('click',function(){
+    setPaused(!t.classList.contains('is-paused'));
+  });
 })();
 </script>
 

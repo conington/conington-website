@@ -180,7 +180,8 @@ details p{margin:8px 0 0;line-height:1.5}
 .bname{font:20px/1.05 var(--display)}
 .bcls{font:13px var(--type)}
 .vote-row{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px}
-.btn-vote{font:19px var(--display);background:var(--ink);color:var(--paper);border:3px solid var(--ink);padding:11px 18px 8px;box-shadow:4px 4px 0 var(--pink);cursor:not-allowed}
+.btn-vote{font:19px var(--display);background:var(--ink);color:var(--paper);border:3px solid var(--ink);padding:11px 18px 8px;box-shadow:4px 4px 0 var(--pink);cursor:pointer}
+.btn-vote:disabled{background:#d4d4d4;color:#6a6a6a;border-color:#6a6a6a;box-shadow:none;cursor:not-allowed}
 .vote-row span{font:14px var(--type);background:var(--paper);border:2px solid var(--ink);padding:4px 8px}
 
 .board{margin-top:8px;background:var(--noise),var(--ink);border:4px solid var(--ink);padding:36px 28px 40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 26px}
@@ -302,10 +303,60 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
   #vendor-apply,.cal .more,.watch-fb{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;box-sizing:border-box;background:var(--pink);color:var(--ink);border:3px solid var(--ink);text-decoration:none;text-align:center;padding:10px 12px;box-shadow:4px 4px 0 var(--ink)}
   .ballot{min-height:44px;width:100%}
 }
+/* v9: vendor under the Kickstarter card, Face Time as one unit, bigger quest title, example ticker */
+.con-side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.hero{align-items:start}
+.con-side .vendor-card{margin:0;max-width:none;width:100%;padding:14px 16px 16px;box-shadow:6px 6px 0 var(--ink)}
+.con-side .vendor-card h3{font-size:clamp(26px,3vw,34px)}
+.con-side .vendor-card p{font-size:15px;margin:0 0 12px}
+.events{align-items:start}
+@media (min-width:861px){
+  .cal ul{max-height:156px}
+}
+.ft{display:flex;justify-content:center;align-items:center;gap:18px;width:max-content;max-width:100%;margin-inline:auto}
+.ft-video{width:267px;max-width:100%;flex:0 0 auto}
+.video-slot.reel{margin-inline:0}
+.ft .watch-fb{width:100%;max-width:267px}
+.ft-notes{width:min(340px,100%);flex:0 1 340px;margin:0}
+.quest-band{grid-template-columns:1fr;gap:20px;align-items:start}
+.q1,.q3{font-size:clamp(72px,11vw,132px)}
+.q2{font-size:clamp(36px,5vw,68px)}
+.ticker{margin-top:18px;background:var(--ink);color:var(--paper);border:4px solid var(--ink);box-shadow:10px 10px 0 var(--pink);display:flex;align-items:stretch;overflow:hidden}
+.ticker:focus{outline:3px dashed var(--pink);outline-offset:3px}
+.ticker-label{margin:0;padding:14px 16px;background:var(--pink);color:var(--ink);font:clamp(20px,2.4vw,28px)/1.05 var(--display);letter-spacing:.02em;flex:0 0 17rem;width:17rem;max-width:46%;box-sizing:border-box;position:relative;z-index:2;overflow:hidden}
+.ticker-viewport{overflow:hidden;min-width:0;flex:1 1 0;display:flex;align-items:center;position:relative;z-index:1;contain:paint}
+.ticker-track{display:flex;flex-wrap:nowrap;width:max-content;animation:ticker 32s linear infinite}
+.ticker:hover .ticker-track,.ticker:focus-visible .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
+.ticker-row{display:flex;flex-wrap:nowrap;flex-shrink:0;list-style:none;margin:0;padding:0}
+.ticker-row li{display:flex;flex-wrap:nowrap;flex:0 0 auto;align-items:baseline;gap:8px;padding:12px 22px;font:22px/1 var(--display);white-space:nowrap;border-left:2px solid var(--pink)}
+.ticker-row .who,.ticker-row .arr,.ticker-row .num,.ticker-row .ex{white-space:nowrap;flex:none}
+.ticker-row .arr{color:var(--pink)}
+.ticker-row .arr.down{color:var(--paper)}
+.ticker-row .ex{font:12px var(--type);letter-spacing:.08em;color:var(--pink)}
+.ks-dates{white-space:nowrap}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (max-width:860px){
+  .ft{flex-direction:column;align-items:center;width:min(100%,420px)}
+  .ticker{flex-direction:column}
+  .ticker-label{flex:0 0 auto;width:auto;max-width:none;overflow:visible}
+}
+@media (max-width:560px){
+  .ft-video{width:min(267px,100%)}
+  .ft .watch-fb{width:100%;max-width:267px}
+  .q1,.q3{font-size:clamp(56px,18vw,88px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .ticker{overflow:visible}
+  .ticker-track{animation:none;width:100%;min-width:0}
+  .ticker-row[aria-hidden="true"]{display:none}
+  .ticker-viewport{overflow:visible;contain:none;align-items:flex-start}
+  .ticker-row{flex-wrap:wrap;width:100%;min-width:0}
+  .ticker-row li{flex-wrap:nowrap;white-space:nowrap}
+}
 </style>
 </head>
 <body>
-<p class="mock-note">Mockup v8. Tap Comment to leave notes.</p>
+<p class="mock-note">Mockup v9. Tap Comment to leave notes.</p>
 
 <header class="site-header">
   <div class="wrap">
@@ -336,13 +387,21 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
         <figure class="pull"><blockquote>&ldquo;Grab your best friends, and don&rsquo;t sell out...&rdquo;</blockquote><figcaption>&mdash; Tim Kask</figcaption></figure>
         <div class="when"><span class="chip">CONington 2027</span><span class="chip">October 8-10, 2027</span><span class="chip">Covington, KY</span></div>
       </div>
+      <div class="con-side">
       <div class="ks-flyer">
         <p class="eyebrow">CONington 2027 on Kickstarter</p>
         <h2>Help us hit $5,000</h2>
         <p class="goal">Then help us <span>pass it.</span></p>
-        <p>Back CONington 2027 and help bring indie tabletop gaming back to Covington, October 8-10, 2027.</p>
+        <p>Back CONington 2027 and help bring indie tabletop gaming back to Covington, <span class="ks-dates">October 8&#8209;10, 2027</span>.</p>
         <p class="deadline">Kickstarter ends November 7, 2026.</p>
         <a class="btn-ks" href="https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention">Get your badge</a>
+      </div>
+      <article class="vendor-card" id="vendor-card">
+        <p class="eyebrow">Vendors</p>
+        <h3>Bring a table to the Cov</h3>
+        <p>Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.</p>
+        <a class="btn-ks dark-shadow" id="vendor-apply" href="https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth" target="_blank" rel="noopener noreferrer">Apply on Cardboard Connect<span class="sr-only"> (opens in a new tab)</span></a>
+      </article>
       </div>
     </div>
   </div>
@@ -379,12 +438,6 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
               </div>
             </article>
           </div>
-          <article class="vendor-card" id="vendor-card">
-            <p class="eyebrow">Vendors</p>
-            <h3>Bring a table to the Cov</h3>
-            <p>Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.</p>
-            <a class="btn-ks dark-shadow" id="vendor-apply" href="https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth" target="_blank" rel="noopener noreferrer">Apply on Cardboard Connect<span class="sr-only"> (opens in a new tab)</span></a>
-          </article>
         </div>
         <aside class="cal" aria-labelledby="cal-h">
           <h3 id="cal-h">Gaming Calendar</h3>
@@ -447,7 +500,7 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
           <h2 class="qtitle" id="quest-h"><span class="q1">Quest</span><br><span class="q2">through the</span><span class="q3">Cov</span></h2>
         </div>
         <div>
-          <p class="lede">This quest happens at the convention, out in historic downtown Covington. You can't play it from this page. Check out each character below and choose the one you'd most like to play. At CONington you follow them stop to stop, make a character-specific choice, mark it on your Quest Tracker, and finish at Quest HQ for a completion pin. Light RPG rules, inspired by the Castles &amp; Crusades system from <a class="tlg" href="https://trolllord.com/">Troll Lord Games</a>.</p>
+          <p class="lede">Quest through the Cov is a story-driven scavenger hunt through historic downtown Covington at CONington 2027 (Oct 8-10, 2027). You play one of seven characters and make choices at each stop, with light RPG rules inspired by Castles &amp; Crusades from <a class="tlg" href="https://trolllord.com/">Troll Lord Games</a>. Look over the seven characters and pick a favorite.</p>
           <div class="when"><span class="chip">At CONington 2027</span><span class="chip">October 8-10, 2027</span></div>
         </div>
       </div>
@@ -514,23 +567,31 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
           <span>Voting opens when the new site goes live</span>
         </div>
       </form>
-      <aside class="tally" aria-labelledby="tally-h">
-        <div class="tally-top">
-          <h3 id="tally-h">Example tally</h3>
-          <span class="stamp">Example</span>
+      <div class="ticker" role="region" aria-labelledby="tally-h" tabindex="0">
+        <p class="ticker-label" id="tally-h">EXAMPLE RESULTS. Voting opens at launch.</p>
+        <div class="ticker-viewport">
+          <div class="ticker-track">
+            <ul class="ticker-row">
+              <li><span class="who">Trixy</span><span class="arr" aria-hidden="true">&#9650;</span><span class="sr-only">up</span><span class="num">92</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Ari</span><span class="arr" aria-hidden="true">&#9650;</span><span class="sr-only">up</span><span class="num">74</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Vilburg</span><span class="arr down" aria-hidden="true">&#9660;</span><span class="sr-only">down</span><span class="num">61</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Diarmuid</span><span class="arr" aria-hidden="true">&#9650;</span><span class="sr-only">up</span><span class="num">48</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Eoin</span><span class="arr down" aria-hidden="true">&#9660;</span><span class="sr-only">down</span><span class="num">33</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Alexa Monger</span><span class="arr" aria-hidden="true">&#9650;</span><span class="sr-only">up</span><span class="num">27</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Connor McDougal</span><span class="arr down" aria-hidden="true">&#9660;</span><span class="sr-only">down</span><span class="num">19</span><span class="ex">EXAMPLE</span></li>
+            </ul>
+            <ul class="ticker-row" aria-hidden="true">
+              <li><span class="who">Trixy</span><span class="arr">&#9650;</span><span class="num">92</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Ari</span><span class="arr">&#9650;</span><span class="num">74</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Vilburg</span><span class="arr down">&#9660;</span><span class="num">61</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Diarmuid</span><span class="arr">&#9650;</span><span class="num">48</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Eoin</span><span class="arr down">&#9660;</span><span class="num">33</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Alexa Monger</span><span class="arr">&#9650;</span><span class="num">27</span><span class="ex">EXAMPLE</span></li>
+              <li><span class="who">Connor McDougal</span><span class="arr down">&#9660;</span><span class="num">19</span><span class="ex">EXAMPLE</span></li>
+            </ul>
+          </div>
         </div>
-        <p class="tally-note">EXAMPLE numbers. Not real votes.</p>
-        <p class="example-banner">EXAMPLE RESULTS. Voting opens at launch</p>
-        <ol class="race">
-          <li><span class="who">Trixy</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">92 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Ari</span><span class="track"><span class="fill" style="width:80%"></span></span><span class="num">74 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Vilburg</span><span class="track"><span class="fill" style="width:66%"></span></span><span class="num">61 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Diarmuid</span><span class="track"><span class="fill" style="width:52%"></span></span><span class="num">48 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Eoin</span><span class="track"><span class="fill" style="width:36%"></span></span><span class="num">33 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Alexa Monger</span><span class="track"><span class="fill" style="width:29%"></span></span><span class="num">27 <i>EXAMPLE</i></span></li>
-          <li><span class="who">Connor McDougal</span><span class="track"><span class="fill" style="width:21%"></span></span><span class="num">19 <i>EXAMPLE</i></span></li>
-        </ol>
-      </aside>
+      </div>
 
     </div>
   </section>
@@ -556,7 +617,10 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
 </footer>
 <!-- ===== Review comment overlay (mockup only) ===== -->
 <style>
-#cm-bar{position:fixed;right:14px;bottom:14px;z-index:9000;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#cm-bar{position:fixed;right:14px;bottom:14px;z-index:9000;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#cm-bar #cm-launch{font:13px/1 var(--type);letter-spacing:.02em;min-height:32px;padding:6px 10px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:2px 2px 0 var(--ink);cursor:pointer}
+#cm-panel{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#cm-panel[hidden]{display:none}
 #cm-bar button,.cm-pop button,.cm-modal button{font:20px/1 var(--display);letter-spacing:.04em;min-height:52px;padding:14px 18px 12px;border:3px solid var(--ink);cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
 #cm-actions{display:flex;gap:8px;align-items:center}
 #cm-toggle{background:var(--paper);color:var(--ink)}
@@ -584,17 +648,27 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
 <div id="cm-banner">Comment mode: tap anywhere to drop a pin. Tap "Done" when finished.</div>
 <div id="cm-layer" aria-hidden="false"></div>
 <div id="cm-bar">
-  <button id="cm-send" type="button">Send my comments</button>
-  <div id="cm-actions">
-    <button id="cm-clear" type="button">Clear my comments</button>
-    <button id="cm-toggle" type="button" aria-pressed="false">Comment</button>
+  <div id="cm-panel" hidden>
+    <button id="cm-send" type="button">Send my comments</button>
+    <div id="cm-actions">
+      <button id="cm-clear" type="button">Clear my comments</button>
+      <button id="cm-toggle" type="button" aria-pressed="false">Comment</button>
+    </div>
   </div>
+  <button id="cm-launch" type="button" aria-expanded="false" aria-controls="cm-panel">Comment</button>
 </div>
 <script>
 (function(){
-  var KEY='conington-v8-comments';
+  var KEY='conington-v9-comments';
   var list=[]; try{list=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
   var on=false, layer=document.getElementById('cm-layer'), tog=document.getElementById('cm-toggle');
+  var launch=document.getElementById('cm-launch'), panel=document.getElementById('cm-panel');
+  launch.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open=panel.hasAttribute('hidden');
+    if(open)panel.removeAttribute('hidden'); else panel.setAttribute('hidden','');
+    launch.setAttribute('aria-expanded',open?'true':'false');
+  });
   function save(){try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}}
   function docH(){return Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)}
   function render(){
@@ -606,20 +680,37 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
       layer.appendChild(b);
     });
   }
+  function headingText(h){return h.textContent.replace(/\s+/g,' ').trim().slice(0,60)}
   function nearestHeading(el){
     var heads=[].slice.call(document.querySelectorAll('h1,h2,h3.sub-head,#cal-h')), best=null;
-    for(var i=0;i<heads.length;i++){
-      var pos=heads[i].compareDocumentPosition(el);
-      if(heads[i]===el||heads[i].contains(el)||(pos & Node.DOCUMENT_POSITION_FOLLOWING)) best=heads[i]; else break;
-    }
     var sec=el.closest&&el.closest('section,header,footer');
+    var pool=heads;
+    if(sec){
+      var inside=heads.filter(function(h){return sec.contains(h)});
+      if(inside.length)pool=inside;
+    }
+    for(var i=0;i<pool.length;i++){
+      var h=pool[i], pos=h.compareDocumentPosition(el);
+      if(h===el||h.contains(el)||(pos & Node.DOCUMENT_POSITION_FOLLOWING)) best=h; else break;
+    }
     if(sec&&sec.tagName==='HEADER'&&(!best||!sec.contains(best))) return 'Header / hero';
-    if(sec&&sec.tagName==='FOOTER') return 'Footer';
-    return best?best.textContent.replace(/\s+/g,' ').trim().slice(0,60):'Top of page';
+    if(sec&&sec.tagName==='FOOTER'&&!best) return 'Footer';
+    return best?headingText(best):'Top of page';
   }
   function snippet(el){
-    var t=''; while(el&&el!==document.body){t=(el.innerText||el.alt||'').replace(/\s+/g,' ').trim(); if(t)break; el=el.parentElement}
+    var t=''; while(el&&el!==document.body&&el.id!=='cm-layer'&&el.id!=='cm-banner'){t=(el.innerText||el.alt||'').replace(/\s+/g,' ').trim(); if(t)break; el=el.parentElement}
     return t.length>40?t.slice(0,40)+'...':t;
+  }
+  function underPointer(e){
+    var el=e.target;
+    if(!el.closest||!el.closest('#cm-layer,#cm-banner'))return el;
+    var prev=layer.style.pointerEvents, banner=document.getElementById('cm-banner'), bprev=banner?banner.style.pointerEvents:'';
+    layer.style.pointerEvents='none';
+    if(banner)banner.style.pointerEvents='none';
+    var hit=document.elementFromPoint(e.clientX,e.clientY);
+    layer.style.pointerEvents=prev;
+    if(banner)banner.style.pointerEvents=bprev;
+    return hit||el;
   }
   function close(){var p=document.querySelector('.cm-pop');if(p)p.remove()}
   function openBox(c,isNew){
@@ -656,14 +747,14 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
     if(!on)return;
     if(e.target.closest('#cm-bar,.cm-pop,.cm-modal,.cm-pin'))return;
     e.preventDefault(); e.stopPropagation();
-    var el=e.target, H=docH(), W=document.documentElement.clientWidth;
+    var el=underPointer(e), H=docH(), W=document.documentElement.clientWidth;
     var c={n:list.length+1,text:'',section:nearestHeading(el),snippet:snippet(el),
       x:+(e.pageX/W*100).toFixed(2),y:+(e.pageY/H*100).toFixed(2),time:''};
     openBox(c,true);
   },true);
   function buildText(){
     if(!list.length)return 'No comments yet.';
-    return 'CONington home page v8 comments ('+list.length+'):\n\n'+list.map(function(c){
+    return 'CONington home page v9 comments ('+list.length+'):\n\n'+list.map(function(c){
       return c.n+'. [Section: '+c.section+']'+(c.snippet?" near '"+c.snippet+"'":'')+': '+c.text;
     }).join('\n');
   }
@@ -763,6 +854,24 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
   }else{
     box.hidden=true;
   }
+})();
+</script>
+<script>
+(function(){
+  var t=document.querySelector('.ticker');
+  if(!t)return;
+  function setPaused(paused){
+    t.classList.toggle('is-paused',paused);
+    t.setAttribute('aria-pressed',paused?'true':'false');
+  }
+  t.addEventListener('keydown',function(e){
+    if(e.key!==' '&&e.key!=='Enter')return;
+    e.preventDefault();
+    setPaused(!t.classList.contains('is-paused'));
+  });
+  t.addEventListener('click',function(){
+    setPaused(!t.classList.contains('is-paused'));
+  });
 })();
 </script>
 

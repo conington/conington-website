@@ -323,7 +323,10 @@
   color:var(--paper);
 }
 .v14-home button.ballot{
+  display:grid;
   width:100%;
+  box-sizing:border-box;
+  min-height:44px;
   text-align:left;
   font:inherit;
   color:var(--ink);
@@ -331,6 +334,7 @@
   column-gap:10px;
   cursor:pointer;
 }
+.v14-home button.ballot > *{pointer-events:none}
 .v14-home button.ballot .bname,
 .v14-home button.ballot .bcls{grid-column:1}
 .v14-home button.ballot .vote-tag{
@@ -482,4 +486,16 @@
   letter-spacing:.04em;
   text-transform:uppercase;
   color:var(--pink);
+}
+.v14-home .pollbox .intro,
+.v14-home .ballots,
+.v14-home .quest-results,
+.v14-home .vote-stack{
+  grid-column:1 / -1;
+}
+.v14-home .pollbox{grid-template-columns:minmax(0,1fr)}
+.v14-home .vote-stack{min-width:0}
+.v14-home .tally h3{flex:1 1 12rem;min-width:0}
+@media (max-width:560px){
+  .v14-home button.ballot{min-height:44px}
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
 import { QuestVote } from "@/components/home/QuestVote";
@@ -100,9 +101,10 @@ const CALENDAR: CalendarEvent[] = [
   },
 ];
 
-// The calendar date is read at render time and the page refreshes daily,
-// same as the gaming calendar, so a past show drops off without a redeploy.
-export const revalidate = 86400;
+// The Eastern date is read on each request. A daily cache would keep a
+// finished show on the page until the next rebuild.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function easternCalendarDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -170,7 +172,8 @@ function Star({
 const STAR_D = "M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z";
 const STAR_B = "M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z";
 
-export default function Home() {
+export default async function Home() {
+  await connection();
   const today = easternCalendarDate();
   const upcoming = CALENDAR.filter((event) => event.end === null || event.end >= today);
 
@@ -303,7 +306,7 @@ export default function Home() {
               <aside className="cal" aria-labelledby="cal-h">
                 <h3 id="cal-h">Gaming Calendar</h3>
                 <p className="cal-cover">{coverLine(upcoming)}</p>
-                <ul id="cal-list">
+                <ul id="cal-list" data-as-of={today}>
                   {upcoming.map((event) => (
                     <li key={event.title} data-city={event.city}>
                       <span className="d">{event.date}</span>

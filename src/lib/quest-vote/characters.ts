@@ -16,6 +16,10 @@ export function isCharacterId(value: unknown): value is CharacterId {
   return typeof value === "string" && IDS.has(value);
 }
 
+export function characterName(id: CharacterId): string {
+  return QUEST_CHARACTERS.find((character) => character.id === id)?.name ?? id;
+}
+
 export type VoteCounts = Record<CharacterId, number>;
 
 export function emptyCounts(): VoteCounts {

@@ -10,10 +10,13 @@ import {
   type VoteCounts,
 } from "./characters";
 
-/* Fresh 2027 namespace. The earlier quest-vote: keys hold a test ballot and stay untouched. */
-const COUNT_PREFIX = "quest-vote:2027:count:";
-const VOTER_PREFIX = "quest-vote:2027:voter:";
-const RATE_PREFIX = "quest-vote:2027:rl:";
+/* Live tallies. The earlier quest-vote: keys hold a test ballot and stay untouched. */
+export const LIVE_NAMESPACE = "2027";
+/** Preview and local only. Production ignores this and keeps writing to 2027. */
+export const PREVIEW_TEST_NAMESPACE = "preview-test";
+
+export type VoteNamespace = typeof LIVE_NAMESPACE | typeof PREVIEW_TEST_NAMESPACE;
+
 const RATE_LIMIT = 20;
 const RATE_WINDOW_SECONDS = 600;
 
@@ -51,8 +54,31 @@ export function voteCookieSecret(): string {
   return creds.token;
 }
 
-function countKey(id: CharacterId): string {
-  return `${COUNT_PREFIX}${id}`;
+export function voteNamespace(request: Request): VoteNamespace {
+  if (process.env.VERCEL_ENV === "production") return LIVE_NAMESPACE;
+  const requested = new URL(request.url).searchParams.get("ns");
+  if (requested === PREVIEW_TEST_NAMESPACE) return PREVIEW_TEST_NAMESPACE;
+  return LIVE_NAMESPACE;
+}
+
+/** Preview-only switch that returns the friendly outage without touching Redis. */
+export function votePreviewFailure(request: Request): boolean {
+  if (process.env.VERCEL_ENV === "production") return false;
+  return new URL(request.url).searchParams.get("fail") === "1";
+}
+
+function prefixes(namespace: VoteNamespace) {
+  const root =
+    namespace === PREVIEW_TEST_NAMESPACE ? "quest-vote:preview-test:" : "quest-vote:2027:";
+  return {
+    count: `${root}count:`,
+    voter: `${root}voter:`,
+    rate: `${root}rl:`,
+  };
+}
+
+function countKey(namespace: VoteNamespace, id: CharacterId): string {
+  return `${prefixes(namespace).count}${id}`;
 }
 
 function asCount(value: unknown): number {
@@ -62,9 +88,9 @@ function asCount(value: unknown): number {
   throw new VoteError("Voting is down for a minute. Please try again.", 503);
 }
 
-export async function readCounts(): Promise<VoteCounts> {
+export async function readCounts(namespace: VoteNamespace = LIVE_NAMESPACE): Promise<VoteCounts> {
   const client = redis();
-  const keys = QUEST_CHARACTERS.map((character) => countKey(character.id));
+  const keys = QUEST_CHARACTERS.map((character) => countKey(namespace, character.id));
   let values: unknown[];
   try {
     values = await client.mget(...keys);
@@ -85,35 +111,36 @@ export async function readCounts(): Promise<VoteCounts> {
 export async function castVote(
   voterId: string,
   characterId: CharacterId,
-): Promise<{ counts: VoteCounts; choice: CharacterId }> {
+  namespace: VoteNamespace = LIVE_NAMESPACE,
+): Promise<{ counts: VoteCounts; choice: CharacterId; already: boolean }> {
   const client = redis();
-  const voterKey = `${VOTER_PREFIX}${voterId}`;
+  const voterKey = `${prefixes(namespace).voter}${voterId}`;
   try {
     const claimed = await client.set(voterKey, characterId, { nx: true });
     if (claimed === "OK") {
       try {
-        await client.incr(countKey(characterId));
+        await client.incr(countKey(namespace, characterId));
       } catch {
         await client.del(voterKey);
         throw new VoteError("Voting is down for a minute. Please try again.", 503);
       }
-      return { counts: await readCounts(), choice: characterId };
+      return { counts: await readCounts(namespace), choice: characterId, already: false };
     }
     const existing = await client.get<string>(voterKey);
     if (!isCharacterId(existing)) {
       throw new VoteError("Voting is down for a minute. Please try again.", 503);
     }
-    return { counts: await readCounts(), choice: existing };
+    return { counts: await readCounts(namespace), choice: existing, already: true };
   } catch (error) {
     if (error instanceof VoteError) throw error;
     throw new VoteError("Voting is down for a minute. Please try again.", 503);
   }
 }
 
-export async function allowVoteRequest(ip: string): Promise<void> {
+export async function allowVoteRequest(ip: string, namespace: VoteNamespace = LIVE_NAMESPACE): Promise<void> {
   const client = redis();
   const hashed = createHash("sha256").update(ip).digest("hex").slice(0, 24);
-  const key = `${RATE_PREFIX}${hashed}`;
+  const key = `${prefixes(namespace).rate}${hashed}`;
   try {
     const hits = await client.incr(key);
     if (hits === 1) await client.expire(key, RATE_WINDOW_SECONDS);

@@ -619,8 +619,35 @@ main > section{position:relative;padding-top:8px}
   background-size:cover;
 }
 .reel-frame.is-live .reel-fallback{visibility:hidden;pointer-events:none}
-.reel-fallback .play{position:relative;z-index:1}
-.reel-fallback-label{position:relative;z-index:1;text-shadow:0 2px 0 #000}
+.reel-fallback{z-index:3}
+.reel-fallback .play{
+  position:relative;z-index:1;
+  width:92px;height:92px;min-width:92px;min-height:92px;flex:none;
+  margin:0;display:grid;place-items:center;
+  background:var(--pink);border:4px solid var(--paper);
+}
+.reel-fallback .play::after{border-width:18px 0 18px 30px;margin-left:8px}
+.reel-fallback-label{
+  position:relative;z-index:1;
+  display:inline-block;max-width:12em;
+  color:var(--paper);background:#000;
+  padding:8px 10px;
+  font:22px/1.15 var(--display);letter-spacing:.03em;
+  text-shadow:none;
+}
+.vote-row span{color:var(--ink);background:var(--paper);border:2px solid var(--ink);line-height:1.35}
+@media (min-width:861px){
+  .cards .card .art{background:var(--pop)}
+  .cards .card .art img{
+    width:100%;
+    height:auto;
+    aspect-ratio:3/4;
+    max-height:none;
+    object-fit:contain;
+    object-position:center bottom;
+    background:var(--pop);
+  }
+}
 </style>
 </head>
 <body>

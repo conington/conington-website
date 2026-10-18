@@ -347,10 +347,10 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
 }
 @media (prefers-reduced-motion:reduce){
   .ticker{overflow:visible}
-  .ticker-track{animation:none}
+  .ticker-track{animation:none;width:100%;min-width:0}
   .ticker-row[aria-hidden="true"]{display:none}
-  .ticker-viewport{overflow:visible;contain:none}
-  .ticker-row{flex-wrap:wrap}
+  .ticker-viewport{overflow:visible;contain:none;align-items:flex-start}
+  .ticker-row{flex-wrap:wrap;width:100%;min-width:0}
   .ticker-row li{flex-wrap:nowrap;white-space:nowrap}
 }
 </style>

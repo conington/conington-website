@@ -326,7 +326,8 @@ a.tlg{color:inherit;font-weight:800;text-decoration:underline;text-decoration-co
 .ticker-label{margin:0;padding:14px 16px;background:var(--pink);color:var(--ink);font:clamp(20px,2.4vw,28px)/1.05 var(--display);letter-spacing:.02em;flex:0 0 17rem;width:17rem;max-width:46%;box-sizing:border-box;position:relative;z-index:2;overflow:hidden}
 .ticker-viewport{overflow:hidden;min-width:0;flex:1 1 0;display:flex;align-items:center;position:relative;z-index:1;contain:paint;padding-left:20px;box-sizing:border-box}
 .ticker-row li:first-child{padding-left:4px}
-.ticker-track{display:flex;flex-wrap:nowrap;width:max-content;animation:ticker 32s linear infinite}
+.ticker-track{display:flex;flex-wrap:nowrap;width:max-content;animation:ticker 32s linear infinite;animation-play-state:paused}
+.ticker.is-running .ticker-track{animation-play-state:running}
 .ticker:hover .ticker-track,.ticker:focus-visible .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
 .ticker-row{display:flex;flex-wrap:nowrap;flex-shrink:0;list-style:none;margin:0;padding:0}
 .ticker-row li{display:flex;flex-wrap:nowrap;flex:0 0 auto;align-items:baseline;gap:8px;padding:12px 22px;font:22px/1 var(--display);white-space:nowrap;border-left:2px solid var(--pink)}
@@ -697,6 +698,8 @@ main > section{position:relative;padding-top:8px}
 .cal{display:flex;flex-direction:column;align-items:stretch}
 .cal ul{max-height:none;overflow:visible}
 .cal .more{position:static;display:flex;width:100%;box-sizing:border-box;margin-top:18px;flex:0 0 auto}
+#cal-list li:nth-child(n+7){display:none}
+#cal-list.is-filtered li:not([hidden]){display:grid}
 @media (max-width:860px){
   html{overflow-y:auto}
   #community,#face-time,#quest,#poll-h,#quest-h,#ft-h,#comm-h,#cal-h,.sub-head{
@@ -1153,10 +1156,11 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
 // Gaming Calendar live search
 (function(){
   var q=document.getElementById('cal-q'); if(!q)return;
-  var items=[].slice.call(document.querySelectorAll('#cal-list li')), none=document.getElementById('cal-none');
+  var items=[].slice.call(document.querySelectorAll('#cal-list li')), none=document.getElementById('cal-none'), list=document.getElementById('cal-list');
   q.addEventListener('input',function(){
     var v=q.value.toLowerCase().trim(), shown=0;
-    items.forEach(function(li){var hit=!v||li.textContent.toLowerCase().indexOf(v)>-1;li.hidden=!hit;if(hit)shown++});
+    items.forEach(function(li,i){var hit=!v||li.textContent.toLowerCase().indexOf(v)>-1;if(!v&&i>=6)hit=false;li.hidden=!hit;if(hit)shown++});
+    if(list) list.classList.toggle('is-filtered', v.length>0);
     none.hidden=shown>0;
   });
 })();
@@ -1249,6 +1253,23 @@ body.cm-on{cursor:crosshair}body.cm-on #cm-layer{pointer-events:auto}
   t.addEventListener('click',function(){
     setPaused(!t.classList.contains('is-paused'));
   });
+  function startTicker(){
+    t.classList.add('is-running');
+  }
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(!en.isIntersecting) return;
+        startTicker();
+        io.disconnect();
+      });
+    },{threshold:0.99});
+    io.observe(t);
+  }else if(document.readyState==='complete'){
+    startTicker();
+  }else{
+    window.addEventListener('load', startTicker);
+  }
 })();
 </script>
 

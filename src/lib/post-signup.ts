@@ -25,11 +25,13 @@ export function postSignupEnabled(): boolean {
 }
 
 /**
- * Dry-run is for local checks only. Production always uses the real Sender API
- * when a token is set, and never invents a subscriber.
+ * Dry-run is only for an explicit preview or development deploy.
+ * Production, and any server whose deploy env is unset, never invents a subscriber.
  */
 export function postSignupDryRun(): boolean {
-  return envValue("SENDER_API_DRY_RUN") === "1" && envValue("VERCEL_ENV") !== "production";
+  if (envValue("SENDER_API_DRY_RUN") !== "1") return false;
+  const env = envValue("VERCEL_ENV");
+  return env === "preview" || env === "development";
 }
 
 export function normalizeSignupEmail(value: unknown): string | null {
@@ -101,12 +103,12 @@ export async function subscribeToPost(
   email: string,
   senderFetch: SenderFetch = defaultSenderFetch,
 ): Promise<SignupStatus> {
+  if (!postSignupEnabled()) throw new SignupError("Signup isn't available yet.", 503);
   if (postSignupDryRun()) {
     if (email.startsWith("fail@")) throw new SignupError("Signup is down for a minute. Please try again.", 503);
     if (email.startsWith("already@")) return "already";
     return "subscribed";
   }
-  if (!postSignupEnabled()) throw new SignupError("Signup isn't available yet.", 503);
 
   const created = await senderFetch("/subscribers", {
     email,

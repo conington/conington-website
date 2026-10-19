@@ -511,6 +511,13 @@
   letter-spacing:.04em;
   color:var(--pink);
 }
+@media (max-width:860px){
+  .v14-home .ticker-row .pct{
+    color:var(--paper);
+    font-size:18px;
+    letter-spacing:.02em;
+  }
+}
 .v14-home .post-form{
   display:flex;
   flex-direction:column;

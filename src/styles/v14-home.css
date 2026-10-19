@@ -495,7 +495,53 @@
 }
 .v14-home .pollbox{grid-template-columns:minmax(0,1fr)}
 .v14-home .vote-stack{min-width:0}
+.v14-home .quest-vote{grid-column:1 / -1;min-width:0}
 .v14-home .tally h3{flex:1 1 12rem;min-width:0}
+.v14-home .vote-thanks{
+  margin:0 0 14px;
+  color:var(--paper);
+  font:clamp(28px,4vw,42px)/1 var(--display);
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  text-shadow:.05em .05em 0 var(--pink);
+}
+.v14-home .ticker{grid-column:1 / -1}
+.v14-home .ticker-row .pct{
+  font:16px/1 var(--type);
+  letter-spacing:.04em;
+  color:var(--pink);
+}
+.v14-home .post-form{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  width:min(100%,440px);
+  margin:0;
+}
+.v14-home .post-form input[type="email"]{
+  width:100%;
+  box-sizing:border-box;
+  min-height:52px;
+  padding:10px 14px;
+  font:17px/1.3 var(--body);
+  color:var(--ink);
+  background:var(--paper);
+  border:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--pink);
+}
+.v14-home .post-form .btn-post{width:100%}
+.v14-home .post-form .btn-post:disabled{cursor:wait;opacity:.7}
+.v14-home .post-note{
+  margin:0;
+  max-width:36em;
+  color:var(--ink);
+  font-size:17px;
+  line-height:1.4;
+}
+.v14-home .post-note.is-alert{color:var(--pink)}
+@media (min-width:861px){
+  .v14-home .post-form{flex:1 1 440px;max-width:520px}
+}
 @media (max-width:560px){
   .v14-home button.ballot{min-height:44px}
 }

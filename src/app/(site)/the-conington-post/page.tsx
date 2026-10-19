@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { TornEdge } from "@/components/TornEdge";
+import { PostSignupForm } from "@/components/PostSignupForm";
 import { SenderSignupForm } from "@/components/SenderSignupForm";
+import { postSignupEnabled } from "@/lib/post-signup";
 
 export const metadata: Metadata = {
   title: "The CONington Post | CONington",
@@ -133,7 +135,7 @@ export default function TheConingtonPostPage() {
         </section>
       )}
 
-      {/* Newsletter signup. The home strip links here. The form itself is unchanged. */}
+      {/* Native email signup replaces the Sender iframe once SENDER_API_TOKEN is set. */}
       <section id="signup" className="relative overflow-hidden bg-ink text-paper">
         <TornEdge fill="pink" />
         <div
@@ -151,7 +153,7 @@ export default function TheConingtonPostPage() {
             </p>
           </div>
           <div className="mx-auto mt-8 max-w-xl">
-            <SenderSignupForm />
+            {postSignupEnabled() ? <PostSignupForm id="post-email" layout="page" /> : <SenderSignupForm />}
           </div>
         </div>
       </section>

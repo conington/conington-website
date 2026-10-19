@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
 import { QuestVote } from "@/components/home/QuestVote";
+import { PostSignupForm } from "@/components/PostSignupForm";
+import { postSignupEnabled } from "@/lib/post-signup";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
@@ -468,9 +470,13 @@ export default async function Home() {
             <h2 id="post-signup-h">Get The CONington Post</h2>
             <p>Drop your email and we&rsquo;ll let you know when a new issue lands.</p>
           </div>
-          <Link className="btn-post" href="/the-conington-post#signup">
-            Sign up for the Post
-          </Link>
+          {postSignupEnabled() ? (
+            <PostSignupForm id="home-post-email" layout="strip" />
+          ) : (
+            <Link className="btn-post" href="/the-conington-post#signup">
+              Sign up for the Post
+            </Link>
+          )}
         </div>
       </section>
 

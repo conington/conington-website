@@ -14,8 +14,10 @@ import {
 type Phase =
   | { kind: "loading" }
   | { kind: "open"; message?: string }
-  | { kind: "results"; counts: VoteCounts; total: number; choice: CharacterId; notice?: string }
+  | { kind: "results"; choice: CharacterId; notice?: string }
   | { kind: "error"; message: string };
+
+type Tally = { counts: VoteCounts; total: number };
 
 type VoteRequest = {
   path: string;
@@ -107,8 +109,92 @@ async function readPayload(response: Response): Promise<{
   return { counts: record.counts, total: record.total, choice };
 }
 
+function tickerItems(counts: VoteCounts, total: number) {
+  return QUEST_CHARACTERS.map((character) => {
+    const count = counts[character.id];
+    const percent = votePercent(count, total);
+    const votes = count === 1 ? "vote" : "votes";
+    return (
+      <li key={character.id} aria-label={`${character.name}, ${count} ${votes}, ${percent} percent`}>
+        <span className="who" aria-hidden="true">
+          {character.name}
+        </span>
+        <span className="num" aria-hidden="true">
+          {count}
+        </span>
+        <span className="pct" aria-hidden="true">
+          {percent}%
+        </span>
+      </li>
+    );
+  });
+}
+
+function VoteTicker({ counts, total }: Tally) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let observer: IntersectionObserver | undefined;
+    if (!reduce) {
+      const start = () => node.classList.add("is-running");
+      if ("IntersectionObserver" in window) {
+        observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              start();
+              observer?.disconnect();
+            }
+          },
+          { threshold: 0.4 },
+        );
+        observer.observe(node);
+      } else {
+        start();
+      }
+    }
+    const toggle = () => {
+      if (reduce) return;
+      const paused = node.classList.toggle("is-paused");
+      node.setAttribute("aria-pressed", paused ? "true" : "false");
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      toggle();
+    };
+    node.addEventListener("click", toggle);
+    node.addEventListener("keydown", onKey);
+    return () => {
+      observer?.disconnect();
+      node.removeEventListener("click", toggle);
+      node.removeEventListener("keydown", onKey);
+    };
+  }, [counts, total]);
+
+  const noun = total === 1 ? "vote" : "votes";
+  return (
+    <div className="ticker" role="region" aria-labelledby="tally-h" tabIndex={0} aria-pressed="false" ref={ref}>
+      <p className="ticker-label" id="tally-h">
+        {total} {noun}
+      </p>
+      <div className="ticker-viewport">
+        <div className="ticker-track">
+          <ul className="ticker-row">{tickerItems(counts, total)}</ul>
+          <ul className="ticker-row" aria-hidden="true">
+            {tickerItems(counts, total)}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function QuestVote() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const [tally, setTally] = useState<Tally | null>(null);
   const [pending, setPending] = useState<CharacterId | null>(null);
   const busy = useRef(false);
 
@@ -121,21 +207,17 @@ export function QuestVote() {
         const response = await fetch(request.path, { cache: "no-store" });
         const payload = await readPayload(response);
         if (cancel) return;
+        setTally({ counts: payload.counts, total: payload.total });
         const choice = payload.choice ?? stored.choice;
         if (choice) {
           remember(request.storageKey, { voterId: stored.voterId, choice });
-          setPhase({
-            kind: "results",
-            counts: payload.counts,
-            total: payload.total,
-            choice,
-            notice: payload.notice,
-          });
+          setPhase({ kind: "results", choice, notice: payload.notice });
         } else {
           setPhase({ kind: "open" });
         }
       } catch (error) {
         if (cancel) return;
+        setTally(null);
         setPhase({
           kind: "error",
           message: error instanceof Error ? error.message : "Voting is down for a minute. Please try again.",
@@ -163,13 +245,8 @@ export function QuestVote() {
       const payload = await readPayload(response);
       const choice = payload.choice ?? characterId;
       remember(request.storageKey, { voterId: stored.voterId, choice });
-      setPhase({
-        kind: "results",
-        counts: payload.counts,
-        total: payload.total,
-        choice,
-        notice: payload.notice,
-      });
+      setTally({ counts: payload.counts, total: payload.total });
+      setPhase({ kind: "results", choice, notice: payload.notice });
     } catch (error) {
       setPhase({
         kind: "open",
@@ -183,26 +260,23 @@ export function QuestVote() {
 
   function retry() {
     setPhase({ kind: "loading" });
+    setTally(null);
     const request = voteRequest();
     const stored = readStored(request.storageKey);
     void (async () => {
       try {
         const response = await fetch(request.path, { cache: "no-store" });
         const payload = await readPayload(response);
+        setTally({ counts: payload.counts, total: payload.total });
         const choice = payload.choice ?? stored.choice;
         if (choice) {
           remember(request.storageKey, { voterId: stored.voterId, choice });
-          setPhase({
-            kind: "results",
-            counts: payload.counts,
-            total: payload.total,
-            choice,
-            notice: payload.notice,
-          });
+          setPhase({ kind: "results", choice, notice: payload.notice });
         } else {
           setPhase({ kind: "open" });
         }
       } catch (error) {
+        setTally(null);
         setPhase({
           kind: "error",
           message: error instanceof Error ? error.message : "Voting is down for a minute. Please try again.",
@@ -220,86 +294,56 @@ export function QuestVote() {
     </div>
   );
 
-  if (phase.kind === "results") {
-    const noun = phase.total === 1 ? "vote" : "votes";
-    const name = characterName(phase.choice);
-    return (
-      <div className="quest-results">
-        {intro}
-        <div className="tally" aria-live="polite">
-          <div className="tally-top">
-            <h3>{phase.notice ?? `Thanks for voting for ${name}!`}</h3>
-            <span className="stamp">
-              {phase.total} {noun}
-            </span>
-          </div>
-          <ul className="race">
-            {QUEST_CHARACTERS.map((character) => {
-              const count = phase.counts[character.id];
-              const percent = votePercent(count, phase.total);
-              const yours = character.id === phase.choice;
-              return (
-                <li key={character.id} className={yours ? "is-you" : undefined}>
-                  <span className="who">
-                    {character.name}
-                    {yours ? <span className="your-vote"> Your vote</span> : null}
-                  </span>
-                  <span className="track">
-                    <span className="fill" style={{ width: `${percent}%` }} />
-                  </span>
-                  <span className="num">
-                    {percent}%<i> · {count}</i>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="vote-stack">
-      {intro}
-      {phase.kind === "loading" ? (
-        <p className="vote-status">Loading the vote…</p>
-      ) : phase.kind === "error" ? (
-        <div className="vote-status" role="alert">
-          <p>{phase.message}</p>
-          <button type="button" className="btn-vote" onClick={retry}>
-            Try again
-          </button>
-        </div>
+    <div className="quest-vote">
+      {phase.kind === "results" ? (
+        <p className="vote-thanks" aria-live="polite">
+          {phase.notice ?? `Thanks for voting for ${characterName(phase.choice)}!`}
+        </p>
       ) : (
-        <div className="ballots" role="group" aria-labelledby="poll-h">
-          <p className="vote-prompt" id="vote-prompt">
-            Cast your vote
-          </p>
-          {phase.message ? (
-            <p className="vote-status" role="alert">
-              {phase.message}
-            </p>
-          ) : null}
-          {QUEST_CHARACTERS.map((character) => (
-            <button
-              key={character.id}
-              type="button"
-              className="ballot"
-              aria-label={`Vote for ${character.name}, ${character.role}`}
-              aria-pressed={pending === character.id}
-              disabled={pending !== null}
-              onClick={() => void vote(character.id)}
-            >
-              <span className="bname">{character.name}</span>
-              <span className="bcls">{character.role}</span>
-              <span className="vote-tag" aria-hidden="true">
-                Vote
-              </span>
-            </button>
-          ))}
+        <div className="vote-stack">
+          {intro}
+          {phase.kind === "loading" ? (
+            <p className="vote-status">Loading the vote…</p>
+          ) : phase.kind === "error" ? (
+            <div className="vote-status" role="alert">
+              <p>{phase.message}</p>
+              <button type="button" className="btn-vote" onClick={retry}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <div className="ballots" role="group" aria-labelledby="poll-h">
+              <p className="vote-prompt" id="vote-prompt">
+                Cast your vote
+              </p>
+              {phase.message ? (
+                <p className="vote-status" role="alert">
+                  {phase.message}
+                </p>
+              ) : null}
+              {QUEST_CHARACTERS.map((character) => (
+                <button
+                  key={character.id}
+                  type="button"
+                  className="ballot"
+                  aria-label={`Vote for ${character.name}, ${character.role}`}
+                  aria-pressed={pending === character.id}
+                  disabled={pending !== null}
+                  onClick={() => void vote(character.id)}
+                >
+                  <span className="bname">{character.name}</span>
+                  <span className="bcls">{character.role}</span>
+                  <span className="vote-tag" aria-hidden="true">
+                    Vote
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
+      {tally ? <VoteTicker counts={tally.counts} total={tally.total} /> : null}
     </div>
   );
 }

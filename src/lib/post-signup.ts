@@ -15,9 +15,13 @@ export class SignupError extends Error {
   }
 }
 
+function envValue(name: string): string | undefined {
+  return process.env[name];
+}
+
 /** The native form is shown only when a token is configured. The value stays on the server. */
 export function postSignupEnabled(): boolean {
-  return Boolean(process.env.SENDER_API_TOKEN);
+  return Boolean(envValue("SENDER_API_TOKEN"));
 }
 
 /**
@@ -25,7 +29,7 @@ export function postSignupEnabled(): boolean {
  * when a token is set, and never invents a subscriber.
  */
 export function postSignupDryRun(): boolean {
-  return process.env.SENDER_API_DRY_RUN === "1" && process.env.VERCEL_ENV !== "production";
+  return envValue("SENDER_API_DRY_RUN") === "1" && envValue("VERCEL_ENV") !== "production";
 }
 
 export function normalizeSignupEmail(value: unknown): string | null {
@@ -68,7 +72,7 @@ function groupOutcome(body: unknown, email: string): SignupStatus | "invalid" | 
 }
 
 async function defaultSenderFetch(path: string, body: unknown): Promise<{ status: number; body: unknown }> {
-  const token = process.env.SENDER_API_TOKEN;
+  const token = envValue("SENDER_API_TOKEN");
   if (!token) throw new SignupError("Signup isn't available yet.", 503);
   const response = await fetch(`https://api.sender.net/v2${path}`, {
     method: "POST",

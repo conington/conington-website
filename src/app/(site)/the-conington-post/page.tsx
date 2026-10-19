@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { TornEdge } from "@/components/TornEdge";
 import { PostSignupForm } from "@/components/PostSignupForm";
 import { SenderSignupForm } from "@/components/SenderSignupForm";
@@ -36,7 +37,9 @@ const ISSUES: Issue[] = [
   },
 ];
 
-export default function TheConingtonPostPage() {
+export default async function TheConingtonPostPage() {
+  await connection();
+  const signupEnabled = postSignupEnabled();
   const [latest, ...pastIssues] = ISSUES;
 
   return (
@@ -153,7 +156,7 @@ export default function TheConingtonPostPage() {
             </p>
           </div>
           <div className="mx-auto mt-8 max-w-xl">
-            {postSignupEnabled() ? <PostSignupForm id="post-email" layout="page" /> : <SenderSignupForm />}
+            {signupEnabled ? <PostSignupForm id="post-email" layout="page" /> : <SenderSignupForm />}
           </div>
         </div>
       </section>

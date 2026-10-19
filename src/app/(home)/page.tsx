@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
-import { SenderSignupForm } from "@/components/SenderSignupForm";
+import { QuestVote } from "@/components/home/QuestVote";
+import { PostSignupForm } from "@/components/PostSignupForm";
+import { postSignupEnabled } from "@/lib/post-signup";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
@@ -100,19 +103,10 @@ const CALENDAR: CalendarEvent[] = [
   },
 ];
 
-const BALLOT = [
-  ["Trixy", "Half-orc Skald/Monk"],
-  ["Ari", "Human Druid"],
-  ["Vilburg", "Human Wizard/Burglar"],
-  ["Diarmuid", "Human Bard"],
-  ["Eoin", "Human Rune Mark"],
-  ["Alexa Monger", "Human Archer/Thief"],
-  ["Connor McDougal", "Human Warrior Priest"],
-] as const;
-
-// The calendar date is read at render time and the page refreshes daily,
-// same as the gaming calendar, so a past show drops off without a redeploy.
-export const revalidate = 86400;
+// The Eastern date is read on each request. A daily cache would keep a
+// finished show on the page until the next rebuild.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function easternCalendarDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -180,7 +174,8 @@ function Star({
 const STAR_D = "M20 3l3 11 11 1-8 7 3 11-9-6-9 6 3-11-8-7 11-1z";
 const STAR_B = "M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z";
 
-export default function Home() {
+export default async function Home() {
+  await connection();
   const today = easternCalendarDate();
   const upcoming = CALENDAR.filter((event) => event.end === null || event.end >= today);
 
@@ -203,6 +198,7 @@ export default function Home() {
                   <p className="tagline">Indie Tabletop Gaming Convention</p>
                 </div>
               </div>
+              <p className="welcome">Where All Are Welcome At Our Tables!</p>
               <p className="hero-copy">
                 Built by gamers, for gamers, all year round. A convention and a community rooted right here in Covington, KY.
               </p>
@@ -312,7 +308,7 @@ export default function Home() {
               <aside className="cal" aria-labelledby="cal-h">
                 <h3 id="cal-h">Gaming Calendar</h3>
                 <p className="cal-cover">{coverLine(upcoming)}</p>
-                <ul id="cal-list">
+                <ul id="cal-list" data-as-of={today}>
                   {upcoming.map((event) => (
                     <li key={event.title} data-city={event.city}>
                       <span className="d">{event.date}</span>
@@ -359,15 +355,6 @@ export default function Home() {
             <p>The latest from The Face&apos;s video series.</p>
           </div>
           <div className="ft">
-            <div className="tape-x tape-x-l" aria-hidden="true">
-              <span className="tape tape-1" />
-              <span className="tape tape-2" />
-            </div>
-            <div className="tape-x tape-x-r" aria-hidden="true">
-              <span className="tape tape-3" />
-              <span className="tape tape-4" />
-              <span className="tape tape-5" />
-            </div>
             <div className="ft-side ft-side-l" aria-hidden="true">
               <Star className="doodle d-star d-star-a" viewBox="0 0 40 40" d={STAR_D} fill="#ea4383" />
               <Star className="doodle d-star d-star-c" viewBox="0 0 40 40" d={STAR_D} fill="#f2ede2" />
@@ -470,32 +457,26 @@ export default function Home() {
           <h3 className="sub-head">Meet the Party</h3>
           <QuestParty />
 
-          <div className="pollbox vote-soon" aria-describedby="poll-note">
+          <div className="pollbox">
             <h3 id="poll-h">Who would you play?</h3>
-            <div className="intro">
-              <p>Seven characters. One vote.</p>
-              <p className="small" id="poll-note">
-                Mittens comes with Ari, so Mittens is not on the ballot. Voting opens soon.
-              </p>
-            </div>
-            <div className="ballots">
-              {BALLOT.map(([name, role]) => (
-                <div className="ballot" key={name}>
-                  <span className="bname">{name}</span>
-                  <span className="bcls">{role}</span>
-                </div>
-              ))}
-            </div>
-            <p className="vote-soon-status">Voting opens soon</p>
+            <QuestVote />
           </div>
         </div>
       </section>
 
       <section className="post-signup" aria-labelledby="post-signup-h">
-        <div className="wrap">
-          <h2 id="post-signup-h">Get The CONington Post</h2>
-          <p>Drop your email and we&rsquo;ll let you know when a new issue lands.</p>
-          <SenderSignupForm height={720} />
+        <div className="wrap post-signup-row">
+          <div>
+            <h2 id="post-signup-h">Get The CONington Post</h2>
+            <p>Drop your email and we&rsquo;ll let you know when a new issue lands.</p>
+          </div>
+          {postSignupEnabled() ? (
+            <PostSignupForm id="home-post-email" layout="strip" />
+          ) : (
+            <Link className="btn-post" href="/the-conington-post#signup">
+              Sign up for the Post
+            </Link>
+          )}
         </div>
       </section>
 

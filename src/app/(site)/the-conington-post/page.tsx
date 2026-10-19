@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { TornEdge } from "@/components/TornEdge";
+import { PostSignupForm } from "@/components/PostSignupForm";
 import { SenderSignupForm } from "@/components/SenderSignupForm";
+import { postSignupEnabled } from "@/lib/post-signup";
 
 export const metadata: Metadata = {
   title: "The CONington Post | CONington",
@@ -34,7 +37,9 @@ const ISSUES: Issue[] = [
   },
 ];
 
-export default function TheConingtonPostPage() {
+export default async function TheConingtonPostPage() {
+  await connection();
+  const signupEnabled = postSignupEnabled();
   const [latest, ...pastIssues] = ISSUES;
 
   return (
@@ -133,9 +138,8 @@ export default function TheConingtonPostPage() {
         </section>
       )}
 
-      {/* Newsletter signup -- same Sender.net form as the home page, so
-          readers who land here directly can still sign up for new issues. */}
-      <section className="relative overflow-hidden bg-ink text-paper">
+      {/* Native email signup replaces the Sender iframe once SENDER_API_TOKEN is set. */}
+      <section id="signup" className="relative overflow-hidden bg-ink text-paper">
         <TornEdge fill="pink" />
         <div
           aria-hidden="true"
@@ -152,7 +156,7 @@ export default function TheConingtonPostPage() {
             </p>
           </div>
           <div className="mx-auto mt-8 max-w-xl">
-            <SenderSignupForm />
+            {signupEnabled ? <PostSignupForm id="post-email" layout="page" /> : <SenderSignupForm />}
           </div>
         </div>
       </section>

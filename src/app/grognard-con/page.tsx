@@ -209,6 +209,16 @@ const PAGE_STYLE = `
   }
   .loc-detail{margin-top:0.6rem;font-size:0.94rem;}
   .loc-detail div{margin-bottom:0.3rem;}
+  .directions{
+    margin:0.75rem 0 0.35rem;
+    font-size:1rem;
+    line-height:1.55;
+  }
+  .directions strong{color:var(--accent-dark);}
+  .directions ol{margin:0.4rem 0 0;padding-left:1.4rem;}
+  .directions li{margin:0 0 0.65rem;}
+  .directions li:last-child{margin-bottom:0;}
+  .directions li::marker{font-weight:700;color:var(--accent-dark);}
 
   .status-line{
     font-size:0.82rem;
@@ -342,6 +352,15 @@ const PAGE_BODY = `
           <div><strong>Dates:</strong> Friday, October 23 &ndash; Sunday, October 25, 2026</div>
           <div><strong>Venue:</strong> Mill Creek Point</div>
           <div><strong>Address:</strong> 214 Rocky Hollow Resort Rd., Pine Ridge, KY 41360</div>
+          <div class="directions">
+            <div><strong>Turn by Turn Directions:</strong></div>
+            <ol>
+              <li>From the Junior Williamson Rest Area in Slade, turn right onto KY-11 S. Continue for 4.2 miles.</li>
+              <li>Turn left onto Glencairn Road. (You will see signs for The Gorge Underground.) Continue for 0.6 miles.</li>
+              <li>Sharp left onto Rocky Hollow Resort Road. This is a gravel road. Continue for 236 feet.</li>
+              <li>Keep right to stay on Rocky Hollow Resort Road and continue past the two large stone pillars. You will see signs for A-Frames Under the Canopy and Mill Creek Point. Continue all the way down this drive and you will find Mill Creek Point. (Make sure to pick up adequate speed - this is a steep gravel hill.)</li>
+            </ol>
+          </div>
           <div><strong>Check-in:</strong> Friday 4:00 PM</div>
           <div><strong>Check-out:</strong> Sunday 10:00 AM <em>(pending extension)</em></div>
         </div>

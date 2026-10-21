@@ -215,7 +215,7 @@ const PAGE_STYLE = `
     line-height:1.55;
   }
   .directions strong{color:var(--accent-dark);}
-  .directions ol{margin:0.4rem 0 0;padding-left:1.4rem;}
+  .directions ol{margin:0.4rem 0 0;padding-left:1.6rem;list-style:decimal outside;}
   .directions li{margin:0 0 0.65rem;}
   .directions li:last-child{margin-bottom:0;}
   .directions li::marker{font-weight:700;color:var(--accent-dark);}

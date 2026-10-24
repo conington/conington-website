@@ -17,6 +17,8 @@ import { preparePromenadePhoto } from "@/lib/promenade-photo-file";
 const inputClassName =
   "min-h-11 w-full border-2 border-ink bg-paper px-3 py-2 text-base text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink";
 
+const choiceClassName = "mt-1 size-5 min-h-5 min-w-5 shrink-0 accent-pink";
+
 const labelClassName = "font-display text-base tracking-wide text-paper uppercase";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -348,7 +350,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
             name="spots"
             value="1"
             required={accepting}
-            className="mt-1 h-5 w-5 accent-pink"
+            className={choiceClassName}
             aria-describedby={fieldErrors.spots ? "spots-error" : undefined}
           />
           <span>
@@ -361,7 +363,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
             type="radio"
             name="spots"
             value="2"
-            className="mt-1 h-5 w-5 accent-pink"
+            className={choiceClassName}
             aria-describedby={fieldErrors.spots ? "spots-error" : undefined}
           />
           <span>
@@ -375,7 +377,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
       </fieldset>
 
       <label className="flex min-h-11 items-start gap-3 border-2 border-paper px-3 py-3">
-        <input type="checkbox" name="extraBadge" value="yes" className="mt-1 h-5 w-5 accent-pink" />
+        <input type="checkbox" name="extraBadge" value="yes" className={choiceClassName} />
         <span>
           <span className="font-display text-lg tracking-wide uppercase">Extra vendor badge — $50</span>
           <span className="mt-1 block text-sm leading-6 text-paper/80">
@@ -391,7 +393,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
           name="agree"
           value="yes"
           required={accepting}
-          className="mt-1 h-5 w-5 accent-pink"
+          className={choiceClassName}
           aria-invalid={fieldErrors.agree ? true : undefined}
           aria-describedby={fieldErrors.agree ? "agree-error" : undefined}
         />
@@ -416,7 +418,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
       </label>
 
       <label className="flex min-h-11 items-start gap-3 border-2 border-paper px-3 py-3">
-        <input type="checkbox" name="promotion" value="yes" className="mt-1 h-5 w-5 accent-pink" />
+        <input type="checkbox" name="promotion" value="yes" className={choiceClassName} />
         <span>
           <span className={labelClassName}>Promotion</span>
           <span className="mt-1 block text-sm leading-6 text-paper/80">Optional.</span>

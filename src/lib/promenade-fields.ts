@@ -9,9 +9,12 @@
 export const PROMENADE_AGREEMENT_URL =
   "https://conington.org/vendor-agreement/promenade";
 
-export const MAX_PHOTOS = 5;
-export const MAX_PHOTO_BYTES = 750 * 1024;
+export const MAX_PHOTOS = 4;
+/** Each photo, after the browser has shrunk it. Four of these stay under the host request limit. */
+export const MAX_PHOTO_BYTES = 1024 * 1024;
 export const MAX_PHOTO_TOTAL_BYTES = Math.floor(3.5 * 1024 * 1024);
+export const PHOTO_HELP =
+  "Up to 4 photos: your logo and 3 product photos. JPG or PNG from your phone is fine; we shrink big photos for you.";
 
 export const PHOTO_SLOTS = [
   { name: "logo", label: "Logo" },
@@ -72,7 +75,8 @@ export type PromenadeField =
   | "otherSocial"
   | "agree"
   | "spots"
-  | "photos";
+  | "photos"
+  | PhotoSlot;
 
 export type PromenadeText = {
   firstName: string;
@@ -101,8 +105,8 @@ export type PromenadeProblem = {
 
 export function spotsLabel(spots: "1" | "2"): string {
   return spots === "1"
-    ? "Outdoor Vendor Booth (1 spot) - $180"
-    : "Outdoor Vendor Booth (2 spots) - $360";
+    ? "Outdoor Vendor Booth (1 spot) - $180. Includes 2 vendor badges."
+    : "Outdoor Vendor Booth (2 spots) - $360. Two 10x10 spots side by side. Includes 4 vendor badges.";
 }
 
 export function extraBadgeLabel(extraBadge: boolean): string {
@@ -268,6 +272,3 @@ export function normalizePhotoType(type: string, filename: string): AllowedPhoto
   return null;
 }
 
-export function photoLimitLabel(): string {
-  return "JPG, PNG, WEBP, or GIF. 750 KB each. Up to 5 images, 3.5 MB total.";
-}

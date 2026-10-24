@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import {
-  MAX_PHOTO_BYTES,
   MAX_PHOTO_TOTAL_BYTES,
   MAX_PHOTOS,
+  PHOTO_HELP,
   PHOTO_SLOTS,
   PROMENADE_AGREEMENT_URL,
-  normalizePhotoType,
-  photoLimitLabel,
   validatePromenadeText,
+  type PhotoSlot,
   type PromenadeField,
 } from "@/lib/promenade-fields";
+import { preparePromenadePhoto } from "@/lib/promenade-photo-file";
 
 const inputClassName =
   "min-h-11 w-full border-2 border-ink bg-paper px-3 py-2 text-base text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink";
@@ -20,6 +20,19 @@ const inputClassName =
 const labelClassName = "font-display text-base tracking-wide text-paper uppercase";
 
 type Status = "idle" | "submitting" | "success" | "error";
+
+type PreparedPhoto = {
+  status: "idle" | "working" | "ready" | "error";
+  file?: File;
+  error?: string;
+};
+
+const EMPTY_PHOTOS: Record<PhotoSlot, PreparedPhoto> = {
+  logo: { status: "idle" },
+  productPhoto1: { status: "idle" },
+  productPhoto2: { status: "idle" },
+  productPhoto3: { status: "idle" },
+};
 
 function fieldText(form: FormData, name: string): string {
   const value = form.get(name);
@@ -30,6 +43,38 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
   const [status, setStatus] = useState<Status>("idle");
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<PromenadeField, string>>>({});
+  const [photos, setPhotos] = useState<Record<PhotoSlot, PreparedPhoto>>(EMPTY_PHOTOS);
+  const photoRequest = useRef<Record<PhotoSlot, number>>({
+    logo: 0,
+    productPhoto1: 0,
+    productPhoto2: 0,
+    productPhoto3: 0,
+  });
+
+  async function onPhoto(slot: PhotoSlot, list: FileList | null) {
+    const picked = list && list[0] ? list[0] : null;
+    const requestId = photoRequest.current[slot] + 1;
+    photoRequest.current[slot] = requestId;
+    if (!picked) {
+      setPhotos((current) => ({ ...current, [slot]: { status: "idle" } }));
+      return;
+    }
+    setPhotos((current) => ({ ...current, [slot]: { status: "working" } }));
+    const prepared = await preparePromenadePhoto(picked);
+    if (photoRequest.current[slot] !== requestId) return;
+    setPhotos((current) => ({
+      ...current,
+      [slot]: prepared.ok
+        ? { status: "ready", file: prepared.file }
+        : { status: "error", error: prepared.error },
+    }));
+    setFieldErrors((current) => {
+      if (!current[slot]) return current;
+      const next = { ...current };
+      delete next[slot];
+      return next;
+    });
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,6 +82,11 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
 
     const form = event.currentTarget;
     const data = new FormData(form);
+    for (const slot of PHOTO_SLOTS) {
+      data.delete(slot.name);
+      const prepared = photos[slot.name];
+      if (prepared.file) data.set(slot.name, prepared.file, prepared.file.name);
+    }
     const text = validatePromenadeText({
       firstName: fieldText(data, "firstName"),
       lastName: fieldText(data, "lastName"),
@@ -61,19 +111,19 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
     let photoCount = 0;
     let photoBytes = 0;
     for (const slot of PHOTO_SLOTS) {
-      const value = data.get(slot.name);
-      if (!(value instanceof File) || value.size === 0) continue;
-      photoCount += 1;
-      photoBytes += value.size;
-      if (value.size > MAX_PHOTO_BYTES) {
-        nextErrors.photos = `${slot.label} is too large. Each image must be 750 KB or smaller.`;
-      } else if (!normalizePhotoType(value.type || "", value.name || "")) {
-        nextErrors.photos = `${slot.label} must be a JPG, PNG, WEBP, or GIF.`;
+      const prepared = photos[slot.name];
+      if (prepared.status === "working") {
+        nextErrors[slot.name] = "Still getting that photo ready. Wait a moment and try again.";
+        continue;
       }
+      if (prepared.error) nextErrors[slot.name] = prepared.error;
+      if (!prepared.file) continue;
+      photoCount += 1;
+      photoBytes += prepared.file.size;
     }
-    if (photoCount > MAX_PHOTOS) nextErrors.photos = "Attach 5 images or fewer.";
+    if (photoCount > MAX_PHOTOS) nextErrors.photos = "You can add up to 4 photos.";
     if (photoBytes > MAX_PHOTO_TOTAL_BYTES) {
-      nextErrors.photos = "Those photos are too large together. Keep the total under 3.5 MB.";
+      nextErrors.photos = "Those photos are too big together. Please remove one.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -198,7 +248,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
           What you sell <RequiredMark />
         </span>
         <span className="text-sm leading-6 text-paper/80">
-          This may show on CONington media, so write it for visitors, not for paperwork.
+          This may show on our site, so write it like you&apos;d tell a shopper.
         </span>
         <textarea
           id="whatYouSell"
@@ -223,40 +273,65 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
         placeholder="Website"
         hint="Optional. A name or a link is fine."
       />
-      <Field id="facebook" label="Facebook" error={fieldErrors.facebook} maxLength={300} placeholder="Facebook" />
-      <Field id="instagram" label="Instagram" error={fieldErrors.instagram} maxLength={300} placeholder="Instagram" />
+      <Field
+        id="facebook"
+        label="Facebook"
+        error={fieldErrors.facebook}
+        maxLength={300}
+        placeholder="Facebook"
+        hint="Optional."
+      />
+      <Field
+        id="instagram"
+        label="Instagram"
+        error={fieldErrors.instagram}
+        maxLength={300}
+        placeholder="Instagram"
+        hint="Optional."
+      />
       <Field
         id="otherSocial"
         label="Other social link"
         error={fieldErrors.otherSocial}
         maxLength={300}
         placeholder="Other social link"
+        hint="Optional."
       />
 
       <fieldset className="flex flex-col gap-4">
         <legend className={labelClassName}>Photos</legend>
-        <p className="text-sm leading-6 text-paper/80">
-          {photoLimitLabel()} Logo and product photos are optional. This form has four
-          slots, and the server refuses a fifth image.
+        <p id="photos-help" className="text-sm leading-6 text-paper/80">
+          {PHOTO_HELP}
         </p>
-        {PHOTO_SLOTS.map((slot) => (
-          <label key={slot.name} className="flex flex-col gap-1" htmlFor={slot.name}>
-            <span className={labelClassName}>{slot.label}</span>
-            {slot.name === "logo" && <span className="text-sm leading-6 text-paper/80">JPG or PNG.</span>}
-            {slot.name === "productPhoto1" && (
-              <span className="text-sm leading-6 text-paper/80">Optional. Show us what you sell.</span>
-            )}
-            <input
-              id={slot.name}
-              name={slot.name}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-invalid={fieldErrors.photos ? true : undefined}
-              aria-describedby={fieldErrors.photos ? "photos-error" : undefined}
-              className="min-h-11 w-full border-2 border-ink bg-paper px-3 py-2 text-base text-ink file:mr-3 file:border-0 file:bg-ink file:px-3 file:py-2 file:font-display file:text-sm file:tracking-wide file:text-paper file:uppercase"
-            />
-          </label>
-        ))}
+        {PHOTO_SLOTS.map((slot) => {
+          const message = photos[slot.name].error || fieldErrors[slot.name];
+          const describedBy = [message ? `${slot.name}-error` : "", "photos-help"].filter(Boolean).join(" ");
+          return (
+            <label key={slot.name} className="flex flex-col gap-1" htmlFor={slot.name}>
+              <span className={labelClassName}>{slot.label}</span>
+              {slot.name === "productPhoto1" && (
+                <span className="text-sm leading-6 text-paper/80">Optional. Show us what you sell.</span>
+              )}
+              <input
+                id={slot.name}
+                name={slot.name}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
+                aria-invalid={message ? true : undefined}
+                aria-describedby={describedBy}
+                onChange={(event) => void onPhoto(slot.name, event.currentTarget.files)}
+                className="min-h-11 w-full border-2 border-ink bg-paper px-3 py-2 text-base text-ink file:mr-3 file:border-0 file:bg-ink file:px-3 file:py-2 file:font-display file:text-sm file:tracking-wide file:text-paper file:uppercase"
+              />
+              {photos[slot.name].status === "working" && (
+                <span className="text-sm leading-6 text-paper/80">Getting that photo ready.</span>
+              )}
+              {photos[slot.name].status === "ready" && (
+                <span className="text-sm leading-6 text-paper/80">Ready to send.</span>
+              )}
+              {message && <FieldError id={`${slot.name}-error`} message={message} />}
+            </label>
+          );
+        })}
         {fieldErrors.photos && <FieldError id="photos-error" message={fieldErrors.photos} />}
       </fieldset>
 
@@ -278,6 +353,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
           />
           <span>
             <span className="font-display text-lg tracking-wide uppercase">1 spot — $180</span>
+            <span className="mt-1 block text-sm leading-6 text-paper/80">Includes 2 vendor badges.</span>
           </span>
         </label>
         <label className="flex min-h-11 items-start gap-3 border-2 border-paper px-3 py-3">
@@ -317,7 +393,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
           required={accepting}
           className="mt-1 h-5 w-5 accent-pink"
           aria-invalid={fieldErrors.agree ? true : undefined}
-          aria-describedby={fieldErrors.agree ? "agree-error" : "agree-hint"}
+          aria-describedby={fieldErrors.agree ? "agree-error" : undefined}
         />
         <span>
           <span className={labelClassName}>
@@ -331,12 +407,9 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
               rel="noopener noreferrer"
               className="text-pink underline decoration-pink decoration-2 underline-offset-2 hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
             >
-              vendor agreement
-            </a>{" "}
-            for my booth type.
-          </span>
-          <span id="agree-hint" className="mt-1 block text-sm leading-6 text-paper/80">
-            Promenade: conington.org/vendor-agreement/promenade
+              Promenade vendor agreement
+            </a>
+            .
           </span>
           {fieldErrors.agree && <FieldError id="agree-error" message={fieldErrors.agree} />}
         </span>
@@ -346,6 +419,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
         <input type="checkbox" name="promotion" value="yes" className="mt-1 h-5 w-5 accent-pink" />
         <span>
           <span className={labelClassName}>Promotion</span>
+          <span className="mt-1 block text-sm leading-6 text-paper/80">Optional.</span>
           <span className="mt-1 block text-sm leading-6">
             CONington may share my business in convention promotion.
           </span>
@@ -355,13 +429,9 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
       <button
         type="submit"
         disabled={!accepting || status === "submitting"}
-        className="font-display min-h-11 border-2 border-pink bg-pink px-6 py-3 text-2xl tracking-widest text-paper uppercase shadow-[6px_6px_0_#000] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:cursor-not-allowed disabled:border-paper/40 disabled:bg-ink disabled:text-paper/50 disabled:shadow-none"
+        className="cut-corners font-display inline-flex min-h-11 w-full items-center justify-center border-4 border-pink bg-pink px-8 py-4 text-lg tracking-widest text-paper uppercase shadow-[6px_6px_0_var(--paper)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:cursor-not-allowed disabled:border-paper/40 disabled:bg-ink disabled:text-paper/50 disabled:shadow-none sm:w-auto"
       >
-        {status === "submitting"
-          ? "Sending"
-          : accepting
-            ? "Submit application"
-            : "Applications open soon"}
+        {status === "submitting" ? "Sending" : "Submit application"}
       </button>
     </form>
   );

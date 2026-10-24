@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (declared > 4_000_000) {
     return json(
       {
-        error: "Those photos are too large. Each image must be 750 KB or smaller.",
+        error: "Those photos are too big together. Please remove one.",
         field: "photos",
       },
       400,

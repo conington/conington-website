@@ -49,6 +49,11 @@ export function promenadeApplicationsOpen(): boolean {
   );
 }
 
+/** Preview deploys can show the form for a screenshot. Production ignores the flag. */
+export function promenadeFormPreviewRequested(preview: string | undefined): boolean {
+  return preview === "form" && process.env.VERCEL_ENV === "preview";
+}
+
 function textField(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
@@ -73,16 +78,16 @@ async function readPhoto(
   if (file.size > MAX_PHOTO_BYTES) {
     return {
       ok: false,
-      field: "photos",
-      error: `${label} is too large. Each image must be 750 KB or smaller.`,
+      field: slot,
+      error: `${label} is still too big. Please choose a different photo.`,
     };
   }
   const mimeType = normalizePhotoType(file.type || "", file.name || "");
   if (!mimeType) {
     return {
       ok: false,
-      field: "photos",
-      error: `${label} must be a JPG, PNG, WEBP, or GIF.`,
+      field: slot,
+      error: `${label}: we can't use that photo. Please choose a JPG or PNG.`,
     };
   }
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -125,13 +130,13 @@ export async function parsePromenadeForm(
     photos.push(read.photo);
   }
   if (photos.length > MAX_PHOTOS) {
-    return { ok: false, field: "photos", error: "Attach 5 images or fewer." };
+    return { ok: false, field: "photos", error: "You can add up to 4 photos." };
   }
   if (total > MAX_PHOTO_TOTAL_BYTES) {
     return {
       ok: false,
       field: "photos",
-      error: "Those photos are too large together. Keep the total under 3.5 MB.",
+      error: "Those photos are too big together. Please remove one.",
     };
   }
 

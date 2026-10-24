@@ -7,52 +7,32 @@
  *
  * SETUP
  * -----
- * Parent folder (Shaun's "CONington 2027" Drive folder). Create the spreadsheet
- * and a "vendor photos" subfolder inside it. This script does not need the
- * parent id at runtime; it is here so the sheet and photos stay in the right place.
+ * Shaun's walkthrough is scripts/promenade-apps-script-SETUP.md.
+ * She only pastes this file, sets SCRIPT_SECRET, deploys, and sends back the
+ * /exec URL. Do not put the secret in this file.
  *
+ * Parent folder (Shaun's "CONington 2027" Drive folder):
  *   https://drive.google.com/drive/folders/1vKHyafgrVxqByTx3TYr6qLlKJD3mWnZP
  *   Parent folder id: 1vKHyafgrVxqByTx3TYr6qLlKJD3mWnZP
  *
- * 1. In that parent folder, create a Google Sheet. Put this exact header in row 1
- *    (column A through column U). If row 1 is completely empty, the first
- *    successful submission writes this header and then the application. If row 1
- *    is different, the script refuses to append.
+ * The sheet and photos folder already exist in that parent folder. Their ids
+ * are the constants SHEET_ID and PHOTOS_FOLDER_ID below.
+ *   Sheet: Promenade Vendor Applications 2027
+ *   Sheet id: 10zDbdQ1SU_mIKqoKydeP9KoIa0OT4y3QI2_Qq5NEUjU
+ *   Photos folder: Promenade Vendor Photos
+ *   Photos folder id: 1ZusB8geMPphmD0YgJVgS4of2s_ZJ4DAJ
  *
- *    Status	First Name	Last Name	E-mail	Business name	Phone number	What you sell	Website	Facebook	Instagram	Other social link	Logo	Product photo 1	Product photo 2	Product photo 3	Vendor agreement	Promotion	Spots	Extra vendor badge	Submitted (Eastern)	Photo links
+ * A request may send sheetId and photosFolderId. Script properties SHEET_ID
+ * and PHOTOS_FOLDER_ID override the constants when set. The secret is only
+ * Script property SCRIPT_SECRET.
  *
- *    Confirm e-mail is checked on the website and is not its own column.
- *    Column A (Status) is left blank. Logo, Product photo 1, Product photo 2,
- *    and Product photo 3 store that file's Drive link. Photo links joins every
- *    link from that application.
+ * Row 1 must be this header (column A through U). If row 1 is empty, the first
+ * submission writes it. If it does not match, the script refuses to append.
  *
- * 2. In the same parent folder, create a subfolder for the photos (for example
- *    "vendor photos"). Copy its folder id from the URL.
- * 3. Copy the spreadsheet id from the sheet URL (the long id between /d/ and /edit).
- * 4. script.google.com → New project → paste this file. Use the Google account
- *    that can edit the CONington 2027 folder.
- * 5. Project Settings → Script properties:
- *      SCRIPT_SECRET        a long random string
- *      SHEET_ID             spreadsheet id (optional if Vercel sends it)
- *      PHOTOS_FOLDER_ID     photos subfolder id (optional if Vercel sends it)
- *    Vercel values win when they are present. The secret is only read from
- *    SCRIPT_SECRET.
- * 6. Deploy → New deployment → Web app.
- *      Execute as: Me
- *      Who has access: Anyone
- *    Approve Sheets, Drive, and email access. Copy the URL that ends in /exec.
- * 7. Vercel → conington-website → Settings → Environment Variables, for
- *    Production and Preview:
- *      PROMENADE_SCRIPT_URL          the /exec URL
- *      PROMENADE_SCRIPT_SECRET       the same string as SCRIPT_SECRET
- *      PROMENADE_SHEET_ID            spreadsheet id
- *      PROMENADE_PHOTOS_FOLDER_ID    photos subfolder id
- *    Redeploy after saving them. Until all four are set, the site shows
- *    "Applications open soon" and /api/promenade-application returns 503.
- *    It will not tell the visitor the application was received.
- * 8. Share the sheet and the photos folder with michaelroark@conington.org
- *    if that account does not already have access. Drive links in the email
- *    stay private to people who can open the folder.
+ * Status	First Name	Last Name	E-mail	Business name	Phone number	What you sell	Website	Facebook	Instagram	Other social link	Logo	Product photo 1	Product photo 2	Product photo 3	Vendor agreement	Promotion	Spots	Extra vendor badge	Submitted (Eastern)	Photo links
+ *
+ * Column A (Status) is left blank. Up to 4 photos. Each file must be 1 MB or
+ * smaller after the website shrinks it.
  *
  * Photo files are named Business-Name_YYYY-MM-DD_n.ext using a hyphen slug of
  * the business name, the Eastern date, and n starting at 1 for that submission.
@@ -84,8 +64,10 @@ var HEADERS = [
 
 var REVIEW_TO = "michaelroark@conington.org,shaunsmith@conington.org";
 var STAFF_REPLY = "shaunsmith@conington.org";
-var MAX_PHOTO_BYTES = 750 * 1024;
-var MAX_PHOTOS = 5;
+var SHEET_ID = "10zDbdQ1SU_mIKqoKydeP9KoIa0OT4y3QI2_Qq5NEUjU";
+var PHOTOS_FOLDER_ID = "1ZusB8geMPphmD0YgJVgS4of2s_ZJ4DAJ";
+var MAX_PHOTO_BYTES = 1024 * 1024;
+var MAX_PHOTOS = 4;
 var PHOTO_ORDER = ["logo", "productPhoto1", "productPhoto2", "productPhoto3"];
 var PHOTO_MIME = {
   "image/jpeg": "jpg",
@@ -112,8 +94,8 @@ function doPost(e) {
     return json_({ ok: false, code: "unauthorized" });
   }
 
-  var sheetId = text_(payload.sheetId) || prop_("SHEET_ID");
-  var folderId = text_(payload.photosFolderId) || prop_("PHOTOS_FOLDER_ID");
+  var sheetId = text_(payload.sheetId) || prop_("SHEET_ID") || SHEET_ID;
+  var folderId = text_(payload.photosFolderId) || prop_("PHOTOS_FOLDER_ID") || PHOTOS_FOLDER_ID;
   if (!sheetId || !folderId) return json_({ ok: false, code: "not_configured" });
 
   var application = payload.application || {};
@@ -247,8 +229,8 @@ function checkApplication_(application) {
     promotion: promotion,
     spots: spots,
     spotsLabel: spots === "1"
-      ? "Outdoor Vendor Booth (1 spot) - $180"
-      : "Outdoor Vendor Booth (2 spots) - $360",
+      ? "Outdoor Vendor Booth (1 spot) - $180. Includes 2 vendor badges."
+      : "Outdoor Vendor Booth (2 spots) - $360. Two 10x10 spots side by side. Includes 4 vendor badges.",
     extraBadge: extraBadge,
     extraBadgeLabel: extraBadge ? "Yes - $50" : "No",
   };

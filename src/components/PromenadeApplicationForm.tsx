@@ -367,7 +367,7 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
             aria-describedby={fieldErrors.spots ? "spots-error" : undefined}
           />
           <span>
-            <span className="font-display text-lg tracking-wide uppercase">2 spots — $360</span>
+            <span className="font-display text-lg tracking-wide uppercase">2 spots — $350</span>
             <span className="mt-1 block text-sm leading-6 text-paper/80">
               Two 10x10 spots side by side. Includes 4 vendor badges.
             </span>

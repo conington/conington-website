@@ -3,10 +3,7 @@ import Image from "next/image";
 
 import { PromenadeApplicationForm } from "@/components/PromenadeApplicationForm";
 import { PROMENADE_AGREEMENT_URL } from "@/lib/promenade-fields";
-import {
-  promenadeApplicationsOpen,
-  promenadeFormPreviewRequested,
-} from "@/lib/promenade-application";
+import { promenadeApplicationsOpen } from "@/lib/promenade-application";
 
 // Unlisted draft. Not in the header, footer, or sitemap.
 export const metadata: Metadata = {
@@ -21,15 +18,8 @@ export const dynamic = "force-dynamic";
 const agreementClassName =
   "text-pink underline decoration-pink decoration-2 underline-offset-2 hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink";
 
-export default async function PromenadeVendorApplicationPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ preview?: string | string[] | undefined }>;
-}) {
-  const query = await searchParams;
-  const preview = Array.isArray(query.preview) ? query.preview[0] : query.preview;
+export default function PromenadeVendorApplicationPage() {
   const accepting = promenadeApplicationsOpen();
-  const showForm = accepting || promenadeFormPreviewRequested(preview);
 
   return (
     <article className="flex-1 bg-ink text-paper">
@@ -78,7 +68,7 @@ export default async function PromenadeVendorApplicationPage({
           </p>
         </div>
 
-        {!showForm && (
+        {!accepting && (
           <p
             role="status"
             className="mt-8 border-2 border-pink bg-paper px-4 py-3 text-base leading-7 text-ink"
@@ -87,7 +77,7 @@ export default async function PromenadeVendorApplicationPage({
           </p>
         )}
 
-        {showForm && <PromenadeApplicationForm accepting={accepting} />}
+        {accepting && <PromenadeApplicationForm accepting={accepting} />}
       </div>
     </article>
   );

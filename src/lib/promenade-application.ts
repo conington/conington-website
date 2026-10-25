@@ -114,7 +114,6 @@ export async function parsePromenadeForm(
     otherSocial: textField(form, "otherSocial"),
     agree: checked(form, "agree"),
     promotion: checked(form, "promotion"),
-    extraBadge: checked(form, "extraBadge"),
     spots: textField(form, "spots"),
   });
   if (!text.ok) return text;
@@ -192,8 +191,6 @@ export async function submitPromenadeApplication(application: PromenadeSubmissio
           promotion: application.promotion,
           spots: application.spots,
           spotsLabel: application.spotsLabel,
-          extraBadge: application.extraBadge,
-          extraBadgeLabel: application.extraBadgeLabel,
         },
         photos: application.photos,
       }),

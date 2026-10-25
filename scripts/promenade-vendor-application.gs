@@ -31,8 +31,10 @@
  *
  * Status	First Name	Last Name	E-mail	Business name	Phone number	What you sell	Website	Facebook	Instagram	Other social link	Logo	Product photo 1	Product photo 2	Product photo 3	Vendor agreement	Promotion	Spots	Extra vendor badge	Submitted (Eastern)	Photo links
  *
- * Column A (Status) is left blank. Up to 4 photos. Each file must be 1 MB or
- * smaller after the website shrinks it.
+ * Column A (Status) is left blank. The Extra vendor badge column stays in this
+ * header so existing rows do not shift; each new row writes it as an empty
+ * string. Up to 4 photos. Each file must be 1 MB or smaller after the website
+ * shrinks it.
  *
  * Photo files are named Business-Name_YYYY-MM-DD_n.ext using a hyphen slug of
  * the business name, the Eastern date, and n starting at 1 for that submission.
@@ -145,7 +147,7 @@ function doPost(e) {
       "Yes",
       checked.promotion,
       checked.spotsLabel,
-      checked.extraBadgeLabel,
+      "", // Extra vendor badge: column stays, value is blank
       submitted,
       saved.joined,
     ];
@@ -209,7 +211,6 @@ function checkApplication_(application) {
   var otherSocial = oneLine_(application.otherSocial, 300);
   var spots = text_(application.spots);
   var promotion = text_(application.promotion) === "Yes" ? "Yes" : "No";
-  var extraBadge = application.extraBadge === true;
   if (!firstName || !lastName || !businessName || !phone || !whatYouSell) return { ok: false };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false };
   if (spots !== "1" && spots !== "2") return { ok: false };
@@ -231,8 +232,6 @@ function checkApplication_(application) {
     spotsLabel: spots === "1"
       ? "Outdoor Vendor Booth (1 spot) - $180. Includes 2 vendor badges."
       : "Outdoor Vendor Booth (2 spots) - $360. Two 10x10 spots side by side. Includes 4 vendor badges.",
-    extraBadge: extraBadge,
-    extraBadgeLabel: extraBadge ? "Yes - $50" : "No",
   };
 }
 
@@ -333,7 +332,6 @@ function sendMail_(application, photoLinks, submitted) {
     "Vendor agreement: Yes",
     "Promotion: " + application.promotion,
     "Spots: " + application.spotsLabel,
-    "Extra vendor badge: " + application.extraBadgeLabel,
     "Photo links:",
     photoLinks || "(none)",
     "",
@@ -360,7 +358,6 @@ function sendMail_(application, photoLinks, submitted) {
       "",
       "Business: " + application.businessName,
       "Spots: " + application.spotsLabel,
-      "Extra vendor badge: " + application.extraBadgeLabel,
       "",
       "Questions: " + STAFF_REPLY,
     ].join("\n"),

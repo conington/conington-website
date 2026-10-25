@@ -103,7 +103,6 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
       otherSocial: fieldText(data, "otherSocial"),
       agree: fieldText(data, "agree") === "yes",
       promotion: fieldText(data, "promotion") === "yes",
-      extraBadge: fieldText(data, "extraBadge") === "yes",
       spots: fieldText(data, "spots"),
     });
 
@@ -375,17 +374,6 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
         </label>
         {fieldErrors.spots && <FieldError id="spots-error" message={fieldErrors.spots} />}
       </fieldset>
-
-      <label className="flex min-h-11 items-start gap-3 border-2 border-paper px-3 py-3">
-        <input type="checkbox" name="extraBadge" value="yes" className={choiceClassName} />
-        <span>
-          <span className="font-display text-lg tracking-wide uppercase">Extra vendor badge — $50</span>
-          <span className="mt-1 block text-sm leading-6 text-paper/80">
-            Need another set of hands at your table? Request an extra vendor badge. You pay
-            for it only after we approve you.
-          </span>
-        </span>
-      </label>
 
       <label className="flex min-h-11 items-start gap-3 border-2 border-pink px-3 py-3">
         <input

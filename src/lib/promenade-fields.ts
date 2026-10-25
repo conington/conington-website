@@ -1,9 +1,9 @@
 /**
  * Promenade vendor application fields.
  * Labels and required flags match the live Cardboard Connect form
- * (register block ldrrzeng, form ogy5acob) plus the two booth items and
- * the extra-badge item on that same page. Confirm e-mail is a match
- * check only and is not a sheet column.
+ * (register block ldrrzeng, form ogy5acob) plus the two booth items.
+ * The sheet still has an Extra vendor badge column; each row leaves it blank.
+ * Confirm e-mail is a match check only and is not a sheet column.
  */
 
 export const PROMENADE_AGREEMENT_URL =
@@ -93,8 +93,6 @@ export type PromenadeText = {
   promotion: "Yes" | "No";
   spots: "1" | "2";
   spotsLabel: string;
-  extraBadge: boolean;
-  extraBadgeLabel: string;
 };
 
 export type PromenadeProblem = {
@@ -107,10 +105,6 @@ export function spotsLabel(spots: "1" | "2"): string {
   return spots === "1"
     ? "Outdoor Vendor Booth (1 spot) - $180. Includes 2 vendor badges."
     : "Outdoor Vendor Booth (2 spots) - $360. Two 10x10 spots side by side. Includes 4 vendor badges.";
-}
-
-export function extraBadgeLabel(extraBadge: boolean): string {
-  return extraBadge ? "Yes - $50" : "No";
 }
 
 function clean(value: string): string {
@@ -144,7 +138,6 @@ export function validatePromenadeText(input: {
   otherSocial: string;
   agree: boolean;
   promotion: boolean;
-  extraBadge: boolean;
   spots: string;
 }): { ok: true; value: PromenadeText } | PromenadeProblem {
   const firstName = clean(input.firstName);
@@ -244,8 +237,6 @@ export function validatePromenadeText(input: {
       promotion: input.promotion ? "Yes" : "No",
       spots: input.spots,
       spotsLabel: spotsLabel(input.spots),
-      extraBadge: input.extraBadge,
-      extraBadgeLabel: extraBadgeLabel(input.extraBadge),
     },
   };
 }

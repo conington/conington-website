@@ -68,6 +68,7 @@ export default async function PromenadeVendorApplicationPage({
             <strong className="font-display tracking-wide text-pink">$360</strong>: two
             10x10 spots side by side, with 4 vendor badges.
           </p>
+          <p>Extra vendor badges can be purchased after your application is approved.</p>
           <p>
             Before you apply, read the{" "}
             <a href={PROMENADE_AGREEMENT_URL} className={agreementClassName}>

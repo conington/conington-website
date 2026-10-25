@@ -1,5 +1,7 @@
 # Set up the Promenade application script
 
+The website saves each application in Redis and shows the form when that store is available. This script is an optional extra copy. Set `PROMENADE_SCRIPT_URL` only if you also want a row in the Google Sheet and the applicant email.
+
 Do this while you are signed in to Google as shaunsmith@conington.org.
 
 The spreadsheet and the photos folder are already in your CONington 2027 Drive folder. You do not need to create them, and you do not need to paste their ids. They are already in the script.

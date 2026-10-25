@@ -21,6 +21,11 @@ export function hostCodeFrom(request: Request): string | null {
   return request.headers.get("x-trivia-host-code");
 }
 
+/** Promenade listing uses `x-host-code`. The trivia booth uses its own header. */
+export function assertHostCodeHeader(request: Request): void {
+  assertHostCode(request.headers.get("x-host-code"));
+}
+
 export function assertHostCode(provided: string | null | undefined): void {
   const expected = readHostCode();
   if (!expected) {

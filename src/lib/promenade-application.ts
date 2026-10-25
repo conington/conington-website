@@ -1,3 +1,4 @@
+import { readRedisCredentials } from "@/lib/fall-trivia/store";
 import {
   MAX_PHOTO_BYTES,
   MAX_PHOTO_TOTAL_BYTES,
@@ -10,6 +11,10 @@ import {
   normalizePhotoType,
   validatePromenadeText,
 } from "@/lib/promenade-fields";
+import { PromenadeError } from "@/lib/promenade-error";
+import { savePromenadeApplication } from "@/lib/promenade-store";
+
+export { PromenadeError };
 
 export type PromenadePhoto = {
   slot: PhotoSlot;
@@ -21,37 +26,16 @@ export type PromenadeSubmission = PromenadeText & {
   photos: PromenadePhoto[];
 };
 
-export class PromenadeError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "PromenadeError";
-  }
-}
-
 function envValue(name: string): string {
   return (process.env[name] || "").trim();
 }
 
 /**
- * Submissions stay closed until the Apps Script URL, shared secret, sheet id,
- * and photos folder id are all set. The page must not pretend a missing
- * backend accepted an application.
+ * The form is open when the shared Upstash Redis is configured. The Apps Script
+ * is an optional extra copy, not the thing that opens the form.
  */
 export function promenadeApplicationsOpen(): boolean {
-  return Boolean(
-    envValue("PROMENADE_SCRIPT_URL") &&
-      envValue("PROMENADE_SCRIPT_SECRET") &&
-      envValue("PROMENADE_SHEET_ID") &&
-      envValue("PROMENADE_PHOTOS_FOLDER_ID"),
-  );
-}
-
-/** Preview deploys can show the form for a screenshot. Production ignores the flag. */
-export function promenadeFormPreviewRequested(preview: string | undefined): boolean {
-  return preview === "form" && process.env.VERCEL_ENV === "preview";
+  return readRedisCredentials() != null;
 }
 
 function textField(form: FormData, name: string): string {
@@ -161,12 +145,30 @@ const SCRIPT_CODES: Record<string, { message: string; status: number }> = {
   },
 };
 
-export async function submitPromenadeApplication(application: PromenadeSubmission): Promise<void> {
+export async function submitPromenadeApplication(
+  application: PromenadeSubmission,
+): Promise<{ id: string; applicationTtl: number; indexTtl: number }> {
   if (!promenadeApplicationsOpen()) {
     throw new PromenadeError("Applications aren't open yet.", 503);
   }
 
+  const saved = await savePromenadeApplication(application);
+
   const scriptUrl = envValue("PROMENADE_SCRIPT_URL");
+  if (scriptUrl) {
+    try {
+      await forwardToAppsScript(scriptUrl, application);
+    } catch (error) {
+      console.error(
+        "promenade script forward failed",
+        error instanceof PromenadeError ? error.status : "error",
+      );
+    }
+  }
+  return saved;
+}
+
+async function forwardToAppsScript(scriptUrl: string, application: PromenadeSubmission): Promise<void> {
   let response: Response;
   try {
     response = await fetch(scriptUrl, {

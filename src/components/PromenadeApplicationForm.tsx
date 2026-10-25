@@ -165,8 +165,8 @@ export function PromenadeApplicationForm({ accepting }: { accepting: boolean }) 
   if (status === "success") {
     return (
       <p role="status" className="mt-8 border-2 border-pink bg-paper px-4 py-4 text-base leading-7 text-ink">
-        We got your application. This is not a payment, and your space is not reserved yet.
-        The CONington team will review and send an email with next steps.
+        Thanks! Your application is in. The CONington team will review and send an email with
+        next steps. This is not a payment, and your space is not reserved yet.
       </p>
     );
   }

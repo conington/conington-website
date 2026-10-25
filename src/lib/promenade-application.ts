@@ -145,23 +145,27 @@ const SCRIPT_CODES: Record<string, { message: string; status: number }> = {
   },
 };
 
-export async function submitPromenadeApplication(application: PromenadeSubmission): Promise<void> {
+export async function submitPromenadeApplication(
+  application: PromenadeSubmission,
+): Promise<{ id: string; applicationTtl: number; indexTtl: number }> {
   if (!promenadeApplicationsOpen()) {
     throw new PromenadeError("Applications aren't open yet.", 503);
   }
 
-  await savePromenadeApplication(application);
+  const saved = await savePromenadeApplication(application);
 
   const scriptUrl = envValue("PROMENADE_SCRIPT_URL");
-  if (!scriptUrl) return;
-  try {
-    await forwardToAppsScript(scriptUrl, application);
-  } catch (error) {
-    console.error(
-      "promenade script forward failed",
-      error instanceof PromenadeError ? error.status : "error",
-    );
+  if (scriptUrl) {
+    try {
+      await forwardToAppsScript(scriptUrl, application);
+    } catch (error) {
+      console.error(
+        "promenade script forward failed",
+        error instanceof PromenadeError ? error.status : "error",
+      );
+    }
   }
+  return saved;
 }
 
 async function forwardToAppsScript(scriptUrl: string, application: PromenadeSubmission): Promise<void> {

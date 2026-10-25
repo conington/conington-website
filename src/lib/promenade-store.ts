@@ -288,7 +288,9 @@ async function deleteBlobUrls(urls: string[]): Promise<void> {
   }
 }
 
-export async function savePromenadeApplication(application: PromenadeSubmission): Promise<string> {
+export async function savePromenadeApplication(
+  application: PromenadeSubmission,
+): Promise<{ id: string; applicationTtl: number; indexTtl: number }> {
   const id = crypto.randomUUID();
   const submitted = new Date();
   const photos = await storePhotos(id, application);
@@ -317,9 +319,14 @@ export async function savePromenadeApplication(application: PromenadeSubmission)
       photos: JSON.stringify(photos),
     });
     await assertNoExpiry(client, key);
+    const applicationTtl = await client.ttl(key);
     await client.zadd(INDEX_KEY, { score: submitted.getTime(), member: id });
     await assertNoExpiry(client, INDEX_KEY);
-    return id;
+    const indexTtl = await client.ttl(INDEX_KEY);
+    if (applicationTtl !== -1 || indexTtl !== -1) {
+      throw new PromenadeError("We couldn't save that application. Please try again.", 502);
+    }
+    return { id, applicationTtl, indexTtl };
   } catch (error) {
     await client.del(key);
     await client.zrem(INDEX_KEY, id);

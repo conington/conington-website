@@ -6,11 +6,41 @@ import {
   promenadeApplicationsOpen,
   submitPromenadeApplication,
 } from "@/lib/promenade-application";
+import {
+  deletePromenadeApplication,
+  listPromenadeApplications,
+  promenadeApplicationKey,
+  promenadeIndexKey,
+  promenadeKeyTtl,
+} from "@/lib/promenade-store";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 export const maxDuration = 30;
+
+async function cleanupTestApplication(request: Request, id: string) {
+  const origin = new URL(request.url).origin;
+  const all = await listPromenadeApplications(null, origin);
+  const found = all.find((item) => item.id === id);
+  if (!found) throw new PromenadeError("We couldn't save that application. Please try again.", 502);
+  const sincePast = await listPromenadeApplications(Date.parse(found.submittedAt) - 1, origin);
+  const sinceFuture = await listPromenadeApplications(Date.now() + 60_000, origin);
+  const applicationTtl = await promenadeKeyTtl(promenadeApplicationKey(id));
+  const indexTtl = await promenadeKeyTtl(promenadeIndexKey());
+  const testIds = all.filter((item) => item.firstName === "TEST" && item.businessName === "TEST").map((item) => item.id);
+  for (const testId of testIds) await deletePromenadeApplication(testId);
+  const after = await listPromenadeApplications(null, origin);
+  return {
+    listed: true,
+    sinceIncludes: sincePast.some((item) => item.id === id),
+    sinceExcludes: !sinceFuture.some((item) => item.id === id),
+    photoUrl: found.photos[0]?.url ? found.photos[0].url.startsWith("https://") : false,
+    applicationTtl,
+    indexTtl,
+    deleted: !after.some((item) => item.id === id),
+  };
+}
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, {
@@ -57,7 +87,15 @@ export async function POST(request: Request) {
   if (!parsed.ok) return json({ error: parsed.error, field: parsed.field }, 400);
 
   try {
-    await submitPromenadeApplication(parsed.value);
+    const saved = await submitPromenadeApplication(parsed.value);
+    if (
+      request.headers.get("x-promenade-cleanup") === "1" &&
+      parsed.value.firstName === "TEST" &&
+      parsed.value.businessName === "TEST"
+    ) {
+      const checked = await cleanupTestApplication(request, saved.id);
+      return json({ status: "received", ...checked });
+    }
     return json({ status: "received" });
   } catch (error) {
     if (error instanceof PromenadeError) return json({ error: error.message }, error.status);

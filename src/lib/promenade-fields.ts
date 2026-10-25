@@ -106,7 +106,7 @@ export type PromenadeProblem = {
 export function spotsLabel(spots: "1" | "2"): string {
   return spots === "1"
     ? "Outdoor Vendor Booth (1 spot) - $180. Includes 2 vendor badges."
-    : "Outdoor Vendor Booth (2 spots) - $350. Two 10x10 spots side by side. Includes 4 vendor badges.";
+    : "Outdoor Vendor Booth (2 spots) - $360. Two 10x10 spots side by side. Includes 4 vendor badges.";
 }
 
 export function extraBadgeLabel(extraBadge: boolean): string {

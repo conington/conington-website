@@ -65,7 +65,7 @@ export default async function PromenadeVendorApplicationPage({
           <p>
             One spot is <strong className="font-display tracking-wide text-pink">$180</strong>{" "}
             and includes 2 vendor badges. Two spots are{" "}
-            <strong className="font-display tracking-wide text-pink">$350</strong>: two
+            <strong className="font-display tracking-wide text-pink">$360</strong>: two
             10x10 spots side by side, with 4 vendor badges.
           </p>
           <p>

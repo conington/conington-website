@@ -356,7 +356,7 @@ function sendMail_(application, photoLinks, submitted) {
       "",
       "We got your application for an outdoor Promenade vendor spot at CONington 2027.",
       "",
-      "This is an application, not a purchase. Nothing is reserved yet. If we approve you, we will email you a link to pay.",
+      "This is an application, not a purchase. Nothing is reserved yet. The CONington team will review and send an email with next steps.",
       "",
       "Business: " + application.businessName,
       "Spots: " + application.spotsLabel,

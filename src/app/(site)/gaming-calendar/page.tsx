@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { GamingSearchExperience } from "@/components/GamingSearchExperience";
 import { Stamp } from "@/components/Stamp";
 import { SuggestListingForm } from "@/components/SuggestListingForm";
@@ -6,6 +7,7 @@ import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { getScrapedEvents } from "@/lib/scraped-events";
 import { COMMUNITY_EVENTS, type EventItem } from "@/lib/community-events";
+import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
 export const metadata: Metadata = {
   title: "Gaming Calendar | CONington",
@@ -13,9 +15,11 @@ export const metadata: Metadata = {
     "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, and Little Rock.",
 };
 
-// Revalidate the whole page once a day so live-scraped events (see
-// src/lib/scraped-events.ts) stay current without a manual redeploy.
-export const revalidate = 86400;
+// Dated events are filtered on each request in America/New_York, so a
+// finished show is gone the next morning without a rebuild. Scraped store
+// nights still refresh from their own daily fetch cache.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 // Live-scraped and CONington community events only come with a free-text
 // title -- no explicit game-type data. Guess from keywords in the title
@@ -104,12 +108,14 @@ function communityEventToListing(event: EventItem): Listing {
 }
 
 export default async function GamingCalendarPage() {
+  await connection();
   const scrapedEvents = await getScrapedEvents();
+  const today = easternCalendarDay();
   const listings = [
     ...COMMUNITY_EVENTS.map(communityEventToListing),
     ...scrapedEvents.map(scrapedEventToListing),
     ...LISTINGS,
-  ];
+  ].filter((listing) => datedEventIsCurrent(listing.endDate ?? listing.date, today));
 
   const now = new Date();
   const lastUpdatedText = `Page last updated ${now.toLocaleString("en-US", {
@@ -166,6 +172,7 @@ export default async function GamingCalendarPage() {
         <GamingSearchExperience
           localListings={listings}
           nowIso={now.toISOString()}
+          asOfDay={today}
           lastUpdatedText={lastUpdatedText}
         />
       </div>

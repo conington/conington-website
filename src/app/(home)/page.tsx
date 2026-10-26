@@ -5,6 +5,7 @@ import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
 import { QuestVote } from "@/components/home/QuestVote";
 import { PostSignupForm } from "@/components/PostSignupForm";
+import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 import { postSignupEnabled } from "@/lib/post-signup";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
@@ -43,27 +44,6 @@ type CalendarEvent = {
 };
 
 const CALENDAR: CalendarEvent[] = [
-  {
-    end: "2026-10-15",
-    city: "Cincinnati, OH",
-    date: "Oct 15, 2026",
-    title: "Thursday Board Game Night",
-    place: "TimeWarp Cards & Comics, Cincinnati, OH",
-  },
-  {
-    end: "2026-10-18",
-    city: "Dayton, OH",
-    date: "Oct 16-18, 2026",
-    title: "Tsukicon",
-    place: "Dayton, OH",
-  },
-  {
-    end: "2026-10-17",
-    city: "Cincinnati, OH",
-    date: "Oct 17, 2026",
-    title: "Zinecinnati",
-    place: "Cincinnati, OH",
-  },
   {
     end: null,
     city: "online",
@@ -108,15 +88,6 @@ const CALENDAR: CalendarEvent[] = [
 // finished show on the page until the next rebuild.
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-function easternCalendarDate(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
 
 function coverLine(events: CalendarEvent[]): string {
   const found: string[] = [];
@@ -177,8 +148,8 @@ const STAR_B = "M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z";
 
 export default async function Home() {
   await connection();
-  const today = easternCalendarDate();
-  const upcoming = CALENDAR.filter((event) => event.end === null || event.end >= today);
+  const today = easternCalendarDay();
+  const upcoming = CALENDAR.filter((event) => datedEventIsCurrent(event.end, today));
 
   return (
     <div className="v14-home">
@@ -257,6 +228,7 @@ export default async function Home() {
           <div className="events">
             <div className="up-col">
               <div className="ev-list">
+                {datedEventIsCurrent("2026-11-15", today) ? (
                 <article className="ticket">
                   <Link
                     className="stub"
@@ -280,6 +252,7 @@ export default async function Home() {
                     </Link>
                   </div>
                 </article>
+                ) : null}
               </div>
             </div>
             <div className="cal-fit">

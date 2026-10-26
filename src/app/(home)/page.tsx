@@ -12,8 +12,7 @@ const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
 const KICKSTARTER_URL =
   "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
-const VENDOR_URL =
-  "https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth";
+const SHOW_VENDOR_CARD = false;
 const PIRATE_BORG_REEL = "https://www.facebook.com/reel/1159093443339841/";
 const PIRATE_BORG_URL = "https://www.limithron.com/pirateborg";
 const VAST_GRIMM_REEL = "https://www.facebook.com/reel/944933168344345/";
@@ -202,18 +201,18 @@ export default async function Home() {
                   Get your badge on Kickstarter
                 </ExternalLink>
               </div>
-              <article className="vendor-card" id="vendor-card">
-                <p className="eyebrow">Vendors</p>
-                <h3>
-                  Want to join our <span className="epic">EPIC</span> vendor list?
-                </h3>
-                <p>
-                  Makers, designers, and shops: apply for a promenade vendor booth through Cardboard Connect.
-                </p>
-                <ExternalLink id="vendor-apply" className="btn-ks dark-shadow" href={VENDOR_URL}>
-                  Apply on Cardboard Connect
-                </ExternalLink>
-              </article>
+              {SHOW_VENDOR_CARD ? (
+                <article className="vendor-card" id="vendor-card">
+                  <p className="eyebrow">Vendors</p>
+                  <h3>
+                    Want to join our <span className="epic">EPIC</span> vendor list?
+                  </h3>
+                  <p>Makers, designers, and shops: apply for a promenade vendor booth.</p>
+                  <Link id="vendor-apply" className="btn-ks dark-shadow" href="/promenade-vendor-application">
+                    Apply for a vendor booth
+                  </Link>
+                </article>
+              ) : null}
             </div>
           </div>
         </div>

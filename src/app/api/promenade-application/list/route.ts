@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { GameError } from "@/lib/fall-trivia/errors";
-import { assertHostCodeHeader } from "@/lib/fall-trivia/host-code";
 import { PromenadeError } from "@/lib/promenade-error";
+import { assertPromenadeListAccess } from "@/lib/promenade-list-auth";
 import { listPromenadeApplications, parseSinceParam } from "@/lib/promenade-store";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ function json(body: unknown, status = 200) {
 
 export async function GET(request: Request) {
   try {
-    assertHostCodeHeader(request);
+    assertPromenadeListAccess(request);
   } catch (error) {
     if (error instanceof GameError) return json({ error: error.message }, error.status);
     return json({ error: "Enter the host code to do that." }, 401);

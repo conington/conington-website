@@ -28,26 +28,6 @@ export type EventItem = {
 
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
-    sortDate: "2026-10-21",
-    date: "October 21, 2026",
-    time: "6–10pm",
-    title: "Vaesen: The Silver of the Sea",
-    location: "Dice on Draft, 20 E 5th St, Covington, KY 41011",
-    description:
-      "Theme: Nordic mystery, horror, and dark folklore · System: Year Zero Engine, Vaesen (19th century Sweden) · Cost: Always free. Join us for our October CONington in the Community event at another amazing local business. Dice on Draft is hosting CONington for a night of Nordic horror in Free League's 19th century Swedish horror setting... Vaesen. Face dark folklore, solve a coastal mystery, and save a troubled village. The investigators receive a desperate letter from Father Oscar Uddgren, whose mentor Vicar Hedquist is dead. Oscar suspects foul play and points his finger at the island's godless ruling family, known for their ruthless business tactics. Investigators will travel to the dark and distant archipelago to uncover the truth behind Vicar Hedquist's death.",
-    rsvpEventKey: "TTRPG: Horror Themed",
-    lat: 39.086011,
-    lng: -84.510143,
-    image: {
-      src: "/community-events/vaesen.jpg",
-      alt: "Vaesen: Nordic Horror Roleplaying rulebook cover by Free League",
-    },
-    venueLogo: {
-      src: "/community-events/dice-on-draft-logo.webp",
-      alt: "Dice on Draft logo",
-    },
-  },
-  {
     sortDate: "2026-11-15",
     date: "November 15, 2026",
     time: "12–4pm",

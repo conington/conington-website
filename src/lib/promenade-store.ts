@@ -288,18 +288,40 @@ async function deleteBlobUrls(urls: string[]): Promise<void> {
   }
 }
 
+export type SavedPromenadeApplication = {
+  id: string;
+  submittedAt: string;
+  applicationTtl: number;
+  indexTtl: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  businessName: string;
+  phone: string;
+  whatYouSell: string;
+  website: string;
+  facebook: string;
+  instagram: string;
+  otherSocial: string;
+  vendorAgreement: "Yes";
+  promotion: "Yes" | "No";
+  spots: "1" | "2";
+  photos: StoredPromenadePhoto[];
+};
+
 export async function savePromenadeApplication(
   application: PromenadeSubmission,
-): Promise<{ id: string; applicationTtl: number; indexTtl: number }> {
+): Promise<SavedPromenadeApplication> {
   const id = crypto.randomUUID();
   const submitted = new Date();
+  const submittedAt = submitted.toISOString();
   const photos = await storePhotos(id, application);
   const client = redis();
   const key = applicationKey(id);
   try {
     await client.hset(key, {
       id,
-      submittedAt: submitted.toISOString(),
+      submittedAt,
       submittedAtEastern: easternTimestamp(submitted),
       firstName: application.firstName,
       lastName: application.lastName,
@@ -326,7 +348,26 @@ export async function savePromenadeApplication(
     if (applicationTtl !== -1 || indexTtl !== -1) {
       throw new PromenadeError("We couldn't save that application. Please try again.", 502);
     }
-    return { id, applicationTtl, indexTtl };
+    return {
+      id,
+      submittedAt,
+      applicationTtl,
+      indexTtl,
+      firstName: application.firstName,
+      lastName: application.lastName,
+      email: application.email,
+      businessName: application.businessName,
+      phone: application.phone,
+      whatYouSell: application.whatYouSell,
+      website: application.website,
+      facebook: application.facebook,
+      instagram: application.instagram,
+      otherSocial: application.otherSocial,
+      vendorAgreement: application.vendorAgreement,
+      promotion: application.promotion,
+      spots: application.spots,
+      photos: photos.map(({ slot, mimeType, url }) => ({ slot, mimeType, url })),
+    };
   } catch (error) {
     await client.del(key);
     await client.zrem(INDEX_KEY, id);

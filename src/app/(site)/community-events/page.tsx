@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { EventCard } from "@/components/EventCard";
 import { Stamp } from "@/components/Stamp";
 import { COMMUNITY_EVENTS as EVENTS, type EventItem } from "@/lib/community-events";
+import { datedEventIsCurrent } from "@/lib/eastern-day";
+
+// The Eastern day is read on each request so a finished event drops off
+// the morning after without a rebuild.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "CONington in the Community | CONington",
@@ -40,8 +47,9 @@ function groupByMonth(events: EventItem[]) {
   return groups;
 }
 
-export default function CommunityEventsPage() {
-  const monthGroups = groupByMonth(EVENTS);
+export default async function CommunityEventsPage() {
+  await connection();
+  const monthGroups = groupByMonth(EVENTS.filter((event) => datedEventIsCurrent(event.sortDate)));
   let tiltIndex = 0;
 
   return (

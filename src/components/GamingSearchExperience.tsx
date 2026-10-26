@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, type FormEvent } from "react";
 import Image from "next/image";
 import { GamingDirectory, ConventionCard } from "@/components/GamingDirectory";
 import type { Listing } from "@/data/gaming-listings";
+import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 
 const DEFAULT_LOCATION = "Covington, KY";
@@ -114,12 +115,14 @@ function correctCityTypo(raw: string): string {
 type Props = {
   localListings: Listing[];
   nowIso: string;
+  asOfDay: string;
   lastUpdatedText: string;
 };
 
 export function GamingSearchExperience({
   localListings,
   nowIso,
+  asOfDay,
   lastUpdatedText,
 }: Props) {
   const [locationInput, setLocationInput] = useState(DEFAULT_LOCATION);
@@ -204,14 +207,9 @@ export function GamingSearchExperience({
   // all conventions CONington wants to promote across its whole coverage
   // area, not just ones close to whatever city was searched.
   const localConventions = useMemo(() => {
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return localListings
       .filter((l) => l.category === "convention")
-      .filter((l) => {
-        const end = l.endDate ?? l.date;
-        if (!end) return true; // no date yet -- keep showing until one's set
-        return new Date(end).getTime() >= startOfToday.getTime();
-      })
+      .filter((l) => datedEventIsCurrent(l.endDate ?? l.date, asOfDay))
       .sort((a, b) => {
         if (a.coningtonHosted !== b.coningtonHosted) return a.coningtonHosted ? -1 : 1;
         if (a.date && b.date) return new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -219,7 +217,7 @@ export function GamingSearchExperience({
         if (b.date) return 1;
         return 0;
       });
-  }, [localListings, now]);
+  }, [localListings, asOfDay]);
 
   // Conventions are fully handled by the quick-list above -- feeding them
   // into GamingDirectory too meant the exact same convention could show up

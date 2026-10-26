@@ -13,15 +13,16 @@ const KICKSTARTER_URL =
   "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
 const VENDOR_URL =
   "https://register.cardboardconnect.com/conington/2027/promenade-vendor-booth";
+const PIRATE_BORG_REEL = "https://www.facebook.com/reel/1159093443339841/";
+const PIRATE_BORG_URL = "https://www.limithron.com/pirateborg";
 const VAST_GRIMM_REEL = "https://www.facebook.com/reel/944933168344345/";
 const CASTLES_REEL = "https://www.facebook.com/reel/1123735260416426/";
 const CREATURE_CURATION_URL = "https://creaturecuration.com/";
-const VAST_GRIMM_URL = "https://creaturecuration.com/vast-grimm/";
 const TROLL_LORD_URL = "https://trolllord.com/";
 const DISCORD_URL = "https://discord.gg/6R25Yua66";
 const COMMUNITY_EVENTS_HREF = "/community-events";
 
-const VAST_GRIMM_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(VAST_GRIMM_REEL)}&show_text=false&width=267&t=0`;
+const PIRATE_BORG_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(PIRATE_BORG_REEL)}&show_text=false&width=267&t=0`;
 
 const CITY_ORDER = [
   "Covington, KY",
@@ -369,44 +370,56 @@ export default async function Home() {
                     alt=""
                     width={540}
                     height={960}
-                    src="/home/reel-still.jpg"
+                    src="/home/reel-still-pirate-borg.jpg"
                     fetchPriority="high"
                   />
-                  <ExternalLink className="reel-fallback" href={VAST_GRIMM_REEL}>
+                  <ExternalLink className="reel-fallback" href={PIRATE_BORG_REEL}>
                     <span className="play" aria-hidden="true" />
                     <span className="reel-fallback-label">Watch The Face on Facebook</span>
                   </ExternalLink>
                   <iframe
-                    src={VAST_GRIMM_PLUGIN}
+                    src={PIRATE_BORG_PLUGIN}
                     width={267}
                     height={476}
                     style={{ border: "none", overflow: "hidden" }}
                     scrolling="no"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    title="Face Time, Vast Grimm"
+                    title="Face Time, Pirate Borg"
                   />
                 </div>
               </div>
-              <ExternalLink className="watch-fb" href={VAST_GRIMM_REEL}>
+              <ExternalLink className="watch-fb" href={PIRATE_BORG_REEL}>
                 Watch on Facebook
               </ExternalLink>
             </div>
             <div className="ft-notes">
-              <h3 id="ft-title">Vast Grimm</h3>
+              <h3 id="ft-title">Pirate Borg</h3>
               <p id="ft-blurb">
-                Host The Face spotlights Vast Grimm from{" "}
-                <ExternalLink className="tlg" href={CREATURE_CURATION_URL}>
-                  Creature Curation
+                Host The Face spotlights Pirate Borg from{" "}
+                <ExternalLink className="tlg" href={PIRATE_BORG_URL}>
+                  Limithron
                 </ExternalLink>
-                : a rules-light, art-filled, punk-fueled sci-fi horror RPG about the last humans surviving a universe overrun by parasitic würms.
+                , which may just have the greatest character creation sheet he&apos;s ever seen.
               </p>
-              <ExternalLink className="ft-link" href={VAST_GRIMM_URL}>
-                Check out Vast Grimm
+              <ExternalLink className="ft-link" href={PIRATE_BORG_URL}>
+                Check out Pirate Borg
               </ExternalLink>
               <div className="ft-prev" id="ft-prev">
                 <h3>Previous episodes</h3>
                 <ul>
+                  <li>
+                    <a href={VAST_GRIMM_REEL} target="_blank" rel="noopener noreferrer">
+                      <span className="ep-title">
+                        Vast Grimm
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                    </a>
+                    <a className="ep-who" href={CREATURE_CURATION_URL} target="_blank" rel="noopener noreferrer">
+                      Creature Curation
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
                   <li>
                     <a href={CASTLES_REEL} target="_blank" rel="noopener noreferrer">
                       <span className="ep-title">

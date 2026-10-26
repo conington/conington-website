@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import {
   PromenadeError,
@@ -6,6 +6,7 @@ import {
   promenadeApplicationsOpen,
   submitPromenadeApplication,
 } from "@/lib/promenade-application";
+import { queuePromenadeWebhook } from "@/lib/promenade-webhook";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -57,7 +58,8 @@ export async function POST(request: Request) {
   if (!parsed.ok) return json({ error: parsed.error, field: parsed.field }, 400);
 
   try {
-    await submitPromenadeApplication(parsed.value);
+    const saved = await submitPromenadeApplication(parsed.value);
+    queuePromenadeWebhook(saved, after);
     return json({ status: "received" });
   } catch (error) {
     if (error instanceof PromenadeError) return json({ error: error.message }, error.status);

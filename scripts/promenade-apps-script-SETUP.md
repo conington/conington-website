@@ -23,3 +23,15 @@ The spreadsheet and the photos folder are already in your CONington 2027 Drive f
 13. Copy the **Web app URL**. It ends in `/exec`.
 
 Send that URL back. That is the only thing we need from you. Do not send the secret back.
+
+## Instant team email
+
+After an application is saved in Redis (and its photos are stored), the site can POST one JSON notice to an outside webhook so the team gets an email right away. The applicant still sees the same success message. If the webhook is unset, slow, or down, the application stays saved and the submit still succeeds.
+
+Set these on the server only. Do not prefix them with `NEXT_PUBLIC_`, and do not commit the values.
+
+- `PROMENADE_WEBHOOK_URL` — where to POST the notice. When this is unset, nothing is sent.
+- `PROMENADE_WEBHOOK_KEY` — secret sent with the notice.
+- `PROMENADE_WEBHOOK_KEY_HEADER` — optional header name. It defaults to `Authorization`. For `Authorization`, the value is `Bearer` plus the key. Any other header name receives the key as-is.
+
+The notice goes out after the applicant's response, and it gives up after 5 seconds. A failure is logged without the key or the applicant's details. The JSON body is `{ type: "promenade-application", id, submittedAt, firstName, lastName, email, businessName, phone, whatYouSell, website, facebook, instagram, otherSocial, logoUrl, productPhotoUrls, vendorAgreement, promotion, spots }`, using the same stored text and public photo URLs as the saved record.

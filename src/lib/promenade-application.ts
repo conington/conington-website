@@ -12,7 +12,7 @@ import {
   validatePromenadeText,
 } from "@/lib/promenade-fields";
 import { PromenadeError } from "@/lib/promenade-error";
-import { savePromenadeApplication } from "@/lib/promenade-store";
+import { savePromenadeApplication, type SavedPromenadeApplication } from "@/lib/promenade-store";
 
 export { PromenadeError };
 
@@ -147,7 +147,7 @@ const SCRIPT_CODES: Record<string, { message: string; status: number }> = {
 
 export async function submitPromenadeApplication(
   application: PromenadeSubmission,
-): Promise<{ id: string; applicationTtl: number; indexTtl: number }> {
+): Promise<SavedPromenadeApplication> {
   if (!promenadeApplicationsOpen()) {
     throw new PromenadeError("Applications aren't open yet.", 503);
   }

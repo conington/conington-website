@@ -370,7 +370,7 @@ export default async function Home() {
                     alt=""
                     width={540}
                     height={960}
-                    src="/home/reel-still.jpg"
+                    src="/home/reel-still-pirate-borg.jpg"
                     fetchPriority="high"
                   />
                   <ExternalLink className="reel-fallback" href={PIRATE_BORG_REEL}>
@@ -400,7 +400,7 @@ export default async function Home() {
                 <ExternalLink className="tlg" href={PIRATE_BORG_URL}>
                   Limithron
                 </ExternalLink>
-                : which may just have the greatest character creation sheet he&apos;s ever seen.
+                , which may just have the greatest character creation sheet he&apos;s ever seen.
               </p>
               <ExternalLink className="ft-link" href={PIRATE_BORG_URL}>
                 Check out Pirate Borg

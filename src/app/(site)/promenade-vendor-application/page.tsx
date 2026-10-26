@@ -43,9 +43,12 @@ export default function PromenadeVendorApplicationPage() {
 
         <div className="mt-8 flex flex-col gap-4 text-base leading-7 text-paper">
           <p>
-            This is an application for an outdoor Promenade vendor spot. It is not a
-            purchase, and it does not hold a space. The CONington team will review and
-            send an email with next steps.
+            Thank you for applying to be a vendor on the{" "}
+            <strong className="font-bold">outside Promenade</strong> at CONington 2027!
+            We&apos;re so excited you want to be part of the weekend, and we can&apos;t
+            wait to see what you bring. Just so you know, this is an application, not a
+            purchase, and it doesn&apos;t hold a space yet. The CONington team will review
+            and send an email with next steps.
           </p>
           <p>
             CONington 2027 is October 8–10, 2027, in Covington, Kentucky. The Promenade

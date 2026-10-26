@@ -263,29 +263,6 @@ export default async function Home() {
                     aria-hidden="true"
                     tabIndex={-1}
                   >
-                    <span className="mo">Oct</span>
-                    <span className="day">21</span>
-                    <span className="adm">Admit one</span>
-                  </Link>
-                  <div className="ev-body">
-                    <h3>
-                      <Link href={COMMUNITY_EVENTS_HREF}>Vaesen: The Silver of the Sea</Link>
-                    </h3>
-                    <p className="meta">Wednesday, October 21, 2026 | 6-10pm</p>
-                    <p>Dice on Draft, 20 E 5th St, Covington, KY</p>
-                    <p>Year Zero Engine | Always free | Limited seats</p>
-                    <Link className="rsvp" href={COMMUNITY_EVENTS_HREF}>
-                      RSVP
-                    </Link>
-                  </div>
-                </article>
-                <article className="ticket">
-                  <Link
-                    className="stub"
-                    href={COMMUNITY_EVENTS_HREF}
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  >
                     <span className="mo">Nov</span>
                     <span className="day">15</span>
                     <span className="adm">Admit one</span>

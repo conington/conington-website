@@ -646,3 +646,6 @@
 @media (max-width:560px){
   .v14-home .reel-fallback-label{display:none}
 }
+
+/* Desktop shows the same pink Watch button, so the overlay label stays off there too. */
+.v14-home .reel-fallback-label{display:none}

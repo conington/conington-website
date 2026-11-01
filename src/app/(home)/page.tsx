@@ -13,6 +13,10 @@ const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
 const KICKSTARTER_URL =
   "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
 const SHOW_VENDOR_CARD = false;
+const RAGNABORG_REEL = "https://www.facebook.com/reel/2103370546940475/";
+const RAGNABORG_URL = "https://www.brokenbraingames.com";
+const RAGNABORG_KICKSTARTER =
+  "https://www.brokenbraingames.com/ragnaborg-core-book-kickstarter";
 const PIRATE_BORG_REEL = "https://www.facebook.com/reel/1159093443339841/";
 const PIRATE_BORG_URL = "https://www.limithron.com/pirateborg";
 const VAST_GRIMM_REEL = "https://www.facebook.com/reel/944933168344345/";
@@ -22,7 +26,7 @@ const TROLL_LORD_URL = "https://trolllord.com/";
 const DISCORD_URL = "https://discord.gg/6R25Yua66";
 const COMMUNITY_EVENTS_HREF = "/community-events";
 
-const PIRATE_BORG_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(PIRATE_BORG_REEL)}&show_text=false&width=267&t=0`;
+const RAGNABORG_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(RAGNABORG_REEL)}&show_text=false&width=267&t=0`;
 
 const CITY_ORDER = [
   "Covington, KY",
@@ -317,46 +321,58 @@ export default async function Home() {
                   <img
                     className="reel-still"
                     alt=""
-                    width={540}
-                    height={960}
-                    src="/home/reel-still-pirate-borg.jpg"
+                    width={675}
+                    height={1200}
+                    src="/home/reel-still-ragnaborg.jpg"
                     fetchPriority="high"
                   />
-                  <ExternalLink className="reel-fallback" href={PIRATE_BORG_REEL}>
+                  <ExternalLink className="reel-fallback" href={RAGNABORG_REEL}>
                     <span className="play" aria-hidden="true" />
                     <span className="reel-fallback-label">Watch The Face on Facebook</span>
                   </ExternalLink>
                   <iframe
-                    src={PIRATE_BORG_PLUGIN}
+                    src={RAGNABORG_PLUGIN}
                     width={267}
                     height={476}
                     style={{ border: "none", overflow: "hidden" }}
                     scrolling="no"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    title="Face Time, Pirate Borg"
+                    title="Face Time, RagnaBorg"
                   />
                 </div>
               </div>
-              <ExternalLink className="watch-fb" href={PIRATE_BORG_REEL}>
+              <ExternalLink className="watch-fb" href={RAGNABORG_REEL}>
                 Watch on Facebook
               </ExternalLink>
             </div>
             <div className="ft-notes">
-              <h3 id="ft-title">Pirate Borg</h3>
+              <h3 id="ft-title">RagnaBorg</h3>
               <p id="ft-blurb">
-                Host The Face spotlights Pirate Borg from{" "}
-                <ExternalLink className="tlg" href={PIRATE_BORG_URL}>
-                  Limithron
+                Host The Face spotlights RagnaBorg from{" "}
+                <ExternalLink className="tlg" href={RAGNABORG_URL}>
+                  Broken Brain Games
                 </ExternalLink>
-                , which may just have the greatest character creation sheet he&apos;s ever seen.
+                , a Viking hack on the Mörk Borg engine set in the last days of Ragnarok.
               </p>
-              <ExternalLink className="ft-link" href={PIRATE_BORG_URL}>
-                Check out Pirate Borg
+              <ExternalLink className="ft-link" href={RAGNABORG_KICKSTARTER}>
+                Check out RagnaBorg
               </ExternalLink>
               <div className="ft-prev" id="ft-prev">
                 <h3>Previous episodes</h3>
                 <ul>
+                  <li>
+                    <a href={PIRATE_BORG_REEL} target="_blank" rel="noopener noreferrer">
+                      <span className="ep-title">
+                        Pirate Borg
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                    </a>
+                    <a className="ep-who" href={PIRATE_BORG_URL} target="_blank" rel="noopener noreferrer">
+                      Limithron
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
                   <li>
                     <a href={VAST_GRIMM_REEL} target="_blank" rel="noopener noreferrer">
                       <span className="ep-title">

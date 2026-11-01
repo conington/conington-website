@@ -547,3 +547,102 @@
 @media (max-width:560px){
   .v14-home button.ballot{min-height:44px}
 }
+
+/* Up Next: the ticket fills the row, with the existing lines set big and centered and RSVP as a button. */
+@media (min-width:861px){
+  .v14-home .up-col{height:100%;min-height:100%}
+  .v14-home .up-col .ev-list{height:100%;min-height:100%;align-content:stretch}
+  .v14-home .up-col .ticket{
+    height:100%;
+    min-height:100%;
+    align-items:stretch;
+    grid-template-columns:minmax(132px,22%) 1fr;
+  }
+  .v14-home .up-col .stub{
+    height:100%;
+    justify-content:center;
+    gap:10px;
+    padding:28px 12px;
+  }
+  .v14-home .up-col .stub .mo{font-size:clamp(18px,1.6vw,26px);letter-spacing:.16em}
+  .v14-home .up-col .stub .day{font-size:clamp(72px,7vw,112px);line-height:.86}
+  .v14-home .up-col .stub .adm{font-size:clamp(13px,1.2vw,18px);letter-spacing:.12em;margin-top:6px}
+  .v14-home .up-col .ev-body{
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    min-height:100%;
+    padding:28px 26px 22px;
+  }
+  .v14-home .up-col .ev-body::before{content:"";order:0;flex:1 1 auto}
+  .v14-home .up-col .ev-body::after{content:"";order:2;flex:1 1 auto}
+  .v14-home .up-col .ev-body h3{
+    order:1;
+    margin:0 0 16px;
+    font:clamp(46px,4.4vw,72px)/.9 var(--display);
+    letter-spacing:.02em;
+    text-transform:uppercase;
+  }
+  .v14-home .up-col .ev-body p{
+    order:1;
+    margin:0 0 10px;
+    font-size:clamp(18px,1.5vw,24px);
+    line-height:1.35;
+  }
+  .v14-home .up-col .ev-body .meta{font:clamp(15px,1.3vw,20px)/1.4 var(--type)}
+  .v14-home .up-col .ev-body .rsvp{
+    order:3;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    align-self:stretch;
+    width:100%;
+    box-sizing:border-box;
+    margin-top:0;
+    min-height:56px;
+    padding:14px 18px;
+    background:var(--pink);
+    color:var(--ink);
+    border:3px solid var(--ink);
+    border-bottom:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink);
+    font:clamp(26px,2.4vw,36px)/1 var(--display);
+    letter-spacing:.04em;
+    text-align:center;
+    text-decoration:none;
+  }
+}
+
+/* Tablet Face Time stacks like the phone: a portrait video, then the notes at full width. */
+@media (min-width:561px) and (max-width:860px){
+  .v14-home #face-time .ft{
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    width:100%;
+    max-width:100%;
+    gap:22px;
+  }
+  .v14-home #face-time .ft-video{
+    width:min(340px,100%);
+    max-width:340px;
+    flex:0 0 auto;
+    margin-right:0;
+    align-self:center;
+  }
+  .v14-home #face-time .reel-frame{width:100%;max-width:340px}
+  .v14-home #face-time .ft .watch-fb{width:100%;max-width:none}
+  .v14-home #face-time .ft-notes{
+    flex:0 1 auto;
+    width:100%;
+    max-width:none;
+    min-width:0;
+    align-self:stretch;
+  }
+  .v14-home #face-time .reel-fallback-label{display:none}
+}
+
+/* Phone already has the Watch button under the still, so the overlay label is not repeated. */
+@media (max-width:560px){
+  .v14-home .reel-fallback-label{display:none}
+}

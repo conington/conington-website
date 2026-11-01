@@ -547,3 +547,44 @@
 @media (max-width:560px){
   .v14-home button.ballot{min-height:44px}
 }
+
+/* Up Next: the ticket fills the row when the calendar is taller, with RSVP at the bottom. */
+@media (min-width:861px){
+  .v14-home .up-col{height:100%;min-height:100%}
+  .v14-home .up-col .ev-list{height:100%;min-height:100%;align-content:stretch}
+  .v14-home .up-col .ticket{height:100%;min-height:100%;align-items:stretch}
+  .v14-home .up-col .stub{height:100%}
+  .v14-home .up-col .ev-body{display:flex;flex-direction:column;height:100%;min-height:100%}
+  .v14-home .up-col .ev-body .rsvp{margin-top:auto;align-self:flex-start}
+}
+
+/* Tablet Face Time uses the width the way the wider layout does: video plus notes. */
+@media (min-width:561px) and (max-width:860px){
+  .v14-home #face-time .ft{
+    flex-direction:row;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    max-width:100%;
+    gap:28px;
+  }
+  .v14-home #face-time .ft-video{
+    width:280px;
+    max-width:46%;
+    flex:0 1 280px;
+    margin-right:0;
+  }
+  .v14-home #face-time .ft .watch-fb{width:100%;max-width:none}
+  .v14-home #face-time .ft-notes{
+    flex:1 1 auto;
+    width:auto;
+    max-width:none;
+    min-width:0;
+    align-self:center;
+  }
+}
+
+/* Phone already has the Watch button under the still, so the overlay label is not repeated. */
+@media (max-width:560px){
+  .v14-home .reel-fallback-label{display:none}
+}

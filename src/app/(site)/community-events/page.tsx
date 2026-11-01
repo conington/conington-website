@@ -53,7 +53,8 @@ export default async function CommunityEventsPage() {
   let tiltIndex = 0;
 
   return (
-    <div className="flex-1 bg-ink px-6 py-14 text-paper md:px-12 md:py-16">
+    <div className="flex-1 overflow-x-clip bg-ink">
+    <div className="px-6 py-14 text-paper md:px-12 md:py-16">
       <div className="mx-auto max-w-4xl">
         <div className="relative flex flex-wrap items-start justify-between gap-6">
           <div>
@@ -125,6 +126,7 @@ export default async function CommunityEventsPage() {
           </div>
         ))}
       </div>
+    </div>
     </div>
   );
 }

@@ -74,7 +74,7 @@ body:has(.ff-root)::after {
   letter-spacing: 0.01em;
   text-wrap: balance;
   color: var(--ff-ink);
-  text-shadow: 0.04em 0.012em 0 rgba(154, 44, 34, 0.78);
+  text-shadow: 0.015em 0.015em 0 rgba(154, 44, 34, 0.9);
 }
 
 .ff-title-long {

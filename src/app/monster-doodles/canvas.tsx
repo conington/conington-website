@@ -29,6 +29,54 @@ type Stroke = {
   points: Point[];
 };
 
+const INK_KEY = "monster-doodles-ink:v1";
+
+function isStroke(value: unknown): value is Stroke {
+  if (!value || typeof value !== "object") return false;
+  const stroke = value as Partial<Stroke>;
+  return (
+    typeof stroke.color === "string" &&
+    typeof stroke.size === "number" &&
+    Array.isArray(stroke.points) &&
+    stroke.points.every(
+      (point) =>
+        !!point &&
+        typeof point === "object" &&
+        typeof (point as Point).x === "number" &&
+        typeof (point as Point).y === "number",
+    )
+  );
+}
+
+function loadStrokes(): Stroke[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(INK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter(isStroke) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStrokes(strokes: readonly Stroke[]) {
+  try {
+    if (strokes.length === 0) sessionStorage.removeItem(INK_KEY);
+    else sessionStorage.setItem(INK_KEY, JSON.stringify(strokes));
+  } catch {
+    // The drawing still lives in this page if storage is full.
+  }
+}
+
+export function clearSavedInk() {
+  try {
+    sessionStorage.removeItem(INK_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 export type DoodleCanvasHandle = {
   hasInk: () => boolean;
   toImage: () => Promise<string | null>;
@@ -163,6 +211,12 @@ export function DoodleCanvas({
   );
 
   useEffect(() => {
+    strokesRef.current = loadStrokes();
+    redraw();
+    publishInk();
+  }, [redraw, publishInk]);
+
+  useEffect(() => {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
     if (!wrap || !canvas) return;
@@ -206,6 +260,7 @@ export function DoodleCanvas({
   function undo() {
     strokesRef.current = strokesRef.current.slice(0, -1);
     activeRef.current = null;
+    saveStrokes(strokesRef.current);
     redraw();
     publishInk();
   }
@@ -213,6 +268,7 @@ export function DoodleCanvas({
   function clear() {
     strokesRef.current = [];
     activeRef.current = null;
+    saveStrokes(strokesRef.current);
     redraw();
     publishInk();
   }
@@ -256,6 +312,7 @@ export function DoodleCanvas({
     activeRef.current = null;
     if (!active || active.points.length === 0) return;
     strokesRef.current = [...strokesRef.current, active];
+    saveStrokes(strokesRef.current);
     redraw();
     publishInk();
   }

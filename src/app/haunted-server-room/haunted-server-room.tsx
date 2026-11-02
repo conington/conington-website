@@ -846,12 +846,61 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+const ROOM_KEY = "haunted-server-room:v1";
+
+function readSavedRoom(): GameState | null {
+  try {
+    const raw = sessionStorage.getItem(ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GameState>;
+    if (!parsed || (parsed.phase !== "title" && parsed.phase !== "play" && parsed.phase !== "victory")) {
+      return null;
+    }
+    return {
+      ...createState(Boolean(parsed.soundOn)),
+      ...parsed,
+      busy: false,
+      flash: null,
+      konamiGlitch: false,
+      confetti: [],
+      now: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedRoom(state: GameState) {
+  try {
+    if (state.phase === "boot") {
+      sessionStorage.removeItem(ROOM_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      ROOM_KEY,
+      JSON.stringify({ ...state, confetti: [], flash: null, konamiGlitch: false, now: Date.now() }),
+    );
+  } catch {
+    // The room still lives in this tab if storage is full.
+  }
+}
+
 export function HauntedServerRoom() {
   const [state, setState] = useState(createState);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   });
+  useEffect(() => {
+    const saved = readSavedRoom();
+    if (!saved) return;
+    // Session storage is only available after mount. The server render has to start at boot.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState(saved);
+  }, []);
+  useEffect(() => {
+    writeSavedRoom(state);
+  }, [state]);
   const generation = useRef(0);
   const lock = useRef(false);
   const solving = useRef(false);
@@ -1097,6 +1146,11 @@ export function HauntedServerRoom() {
     lock.current = false;
     solving.current = false;
     konamiRef.current = [];
+    try {
+      sessionStorage.removeItem(ROOM_KEY);
+    } catch {
+      // The next boot still starts clean in this tab.
+    }
     setState((current) => createState(current.soundOn, current.bootRun + 1));
   }
 
@@ -1507,10 +1561,10 @@ export function HauntedServerRoom() {
         {state.phase === "play" && (
           <div className="hsr-play">
             <header className="hsr-top">
+              {backLink}
               <div className="hsr-top-row">
                 <h1 className="hsr-heading">The Haunted Server Room</h1>
                 <div className="hsr-top-actions">
-                  {backLink}
                   <button type="button" className="hsr-btn" onClick={() => setState((current) => ({ ...current, resetMode: "dialog" }))}>
                     Reset
                   </button>
@@ -1840,6 +1894,10 @@ const PAGE_CSS = `
   text-decoration: none;
   text-transform: uppercase;
   border: 1px solid var(--green);
+}
+.hsr-top > .hsr-back {
+  margin: 0 0 14px;
+  align-self: flex-start;
 }
 .hsr-back:hover { background: rgba(184, 255, 207, 0.12); }
 .hsr-boot-text {

@@ -129,6 +129,30 @@ body:has(.ff-root)::after {
   color: var(--ff-ink);
 }
 
+@media (max-width: 480px) {
+  .ff-root {
+    padding-right: 1.2rem;
+    padding-left: 1.05rem;
+  }
+
+  .ff-mast {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ff-lantern {
+    width: 5.6rem;
+  }
+
+  .ff-title {
+    max-width: 100%;
+  }
+
+  .ff-title-keep {
+    white-space: nowrap;
+  }
+}
+
 .ff-title-long {
   font-size: clamp(1.9rem, 5vw, 2.85rem);
   max-width: 14em;

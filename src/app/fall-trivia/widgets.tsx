@@ -292,7 +292,7 @@ export function ResultBanner({ view }: { view: PlayerView }) {
             500 for the answer{speed > 0 ? ` + ${speed.toLocaleString("en-US")} for speed` : ""}
           </p>
         ) : null}
-        <p className="ft-answer-line">The answer is {correctText}.</p>
+        <p className="ft-answer-line">Answer: {correctText}.</p>
       </div>
       <DidYouKnow fact={reveal.funFact} />
     </>

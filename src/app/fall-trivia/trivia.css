@@ -1348,12 +1348,25 @@ body:has(.ft-root)::after {
   }
 }
 
+@media (min-width: 900px) {
+  .ft-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .ft-shell,
+  .ft-standby {
+    margin-block: auto;
+  }
+}
+
 @media (min-width: 960px) {
   .ft-shell,
   .ft-shell-host,
   .ft-standby {
     width: min(48rem, calc(100% - 2rem));
-    margin-top: 0.75rem;
+    margin-block: auto;
   }
 
   .ft-flat {

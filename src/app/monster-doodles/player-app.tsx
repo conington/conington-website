@@ -20,7 +20,7 @@ import {
   writeStoredPlayer,
 } from "./client";
 import { DoodleMark } from "./decorations";
-import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, useCountdown } from "./widgets";
+import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, pagesBesidesWinners, useCountdown } from "./widgets";
 
 export function PlayerApp() {
   const hydrated = useHydrated();
@@ -221,7 +221,7 @@ function PlayerBody({
         <>
           <Prompt prompt={view.prompt} kicker="The ribbon" />
           <Winners winners={view.winners} />
-          {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+          <RemainingPages gallery={view.gallery} winners={view.winners} />
         </>
       ) : null}
       {view.phase === "podium" && view.podium ? (
@@ -252,6 +252,18 @@ async function leaveSeat(
   } catch (err) {
     onError(err instanceof Error ? err.message : "Could not leave.");
   }
+}
+
+function RemainingPages({
+  gallery,
+  winners,
+}: {
+  gallery: PlayerView["gallery"];
+  winners: { drawingId: string }[];
+}) {
+  const pages = pagesBesidesWinners(gallery, winners);
+  if (pages.length === 0) return null;
+  return <Gallery cards={pages} canVote={false} pendingId={null} />;
 }
 
 function WatchNote() {
@@ -339,11 +351,15 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
         {view.playerCount === 1 ? "Just you and the paper." : `${view.playerCount} names on the page.`} The host starts
         the clock.
       </p>
-      <ul className="md-roster">
-        {players.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
+      {players.some((person) => person.name !== view.you?.name) ? (
+        <ul className="md-roster">
+          {players
+            .filter((person) => person.name !== view.you?.name)
+            .map((person) => (
+              <li key={person.name}>{person.name}</li>
+            ))}
+        </ul>
+      ) : null}
       <button className="md-btn md-btn-ghost" type="button" onClick={onLeave}>
         That&apos;s not my name
       </button>

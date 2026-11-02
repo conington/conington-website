@@ -185,7 +185,7 @@ p.md-shell {
 
 .md-mark svg {
   display: block;
-  width: 4.75rem;
+  width: 6.25rem;
   height: auto;
 }
 
@@ -1276,7 +1276,7 @@ p.md-shell {
 }
 
 .md-shell-draw .md-mark svg {
-  width: 3.8rem;
+  width: 4.4rem;
 }
 
 .md-shell-draw .md-brand {
@@ -1489,6 +1489,37 @@ p.md-shell {
 }
 
 @media (min-width: 900px) {
+  .md-shell:not(.md-shell-draw):not(.md-shell-wide):not(.md-shell-host) {
+    justify-content: center;
+    width: min(40rem, calc(100% - 2rem));
+  }
+
+  .md-shell:not(.md-shell-draw):not(.md-shell-wide):not(.md-shell-host) .md-sheet {
+    flex: none;
+  }
+
+  .md-sheet[data-surface="board"] .md-prompt-block,
+  .md-sheet[data-surface="board"] .md-winners,
+  .md-sheet[data-surface="board"] .md-board,
+  .md-sheet[data-surface="wall"] .md-prompt-block,
+  .md-sheet[data-surface="wall"] .md-winners {
+    width: min(32rem, 100%);
+    margin-inline: auto;
+  }
+
+  .md-sheet[data-surface="board"] .md-winner-list,
+  .md-sheet[data-surface="board"] .md-podium,
+  .md-sheet[data-surface="board"] .md-ranks,
+  .md-sheet[data-surface="wall"] .md-winner-list {
+    width: 100%;
+    max-width: none;
+  }
+
+  .md-sheet[data-surface="board"] .md-place {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
   .md-reveal {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(17rem, 0.85fr);

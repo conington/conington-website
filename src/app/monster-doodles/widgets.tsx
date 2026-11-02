@@ -178,18 +178,28 @@ export function Gallery({
   );
 }
 
+export function pagesBesidesWinners(
+  gallery: GalleryCard[] | null,
+  winners: { drawingId: string }[] | null,
+): GalleryCard[] {
+  if (!gallery) return [];
+  const shown = new Set((winners ?? []).map((winner) => winner.drawingId));
+  return gallery.filter((card) => !shown.has(card.drawingId));
+}
+
 export function Winners({ winners }: { winners: WinnerCard[] }) {
   if (winners.length === 0) {
     return <p className="md-lede">No pages came in this round.</p>;
   }
-  const tied = winners.length > 1;
+  const crowned = winners.some((winner) => winner.votes > 0);
+  const tied = crowned && winners.length > 1;
   return (
     <div className="md-winners">
-      <p className="md-kicker">{tied ? "Tied for the ribbon" : "Gold ribbon"}</p>
+      {crowned ? <p className="md-kicker">{tied ? "Tied for the ribbon" : "Gold ribbon"}</p> : null}
       <ul className="md-winner-list">
         {winners.map((winner) => (
           <li key={winner.drawingId} className="md-winner">
-            <GoldRibbon />
+            {crowned ? <GoldRibbon /> : null}
             <div className="md-torn">
               <DoodleImage drawingId={winner.drawingId} alt={`${winner.artist}'s winning doodle`} />
               <p className="md-winner-name">{winner.artist}</p>
@@ -255,7 +265,9 @@ export function liveMessage(view: PlayerView | null): string {
   if (view.phase === "drawing") return `Draw ${view.prompt}.`;
   if (view.phase === "voting") return "Voting is open. Pin a ribbon.";
   if (view.phase === "results") {
-    const names = view.winners?.map((winner) => winner.artist).join(" and ");
+    const winners = view.winners ?? [];
+    if (winners.length === 0 || winners.every((winner) => winner.votes === 0)) return "Results are up.";
+    const names = winners.map((winner) => winner.artist).join(" and ");
     return names ? `Gold ribbon: ${names}.` : "Results are up.";
   }
   if (view.phase === "podium") return "Scores are up.";

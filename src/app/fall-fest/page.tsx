@@ -16,7 +16,9 @@ export default function FallFestPage() {
       <header className="ff-mast">
         <InvitationPumpkin />
         <div className="ff-mast-copy">
-          <h1 className="ff-title">Welcome, Automation & Innovation Team</h1>
+          <h1 className="ff-title">
+            Welcome, <span className="ff-title-keep">Automation &amp;</span> Innovation Team
+          </h1>
           <p className="ff-sub">
             Trivia, Monster Doodles, and the Haunted Server Room are played together live at our virtual party.
           </p>

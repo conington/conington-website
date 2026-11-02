@@ -14,7 +14,7 @@ import {
   writeStoredHostCode,
 } from "./client";
 import { DoodleMark } from "./decorations";
-import { Gallery, Podium, Prompt, Timer, Winners, useCountdown } from "./widgets";
+import { Gallery, Podium, Prompt, Timer, Winners, pagesBesidesWinners, useCountdown } from "./widgets";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -248,7 +248,9 @@ function HostBoard({
         ) : (
           <>
             {view.winners ? <Winners winners={view.winners} /> : null}
-            {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+            {pagesBesidesWinners(view.gallery, view.winners).length > 0 ? (
+              <Gallery cards={pagesBesidesWinners(view.gallery, view.winners)} canVote={false} pendingId={null} />
+            ) : null}
           </>
         )}
         </div>

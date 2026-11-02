@@ -1403,3 +1403,123 @@ body:has(.ft-root)::after {
     transform: scaleX(-1);
   }
 }
+
+@media (max-width: 520px) {
+  .ft-mast {
+    gap: 0.35rem 0.4rem;
+  }
+
+  .ft-onair {
+    padding: 0.28rem 0.32rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+
+  .ft-showline {
+    gap: 0.3rem;
+  }
+
+  .ft-candle {
+    width: 1.4rem;
+  }
+
+  .ft-show {
+    font-size: 1.05rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+@media (min-width: 1100px) {
+  .ft-shell:not(.ft-shell-host),
+  .ft-content:not(:has(.ft-shell-host)) .ft-standby {
+    width: min(88vw, calc(100% - 12rem));
+    min-height: 82dvh;
+  }
+
+  .ft-shell:not(.ft-shell-host) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-frame {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-desk {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1.8rem 2.2rem 2rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-show {
+    font-size: 3.5rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-candle {
+    width: 3.6rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-eyebrow,
+  .ft-shell:not(.ft-shell-host) .ft-kicker,
+  .ft-shell:not(.ft-shell-host) .ft-liveplate-k {
+    font-size: 1.3rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-title {
+    font-size: clamp(3rem, 4vw, 4.4rem);
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-prompt {
+    font-size: clamp(2.05rem, 2.7vw, 3.1rem);
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-lede,
+  .ft-shell:not(.ft-shell-host) .ft-answer-line,
+  .ft-shell:not(.ft-shell-host) .ft-dyk-fact,
+  .ft-shell:not(.ft-shell-host) .ft-muted {
+    font-size: 1.5rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-buzzer {
+    min-height: 6.6rem;
+    padding: 0.7rem 1.1rem 0.7rem 0.7rem;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    font-size: 1.75rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-cap {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 2rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-input,
+  .ft-shell:not(.ft-shell-host) .ft-key {
+    min-height: 4.25rem;
+    font-size: 1.45rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-step-place {
+    font-size: 2rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-step-name,
+  .ft-shell:not(.ft-shell-host) .ft-step-score {
+    font-size: 1.45rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-step-1 {
+    min-height: 14rem;
+  }
+
+  .ft-shell:not(.ft-shell-host) .ft-clock-lg {
+    width: 8rem;
+    height: 8rem;
+  }
+}

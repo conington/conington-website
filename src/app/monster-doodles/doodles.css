@@ -615,12 +615,12 @@ p.md-shell {
 }
 
 .md-tin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.28rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.45rem 0.25rem;
   max-width: 100%;
-  padding: 0.45rem 0.4rem 0.35rem;
+  padding: 0.5rem 0.4rem 0.4rem;
   background: #141014;
   border: 1px solid #f3ece4;
   border-radius: 0;
@@ -645,70 +645,91 @@ p.md-shell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 2.15rem;
-  height: 4.4rem;
+  justify-content: flex-start;
+  gap: 0.28rem;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0.1rem 0.05rem 0.15rem;
+  color: #f3ece4;
 }
 
-.md-marker-cap {
+.md-marker-swatch {
   display: block;
-  width: 1.2rem;
-  height: 1.25rem;
-  border: 2px solid var(--md-ink);
-  border-bottom: 0;
-  border-radius: 2px 2px 0 0;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 2px solid #f3ece4;
+  border-radius: 2px;
 }
 
-.md-marker-barrel {
-  display: block;
-  width: 1.45rem;
-  flex: 1;
-  background:
-    linear-gradient(var(--md-ink), var(--md-ink)) center 38% / 100% 2px no-repeat,
-    #f6f1e6;
-  border: 2px solid var(--md-ink);
-  border-radius: 0 0 2px 2px;
+.md-marker-name {
+  color: #f3ece4;
+  font-family: var(--md-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
 }
 
-.md-marker.is-on {
-  transform: translateY(-0.4rem);
+.md-marker.is-on .md-marker-swatch {
+  box-shadow: 0 0 0 2px #141014, 0 0 0 4px #e4572e;
 }
 
-.md-marker.is-on .md-marker-cap {
-  box-shadow: 0 0 0 3px var(--md-lamp);
+.md-marker.is-on .md-marker-name {
+  box-shadow: inset 0 -2px 0 #e4572e;
 }
 
 .md-nibs {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.2rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  width: 100%;
 }
 
 .md-nib {
-  display: grid;
-  justify-items: center;
-  align-content: end;
-  gap: 0.2rem;
-  width: 4.4rem;
-  padding-bottom: 0.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  width: auto;
+  min-height: 3.4rem;
+  padding: 0.45rem 0.3rem 0.4rem;
+  border: 2px solid #f3ece4;
   color: #f3ece4;
   font-family: var(--md-text);
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 700;
   line-height: 1;
 }
 
 .md-nib-tip {
   display: block;
-  width: 0.85rem;
-  background: linear-gradient(#f4efe4, #c5c8cc 45%, #8e9398);
-  border: 2px solid var(--md-ink);
-  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+  width: 2.1rem;
+  background: #f3ece4;
+  border: 0;
+}
+
+.md-nib-tip-thin {
+  height: 2px;
+}
+
+.md-nib-tip-medium {
+  height: 5px;
+}
+
+.md-nib-tip-thick {
+  height: 10px;
 }
 
 .md-desk-tools .md-nib,
 .md-desk-tools .md-nib-name {
   color: #f3ece4;
   background: transparent;
+}
+
+.md-nib.is-on {
+  border-color: #e4572e;
 }
 
 .md-nib.is-on .md-nib-name {
@@ -1081,6 +1102,13 @@ p.md-shell {
   min-height: 6.2rem;
 }
 
+.md-sheet[data-surface="board"] .md-place,
+.md-sheet[data-surface="board"] .md-place-1,
+.md-sheet[data-surface="board"] .md-place-2,
+.md-sheet[data-surface="board"] .md-place-3 {
+  min-height: 0;
+}
+
 .md-clip {
   position: absolute;
   top: -0.7rem;
@@ -1367,7 +1395,11 @@ p.md-shell {
   }
 
   .md-shell-draw .md-marker {
-    height: 2.5rem;
+    height: auto;
+  }
+
+  .md-shell-draw .md-marker-name {
+    font-size: 0.72rem;
   }
 
   .md-shell-draw .md-desk-tools {
@@ -1410,15 +1442,23 @@ p.md-shell {
 
 @media (min-width: 900px) {
   .md-shell-draw .md-studio {
+    flex: 0 0 auto;
+    min-height: auto;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 1.25rem;
+    width: 100%;
+    max-width: 100%;
+    margin-inline: auto;
+    gap: 1.5rem;
   }
 
   .md-shell-draw .md-canvas-slot {
-    flex: 0 1 36rem;
-    width: min(36rem, 100%);
+    flex: 0 0 auto;
+    width: min(46rem, 68vh);
+    height: auto;
+    min-height: 0;
+    container-type: normal;
   }
 
   .md-shell-draw .md-canvas-wrap {
@@ -1428,7 +1468,7 @@ p.md-shell {
   }
 
   .md-shell-draw .md-desk-tools {
-    flex: 0 0 13rem;
+    flex: 0 0 15rem;
     flex-direction: column;
     align-items: stretch;
     flex-wrap: nowrap;
@@ -1436,34 +1476,26 @@ p.md-shell {
     margin: 0;
   }
 
-  .md-shell-draw .md-nibs {
-    flex-direction: column;
-    align-items: stretch;
+  .md-shell-draw .md-tin {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .md-shell-draw .md-marker {
-    width: 3rem;
-    min-width: 3rem;
-    height: 5.35rem;
+  .md-shell-draw .md-marker-swatch {
+    width: 2.15rem;
+    height: 2.15rem;
   }
 
-  .md-shell-draw .md-marker-cap {
-    width: 1.55rem;
-    height: 1.55rem;
-  }
-
-  .md-shell-draw .md-marker-barrel {
-    width: 1.85rem;
+  .md-shell-draw .md-marker-name {
+    font-size: 0.95rem;
   }
 
   .md-shell-draw .md-nib {
-    width: 5.4rem;
-    min-height: 3.5rem;
-    font-size: 1.2rem;
+    min-height: 3.6rem;
+    font-size: 1rem;
   }
 
   .md-shell-draw .md-nib-tip {
-    width: 1.15rem;
+    width: 2.4rem;
   }
 }
 
@@ -1515,9 +1547,40 @@ p.md-shell {
     max-width: none;
   }
 
-  .md-sheet[data-surface="board"] .md-place {
+  .md-sheet[data-surface="board"] .md-place,
+  .md-sheet[data-surface="board"] .md-place-1 {
     flex: 1 1 100%;
     max-width: none;
+    min-height: 0;
+    height: auto;
+    padding: 1.25rem 0.85rem 0.85rem;
+  }
+
+  .md-sheet[data-surface="board"] .md-prompt-block,
+  .md-sheet[data-surface="board"] .md-kicker,
+  .md-sheet[data-surface="board"] .md-subhead,
+  .md-sheet[data-surface="board"] .md-winner-name,
+  .md-sheet[data-surface="board"] .md-winner-score {
+    text-align: center;
+  }
+
+  .md-sheet[data-surface="board"] .md-prompt {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  .md-sheet[data-surface="board"] .md-winner {
+    transform: none;
+  }
+
+  .md-sheet[data-surface="board"] .md-winner-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .md-sheet[data-surface="board"] .md-winner img {
+    max-height: none;
   }
 
   .md-reveal {

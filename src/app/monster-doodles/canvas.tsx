@@ -346,8 +346,8 @@ export function DoodleCanvas({
               disabled={disabled}
               onClick={() => chooseColor(swatch.value)}
             >
-              <span className="md-marker-cap" style={{ background: swatch.value }} />
-              <span className="md-marker-barrel" />
+              <span className="md-marker-swatch" style={{ background: swatch.value }} />
+              <span className="md-marker-name">{swatch.label}</span>
             </button>
           ))}
         </div>
@@ -362,7 +362,7 @@ export function DoodleCanvas({
               disabled={disabled}
               onClick={() => chooseBrush(entry)}
             >
-              <span className="md-nib-tip" style={{ height: `${16 + entry.size * 280}px` }} />
+              <span className={`md-nib-tip md-nib-tip-${entry.id}`} />
               <span className="md-nib-name">{entry.name}</span>
             </button>
           ))}

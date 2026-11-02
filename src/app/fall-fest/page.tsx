@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { InvitationPumpkin } from "./decorations";
 import { NamePlate } from "./name-plate";
 import { ProgramEntry } from "./program-entry";
 
@@ -13,10 +14,13 @@ export default function FallFestPage() {
   return (
     <main className="ff-sheet">
       <header className="ff-mast">
-        <h1 className="ff-title">Welcome, Automation & Innovation Team</h1>
-        <p className="ff-sub">
-          Trivia, Monster Doodles, and the Haunted Server Room are played together live at our virtual party.
-        </p>
+        <InvitationPumpkin />
+        <div className="ff-mast-copy">
+          <h1 className="ff-title">Welcome, Automation & Innovation Team</h1>
+          <p className="ff-sub">
+            Trivia, Monster Doodles, and the Haunted Server Room are played together live at our virtual party.
+          </p>
+        </div>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <NamePlate />

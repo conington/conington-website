@@ -24,17 +24,17 @@ export function Decorations() {
 export function DoodleMark() {
   return (
     <span className="md-mark" aria-hidden="true">
-      <svg viewBox="0 0 150 120" width="86" height="69">
-        <path fill="#2c4034" d="M78 22c1-12 14-18 18-10-6 2-11 8-11 14" />
-        <path
-          fill="#e4572e"
-          d="M74 26c-16 1-28 14-30 28-12 0-20 10-16 24 4 14 18 26 34 22 3 6 11 10 20 8 8 1 15-4 18-10 16 4 30-6 34-22 3-14-6-24-18-24-3-14-16-26-30-26-4 0-8 0-12 0z"
-        />
-        <path fill="#0c0a0c" d="M58 52 68 62 54 68zM92 52 82 62 96 68zM60 82c6 8 18 8 26 1-8 6-18 6-26-1z" />
-        <path
-          fill="#f3ece4"
-          d="M8 46 22 30 28 38 38 34 42 40 46 32 50 40 58 34 70 48 60 46 64 54 52 48 46 58 40 50 32 58 26 50 14 56 18 46Z"
-        />
+      <svg viewBox="0 0 80 80" width="72" height="72">
+        <rect x="6" y="6" width="68" height="68" fill="#141018" stroke="#f3ece4" strokeWidth="3" />
+        <path stroke="#f3ece4" strokeWidth="2" d="M40 6v68M6 40h68" />
+        <g fill="none" stroke="#d9d3c8" strokeWidth="1.15" strokeLinecap="round">
+          <path d="M8 8 38 12" />
+          <path d="M8 8 36 38" />
+          <path d="M8 8 12 38" />
+          <path d="M20 8c3 8-2 14-10 16" />
+          <path d="M30 9c6 12-4 20-18 24" />
+        </g>
+        <circle cx="58" cy="22" r="7" fill="#f3ece4" />
       </svg>
     </span>
   );

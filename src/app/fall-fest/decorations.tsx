@@ -1,6 +1,6 @@
 /**
- * One scene above the invitation copy: cobweb, moon, bats, and a carved pumpkin.
- * The band is in normal flow, so the type starts underneath it.
+ * Night above the invitation, plus the pumpkin that sits beside the heading.
+ * The pumpkin is in normal flow so its right side is never clipped.
  */
 export function Decorations() {
   return (
@@ -18,35 +18,33 @@ export function Decorations() {
         </g>
       </svg>
       <svg className="ff-moon" viewBox="0 0 80 80">
-        <path fill="#f3ece4" d="M40 4c18 1 32 16 32 34S58 74 40 76C20 74 4 58 4 38 4 18 22 4 40 4z" />
+        <path fill="#f3ece4" d="M40 6c16 1 30 14 30 32S56 72 40 74C22 72 8 58 8 38 8 18 22 6 40 6z" />
       </svg>
-      <svg className="ff-bat ff-bat-a" viewBox="0 0 100 50">
+      <svg className="ff-bat" viewBox="0 0 100 50">
         <path
-          fill="#f3ece4"
+          fill="#070608"
           d="M4 28 20 8 28 18 42 12 46 18 49 10 51 16 53 10 56 18 60 12 74 18 82 8 98 28 86 26 92 34 76 28 70 36 60 30 54 40 48 30 38 36 32 28 16 34 22 26Z"
         />
-      </svg>
-      <svg className="ff-bat ff-bat-b" viewBox="0 0 100 50">
-        <path
-          fill="#f3ece4"
-          d="M4 28 20 8 28 18 42 12 46 18 49 10 51 16 53 10 56 18 60 12 74 18 82 8 98 28 86 26 92 34 76 28 70 36 60 30 54 40 48 30 38 36 32 28 16 34 22 26Z"
-        />
-      </svg>
-      <svg className="ff-lantern" viewBox="0 0 120 132">
-        <path fill="#2c4034" d="M62 28c1-14 16-22 22-12-8 2-14 10-14 18" />
-        <path
-          fill="#e4572e"
-          d="M60 30c-18 2-32 16-34 32-14 0-24 12-20 28 4 18 22 32 40 28 4 8 14 12 24 10 10 1 18-4 22-12 18 4 36-8 40-26 4-16-8-28-22-28-4-16-18-32-34-32-6 0-10 0-16 0z"
-        />
-        <path
-          fill="none"
-          stroke="#9a3018"
-          strokeWidth="3"
-          strokeLinecap="round"
-          d="M40 52c-2 14 0 30 6 48M62 36c-2 22 0 44 3 66M86 52c2 14 0 30-6 48"
-        />
-        <path fill="#0c0a0c" d="M44 62 56 74 40 80zM80 62 68 74 84 80zM46 96c8 10 22 12 32 2-10 8-22 8-32-2z" />
       </svg>
     </div>
+  );
+}
+
+export function InvitationPumpkin() {
+  return (
+    <svg className="ff-lantern" viewBox="0 0 148 168" aria-hidden="true">
+      <path fill="#2c4034" d="M78 34c2-18 20-26 26-14-9 3-16 12-16 22" />
+      <ellipse cx="48" cy="102" rx="30" ry="42" fill="#e4572e" />
+      <ellipse cx="74" cy="96" rx="34" ry="48" fill="#e4572e" />
+      <ellipse cx="102" cy="102" rx="30" ry="42" fill="#e4572e" />
+      <path
+        fill="none"
+        stroke="#9a3018"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        d="M50 72c-2 18 0 36 6 56M74 56c-1 22 1 46 3 70M100 72c2 18 0 36-6 56"
+      />
+      <path fill="#0c0a0c" d="M56 98 70 112 50 118zM98 98 84 112 104 118zM60 132c10 12 24 12 34 0-10 8-24 8-34 0z" />
+    </svg>
   );
 }

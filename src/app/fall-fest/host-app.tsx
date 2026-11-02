@@ -12,6 +12,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
+import { InvitationPumpkin } from "./decorations";
 import { ProgramEntry } from "./program-entry";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
@@ -158,8 +159,11 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
   return (
     <>
       <header className="ff-mast">
-        <p className="ff-kicker">Host&apos;s copy</p>
-        <h1 className="ff-title">Run the party</h1>
+        <InvitationPumpkin />
+        <div className="ff-mast-copy">
+          <p className="ff-kicker">Host&apos;s copy</p>
+          <h1 className="ff-title">Run the party</h1>
+        </div>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <section className="ff-share">

@@ -46,17 +46,27 @@ body:has(.ff-root)::after {
 .ff-sky {
   position: relative;
   width: min(56rem, 100%);
-  height: 10.5rem;
-  margin: 0 auto 0.35rem;
+  height: 6.75rem;
+  margin: 0 auto 0.2rem;
   overflow: hidden;
   color: #f3ece4;
   pointer-events: none;
 }
 
+.ff-mast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+}
+
+.ff-mast-copy {
+  min-width: 0;
+  flex: 1;
+}
+
 .ff-web,
 .ff-bat,
-.ff-moon,
-.ff-lantern {
+.ff-moon {
   position: absolute;
   display: block;
   height: auto;
@@ -65,31 +75,27 @@ body:has(.ff-root)::after {
 .ff-web {
   top: 0;
   left: 0;
-  width: 5.6rem;
+  width: 5.4rem;
 }
 
 .ff-moon {
-  top: 0.15rem;
-  right: 0.15rem;
-  width: 4.8rem;
+  top: 0.35rem;
+  right: 0.85rem;
+  width: 5.6rem;
+}
+
+.ff-bat {
+  top: 1.85rem;
+  right: 1.55rem;
+  z-index: 1;
+  width: 4.15rem;
 }
 
 .ff-lantern {
-  left: 4.6rem;
-  bottom: 0;
-  width: 6.6rem;
-}
-
-.ff-bat-a {
-  top: 0.35rem;
-  right: 4.2rem;
-  width: 4.4rem;
-}
-
-.ff-bat-b {
-  top: 3.4rem;
-  right: 0.6rem;
-  width: 3.1rem;
+  display: block;
+  flex: none;
+  width: 5.4rem;
+  height: auto;
 }
 
 .ff-sheet a {
@@ -567,12 +573,11 @@ body:has(.ff-root)::after {
   }
 
   .ff-sky {
-    height: 12rem;
-    margin-bottom: 0.5rem;
+    height: 7.5rem;
   }
 
   .ff-lantern {
-    width: 8.6rem;
+    width: 6.75rem;
   }
 
   .ff-sheet {

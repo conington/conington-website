@@ -231,7 +231,7 @@ export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone:
             <BinderClip brass={place.rank === 1} />
             <p className="md-place-label">{ordinal(place.rank)}</p>
             <p className="md-place-name">{place.name}</p>
-            <p className="md-place-score">{place.score} pts</p>
+            <p className="md-place-score">{place.score} points</p>
           </li>
         ))}
       </ol>

@@ -327,7 +327,7 @@ function HostBoard({
 }
 
 function kickerFor(phase: HostView["phase"]): string {
-  if (phase === "lobby") return "Pencils up";
+  if (phase === "lobby") return "Up in the attic";
   if (phase === "drawing") return "Draw this";
   if (phase === "voting") return "Pick a favorite";
   if (phase === "results") return "The ribbon";

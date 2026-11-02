@@ -36,31 +36,24 @@ export function Decorations() {
 export function ShowMast({ eyebrow, plate }: { eyebrow: string; plate: ReactNode }) {
   return (
     <header className="ft-mast">
-      <div className="ft-haunt" aria-hidden="true">
-        <svg className="ft-lantern" viewBox="0 0 120 132">
-          <path fill="#2c4034" d="M62 28c1-14 16-22 22-12-8 2-14 10-14 18" />
-          <path
-            fill="#e4572e"
-            d="M60 30c-18 2-32 16-34 32-14 0-24 12-20 28 4 18 22 32 40 28 4 8 14 12 24 10 10 1 18-4 22-12 18 4 36-8 40-26 4-16-8-28-22-28-4-16-18-32-34-32-6 0-10 0-16 0z"
-          />
-          <path
-            fill="none"
-            stroke="#9a3018"
-            strokeWidth="3"
-            strokeLinecap="round"
-            d="M40 52c-2 14 0 30 6 48M62 36c-2 22 0 44 3 66M86 52c2 14 0 30-6 48"
-          />
-          <path fill="#0c0a0c" d="M44 62 56 74 40 80zM80 62 68 74 84 80zM46 96c8 10 22 12 32 2-10 8-22 8-32-2z" />
-        </svg>
-        <Bat />
-      </div>
       <p className="ft-onair">
         <span className="ft-bulb" aria-hidden="true" />
         On air
       </p>
       <div className="ft-mast-copy">
-        <p className="ft-show">Fall Trivia</p>
-        <p className="ft-eyebrow">{eyebrow}</p>
+        <div className="ft-showline">
+          <svg className="ft-candle" viewBox="0 0 72 112" aria-hidden="true">
+            <path fill="#e4572e" d="M36 6c10 12 14 22 6 34-3 4-10 6-8-2 1-10 1-20 2-32z" />
+            <path fill="#f3ece4" d="M33 36c3 8 8 10 7 18 0 8-5 14-8 14s-8-6-8-14c0-8 5-10 9-18z" />
+            <path fill="#f3ece4" d="M22 62h28v36c0 6-6 8-14 8s-14-2-14-8z" />
+            <path fill="#e4572e" d="M26 64c3 12 1 22-3 32 8-2 12 2 18-2-3-10 0-20 3-30z" />
+            <path fill="#9a3018" d="M16 98h40v8H16z" />
+          </svg>
+          <div>
+            <p className="ft-show">Fall Trivia</p>
+            <p className="ft-eyebrow">{eyebrow}</p>
+          </div>
+        </div>
       </div>
       <div className="ft-plate-slot">{plate}</div>
     </header>

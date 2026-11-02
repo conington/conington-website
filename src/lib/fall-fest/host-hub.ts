@@ -51,7 +51,7 @@ export function hostHubPayload(): HostHubPayload {
       {
         href: "/haunted-server-room",
         title: "Haunted Server Room",
-        note: "Escape room, live at the party. No host controls.",
+        note: "Escape together, live on the call. No host controls.",
         action: "Open the room",
         tone: "escape",
       },

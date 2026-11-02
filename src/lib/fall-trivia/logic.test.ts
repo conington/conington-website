@@ -167,8 +167,8 @@ function testQuestions() {
         category: "Halloween history",
         prompt:
           "Before pumpkins, what did people in Ireland and Scotland carve into jack-o'-lanterns?",
-        options: ["Turnips", "Apples", "Cabbages", "Onions"],
-        correct: "Turnips",
+        options: ["turnips", "Apples", "Cabbages", "Onions"],
+        correct: "turnips",
         funFact:
           "Irish immigrants brought the custom to America and switched to pumpkins, which are much easier to carve.",
         wager: true,

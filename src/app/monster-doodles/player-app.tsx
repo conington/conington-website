@@ -333,7 +333,7 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   const players = view.roster.filter((person) => !person.spectator);
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="Pencils up" />
+      <Prompt prompt={view.prompt} kicker="Up in the attic" />
       <h2 className="md-title md-title-sm">You&apos;re on the page, {view.you?.name}</h2>
       <p className="md-lede">
         {view.playerCount === 1 ? "Just you and the paper." : `${view.playerCount} names on the page.`} The host starts

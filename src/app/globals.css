@@ -155,6 +155,11 @@ body::after {
 .text-misprint {
   text-shadow: 0.06em 0.06em 0 var(--pink);
 }
+/* Masthead lockup only. The hero uses the same tighter offset; headlines
+   that share .text-misprint stay on the wider press shadow. */
+header span.font-blackletter.text-misprint {
+  text-shadow: 0.02em 0.02em 0 var(--pink);
+}
 .text-misprint-ink {
   text-shadow: 0.06em 0.06em 0 var(--ink);
 }

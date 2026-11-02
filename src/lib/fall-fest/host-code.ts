@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { GameError } from "@/lib/bingo/errors";
+import { GameError } from "./errors";
 
 import { HOST_CODE_HEADER } from "./constants";
 

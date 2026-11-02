@@ -142,6 +142,29 @@ body:has(.ft-root)::after {
   color: var(--ft-cream);
 }
 
+.ft-back {
+  margin: 0 0 0.55rem;
+}
+
+.ft-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--ft-ink);
+  border: 0;
+  font-family: var(--font-ft-text), "Source Sans 3", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-transform: none;
+}
+
 .ft-mast {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

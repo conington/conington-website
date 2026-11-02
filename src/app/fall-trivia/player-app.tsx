@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/fall-trivia/constants";
@@ -54,6 +55,9 @@ export function PlayerApp() {
               )
             }
           />
+          <p className="ft-back">
+            <Link href="/fall-fest">Back to Fall Fest</Link>
+          </p>
           <p className="ft-sr" aria-live="polite">
             {liveMessage(view)}
           </p>

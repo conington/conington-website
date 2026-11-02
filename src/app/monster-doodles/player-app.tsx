@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
 import { MAX_NAME_LENGTH, POLL_MS } from "@/lib/monster-doodles/constants";
 import type { PlayerView } from "@/lib/monster-doodles/view-types";
-import { DoodleCanvas, type DoodleCanvasHandle } from "./canvas";
+import { DoodleCanvas, clearSavedInk, type DoodleCanvasHandle } from "./canvas";
 import {
   RequestError,
   clearStoredPlayer,
@@ -46,6 +47,9 @@ export function PlayerApp() {
             Monster Doodles
           </p>
           {view?.you ? <p className="md-score">{view.you.role === "spectator" ? "Watching" : view.you.name}</p> : null}
+          <Link className="md-back" href="/fall-fest">
+            Back to Fall Fest
+          </Link>
         </header>
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}
@@ -385,6 +389,7 @@ function DrawingRound({
           return;
         }
         const result = await postJson<{ view: PlayerView }>("/api/monster-doodles/drawing", { playerId, image });
+        clearSavedInk();
         onView(result.view);
         setNote(reason === "timer" ? "Time's up. Your page is in." : "Page turned in.");
       } catch (err) {
@@ -418,7 +423,9 @@ function DrawingRound({
         {remaining != null ? <Timer remainingMs={remaining} totalMs={view.durationMs} /> : null}
       </div>
       <p className="md-count">
-        {view.drawingCount} of {view.playerCount} pages in
+        {view.drawingCount === 0
+          ? "Not turned in yet"
+          : `${view.drawingCount} of ${view.playerCount} drawings turned in`}
       </p>
       {watching ? (
         <p className="md-lede">The clock is running. Your sheet is the next one.</p>

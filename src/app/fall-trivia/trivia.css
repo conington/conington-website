@@ -66,15 +66,9 @@ body:has(.ft-root)::after {
   background: var(--ft-cyc);
 }
 
-.ft-grid {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 2;
-  height: 2.5rem;
-  background: #0c0a0e;
-  border-bottom: 3px solid var(--ft-brass);
+.ft-grid,
+.ft-cyc {
+  display: none;
 }
 
 .ft-cyc {
@@ -87,13 +81,7 @@ body:has(.ft-root)::after {
 }
 
 .ft-floor {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 32vh;
-  background: #1a1218;
-  border-top: 3px solid #2a1822;
+  display: none;
 }
 
 .ft-set::after {
@@ -116,14 +104,19 @@ body:has(.ft-root)::after {
 .ft-content {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 100dvh;
-  padding-top: 4.15rem;
+  padding-top: 0.6rem;
 }
 
 .ft-shell,
 .ft-standby {
-  width: min(42rem, calc(100% - 1.15rem));
-  margin: 0.85rem auto 2.75rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: min(44rem, calc(100% - 1rem));
+  margin: 0 auto 0.6rem;
 }
 
 .ft-shell-host {
@@ -139,15 +132,21 @@ body:has(.ft-root)::after {
 }
 
 .ft-frame {
-  padding: 0.65rem;
-  background: #241820;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0.45rem;
+  background: #141014;
   box-shadow: 0 0 0 3px var(--ft-brass);
 }
 
 .ft-desk {
-  background: var(--ft-cream);
-  color: var(--ft-ink);
-  padding: 0.85rem 0.8rem 1.05rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  background: #100e12;
+  color: var(--ft-cream);
+  padding: 0.85rem 0.8rem 1.25rem;
 }
 
 .ft-desk-host {
@@ -159,13 +158,37 @@ body:has(.ft-root)::after {
   margin: 0 0 0.55rem;
 }
 
+.ft-haunt {
+  grid-area: haunt;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.8rem;
+  height: 5.6rem;
+  margin: 0 0 0.45rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ft-haunt .ft-lantern {
+  width: 4.8rem;
+  height: auto;
+  flex: none;
+}
+
+.ft-haunt svg:last-child {
+  width: 4.2rem;
+  height: auto;
+  margin-bottom: 0.85rem;
+  color: #f3ece4;
+}
+
 .ft-back a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0;
   background: transparent;
-  color: var(--ft-ink);
+  color: var(--ft-cream);
   border: 0;
   font-family: var(--font-ft-text), "Source Sans 3", sans-serif;
   font-size: 1.05rem;
@@ -182,6 +205,7 @@ body:has(.ft-root)::after {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
+    "haunt haunt"
     "lamp title"
     "score score";
   gap: 0.5rem 0.7rem;
@@ -191,8 +215,20 @@ body:has(.ft-root)::after {
   border-bottom: 3px solid var(--ft-ink);
 }
 
+.ft-desk .ft-mast,
 .ft-desk-host .ft-mast {
-  border-bottom-color: var(--ft-brass);
+  border-bottom-color: #e4572e;
+}
+
+.ft-desk .ft-kicker,
+.ft-desk .ft-textbtn {
+  color: var(--ft-cream);
+}
+
+.ft-slate .ft-textbtn,
+.ft-cue .ft-kicker,
+.ft-slate .ft-kicker {
+  color: #6e1c28;
 }
 
 .ft-onair {
@@ -926,13 +962,13 @@ body:has(.ft-root)::after {
   display: grid;
   align-items: center;
   min-height: 3.15rem;
-  padding: 0.4rem 0.1rem;
+  padding: 0.5rem 0.85rem;
   border-top: 1px solid rgba(243, 236, 228, 0.28);
 }
 
 .ft-ranks li {
-  grid-template-columns: 3.3rem minmax(0, 1fr) auto;
-  gap: 0.45rem;
+  grid-template-columns: 3.8rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
 }
 
 .ft-ranks li.is-you {
@@ -954,10 +990,18 @@ body:has(.ft-root)::after {
 }
 
 .ft-you-tag {
+  display: block;
+  margin-top: 0.15rem;
   font-size: 1rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ft-rank-name .ft-you-tag {
+  display: inline;
+  margin-top: 0;
+  margin-left: 0.35rem;
 }
 
 .ft-ranks .ft-flip-digit,
@@ -975,21 +1019,21 @@ body:has(.ft-root)::after {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: max-content;
+  width: 100%;
   max-width: 100%;
   margin: 0.75rem auto 0;
-  gap: 0.4rem;
-  border-bottom: 8px solid #2a1c10;
+  gap: 0.55rem;
+  border-bottom: 8px solid #e4572e;
 }
 
 .ft-step {
   display: flex;
-  flex: 0 0 5.5rem;
+  flex: 1 1 0;
   flex-direction: column;
   justify-content: flex-end;
-  width: 5.5rem;
+  width: auto;
   min-width: 0;
-  padding: 0.55rem 0.3rem 0.65rem;
+  padding: 0.7rem 0.65rem 0.8rem;
   border: 2px solid var(--ft-ink);
   border-bottom: 0;
   text-align: center;
@@ -1262,12 +1306,14 @@ body:has(.ft-root)::after {
 @media (min-width: 540px) {
   .ft-mast {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "lamp title score";
+    grid-template-areas:
+      "haunt haunt haunt"
+      "lamp title score";
   }
 
   .ft-step {
-    flex-basis: 7.5rem;
-    width: 7.5rem;
+    flex-basis: 8rem;
+    max-width: 10rem;
   }
 }
 

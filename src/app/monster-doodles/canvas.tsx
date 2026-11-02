@@ -8,11 +8,11 @@ const EXPORT_SIZE = 400;
 
 export const INK_COLORS = [
   { id: "ink", label: "Black", value: "#1a1020" },
-  { id: "plum", label: "Plum", value: "#5c2a57" },
+  { id: "purple", label: "Purple", value: "#6a2d8a" },
   { id: "berry", label: "Berry", value: "#7a2438" },
   { id: "pumpkin", label: "Pumpkin", value: "#e36b2c" },
-  { id: "mustard", label: "Mustard", value: "#b8432f" },
-  { id: "forest", label: "Forest", value: "#1f6b45" },
+  { id: "midnight", label: "Midnight", value: "#1a3d7c" },
+  { id: "green", label: "Green", value: "#1f6b45" },
 ] as const;
 
 export const BRUSHES = [

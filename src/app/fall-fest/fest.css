@@ -9,17 +9,18 @@ body:has(.ff-root)::after {
 }
 
 .ff-root {
-  --ff-ink: #1a1214;
-  --ff-ink-soft: #4a3338;
-  --ff-paper: #f3ece4;
-  --ff-red: #7c1c28;
-  --ff-night: #120e14;
+  --ff-ink: #f3ece4;
+  --ff-ink-soft: #d9cfc2;
+  --ff-paper: #0c0a0c;
+  --ff-red: #e4572e;
+  --ff-night: #070608;
   min-height: 100%;
   min-height: 100dvh;
   box-sizing: border-box;
   padding: 0.7rem 0.55rem 1.6rem;
   overflow-x: clip;
-  background: var(--ff-night);
+  background-color: var(--ff-night);
+  background-image: radial-gradient(ellipse 100% 28% at 50% 100%, rgba(228, 87, 46, 0.16), transparent 70%);
   color: var(--ff-ink);
   font-family: var(--font-fest-body), Georgia, "Times New Roman", serif;
   font-size: 1.0625rem;
@@ -37,25 +38,25 @@ body:has(.ff-root)::after {
   margin: 0 auto;
   padding: 1.55rem 1.15rem 1.5rem;
   background-color: var(--ff-paper);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.055'/></svg>");
-  background-size: 220px 220px;
   color: var(--ff-ink);
-  border-top: 8px solid var(--ff-red);
-  box-shadow: 0 18px 28px rgba(0, 0, 0, 0.38);
+  border-top: 0;
+  box-shadow: none;
 }
 
 .ff-sky {
   position: relative;
   width: min(56rem, 100%);
-  height: 5.5rem;
-  margin: 0 auto 0.7rem;
-  color: #d9d3c8;
+  height: 10.5rem;
+  margin: 0 auto 0.35rem;
+  overflow: hidden;
+  color: #f3ece4;
   pointer-events: none;
 }
 
 .ff-web,
 .ff-bat,
-.ff-moon {
+.ff-moon,
+.ff-lantern {
   position: absolute;
   display: block;
   height: auto;
@@ -64,20 +65,31 @@ body:has(.ff-root)::after {
 .ff-web {
   top: 0;
   left: 0;
-  width: 6.4rem;
+  width: 5.6rem;
 }
 
 .ff-moon {
   top: 0.15rem;
-  right: 0;
-  width: 5rem;
+  right: 0.15rem;
+  width: 4.8rem;
 }
 
-.ff-bat {
-  top: 1.85rem;
-  right: 0.35rem;
-  width: 4.15rem;
-  color: #120e14;
+.ff-lantern {
+  left: 4.6rem;
+  bottom: 0;
+  width: 6.6rem;
+}
+
+.ff-bat-a {
+  top: 0.35rem;
+  right: 4.2rem;
+  width: 4.4rem;
+}
+
+.ff-bat-b {
+  top: 3.4rem;
+  right: 0.6rem;
+  width: 3.1rem;
 }
 
 .ff-sheet a {
@@ -555,8 +567,12 @@ body:has(.ff-root)::after {
   }
 
   .ff-sky {
-    height: 6.25rem;
-    margin-bottom: 0.9rem;
+    height: 12rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .ff-lantern {
+    width: 8.6rem;
   }
 
   .ff-sheet {

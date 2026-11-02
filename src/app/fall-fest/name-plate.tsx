@@ -17,7 +17,7 @@ export function NamePlate() {
   if (saved && !editing) {
     return (
       <p className="ff-admit ff-admit-set">
-        <span className="ff-admit-label">Admit one:</span>
+        <span className="ff-admit-label">Your invitation:</span>
         <strong className="ff-admit-name">{saved}</strong>
         <button
           className="ff-quiet"
@@ -47,7 +47,7 @@ export function NamePlate() {
       }}
     >
       <label className="ff-admit-label" htmlFor="fallfest-name">
-        Admit one:
+        Your invitation:
       </label>
       <input
         ref={inputRef}

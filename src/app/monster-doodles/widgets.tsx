@@ -235,7 +235,7 @@ export function Podium({ places, everyone }: { places: RankedPlayer[]; everyone:
           </li>
         ))}
       </ol>
-      <h3 className="md-subhead">Every name</h3>
+      <h3 className="md-subhead">Full board</h3>
       <ol className="md-ranks">
         {everyone.map((player) => (
           <li key={player.name} className={player.isYou ? "is-you" : undefined}>

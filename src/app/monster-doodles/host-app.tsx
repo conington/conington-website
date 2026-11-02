@@ -241,7 +241,9 @@ function HostBoard({
         {scoring && view.podium ? (
           <div className="md-reveal">
             {view.winners ? <Winners winners={view.winners} /> : null}
-            <Podium places={view.podium.places} everyone={view.podium.everyone} />
+            {view.winners && view.winners.length === 0 ? null : (
+              <Podium places={view.podium.places} everyone={view.podium.everyone} />
+            )}
           </div>
         ) : (
           <>

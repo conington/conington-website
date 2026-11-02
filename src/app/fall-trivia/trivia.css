@@ -1,18 +1,18 @@
-/* Fall Trivia is a live 1950s–60s quiz broadcast. The page is the set:
-   a lighting grid, painted cyclorama, contestant desk, and host podium.
+/* Fall Trivia is a late-night horror-host broadcast. The page is a dark
+   studio: a practical lighting bar, a purple cyclorama, and a bone desk.
    Tokens stay on .ft-root so they don't leak into the rest of the site. */
 
 .ft-root {
-  --ft-ink: #1c140e;
-  --ft-cream: #f4efe4;
-  --ft-ivory: #fffdf8;
-  --ft-cyc: #d4893a;
-  --ft-walnut: #3d2918;
-  --ft-brass: #b08948;
-  --ft-brass-deep: #5c3e16;
-  --ft-amber: #e2a122;
-  --ft-manila: #e7d7b1;
-  --ft-board: #14110e;
+  --ft-ink: #1a1216;
+  --ft-cream: #f3ece4;
+  --ft-ivory: #f7f2ea;
+  --ft-cyc: #161018;
+  --ft-walnut: #2c1e28;
+  --ft-brass: #6e2432;
+  --ft-brass-deep: #6e1c28;
+  --ft-amber: #f3ece4;
+  --ft-manila: #f3ece4;
+  --ft-board: #140e14;
   position: relative;
   z-index: 1;
   display: flow-root;
@@ -30,7 +30,7 @@
    on while the broadcast is open. */
 html:has(.ft-root),
 body:has(.ft-root) {
-  background: #3a2614;
+  background: #120e14;
 }
 
 body:has(.ft-root)::before,
@@ -43,7 +43,7 @@ body:has(.ft-root)::after {
 .ft-root :focus-visible {
   outline: 3px solid var(--ft-ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--ft-amber);
+  box-shadow: 0 0 0 5px #f3ece4;
 }
 
 .ft-sr {
@@ -73,8 +73,8 @@ body:has(.ft-root)::after {
   left: 0;
   z-index: 2;
   height: 2.5rem;
-  background: #100c09;
-  border-bottom: 4px solid var(--ft-brass);
+  background: #0c0a0e;
+  border-bottom: 3px solid var(--ft-brass);
 }
 
 .ft-cyc {
@@ -83,7 +83,7 @@ body:has(.ft-root)::after {
   right: 0;
   left: 0;
   height: 1.15rem;
-  background: #2a1c10;
+  background: #24162e;
 }
 
 .ft-floor {
@@ -92,8 +92,21 @@ body:has(.ft-root)::after {
   bottom: 0;
   left: 0;
   height: 32vh;
-  background: #3a2614;
-  border-top: 4px solid var(--ft-ink);
+  background: #1a1218;
+  border-top: 3px solid #2a1822;
+}
+
+.ft-set::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, 0.45) 3px 4px);
+}
+
+.ft-bat {
+  display: none;
 }
 
 .ft-flat {
@@ -127,7 +140,7 @@ body:has(.ft-root)::after {
 
 .ft-frame {
   padding: 0.65rem;
-  background: #3d2914;
+  background: #241820;
   box-shadow: 0 0 0 3px var(--ft-brass);
 }
 
@@ -377,7 +390,7 @@ body:has(.ft-root)::after {
 }
 
 .ft-key-go {
-  background: #8a3a16;
+  background: #6a1c18;
   color: var(--ft-cream);
 }
 
@@ -403,7 +416,7 @@ body:has(.ft-root)::after {
   padding: 0.2rem 0;
   border: 0;
   background: none;
-  color: #c4b496;
+  color: #6e1c28;
   font: inherit;
   font-size: 1rem;
   font-weight: 600;
@@ -451,7 +464,8 @@ body:has(.ft-root)::after {
   cursor: pointer;
 }
 
-.ft-desk-host .ft-textbtn {
+.ft-desk-host .ft-textbtn,
+.ft-desk-host .ft-secondary .ft-quiet {
   color: var(--ft-cream);
 }
 
@@ -572,8 +586,8 @@ body:has(.ft-root)::after {
   height: 0.5rem;
   border: 1px solid var(--ft-ink);
   border-radius: 50%;
-  background: #d4b36a;
-  box-shadow: inset 0 0 0 1px #8a6a32;
+  background: #c5b8ae;
+  box-shadow: inset 0 0 0 1px #5c534c;
 }
 
 .ft-screw-nw { top: 0.3rem; left: 0.3rem; }
@@ -622,12 +636,12 @@ body:has(.ft-root)::after {
   height: 3.15rem;
   border: 2px solid var(--ft-ink);
   border-radius: 50%;
-  background: #d4b36a;
+  background: #e7ddd2;
   color: var(--ft-ink);
   font-family: var(--font-ft-display), "Alfa Slab One", serif;
   font-size: 1.4rem;
   line-height: 1;
-  box-shadow: inset 0 -4px 0 #8a6a32;
+  box-shadow: inset 0 -4px 0 #8a7b70;
 }
 
 .ft-choice {
@@ -635,12 +649,13 @@ body:has(.ft-root)::after {
 }
 
 .ft-buzzer.is-picked {
-  background: #f8e7c0;
+  background: #f0ddd4;
 }
 
 .ft-buzzer.is-picked .ft-cap {
-  background: var(--ft-amber);
-  box-shadow: inset 0 -4px 0 #8a5a12;
+  background: #7c1c28;
+  color: var(--ft-cream);
+  box-shadow: inset 0 -4px 0 #4a1018;
 }
 
 .ft-buzzer.is-correct {
@@ -800,9 +815,9 @@ body:has(.ft-root)::after {
 }
 
 .ft-result.is-correct {
-  background: #f6e7c4;
-  color: var(--ft-ink);
-  border-color: #8a6a32;
+  background: #e7f6ee;
+  color: #0e3d28;
+  border-color: #145c34;
 }
 
 .ft-check {
@@ -878,7 +893,7 @@ body:has(.ft-root)::after {
   left: 0.85rem;
   width: 1.85rem;
   height: 3.35rem;
-  color: #6b5428;
+  color: #5c534c;
 }
 
 .ft-scoreboard,
@@ -912,7 +927,7 @@ body:has(.ft-root)::after {
   align-items: center;
   min-height: 3.15rem;
   padding: 0.4rem 0.1rem;
-  border-top: 1px solid rgba(176, 137, 72, 0.5);
+  border-top: 1px solid rgba(243, 236, 228, 0.28);
 }
 
 .ft-ranks li {
@@ -921,8 +936,8 @@ body:has(.ft-root)::after {
 }
 
 .ft-ranks li.is-you {
-  background: #2a2118;
-  box-shadow: inset 4px 0 0 var(--ft-amber);
+  background: #2a1822;
+  box-shadow: inset 4px 0 0 #c4491d;
 }
 
 .ft-rank {
@@ -1001,19 +1016,19 @@ body:has(.ft-root)::after {
 
 .ft-step-1 {
   min-height: 10.25rem;
-  background: #d4b36a;
-  color: var(--ft-ink);
+  background: #9a3018;
+  color: var(--ft-cream);
 }
 
 .ft-step-2 {
   min-height: 7.5rem;
-  background: #6e4e32;
+  background: #3d2458;
   color: var(--ft-cream);
 }
 
 .ft-step-3 {
   min-height: 6rem;
-  background: #3d2918;
+  background: #1a1216;
   color: var(--ft-cream);
 }
 
@@ -1023,14 +1038,14 @@ body:has(.ft-root)::after {
   border: 2px solid var(--ft-ink);
   background: var(--ft-manila);
   color: var(--ft-ink);
-  box-shadow: 5px 5px 0 #8a6a32;
+  box-shadow: 5px 5px 0 #6e2432;
 }
 
 .ft-envelope > .ft-kicker {
   margin: 0 0 0.65rem;
   padding: 0.45rem 0.8rem;
   border-bottom: 2px solid var(--ft-ink);
-  background: #cbb88a;
+  background: #e4d8c8;
   color: var(--ft-ink);
 }
 
@@ -1073,8 +1088,8 @@ body:has(.ft-root)::after {
   margin-top: -0.72rem;
   border: 2px solid var(--ft-ink);
   border-radius: 2px;
-  background: #d4b36a;
-  box-shadow: inset 0 -3px 0 #8a6a32;
+  background: #e7ddd2;
+  box-shadow: inset 0 -3px 0 #5c534c;
   appearance: none;
 }
 
@@ -1089,7 +1104,7 @@ body:has(.ft-root)::after {
   height: 1.75rem;
   border: 2px solid var(--ft-ink);
   border-radius: 2px;
-  background: #d4b36a;
+  background: #e7ddd2;
 }
 
 .ft-quick {
@@ -1197,8 +1212,8 @@ body:has(.ft-root)::after {
 }
 
 .ft-lamp.is-on {
-  background: var(--ft-amber);
-  box-shadow: inset 0 -2px 0 #8a6420;
+  background: #8fd4b0;
+  box-shadow: inset 0 -2px 0 #1c3a2c;
 }
 
 .ft-who-name {
@@ -1207,7 +1222,7 @@ body:has(.ft-root)::after {
 
 .ft-who-meta {
   display: block;
-  color: #f0d9a0;
+  color: #e4d5c8;
   font-size: 1rem;
 }
 
@@ -1220,6 +1235,27 @@ body:has(.ft-root)::after {
   .ft-key:not(:disabled):active {
     transform: translateY(3px);
     box-shadow: 0 1px 0 var(--ft-ink);
+  }
+
+  .ft-bulb {
+    animation: ft-live 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes ft-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-bulb {
+    animation: none;
   }
 }
 
@@ -1314,7 +1350,7 @@ body:has(.ft-root)::after {
     bottom: 0;
     display: block;
     width: clamp(4.5rem, 10vw, 9rem);
-    background: #2a1c10;
+    background: #241820;
   }
 
   .ft-flat-left {
@@ -1325,5 +1361,25 @@ body:has(.ft-root)::after {
   .ft-flat-right {
     right: 0;
     border-left: 4px solid var(--ft-brass);
+  }
+
+  .ft-bat {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    width: 4.25rem;
+    color: #d5cdc2;
+    pointer-events: none;
+  }
+
+  .ft-bat-left {
+    top: 6rem;
+    left: 1.1rem;
+  }
+
+  .ft-bat-right {
+    top: 9rem;
+    right: 1.35rem;
+    transform: scaleX(-1);
   }
 }

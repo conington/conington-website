@@ -12,7 +12,6 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { Imprint } from "./press";
 import { ProgramEntry } from "./program-entry";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
@@ -47,7 +46,6 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           Add FALL_FEST_HOST_CODE in the project settings, then refresh this page. The floor links stay locked until
           then.
         </p>
-        <Imprint />
       </main>
     );
   }
@@ -87,7 +85,6 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           }}
         />
       ) : null}
-      <Imprint />
     </main>
   );
 }

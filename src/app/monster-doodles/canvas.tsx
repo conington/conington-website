@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
-const PAPER = "#fff6e8";
+const PAPER = "#f4efe6";
 const TARGET_BYTES = 40 * 1024;
 const EXPORT_SIZE = 400;
 
@@ -11,7 +11,7 @@ export const INK_COLORS = [
   { id: "plum", label: "Plum", value: "#5c2a57" },
   { id: "berry", label: "Berry", value: "#7a2438" },
   { id: "pumpkin", label: "Pumpkin", value: "#e36b2c" },
-  { id: "mustard", label: "Mustard", value: "#e2b33c" },
+  { id: "mustard", label: "Mustard", value: "#b8432f" },
   { id: "forest", label: "Forest", value: "#1f6b45" },
 ] as const;
 

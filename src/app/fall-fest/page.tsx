@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { NamePlate } from "./name-plate";
-import { Imprint } from "./press";
 import { ProgramEntry } from "./program-entry";
 
 export const metadata: Metadata = {
@@ -45,7 +44,6 @@ export default function FallFestPage() {
           action="Enter the room"
         />
       </ol>
-      <Imprint />
     </main>
   );
 }

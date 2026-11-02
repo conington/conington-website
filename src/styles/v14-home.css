@@ -649,3 +649,13 @@
 
 /* Desktop shows the same pink Watch button, so the overlay label stays off there too. */
 .v14-home .reel-fallback-label{display:none}
+
+/* Hero wordmark: a short hard offset, not a second copy of the letter.
+   Cream CON keeps a tight pink shift. Pink "ington" gets a thin cream
+   edge and a near-black shift so the letters stay separate. */
+.v14-home .hero .wordmark{text-shadow:.02em .02em 0 var(--pink)}
+.v14-home .hero .wordmark b{
+  -webkit-text-stroke:1px var(--paper);
+  paint-order:stroke fill;
+  text-shadow:.02em .02em 0 var(--ink);
+}

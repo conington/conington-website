@@ -142,6 +142,26 @@ body:has(.ft-root)::after {
   color: var(--ft-cream);
 }
 
+.ft-back {
+  margin: 0 0 0.85rem;
+}
+
+.ft-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  background: var(--ft-manila);
+  color: var(--ft-ink);
+  border: 2px solid var(--ft-ink);
+  font-family: var(--font-ft-display), "Alfa Slab One", serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
 .ft-mast {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

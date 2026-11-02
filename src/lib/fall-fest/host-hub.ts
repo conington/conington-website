@@ -7,7 +7,7 @@ export type HostHubGame = {
   title: string;
   note: string;
   action: string;
-  tone: "bingo" | "trivia" | "doodles" | "escape";
+  tone: "trivia" | "doodles" | "escape";
   codeNote?: string;
 };
 
@@ -32,13 +32,6 @@ export function hostHubPayload(): HostHubPayload {
       note: "Share this in Webex so the team can open the games.",
     },
     games: [
-      {
-        href: "/bingo/host",
-        title: "Spooky Bingo",
-        note: "Drop clues through the day",
-        action: "Open booth",
-        tone: "bingo",
-      },
       {
         href: "/fall-trivia/host",
         title: "Fall Trivia",

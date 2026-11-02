@@ -16,22 +16,13 @@ export default function FallFestPage() {
       <header className="ff-mast">
         <h1 className="ff-title">Welcome Automation & Innovation Team</h1>
         <p className="ff-sub">
-          Bingo runs all day. Trivia, Monster Doodles, and the Haunted Server Room are played together live at our
-          virtual party.
+          Trivia, Monster Doodles, and the Haunted Server Room are played together live at our virtual party.
         </p>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <NamePlate />
       <h2 className="ff-section">Program of events</h2>
       <ol className="ff-program">
-        <ProgramEntry
-          href="/bingo"
-          featured
-          when="All day"
-          title="Spooky Bingo"
-          description="Watch Webex and play all day"
-          action="Play bingo"
-        />
         <ProgramEntry
           href="/fall-trivia"
           when="At the party"

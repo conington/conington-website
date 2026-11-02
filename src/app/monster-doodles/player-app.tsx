@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { readFallFestName, writeFallFestName } from "@/lib/fall-fest/player-name";
@@ -46,6 +47,9 @@ export function PlayerApp() {
             Monster Doodles
           </p>
           {view?.you ? <p className="md-score">{view.you.role === "spectator" ? "Watching" : view.you.name}</p> : null}
+          <Link className="md-back" href="/fall-fest">
+            Back to Fall Fest
+          </Link>
         </header>
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}

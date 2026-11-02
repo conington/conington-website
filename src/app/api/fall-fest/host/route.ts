@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
-import { isGameError } from "@/lib/bingo/errors";
+import { isGameError } from "@/lib/fall-fest/errors";
 import { assertHostCode, hostCodeFrom } from "@/lib/fall-fest/host-code";
 import { hostHubPayload } from "@/lib/fall-fest/host-hub";
 

@@ -159,8 +159,24 @@ p.md-shell {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 0.85rem;
+}
+
+.md-back {
+  flex: 1 1 100%;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  color: var(--md-prussian);
+  font-family: var(--md-hand);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .md-brand {

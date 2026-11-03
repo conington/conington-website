@@ -20,7 +20,7 @@ import {
   writeStoredPlayer,
 } from "./client";
 import { DoodleMark } from "./decorations";
-import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, useCountdown } from "./widgets";
+import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, pagesBesidesWinners, useCountdown } from "./widgets";
 
 export function PlayerApp() {
   const hydrated = useHydrated();
@@ -221,14 +221,16 @@ function PlayerBody({
         <>
           <Prompt prompt={view.prompt} kicker="The ribbon" />
           <Winners winners={view.winners} />
-          {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+          <RemainingPages gallery={view.gallery} winners={view.winners} />
         </>
       ) : null}
       {view.phase === "podium" && view.podium ? (
         <>
           <Prompt prompt={view.prompt} kicker="Scores" />
           {view.winners ? <Winners winners={view.winners} /> : null}
-          <Podium places={view.podium.places} everyone={view.podium.everyone} />
+          {view.winners && view.winners.length === 0 ? null : (
+            <Podium places={view.podium.places} everyone={view.podium.everyone} />
+          )}
         </>
       ) : null}
     </>
@@ -250,6 +252,18 @@ async function leaveSeat(
   } catch (err) {
     onError(err instanceof Error ? err.message : "Could not leave.");
   }
+}
+
+function RemainingPages({
+  gallery,
+  winners,
+}: {
+  gallery: PlayerView["gallery"];
+  winners: { drawingId: string }[];
+}) {
+  const pages = pagesBesidesWinners(gallery, winners);
+  if (pages.length === 0) return null;
+  return <Gallery cards={pages} canVote={false} pendingId={null} />;
 }
 
 function WatchNote() {
@@ -331,17 +345,21 @@ function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   const players = view.roster.filter((person) => !person.spectator);
   return (
     <>
-      <Prompt prompt={view.prompt} kicker="Pencils up" />
+      <Prompt prompt={view.prompt} kicker="Up in the attic" />
       <h2 className="md-title md-title-sm">You&apos;re on the page, {view.you?.name}</h2>
       <p className="md-lede">
         {view.playerCount === 1 ? "Just you and the paper." : `${view.playerCount} names on the page.`} The host starts
         the clock.
       </p>
-      <ul className="md-roster">
-        {players.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
+      {players.some((person) => person.name !== view.you?.name) ? (
+        <ul className="md-roster">
+          {players
+            .filter((person) => person.name !== view.you?.name)
+            .map((person) => (
+              <li key={person.name}>{person.name}</li>
+            ))}
+        </ul>
+      ) : null}
       <button className="md-btn md-btn-ghost" type="button" onClick={onLeave}>
         That&apos;s not my name
       </button>
@@ -438,9 +456,23 @@ function DrawingRound({
             </p>
           ) : null}
           {note ? <p className="md-muted">{note}</p> : null}
-          <DoodleCanvas ref={canvasRef} disabled={sent || timeUp} onInkChange={onInkChange} />
+          <DoodleCanvas
+            ref={canvasRef}
+            disabled={sent || timeUp}
+            onInkChange={onInkChange}
+            deskAction={
+              <button
+                className="md-btn md-turn-in md-turn-in-tools"
+                type="button"
+                disabled={sent || sending || timeUp || !ink || !playerId}
+                onClick={() => void submit("done")}
+              >
+                {sending ? "Sending…" : "Turn it in"}
+              </button>
+            }
+          />
           <button
-            className="md-btn md-turn-in"
+            className="md-btn md-turn-in md-turn-in-sheet"
             type="button"
             disabled={sent || sending || timeUp || !ink || !playerId}
             onClick={() => void submit("done")}

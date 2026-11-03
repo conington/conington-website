@@ -12,7 +12,7 @@ import {
   useHydrated,
   writeStoredHostCode,
 } from "./client";
-import { Imprint } from "./press";
+import { InvitationPumpkin } from "./decorations";
 import { ProgramEntry } from "./program-entry";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
@@ -41,13 +41,12 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
   if (!hostCodeConfigured) {
     return (
       <main className="ff-sheet">
-        <p className="ff-kicker">Committee copy</p>
+        <p className="ff-kicker">Host&apos;s copy</p>
         <h1 className="ff-title ff-title-long">The host code isn&apos;t configured yet</h1>
         <p className="ff-sub">
           Add FALL_FEST_HOST_CODE in the project settings, then refresh this page. The floor links stay locked until
           then.
         </p>
-        <Imprint />
       </main>
     );
   }
@@ -63,7 +62,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       ) : null}
       {!hydrated || (code && !dashboard && !error) ? (
         <>
-          <p className="ff-kicker">Committee copy</p>
+          <p className="ff-kicker">Host&apos;s copy</p>
           <p className="ff-sub">Checking the booth…</p>
         </>
       ) : null}
@@ -87,7 +86,6 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           }}
         />
       ) : null}
-      <Imprint />
     </main>
   );
 }
@@ -104,7 +102,7 @@ function HostGate({
 
   return (
     <>
-      <p className="ff-kicker">Committee copy</p>
+      <p className="ff-kicker">Host&apos;s copy</p>
       <h1 className="ff-title">Enter the host code</h1>
       <p className="ff-sub">It stays in this tab. The booth links open after the code checks out.</p>
       <form
@@ -161,8 +159,11 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
   return (
     <>
       <header className="ff-mast">
-        <p className="ff-kicker">Committee copy</p>
-        <h1 className="ff-title">Run the fair</h1>
+        <InvitationPumpkin />
+        <div className="ff-mast-copy">
+          <p className="ff-kicker">Host&apos;s copy</p>
+          <h1 className="ff-title">Run the party</h1>
+        </div>
       </header>
       <hr className="ff-rule ff-rule-heavy" />
       <section className="ff-share">
@@ -217,11 +218,11 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
             }}
           >
             <p id="ff-close-question" ref={confirmRef} tabIndex={-1}>
-              Close the games for everyone?
+              End the party for everyone?
             </p>
             <div className="ff-close-choices">
               <button className="ff-press ff-close-yes" type="button" onClick={onLock}>
-                Close the games
+                End the party (closes every game)
               </button>
               <button className="ff-quiet" type="button" onClick={() => setClosing(false)}>
                 Cancel
@@ -230,7 +231,7 @@ function Dashboard({ dashboard, onLock }: { dashboard: HostHubPayload; onLock: (
           </div>
         ) : (
           <button className="ff-quiet ff-close-btn" type="button" onClick={() => setClosing(true)}>
-            Close the games
+            End the party (closes every game)
           </button>
         )}
       </div>

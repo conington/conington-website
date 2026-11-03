@@ -14,7 +14,7 @@ import {
   writeStoredHostCode,
 } from "./client";
 import { DoodleMark } from "./decorations";
-import { Gallery, Podium, Prompt, Timer, Winners, useCountdown } from "./widgets";
+import { Gallery, Podium, Prompt, Timer, Winners, pagesBesidesWinners, useCountdown } from "./widgets";
 
 export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
   const hydrated = useHydrated();
@@ -241,12 +241,16 @@ function HostBoard({
         {scoring && view.podium ? (
           <div className="md-reveal">
             {view.winners ? <Winners winners={view.winners} /> : null}
-            <Podium places={view.podium.places} everyone={view.podium.everyone} />
+            {view.winners && view.winners.length === 0 ? null : (
+              <Podium places={view.podium.places} everyone={view.podium.everyone} />
+            )}
           </div>
         ) : (
           <>
             {view.winners ? <Winners winners={view.winners} /> : null}
-            {view.gallery ? <Gallery cards={view.gallery} canVote={false} pendingId={null} /> : null}
+            {pagesBesidesWinners(view.gallery, view.winners).length > 0 ? (
+              <Gallery cards={pagesBesidesWinners(view.gallery, view.winners)} canVote={false} pendingId={null} />
+            ) : null}
           </>
         )}
         </div>
@@ -325,7 +329,7 @@ function HostBoard({
 }
 
 function kickerFor(phase: HostView["phase"]): string {
-  if (phase === "lobby") return "Pencils up";
+  if (phase === "lobby") return "Up in the attic";
   if (phase === "drawing") return "Draw this";
   if (phase === "voting") return "Pick a favorite";
   if (phase === "results") return "The ribbon";

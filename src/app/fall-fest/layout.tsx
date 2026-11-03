@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Rye, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 
+import { Decorations } from "./decorations";
 import "./fest.css";
 
 const wood = Rye({
@@ -33,6 +34,7 @@ export const metadata: Metadata = {
 export default function FallFestLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={`ff-root ${wood.variable} ${text.variable}`}>
+      <Decorations />
       <Suspense fallback={<p className="ff-sheet ff-loading">Inking the press…</p>}>{children}</Suspense>
     </div>
   );

@@ -25,7 +25,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       <main className="ft-shell ft-shell-host">
         <div className="ft-frame">
           <section className="ft-desk ft-desk-host">
-            <ShowMast eyebrow="From the podium" plate={<HostPlate />} />
+            <ShowMast eyebrow="From the crypt" plate={<HostPlate />} />
             <p className="ft-kicker">Booth</p>
             <h1 className="ft-title">The booth is dark</h1>
             <p className="ft-lede">
@@ -41,7 +41,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
     <main className="ft-shell ft-shell-host">
       <div className="ft-frame">
         <section className="ft-desk ft-desk-host">
-          <ShowMast eyebrow="From the podium" plate={<HostPlate />} />
+          <ShowMast eyebrow="From the crypt" plate={<HostPlate />} />
           {error ? (
             <p className="ft-error" role="alert">
               {error}

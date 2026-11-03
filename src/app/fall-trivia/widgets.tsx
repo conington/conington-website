@@ -215,7 +215,7 @@ export function Leaderboard({ title, rows }: { title: string; rows: RankedPlayer
             <span className="ft-rank">{ordinal(row.rank)}</span>
             <span className="ft-rank-name">
               {row.name}
-              {row.isYou ? <span className="ft-you-tag"> You</span> : null}
+              {row.isYou ? <span className="ft-you-tag"> (you)</span> : null}
             </span>
             <FlipReadout value={row.score.toLocaleString("en-US")} label={`${row.score.toLocaleString("en-US")} points`} />
           </li>
@@ -248,7 +248,7 @@ export function Podium({
               <p className="ft-step-place">{ordinal(slot.player.rank)}</p>
               <p className="ft-step-name">
                 {slot.player.name}
-                {slot.player.isYou ? <span className="ft-you-tag"> You</span> : null}
+                {slot.player.isYou ? <span className="ft-you-tag"> (you)</span> : null}
               </p>
               <p className="ft-step-score">{slot.player.score.toLocaleString("en-US")}</p>
             </div>
@@ -292,7 +292,7 @@ export function ResultBanner({ view }: { view: PlayerView }) {
             500 for the answer{speed > 0 ? ` + ${speed.toLocaleString("en-US")} for speed` : ""}
           </p>
         ) : null}
-        <p className="ft-answer-line">The answer is {correctText}.</p>
+        <p className="ft-answer-line">Answer: {correctText}.</p>
       </div>
       <DidYouKnow fact={reveal.funFact} />
     </>

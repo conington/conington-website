@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
-const PAPER = "#fff6e8";
+const PAPER = "#f4efe6";
 const TARGET_BYTES = 40 * 1024;
 const EXPORT_SIZE = 400;
 
 export const INK_COLORS = [
   { id: "ink", label: "Black", value: "#1a1020" },
-  { id: "plum", label: "Plum", value: "#5c2a57" },
+  { id: "purple", label: "Purple", value: "#6a2d8a" },
   { id: "berry", label: "Berry", value: "#7a2438" },
   { id: "pumpkin", label: "Pumpkin", value: "#e36b2c" },
-  { id: "mustard", label: "Mustard", value: "#e2b33c" },
-  { id: "forest", label: "Forest", value: "#1f6b45" },
+  { id: "midnight", label: "Midnight", value: "#1a3d7c" },
+  { id: "green", label: "Green", value: "#1f6b45" },
 ] as const;
 
 export const BRUSHES = [
@@ -160,10 +160,12 @@ export async function exportDrawing(strokes: readonly Stroke[]): Promise<string 
 export function DoodleCanvas({
   disabled,
   onInkChange,
+  deskAction,
   ref,
 }: {
   disabled: boolean;
   onInkChange?: (hasInk: boolean) => void;
+  deskAction?: React.ReactNode;
   ref?: React.Ref<DoodleCanvasHandle | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -346,8 +348,8 @@ export function DoodleCanvas({
               disabled={disabled}
               onClick={() => chooseColor(swatch.value)}
             >
-              <span className="md-marker-cap" style={{ background: swatch.value }} />
-              <span className="md-marker-barrel" />
+              <span className="md-marker-swatch" style={{ background: swatch.value }} />
+              <span className="md-marker-name">{swatch.label}</span>
             </button>
           ))}
         </div>
@@ -362,7 +364,7 @@ export function DoodleCanvas({
               disabled={disabled}
               onClick={() => chooseBrush(entry)}
             >
-              <span className="md-nib-tip" style={{ height: `${16 + entry.size * 280}px` }} />
+              <span className={`md-nib-tip md-nib-tip-${entry.id}`} />
               <span className="md-nib-name">{entry.name}</span>
             </button>
           ))}
@@ -373,6 +375,7 @@ export function DoodleCanvas({
         <button className="md-scrap" type="button" onClick={clear} disabled={disabled || !canUndo} aria-label="Clear drawing">
           Clear
         </button>
+        {deskAction}
       </div>
     </div>
   );

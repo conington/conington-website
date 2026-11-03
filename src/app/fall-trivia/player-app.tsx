@@ -37,7 +37,7 @@ export function PlayerApp() {
       <div className="ft-frame">
         <article className="ft-desk">
           <ShowMast
-            eyebrow="Live from the studio"
+            eyebrow="Live from the crypt"
             plate={
               view?.you ? (
                 <p className="ft-liveplate">
@@ -277,11 +277,11 @@ function JoinForm({
 function Lobby({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   return (
     <>
-      <p className="ft-kicker">In the studio</p>
+      <p className="ft-kicker">In the crypt</p>
       <h1 className="ft-title">You&apos;re on, {view.you?.name}</h1>
       <p className="ft-lede">
         {view.playerCount === 1
-          ? "First one in the studio. The others will take their seats."
+          ? "First one in the crypt. The others will take their seats."
           : `${view.playerCount} contestants on the call.`}{" "}
         The host opens question one.
       </p>

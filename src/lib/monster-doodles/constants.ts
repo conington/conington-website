@@ -1,5 +1,5 @@
 /** One prompt, one round. Shown to players and the host. */
-export const PROMPT = "A ghost on holiday";
+export const PROMPT = "A ghost on vacation";
 
 /** Drawing stays open this long. The clock is the server's, not the phone's. */
 export const DRAWING_MS = 120_000;

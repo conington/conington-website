@@ -387,6 +387,10 @@ p.md-shell {
   margin-top: 0.85rem;
 }
 
+.md-turn-in-tools {
+  display: none;
+}
+
 .md-btn-ghost {
   min-height: 44px;
   min-width: 44px;
@@ -1497,6 +1501,16 @@ p.md-shell {
   .md-shell-draw .md-nib-tip {
     width: 2.4rem;
   }
+
+  .md-turn-in-sheet {
+    display: none;
+  }
+
+  .md-turn-in-tools {
+    display: block;
+    width: 100%;
+    margin-top: 0;
+  }
 }
 
 @media (min-width: 1400px) {
@@ -1530,14 +1544,20 @@ p.md-shell {
     flex: none;
   }
 
-  .md-sheet[data-surface="board"] .md-prompt-block,
-  .md-sheet[data-surface="board"] .md-winners,
-  .md-sheet[data-surface="board"] .md-board,
-  .md-sheet[data-surface="wall"] .md-prompt-block,
-  .md-sheet[data-surface="wall"] .md-winners {
-    width: min(32rem, 100%);
-    margin-inline: auto;
-  }
+.md-sheet[data-surface="board"] .md-prompt-block,
+.md-sheet[data-surface="board"] .md-winners,
+.md-sheet[data-surface="board"] .md-board,
+.md-sheet[data-surface="wall"] .md-prompt-block,
+.md-sheet[data-surface="wall"] .md-winners {
+  width: min(32rem, 100%);
+  margin-inline: auto;
+}
+
+.md-sheet[data-surface="board"] .md-prompt-block,
+.md-sheet[data-surface="board"] .md-winners,
+.md-sheet[data-surface="board"] .md-board {
+  width: min(36rem, 100%);
+}
 
   .md-sheet[data-surface="board"] .md-winner-list,
   .md-sheet[data-surface="board"] .md-podium,

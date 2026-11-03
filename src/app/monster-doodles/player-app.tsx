@@ -456,9 +456,23 @@ function DrawingRound({
             </p>
           ) : null}
           {note ? <p className="md-muted">{note}</p> : null}
-          <DoodleCanvas ref={canvasRef} disabled={sent || timeUp} onInkChange={onInkChange} />
+          <DoodleCanvas
+            ref={canvasRef}
+            disabled={sent || timeUp}
+            onInkChange={onInkChange}
+            deskAction={
+              <button
+                className="md-btn md-turn-in md-turn-in-tools"
+                type="button"
+                disabled={sent || sending || timeUp || !ink || !playerId}
+                onClick={() => void submit("done")}
+              >
+                {sending ? "Sending…" : "Turn it in"}
+              </button>
+            }
+          />
           <button
-            className="md-btn md-turn-in"
+            className="md-btn md-turn-in md-turn-in-sheet"
             type="button"
             disabled={sent || sending || timeUp || !ink || !playerId}
             onClick={() => void submit("done")}

@@ -160,10 +160,12 @@ export async function exportDrawing(strokes: readonly Stroke[]): Promise<string 
 export function DoodleCanvas({
   disabled,
   onInkChange,
+  deskAction,
   ref,
 }: {
   disabled: boolean;
   onInkChange?: (hasInk: boolean) => void;
+  deskAction?: React.ReactNode;
   ref?: React.Ref<DoodleCanvasHandle | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -373,6 +375,7 @@ export function DoodleCanvas({
         <button className="md-scrap" type="button" onClick={clear} disabled={disabled || !canUndo} aria-label="Clear drawing">
           Clear
         </button>
+        {deskAction}
       </div>
     </div>
   );

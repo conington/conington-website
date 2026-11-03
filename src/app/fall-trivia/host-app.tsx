@@ -312,7 +312,7 @@ function HostBoard({
               <button className="ft-key" type="button" onClick={() => setConfirm(null)} autoFocus>
                 Keep playing
               </button>
-              <button className="ft-quiet" type="button" onClick={() => run("reset")}>
+              <button className="ft-key ft-key-danger" type="button" onClick={() => run("reset")}>
                 Yes, reset
               </button>
             </div>

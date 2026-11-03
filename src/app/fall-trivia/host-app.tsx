@@ -307,7 +307,7 @@ function HostBoard({
             <h2 id="reset-title" className="ft-title ft-title-sm">
               Reset the game for everyone?
             </h2>
-            <p>Scores go back to zero and everyone returns to the lobby. Contestants stay joined.</p>
+            <p>Scores go back to zero and all contestants are removed. Players rejoin from the Fall Trivia page.</p>
             <div className="ft-confirm-actions">
               <button className="ft-key" type="button" onClick={() => setConfirm(null)} autoFocus>
                 Keep playing

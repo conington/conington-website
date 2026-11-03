@@ -413,6 +413,19 @@ body:has(.ft-root)::after {
   color: var(--ft-cream);
 }
 
+.ft-key-danger {
+  background: #9b1c1c;
+  color: #fff;
+  border-color: #9b1c1c;
+  box-shadow: 0 3px 0 #4a0e0e;
+}
+
+.ft-key-danger:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #1a1214;
+}
+
 .ft-key:disabled,
 .ft-key.ft-key-go:disabled,
 .ft-key.ft-key-reveal:disabled {

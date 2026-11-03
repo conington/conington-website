@@ -448,11 +448,9 @@ async function testFullGame() {
   const beforeReset = state.revision;
   state = await act((current) => applyHostAction(current, "reset", now + 10_000));
   assert.equal(state.phase, "lobby");
-  assert.equal(state.players.length, 3);
-  assert.equal(scoreOf(state, ADA), 0);
-  assert.equal(scoreOf(state, BEA), 0);
-  assert.equal(scoreOf(state, CY), 0);
-  assert.ok(state.revision > beforeReset);
+  assert.equal(state.players.length, 0);
+  assert.equal(state.revision, beforeReset + 1);
+  assert.equal(playerView(state, ADA, now + 10_000).you, null);
   assert.equal(Object.keys(state.answers).length, 0);
   assert.equal(Object.keys(state.wagers).length, 0);
 }

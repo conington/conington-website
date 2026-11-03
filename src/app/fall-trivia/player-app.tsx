@@ -32,6 +32,12 @@ export function PlayerApp() {
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
 
+  useEffect(() => {
+    if (!view || !playerId || view.you) return;
+    clearStoredPlayerId();
+    setError(null);
+  }, [view, playerId, setError]);
+
   return (
     <main className="ft-shell">
       <div className="ft-frame">
@@ -108,8 +114,12 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
         const next = await getJson<PlayerView>(`/api/fall-trivia/state${query}`);
         if (!cancelled) apply(next);
       } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Having trouble reaching the game. Retrying…");
+        const message = err instanceof Error ? err.message : "Having trouble reaching the game. Retrying…";
+        if (!cancelled && message === "You're not in this game.") {
+          clearStoredPlayerId();
+          setError(null);
+        } else if (!cancelled) {
+          setError(message);
         }
       } finally {
         if (!cancelled) timer = window.setTimeout(() => void pull(), 1000);

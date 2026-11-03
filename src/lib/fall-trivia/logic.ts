@@ -328,7 +328,7 @@ function showWagerQuestion(state: GameState, now: number): GameState {
 
 function resetGame(state: GameState): GameState {
   const next = freshState();
-  next.players = state.players.map((player) => ({ ...player, score: 0 }));
+  next.players = [];
   // Keep climbing so a poll that left before the reset cannot overwrite it.
   next.revision = state.revision + 1;
   return next;

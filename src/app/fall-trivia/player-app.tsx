@@ -36,6 +36,9 @@ export function PlayerApp() {
     <main className="ft-shell">
       <div className="ft-frame">
         <article className="ft-desk">
+          <p className="ft-back">
+            <Link href="/fall-fest">← Back to Fall Fest</Link>
+          </p>
           <ShowMast
             eyebrow="Live from the crypt"
             plate={
@@ -55,9 +58,6 @@ export function PlayerApp() {
               )
             }
           />
-          <p className="ft-back">
-            <Link href="/fall-fest">Back to Fall Fest</Link>
-          </p>
           <p className="ft-sr" aria-live="polite">
             {liveMessage(view)}
           </p>

@@ -144,6 +144,7 @@ body:has(.ft-root)::after {
 }
 
 .ft-back {
+  align-self: flex-start;
   margin: 0 0 0.55rem;
 }
 
@@ -163,19 +164,19 @@ body:has(.ft-root)::after {
 .ft-back a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  padding: 0;
-  background: transparent;
-  color: var(--ft-cream);
-  border: 0;
+  padding: 0 0.85rem;
+  background: #f3ece4;
+  color: #1a1214;
+  border: 2px solid #f3ece4;
+  border-radius: 2px;
   font-family: var(--font-ft-text), "Source Sans 3", sans-serif;
-  font-size: 1.05rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: 0;
-  line-height: 1.2;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  line-height: 1.1;
+  text-decoration: none;
   text-transform: none;
 }
 

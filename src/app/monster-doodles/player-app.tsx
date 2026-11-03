@@ -42,14 +42,14 @@ export function PlayerApp() {
     <main className={`md-shell${drawing ? " md-shell-draw" : ""}${wide ? " md-shell-wide" : ""}`}>
       <article className="md-sheet" data-surface={surface}>
         <header className="md-top">
+          <Link className="md-back" href="/fall-fest">
+            ← Back to Fall Fest
+          </Link>
           <p className="md-brand">
             <DoodleMark />
             Monster Doodles
           </p>
           {view?.you ? <p className="md-score">{view.you.role === "spectator" ? "Watching" : view.you.name}</p> : null}
-          <Link className="md-back" href="/fall-fest">
-            Back to Fall Fest
-          </Link>
         </header>
         <p className="md-sr" aria-live="polite">
           {liveMessage(view)}

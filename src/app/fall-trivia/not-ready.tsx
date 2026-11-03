@@ -7,10 +7,10 @@ export function NotReady() {
     <main className="ft-shell">
       <div className="ft-frame">
         <article className="ft-desk">
-          <ShowMast eyebrow="Please stand by" plate={<LivePlate />} />
           <p className="ft-back">
-            <Link href="/fall-fest">Back to Fall Fest</Link>
+            <Link href="/fall-fest">← Back to Fall Fest</Link>
           </p>
+          <ShowMast eyebrow="Please stand by" plate={<LivePlate />} />
           <h1 className="ft-title">The booth is dark</h1>
           <p className="ft-lede">
             The scoreboard isn&apos;t connected. Check back once the booth is set up.

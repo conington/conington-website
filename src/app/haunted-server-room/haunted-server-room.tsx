@@ -1422,7 +1422,7 @@ export function HauntedServerRoom() {
       href="/fall-fest"
       onClick={(event) => event.stopPropagation()}
     >
-      Back to Fall Fest
+      ← Back to Fall Fest
     </a>
   );
 
@@ -1885,21 +1885,26 @@ const PAGE_CSS = `
   margin-right: auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  align-self: flex-start;
   min-height: 44px;
-  padding: 8px 12px;
-  color: var(--green);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
+  padding: 0 0.85rem;
+  background: #f3ece4;
+  color: #1a1214;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.1;
   text-decoration: none;
-  text-transform: uppercase;
-  border: 1px solid var(--green);
+  text-transform: none;
+  border: 2px solid #f3ece4;
+  border-radius: 2px;
 }
 .hsr-top > .hsr-back {
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   align-self: flex-start;
 }
-.hsr-back:hover { background: rgba(184, 255, 207, 0.12); }
+.hsr-back:hover { background: #e7ddd2; }
 .hsr-boot-text {
   margin: 18px 0 0;
   white-space: pre-wrap;

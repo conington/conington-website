@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { HeroStatusCard } from "@/components/home/HeroStatusCard";
 import { HomeInteractions } from "@/components/home/HomeInteractions";
 import { QuestParty } from "@/components/home/QuestParty";
 import { QuestVote } from "@/components/home/QuestVote";
@@ -190,21 +191,7 @@ export default async function Home() {
               </div>
             </div>
             <div className="con-side">
-              <div className="ks-flyer">
-                <p className="eyebrow">CONington 2027 on Kickstarter</p>
-                <h2>Help us hit $5,000</h2>
-                <p className="goal">
-                  Then help us <span>pass it.</span>
-                </p>
-                <p>
-                  Back CONington 2027 and help bring indie tabletop gaming back to Covington,{" "}
-                  <span className="ks-dates">October 8&#8209;10, 2027</span>.
-                </p>
-                <p className="deadline">Kickstarter ends November 7, 2026.</p>
-                <ExternalLink className="btn-ks" href={KICKSTARTER_URL}>
-                  Get your badge on Kickstarter
-                </ExternalLink>
-              </div>
+              <HeroStatusCard />
               {SHOW_VENDOR_CARD ? (
                 <article className="vendor-card" id="vendor-card">
                   <p className="eyebrow">Vendors</p>

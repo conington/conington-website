@@ -659,3 +659,186 @@
   paint-order:stroke fill;
   text-shadow:.02em .02em 0 var(--ink);
 }
+
+/* Hero status card: three stacked slides in one taped flyer.
+   The row is as tall as the tallest slide, so the page does not jump. */
+.v14-home .ks-flyer{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  container-type:inline-size;
+}
+.v14-home .ks-rotator{display:grid;min-width:0}
+.v14-home .ks-state{
+  grid-area:1 / 1;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+.v14-home .ks-state[aria-hidden="true"]{visibility:hidden;pointer-events:none}
+.v14-home .ks-state:not([aria-hidden="true"]){position:relative;z-index:1}
+.v14-home .ks-state[data-state="funded"]{padding-top:74px}
+.v14-home .ks-flyer p.ks-stamp{
+  position:absolute;
+  z-index:2;
+  top:-8px;
+  right:10px;
+  display:grid;
+  place-items:center;
+  width:86px;
+  height:86px;
+  margin:0;
+  padding:0 6px;
+  border:3px solid var(--pink);
+  border-radius:46% 54% 48% 52% / 52% 46% 54% 48%;
+  background:var(--paper);
+  color:var(--pink);
+  box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 5px var(--pink);
+  font:18px/1 var(--display);
+  letter-spacing:.06em;
+  text-align:center;
+  text-transform:uppercase;
+  transform:rotate(12deg);
+  pointer-events:none;
+}
+.v14-home .ks-flyer .ks-actions{
+  margin-top:auto;
+  padding-top:14px;
+  border-top:2px dashed var(--ink);
+}
+.v14-home .ks-flyer .ks-actions .btn-ks{
+  width:100%;
+  box-sizing:border-box;
+  min-height:52px;
+  padding-left:12px;
+  padding-right:12px;
+  font-size:26px;
+  letter-spacing:.04em;
+  text-align:center;
+}
+.v14-home .ks-redact{
+  list-style:none;
+  margin:2px 0 14px;
+  padding:0;
+  display:grid;
+  gap:8px;
+}
+.v14-home .ks-redact li{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  min-height:32px;
+}
+.v14-home .ks-bar{
+  display:block;
+  flex:1 1 auto;
+  min-width:24px;
+  height:16px;
+  background:var(--ink);
+}
+.v14-home .ks-redact li:nth-child(1) .ks-bar{max-width:72%;height:15px}
+.v14-home .ks-redact li:nth-child(2) .ks-bar{max-width:48%;height:17px}
+.v14-home .ks-redact li:nth-child(3) .ks-bar{max-width:84%;height:14px}
+.v14-home .ks-redact li:nth-child(4) .ks-bar{max-width:60%;height:16px}
+.v14-home .ks-tag{
+  flex:0 0 auto;
+  font:700 10px/1 var(--type);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  white-space:nowrap;
+  color:var(--ink);
+  background:var(--paper);
+  border:2px solid var(--ink);
+  padding:4px 5px 3px;
+}
+.v14-home .ks-redact li:nth-child(odd) .ks-tag{transform:rotate(-3deg)}
+.v14-home .ks-redact li:nth-child(even) .ks-tag{transform:rotate(2deg)}
+.v14-home .ks-flyer h2.ks-count{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:nowrap;
+  gap:.16em;
+  max-width:100%;
+  margin:0 0 8px;
+  font-size:72px;
+  line-height:.8;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+@supports (width:1cqi){
+  .v14-home .ks-flyer h2.ks-count{font-size:clamp(56px, 26cqi, 120px)}
+}
+.v14-home .ks-flyer h2.ks-count .ks-num[aria-hidden="true"]{visibility:hidden}
+.v14-home .ks-flyer h2.ks-count .ks-unit{
+  font-size:.34em;
+  letter-spacing:.08em;
+  line-height:1;
+}
+.v14-home .ks-flyer .ks-when{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  margin:0 0 14px;
+  font:14px/1.45 var(--type);
+}
+.v14-home .ks-flyer .ks-place{white-space:nowrap}
+@container (min-width:360px){
+  .v14-home .ks-flyer .ks-when{flex-direction:row;align-items:baseline;gap:.55em}
+  .v14-home .ks-flyer .ks-place::before{content:"|";margin-right:.55em}
+}
+@media (min-width:861px){
+  .v14-home .con-side .ks-flyer{
+    width:calc(100% - 12px);
+    margin-left:auto;
+    margin-right:6px;
+  }
+}
+.v14-home .ks-dots{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  margin-top:4px;
+}
+.v14-home .ks-dot{
+  appearance:none;
+  -webkit-appearance:none;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+.v14-home .ks-dot-mark{
+  width:11px;
+  height:11px;
+  border:2px solid var(--ink);
+  border-radius:50%;
+  background:transparent;
+  box-shadow:2px 2px 0 var(--pink);
+}
+.v14-home .ks-dot[aria-current="true"] .ks-dot-mark{background:var(--ink)}
+@media (max-width:520px){
+  .v14-home .ks-flyer p.ks-stamp{
+    width:74px;
+    height:74px;
+    top:-4px;
+    right:8px;
+    font-size:15px;
+  }
+  .v14-home .ks-state[data-state="funded"]{padding-top:64px}
+}
+@media (prefers-reduced-motion:reduce){
+  .v14-home .ks-dots{display:none !important}
+  .v14-home .ks-state:not([data-state="funded"]){display:none !important}
+  .v14-home .ks-tag{transform:none}
+}

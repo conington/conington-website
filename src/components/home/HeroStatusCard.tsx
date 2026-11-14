@@ -167,7 +167,8 @@ export function HeroStatusCard() {
           <h2>THE CON IS ON.</h2>
           <p className="goal">Funded. No take-backs.</p>
           <p>
-            Indie tables return to Covington, <span className="ks-dates">October 8&#8209;10, 2027</span>.
+            Thank you, backers. Indie tables return to Covington,{" "}
+            <span className="ks-dates">October 8&#8209;10, 2027</span>.
           </p>
           <UpdatesLink />
         </div>
@@ -182,7 +183,7 @@ export function HeroStatusCard() {
           inert={shown === 1 ? undefined : true}
         >
           <p className="eyebrow">SPECIAL GUESTS</p>
-          <h2>4 GUESTS. SHUSH.</h2>
+          <h2>4 GUESTS LOCKED IN.</h2>
           <ul className="ks-redact">
             {["one", "two", "three", "four"].map((key) => (
               <li key={key}>
@@ -191,7 +192,7 @@ export function HeroStatusCard() {
               </li>
             ))}
           </ul>
-          <p>Names coming soon. Four are locked in. Get on the list.</p>
+          <p>Shush. Names coming soon. Get on the list.</p>
           <UpdatesLink />
         </div>
 
@@ -204,8 +205,8 @@ export function HeroStatusCard() {
           aria-hidden={shown === 2 ? undefined : true}
           inert={shown === 2 ? undefined : true}
         >
+          <p className="eyebrow">COUNTDOWN</p>
           <div className="ks-count-block">
-            <p className="eyebrow">COUNTDOWN</p>
             <div className="ks-score">
               <h2 className="ks-count ks-flip" aria-busy={days === null} aria-live="off">
                 <span className="ks-num" aria-hidden={days === null ? true : undefined}>

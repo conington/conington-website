@@ -261,7 +261,6 @@ export function HeroStatusCard() {
           <button
             type="button"
             className="ks-play"
-            aria-pressed={userPaused}
             aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
             onClick={() => setUserPaused((current) => !current)}
           >

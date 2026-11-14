@@ -692,7 +692,7 @@
   text-transform:uppercase;
   margin:0 0 8px;
 }
-.v14-home .ks-state[data-state="funded"]{padding-top:72px}
+.v14-home .ks-state[data-state="funded"]{padding-top:88px}
 .v14-home .ks-flyer p.ks-stamp{
   --ks-green:#05ce78;
   position:absolute;
@@ -701,14 +701,14 @@
   right:-20px;
   display:grid;
   place-items:center;
-  width:100px;
-  height:100px;
+  width:120px;
+  height:120px;
   margin:0;
   padding:8px;
   border:0;
   background:transparent;
   color:var(--ks-green);
-  font:22px/.9 var(--display);
+  font:26px/.9 var(--display);
   letter-spacing:.02em;
   text-align:center;
   text-transform:uppercase;
@@ -754,8 +754,8 @@
   .v14-home .ks-state[data-state="funded"]{padding-top:8px}
   .v14-home .ks-state[data-state="funded"] .eyebrow,
   .v14-home .ks-state[data-state="funded"] > h2,
-  .v14-home .ks-state[data-state="funded"] > p{padding-right:128px}
-  .v14-home .ks-flyer p.ks-stamp{width:140px;height:140px;top:-34px;right:-28px;font-size:30px}
+  .v14-home .ks-state[data-state="funded"] > p{padding-right:150px}
+  .v14-home .ks-flyer p.ks-stamp{width:152px;height:152px;top:-34px;right:-28px;font-size:34px}
   .v14-home .ks-stamp-ring{border-width:8px;box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 7px var(--ks-green)}
 }
 .v14-home .ks-flyer .ks-actions{

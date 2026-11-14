@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent }
 import { daysUntilConington, timeUntilNextDayCount } from "@/lib/con-countdown";
 
 const UPDATES_HREF = "/the-conington-post#signup";
-const ROTATE_MS = 6000;
+const ROTATE_MS = 4000;
 
 const SLIDES = [
   { id: "funded", label: "Show the funded announcement" },
@@ -137,7 +137,10 @@ export function HeroStatusCard() {
       {shown === 0 ? (
         <p className="ks-stamp">
           <span className="ks-stamp-ring" aria-hidden="true" />
-          <span className="ks-stamp-word">FUNDED</span>
+          <span className="ks-stamp-word">
+            <span className="ks-stamp-brand">Kickstarter</span>
+            <span className="ks-stamp-status">Funded</span>
+          </span>
         </p>
       ) : null}
 
@@ -161,11 +164,10 @@ export function HeroStatusCard() {
           inert={shown === 0 ? undefined : true}
         >
           <p className="eyebrow">CONINGTON 2027</p>
-          <h2>WE DID IT.</h2>
-          <p className="goal">CONington 2027 is happening.</p>
+          <h2>THE CON IS ON.</h2>
+          <p className="goal">Funded. No take-backs.</p>
           <p>
-            Thank you to every backer who helped bring indie tabletop gaming back to Covington,{" "}
-            <span className="ks-dates">October 8&#8209;10, 2027</span>.
+            Indie tables return to Covington, <span className="ks-dates">October 8&#8209;10, 2027</span>.
           </p>
           <UpdatesLink />
         </div>
@@ -180,7 +182,7 @@ export function HeroStatusCard() {
           inert={shown === 1 ? undefined : true}
         >
           <p className="eyebrow">SPECIAL GUESTS</p>
-          <h2>4 GUESTS LOCKED IN.</h2>
+          <h2>4 GUESTS. SHUSH.</h2>
           <ul className="ks-redact">
             {["one", "two", "three", "four"].map((key) => (
               <li key={key}>
@@ -189,7 +191,7 @@ export function HeroStatusCard() {
               </li>
             ))}
           </ul>
-          <p>Names coming soon. Trust us, you&rsquo;ll want to be on the list.</p>
+          <p>Names coming soon. Four are locked in. Get on the list.</p>
           <UpdatesLink />
         </div>
 
@@ -204,16 +206,22 @@ export function HeroStatusCard() {
         >
           <div className="ks-count-block">
             <p className="eyebrow">COUNTDOWN</p>
-            <h2 className="ks-count" aria-busy={days === null} aria-live="off">
-              <span className="ks-num" aria-hidden={days === null ? true : undefined}>
-                {days === null ? "888" : days}
-              </span>
-              <span className="ks-unit">DAYS</span>
-            </h2>
-            <p className="goal">until CONington 2027</p>
-            <p className="ks-when">
+            <div className="ks-score">
+              <h2 className="ks-count ks-flip" aria-busy={days === null} aria-live="off">
+                <span className="ks-num" aria-hidden={days === null ? true : undefined}>
+                  {days === null ? "888" : days}
+                </span>
+              </h2>
+              <p className="ks-togo">
+                Days
+                <br />
+                to go
+              </p>
+            </div>
+            <p className="ks-tape">
+              <span>CONington 2027</span>
               <span className="ks-dates">October 8&#8209;10, 2027</span>
-              <span className="ks-place">Covington, KY</span>
+              <span>Covington, KY</span>
             </p>
           </div>
           <UpdatesLink />

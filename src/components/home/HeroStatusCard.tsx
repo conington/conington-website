@@ -136,7 +136,8 @@ export function HeroStatusCard() {
     >
       {shown === 0 ? (
         <p className="ks-stamp">
-          <span>FUNDED</span>
+          <span className="ks-stamp-ring" aria-hidden="true" />
+          <span className="ks-stamp-word">FUNDED</span>
         </p>
       ) : null}
 
@@ -201,18 +202,20 @@ export function HeroStatusCard() {
           aria-hidden={shown === 2 ? undefined : true}
           inert={shown === 2 ? undefined : true}
         >
-          <p className="eyebrow">COUNTDOWN</p>
-          <h2 className="ks-count" aria-busy={days === null} aria-live="off">
-            <span className="ks-num" aria-hidden={days === null ? true : undefined}>
-              {days === null ? "888" : days}
-            </span>
-            <span className="ks-unit">DAYS</span>
-          </h2>
-          <p className="goal">until CONington 2027</p>
-          <p className="ks-when">
-            <span className="ks-dates">October 8&#8209;10, 2027</span>
-            <span className="ks-place">Covington, KY</span>
-          </p>
+          <div className="ks-count-block">
+            <p className="eyebrow">COUNTDOWN</p>
+            <h2 className="ks-count" aria-busy={days === null} aria-live="off">
+              <span className="ks-num" aria-hidden={days === null ? true : undefined}>
+                {days === null ? "888" : days}
+              </span>
+              <span className="ks-unit">DAYS</span>
+            </h2>
+            <p className="goal">until CONington 2027</p>
+            <p className="ks-when">
+              <span className="ks-dates">October 8&#8209;10, 2027</span>
+              <span className="ks-place">Covington, KY</span>
+            </p>
+          </div>
           <UpdatesLink />
         </div>
       </div>

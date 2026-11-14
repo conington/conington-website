@@ -679,35 +679,76 @@
 }
 .v14-home .ks-state[aria-hidden="true"]{visibility:hidden;pointer-events:none}
 .v14-home .ks-state:not([aria-hidden="true"]){position:relative;z-index:1}
-.v14-home .ks-state[data-state="funded"]{padding-top:74px}
+.v14-home .ks-state[data-state="funded"]{padding-top:24px}
+.v14-home .ks-flyer{overflow:visible}
 .v14-home .ks-flyer p.ks-stamp{
   position:absolute;
-  z-index:2;
-  top:-8px;
-  right:10px;
+  z-index:3;
+  top:-22px;
+  right:-18px;
   display:grid;
   place-items:center;
-  width:86px;
-  height:86px;
+  width:80px;
+  height:80px;
   margin:0;
-  padding:0 6px;
-  border:3px solid var(--pink);
-  border-radius:46% 54% 48% 52% / 52% 46% 54% 48%;
-  background:var(--paper);
+  padding:0;
+  border:0;
+  background:transparent;
   color:var(--pink);
-  box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 5px var(--pink);
-  font:18px/1 var(--display);
-  letter-spacing:.06em;
+  font:22px/1 var(--display);
+  letter-spacing:.02em;
   text-align:center;
   text-transform:uppercase;
-  transform:rotate(12deg);
+  transform:rotate(-14deg);
   pointer-events:none;
+}
+.v14-home .ks-stamp-ring{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  border:6px solid var(--pink);
+  background:transparent;
+  box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 7px var(--pink);
+  --stamp-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='r' x='-15%' y='-15%' width='130%' height='130%'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='5' xChannelSelector='R' yChannelSelector='G'/></filter><circle cx='50' cy='50' r='46' fill='white' filter='url(%23r)'/></svg>");
+  -webkit-mask-image:var(--stamp-mask);
+  mask-image:var(--stamp-mask);
+  -webkit-mask-size:100% 100%;
+  mask-size:100% 100%;
+  -webkit-mask-repeat:no-repeat;
+  mask-repeat:no-repeat;
+}
+.v14-home .ks-stamp-word{
+  position:relative;
+  z-index:1;
+  font-weight:700;
+  -webkit-text-stroke:.6px var(--pink);
+  paint-order:stroke fill;
+  text-shadow:.4px 0 0 var(--pink), -.3px .4px 0 var(--pink);
+}
+@media (min-width:861px){
+  .v14-home .ks-flyer p.ks-stamp{width:100px;height:100px;font-size:28px}
+  .v14-home .ks-stamp-ring{border-width:7px;box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 8px var(--pink)}
+}
+@media (max-width:860px){
+  .v14-home .ks-state[data-state="funded"] .eyebrow,
+  .v14-home .ks-state[data-state="funded"] > h2{
+    padding-right:70px;
+  }
 }
 .v14-home .ks-flyer .ks-actions{
   margin-top:auto;
   padding-top:14px;
   border-top:2px dashed var(--ink);
 }
+.v14-home .ks-count-block{
+  flex:1 1 auto;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-height:0;
+}
+.v14-home .ks-count-block .ks-when{margin-bottom:0}
+.v14-home .ks-state[data-state="countdown"] .ks-actions{margin-top:0}
 .v14-home .ks-flyer .ks-actions .btn-ks{
   width:100%;
   box-sizing:border-box;
@@ -745,7 +786,7 @@
 .v14-home .ks-redact li:nth-child(4) .ks-bar{max-width:60%;height:16px}
 .v14-home .ks-tag{
   flex:0 0 auto;
-  font:700 10px/1 var(--type);
+  font:700 12px/1 var(--type);
   letter-spacing:.12em;
   text-transform:uppercase;
   white-space:nowrap;
@@ -828,14 +869,7 @@
 }
 .v14-home .ks-dot[aria-current="true"] .ks-dot-mark{background:var(--ink)}
 @media (max-width:520px){
-  .v14-home .ks-flyer p.ks-stamp{
-    width:74px;
-    height:74px;
-    top:-4px;
-    right:8px;
-    font-size:15px;
-  }
-  .v14-home .ks-state[data-state="funded"]{padding-top:64px}
+  .v14-home .ks-flyer p.ks-stamp{font-size:20px}
 }
 @media (prefers-reduced-motion:reduce){
   .v14-home .ks-dots{display:none !important}

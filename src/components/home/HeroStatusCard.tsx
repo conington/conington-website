@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { daysUntilConington, timeUntilNextDayCount } from "@/lib/con-countdown";
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from "react";
+import { daysToGoLabel, daysUntilConington, timeUntilNextDayCount } from "@/lib/con-countdown";
 
 const UPDATES_HREF = "/the-conington-post#signup";
-const ROTATE_MS = 4000;
+const ROTATE_MS = 5000;
 
 const SLIDES = [
   { id: "funded", label: "Show the funded announcement" },
@@ -89,9 +89,11 @@ export function HeroStatusCard() {
   const lock = useLockedSlide();
   const days = useDaysUntilConington();
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const pause = useRef({ hover: false, focus: false });
   const shown: SlideIndex = reduced ? 0 : (lock ?? (index as SlideIndex));
+  const paused = hoverPaused || userPaused;
 
   useEffect(() => {
     if (reduced || lock !== null || paused) return;
@@ -104,7 +106,16 @@ export function HeroStatusCard() {
   function publishPause(next: { hover?: boolean; focus?: boolean }) {
     pause.current = { ...pause.current, ...next };
     const isPaused = pause.current.hover || pause.current.focus;
-    setPaused((current) => (current === isPaused ? current : isPaused));
+    setHoverPaused((current) => (current === isPaused ? current : isPaused));
+  }
+
+  function onCardFocus(event: FocusEvent<HTMLDivElement>) {
+    const target = event.target;
+    if (target instanceof Element && target.closest(".ks-play")) {
+      publishPause({ focus: false });
+      return;
+    }
+    publishPause({ focus: true });
   }
 
   function showSlide(next: SlideIndex) {
@@ -129,7 +140,7 @@ export function HeroStatusCard() {
       data-motion={reduced ? "reduced" : "auto"}
       onMouseEnter={() => publishPause({ hover: true })}
       onMouseLeave={() => publishPause({ hover: false })}
-      onFocus={() => publishPause({ focus: true })}
+      onFocus={onCardFocus}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) publishPause({ focus: false });
       }}
@@ -165,7 +176,7 @@ export function HeroStatusCard() {
         >
           <p className="eyebrow">CONINGTON 2027</p>
           <h2>THE CON IS ON.</h2>
-          <p className="goal">Funded. No take&#8209;backs.</p>
+          <p className="goal">NO TAKE&#8209;BACKS.</p>
           <p>
             Thank you, backers. Indie tables return to Covington,{" "}
             <span className="ks-dates">October 8&#8209;10, 2027</span>.
@@ -205,8 +216,8 @@ export function HeroStatusCard() {
           aria-hidden={shown === 2 ? undefined : true}
           inert={shown === 2 ? undefined : true}
         >
-          <p className="eyebrow">COUNTDOWN</p>
           <div className="ks-count-block">
+            <p className="eyebrow">COUNTDOWN</p>
             <div className="ks-score">
               <h2 className="ks-count ks-flip" aria-busy={days === null} aria-live="off">
                 <span className="ks-num" aria-hidden={days === null ? true : undefined}>
@@ -214,9 +225,8 @@ export function HeroStatusCard() {
                 </span>
               </h2>
               <p className="ks-togo">
-                Days
-                <br />
-                to go
+                <span>{daysToGoLabel(days ?? 0) === "Day to go" ? "Day" : "Days"}</span>
+                <span>to go</span>
               </p>
             </div>
             <p className="ks-tape">
@@ -230,22 +240,33 @@ export function HeroStatusCard() {
       </div>
 
       {reduced ? null : (
-        <div className="ks-dots" role="group" aria-label="Choose an update" onKeyDown={onDotsKeyDown}>
-          {SLIDES.map((slide, slideIndex) => {
-            const selected = shown === slideIndex;
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                className="ks-dot"
-                aria-label={slide.label}
-                aria-current={selected ? "true" : undefined}
-                onClick={() => showSlide(slideIndex as SlideIndex)}
-              >
-                <span className="ks-dot-mark" aria-hidden="true" />
-              </button>
-            );
-          })}
+        <div className="ks-controls">
+          <div className="ks-dots" role="group" aria-label="Choose an update" onKeyDown={onDotsKeyDown}>
+            {SLIDES.map((slide, slideIndex) => {
+              const selected = shown === slideIndex;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  className="ks-dot"
+                  aria-label={slide.label}
+                  aria-current={selected ? "true" : undefined}
+                  onClick={() => showSlide(slideIndex as SlideIndex)}
+                >
+                  <span className="ks-dot-mark" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="ks-play"
+            aria-pressed={userPaused}
+            aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
+            onClick={() => setUserPaused((current) => !current)}
+          >
+            {userPaused ? "Play" : "Pause"}
+          </button>
         </div>
       )}
     </div>

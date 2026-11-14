@@ -60,6 +60,11 @@ function newYorkMidnightUtc(year: number, month: number, day: number): number {
   return utc;
 }
 
+/** "Day to go" only when exactly one New York calendar day remains. */
+export function daysToGoLabel(days: number): "Day to go" | "Days to go" {
+  return days === 1 ? "Day to go" : "Days to go";
+}
+
 /** Whole New York calendar days from today through October 7, 2027. */
 export function daysUntilConington(now = Date.now()): number {
   const { year, month, day } = newYorkCalendarDay(now);

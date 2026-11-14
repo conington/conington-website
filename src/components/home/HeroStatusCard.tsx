@@ -165,7 +165,7 @@ export function HeroStatusCard() {
         >
           <p className="eyebrow">CONINGTON 2027</p>
           <h2>THE CON IS ON.</h2>
-          <p className="goal">Funded. No take-backs.</p>
+          <p className="goal">Funded. No take&#8209;backs.</p>
           <p>
             Thank you, backers. Indie tables return to Covington,{" "}
             <span className="ks-dates">October 8&#8209;10, 2027</span>.

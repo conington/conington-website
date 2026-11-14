@@ -685,6 +685,10 @@
   margin-left:auto;
   margin-right:22px;
   transform:rotate(2.5deg);
+  hyphens:none;
+  -webkit-hyphens:none;
+  overflow-wrap:normal;
+  word-break:normal;
 }
 .v14-home .ks-flyer .eyebrow{
   font:28px/1 var(--display);
@@ -751,10 +755,7 @@
     margin-left:auto;
   }
   .v14-home .ks-flyer .eyebrow{font-size:34px}
-  .v14-home .ks-state[data-state="funded"]{padding-top:8px}
-  .v14-home .ks-state[data-state="funded"] .eyebrow,
-  .v14-home .ks-state[data-state="funded"] > h2,
-  .v14-home .ks-state[data-state="funded"] > p{padding-right:150px}
+  .v14-home .ks-state[data-state="funded"]{padding-top:108px}
   .v14-home .ks-flyer p.ks-stamp{width:152px;height:152px;top:-34px;right:-28px;font-size:34px}
   .v14-home .ks-stamp-ring{border-width:8px;box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 7px var(--ks-green)}
 }

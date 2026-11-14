@@ -4,7 +4,7 @@ import test from "node:test";
 import { daysToGoLabel, daysUntilConington, newYorkCalendarDay } from "./con-countdown.ts";
 
 /** Noon on a New York calendar day, in both EST and EDT. */
-function noonInNewYork(year: number, month: number, day: number): number {
+function noonInNewYork(year, month, day) {
   const ms = Date.UTC(year, month - 1, day, 17, 0, 0);
   const got = newYorkCalendarDay(ms);
   assert.deepEqual(got, { year, month, day });

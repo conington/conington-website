@@ -12,6 +12,8 @@ type EventCardProps = {
   rsvpEventKey?: string;
   /** External registration link, used when RSVP is handled by a third party. */
   externalRegister?: { href: string; label: string };
+  /** Secondary line, such as a table sign-up mailto. */
+  tableSignup?: { href: string; label: string };
   /** Promo art shown next to the RSVP form. */
   image?: { src: string; alt: string };
   /** Small venue/host logo shown beside the title. */
@@ -28,6 +30,7 @@ export function EventCard({
   description,
   rsvpEventKey,
   externalRegister,
+  tableSignup,
   image,
   venueLogo,
   rotate = 0,
@@ -78,6 +81,17 @@ export function EventCard({
 
       <p className="text-ink/80">{description}</p>
 
+      {tableSignup && (
+        <p className="mt-4 text-ink/80">
+          <a
+            href={tableSignup.href}
+            className="font-semibold underline decoration-pink decoration-2 underline-offset-4"
+          >
+            {tableSignup.label}
+          </a>
+        </p>
+      )}
+
       {rsvpEventKey && (
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
           {image && (
@@ -96,7 +110,7 @@ export function EventCard({
       )}
 
       {externalRegister && (
-        <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           {image && (
             <Image
               src={image.src}
@@ -110,9 +124,10 @@ export function EventCard({
             href={externalRegister.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="cut-corners font-display inline-block w-fit bg-pink px-4 py-2 text-sm tracking-widest text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
+            className="cut-corners font-display inline-block w-fit max-w-full bg-pink px-4 py-2 text-center text-sm leading-tight tracking-widest whitespace-normal text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
           >
             {externalRegister.label}
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>
       )}

@@ -24,27 +24,39 @@ export type EventItem = {
   image?: { src: string; alt: string };
   /** Optional small venue/host logo shown beside the title on the Community page. */
   venueLogo?: { src: string; alt: string };
+  /** Gaming Calendar price line. Defaults to "Free" when omitted. */
+  cost?: string;
+  /** Gaming Calendar note. Defaults to the host attribution when omitted. */
+  note?: string;
+  /** Set false when CONington is playing, not hosting. */
+  coningtonHosted?: boolean;
+  /** Pink-star spotlight without claiming CONington hosts the event. */
+  spotlight?: boolean;
+  /** Extra line under the description, e.g. a table sign-up mailto. */
+  tableSignup?: { href: string; label: string };
 };
 
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
-    sortDate: "2026-11-15",
-    date: "November 15, 2026",
-    time: "12–4pm",
-    title: "The Hollow Season",
-    location: "Fei House, 640 Main St, Covington, KY 41011",
+    sortDate: "2026-12-26",
+    date: "Saturday, December 26, 2026",
+    time: "3:00pm (doors open 2:00pm)",
+    title: "Cryptmas Con 2026",
+    location: "The Southgate House Revival",
     description:
-      "Early colonial Virginia. Beyond the settled coast, a small mountain community has been cut off for months. The crops have failed, the game has disappeared, and hunger has settled over the valley like a curse. Something is moving through the wilderness — something gaunt, ancient, and impossible to kill by ordinary means. Iron and gunshot can wound it, but the settlement exhausted its ammunition long ago. Survival may depend on an alliance with the Native people who know the mountains, understand the threat, and have every reason to distrust the colonists asking for their help. An American Gothic one-shot about famine, desperation, and the cost of deciding who counts as human when there is not enough to go around.",
-    rsvpEventKey: "TTRPG: The Hollow Season",
-    lat: 39.082888,
-    lng: -84.517311,
-    image: {
-      src: "/community-events/legend-in-the-mist.jpg",
-      alt: "Legend in the Mist: The Rustic Fantasy Role-Playing Game, Core Book cover",
+      "All ages. Dungeon synth and live fantasy music. Vendors. TTRPG tables in the gaming tavern, hot chocolate flowing. CONington is running two games.",
+    externalRegister: {
+      href: "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/",
+      label: "Tickets & event info",
     },
-    venueLogo: {
-      src: "/community-events/fei-house-logo.jpg",
-      alt: "Fei House logo",
+    tableSignup: {
+      href: "mailto:fantasyaudiomagazine@gmail.com",
+      label:
+        "Table sign-up: email fantasyaudiomagazine@gmail.com with proof of ticket purchase",
     },
+    cost: "Tickets required",
+    note: "CONington is running two games",
+    coningtonHosted: false,
+    spotlight: true,
   },
 ];

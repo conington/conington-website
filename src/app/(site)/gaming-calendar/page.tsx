@@ -95,12 +95,15 @@ function communityEventToListing(event: EventItem): Listing {
     venue,
     schedule: `${event.date}, ${event.time}`,
     date: iso,
-    cost: "Free",
+    cost: event.cost ?? "Free",
     link: event.externalRegister?.href ?? "/community-events",
-    coningtonHosted: !event.hostedBy,
-    note: event.hostedBy
-      ? `Hosted by ${event.hostedBy} -- CONington Community is participating`
-      : "Hosted by CONington Community",
+    coningtonHosted: event.coningtonHosted ?? !event.hostedBy,
+    spotlight: event.spotlight,
+    note:
+      event.note ??
+      (event.hostedBy
+        ? `Hosted by ${event.hostedBy} -- CONington Community is participating`
+        : "Hosted by CONington Community"),
     gameTypes: classifyGameTypes(event.title),
     lat: event.lat,
     lng: event.lng,

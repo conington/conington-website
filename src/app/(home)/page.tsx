@@ -245,7 +245,7 @@ export default async function Home() {
                       <Link href={COMMUNITY_EVENTS_HREF}>Cryptmas Con 2026</Link>
                     </h3>
                     <p className="meta">Saturday, December 26, 2026 | 3:00pm (doors 2:00pm)</p>
-                    <p>The Southgate House Revival, 111 E. 6th St., Newport, KY 41071</p>
+                    <p>{"The Southgate House Revival, 111\u00A0E. 6th St., Newport, KY 41071"}</p>
                     <p>Dungeon synth, dice and hot chocolate. CONington is running two games. All ages. Grab a ticket, claim a seat.</p>
                     <ExternalLink className="rsvp" href={CRYPTMAS_URL}>
                       Tickets

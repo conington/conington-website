@@ -44,7 +44,7 @@ export const COMMUNITY_EVENTS: EventItem[] = [
     date: "December 26, 2026",
     time: "3:00pm (doors 2:00pm)",
     title: "Cryptmas Con 2026",
-    location: "The Southgate House Revival, 111 E. 6th St., Newport, KY 41071",
+    location: "The Southgate House Revival, 111\u00A0E. 6th St., Newport, KY 41071",
     city: "Newport, KY",
     description:
       "Dungeon synth in your ears. Dice in your hand. Hot chocolate flowing in the gaming tavern. CONington is running TWO games at Cryptmas Con, so grab a ticket, claim a seat, and brave the winter wilds with us. All ages. Live fantasy music and vendors too.",

@@ -246,7 +246,7 @@ export default async function Home() {
                     </h3>
                     <p className="meta">Saturday, December 26, 2026 | 3:00pm (doors open 2:00pm)</p>
                     <p>The Southgate House Revival</p>
-                    <p>All ages. Dungeon synth, TTRPG tables, hot chocolate flowing. CONington is running two games.</p>
+                    <p>Dungeon synth, dice and hot chocolate. CONington is running two games. All ages. Grab a ticket, claim a seat.</p>
                     <ExternalLink className="rsvp" href={CRYPTMAS_URL}>
                       Tickets
                     </ExternalLink>

@@ -39,12 +39,12 @@ export type EventItem = {
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
     sortDate: "2026-12-26",
-    date: "Saturday, December 26, 2026",
-    time: "3:00pm (doors open 2:00pm)",
+    date: "December 26, 2026",
+    time: "3pm (doors\u00a02pm)",
     title: "Cryptmas Con 2026",
     location: "The Southgate House Revival",
     description:
-      "All ages. Dungeon synth and live fantasy music. Vendors. TTRPG tables in the gaming tavern, hot chocolate flowing. CONington is running two games.",
+      "Dungeon synth in your ears. Dice in your hand. Hot chocolate flowing in the gaming tavern. CONington is running TWO games at Cryptmas Con, so grab a ticket, claim a seat, and brave the winter wilds with us. All ages. Live fantasy music and vendors too.",
     externalRegister: {
       href: "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/",
       label: "Tickets & event info",

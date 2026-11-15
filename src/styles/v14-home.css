@@ -659,3 +659,315 @@
   paint-order:stroke fill;
   text-shadow:.02em .02em 0 var(--ink);
 }
+
+/* Hero status card: three stacked slides in one taped flyer.
+   The row is as tall as the tallest slide, so the page does not jump. */
+.v14-home .ks-flyer{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  container-type:inline-size;
+}
+.v14-home .ks-rotator{display:grid;min-width:0}
+.v14-home .ks-state{
+  grid-area:1 / 1;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+}
+.v14-home .ks-state[aria-hidden="true"]{visibility:hidden;pointer-events:none}
+.v14-home .ks-state:not([aria-hidden="true"]){position:relative;z-index:1}
+.v14-home .ks-flyer{
+  overflow:visible;
+  width:calc(100% - 40px);
+  margin-left:auto;
+  margin-right:22px;
+  transform:rotate(2.5deg);
+  hyphens:none;
+  -webkit-hyphens:none;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.v14-home .ks-flyer .eyebrow{
+  font:28px/1 var(--display);
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  margin:0 0 8px;
+}
+.v14-home .ks-state[data-state="funded"]{padding-top:80px}
+.v14-home .ks-state[data-state="funded"] > h2{
+  font-size:clamp(45px, 20cqi, 60px);
+  line-height:.92;
+  letter-spacing:.01em;
+  white-space:nowrap;
+  hyphens:none;
+  margin:0 0 6px;
+}
+.v14-home .ks-state[data-state="funded"] > .goal{
+  white-space:nowrap;
+  hyphens:none;
+}
+.v14-home .ks-flyer p.ks-stamp{
+  --ks-green:#05ce78;
+  position:absolute;
+  z-index:3;
+  top:-24px;
+  right:-20px;
+  display:grid;
+  place-items:center;
+  width:120px;
+  height:120px;
+  margin:0;
+  padding:8px;
+  border:0;
+  background:transparent;
+  color:var(--ks-green);
+  font:26px/.9 var(--display);
+  letter-spacing:.02em;
+  text-align:center;
+  text-transform:uppercase;
+  transform:rotate(-14deg);
+  pointer-events:none;
+}
+.v14-home .ks-stamp-ring{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  border:6px solid var(--ks-green);
+  background:transparent;
+  box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 5px var(--ks-green);
+  --stamp-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='r' x='-15%' y='-15%' width='130%' height='130%'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='5' xChannelSelector='R' yChannelSelector='G'/></filter><circle cx='50' cy='50' r='46' fill='white' filter='url(%23r)'/></svg>");
+  -webkit-mask-image:var(--stamp-mask);
+  mask-image:var(--stamp-mask);
+  -webkit-mask-size:100% 100%;
+  mask-size:100% 100%;
+  -webkit-mask-repeat:no-repeat;
+  mask-repeat:no-repeat;
+}
+.v14-home .ks-stamp-word{
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:1px;
+  -webkit-text-stroke:.45px var(--ks-green);
+  paint-order:stroke fill;
+  text-shadow:.35px 0 0 var(--ks-green);
+}
+.v14-home .ks-stamp-brand{font-size:.46em;letter-spacing:.12em;line-height:1}
+.v14-home .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.9}
+@media (min-width:861px){
+  .v14-home .ks-flyer{transform:rotate(4.5deg)}
+  .v14-home .con-side .ks-flyer{
+    width:calc(100% - 64px);
+    margin-right:36px;
+    margin-left:auto;
+  }
+  .v14-home .ks-flyer .eyebrow{font-size:34px}
+  .v14-home .ks-state[data-state="funded"]{padding-top:112px}
+  .v14-home .ks-flyer p.ks-stamp{width:152px;height:152px;top:-34px;right:-28px;font-size:34px}
+  .v14-home .ks-stamp-ring{border-width:8px;box-shadow:inset 0 0 0 3px var(--paper), inset 0 0 0 7px var(--ks-green)}
+}
+.v14-home .ks-flyer .ks-actions{
+  margin-top:auto;
+  padding-top:14px;
+  border-top:2px dashed var(--ink);
+}
+.v14-home .ks-count-block{
+  flex:1 1 auto;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  min-height:0;
+}
+.v14-home .ks-count-block .ks-when{margin-bottom:0}
+.v14-home .ks-state[data-state="countdown"] .ks-actions{margin-top:0}
+.v14-home .ks-flyer .ks-actions .btn-ks{
+  width:100%;
+  box-sizing:border-box;
+  min-height:52px;
+  padding-left:12px;
+  padding-right:12px;
+  font-size:26px;
+  letter-spacing:.04em;
+  text-align:center;
+}
+.v14-home .ks-redact{
+  list-style:none;
+  margin:2px 0 14px;
+  padding:0;
+  display:grid;
+  gap:8px;
+}
+.v14-home .ks-redact li{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  min-height:32px;
+}
+.v14-home .ks-bar{
+  display:block;
+  flex:1 1 auto;
+  min-width:24px;
+  height:16px;
+  background:var(--ink);
+}
+.v14-home .ks-redact li:nth-child(1) .ks-bar{max-width:72%;height:15px}
+.v14-home .ks-redact li:nth-child(2) .ks-bar{max-width:48%;height:17px}
+.v14-home .ks-redact li:nth-child(3) .ks-bar{max-width:84%;height:14px}
+.v14-home .ks-redact li:nth-child(4) .ks-bar{max-width:60%;height:16px}
+.v14-home .ks-tag{
+  flex:0 0 auto;
+  font:700 12px/1 var(--type);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  white-space:nowrap;
+  color:var(--ink);
+  background:var(--paper);
+  border:2px solid var(--ink);
+  padding:4px 5px 3px;
+}
+.v14-home .ks-redact li:nth-child(odd) .ks-tag{transform:rotate(-3deg)}
+.v14-home .ks-redact li:nth-child(even) .ks-tag{transform:rotate(2deg)}
+.v14-home .ks-count-block .eyebrow{margin-bottom:6px}
+.v14-home .ks-score{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:0;
+  max-width:100%;
+  min-width:0;
+}
+.v14-home .ks-flyer h2.ks-flip{
+  display:block;
+  flex:0 0 auto;
+  margin:0;
+  padding:12px 16px 6px;
+  background:var(--paper);
+  color:var(--ink);
+  border:4px solid var(--ink);
+  box-shadow:8px 8px 0 var(--pink);
+  font-size:clamp(96px, 46cqi, 180px);
+  line-height:.76;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+.v14-home .ks-flyer h2.ks-flip .ks-num[aria-hidden="true"]{visibility:hidden}
+.v14-home .ks-togo{
+  margin:0;
+  align-self:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  white-space:nowrap;
+  padding:8px 8px 6px;
+  background:var(--paper);
+  color:var(--ink);
+  border:3px solid var(--ink);
+  box-shadow:3px 3px 0 var(--pink);
+  font:22px/.9 var(--display);
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  text-align:center;
+  transform:rotate(-8deg);
+}
+.v14-home .ks-togo span{white-space:nowrap}
+.v14-home .ks-tape{
+  position:relative;
+  align-self:flex-start;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  max-width:100%;
+  margin:18px 0 0;
+  padding:8px 12px 7px;
+  background:var(--paper);
+  color:var(--ink);
+  border:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--pink);
+  font:13px/1.35 var(--type);
+  transform:rotate(-3deg);
+}
+.v14-home .ks-tape::before{
+  content:"";
+  position:absolute;
+  top:-11px;
+  left:16px;
+  width:52px;
+  height:14px;
+  background:rgba(242,237,226,.92);
+  border:1px solid rgba(0,0,0,.28);
+  transform:rotate(-8deg);
+}
+.v14-home .ks-controls{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:nowrap;
+  gap:8px;
+  margin-top:32px;
+  max-width:100%;
+}
+.v14-home .ks-dots{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  margin-top:0;
+}
+.v14-home .ks-play{
+  min-width:44px;
+  min-height:44px;
+  margin:0;
+  padding:0 10px;
+  border:3px solid var(--ink);
+  background:var(--paper);
+  color:var(--ink);
+  box-shadow:3px 3px 0 var(--pink);
+  font:16px/1 var(--display);
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.v14-home .ks-dot{
+  appearance:none;
+  -webkit-appearance:none;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+}
+.v14-home .ks-dot-mark{
+  width:11px;
+  height:11px;
+  border:2px solid var(--ink);
+  border-radius:50%;
+  background:transparent;
+  box-shadow:2px 2px 0 var(--pink);
+}
+.v14-home .ks-dot[aria-current="true"] .ks-dot-mark{background:var(--ink)}
+@media (max-width:520px){
+  .v14-home .ks-flyer h2.ks-flip{padding:8px 10px 4px}
+  .v14-home .ks-togo{font-size:20px;padding:7px 7px 5px}
+  .v14-home .ks-score{gap:8px}
+}
+@media (min-width:1200px){
+  .v14-home .ks-state[data-state="funded"]{padding-top:74px}
+}
+@media (prefers-reduced-motion:reduce){
+  .v14-home .ks-flyer{transform:none}
+  .v14-home .ks-dots,.v14-home .ks-play,.v14-home .ks-controls{display:none !important}
+  .v14-home .ks-state:not([data-state="funded"]){display:none !important}
+  .v14-home .ks-tag,.v14-home .ks-togo,.v14-home .ks-tape{transform:none}
+}

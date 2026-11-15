@@ -82,11 +82,11 @@ const CALENDAR: CalendarEvent[] = [
   },
   {
     end: CRYPTMAS_END,
-    city: "",
+    city: "Newport, KY",
     date: "Dec 26, 2026",
     title: "Cryptmas Con 2026",
     star: true,
-    place: "The Southgate House Revival",
+    place: "Newport, KY",
   },
   {
     end: "2027-10-10",
@@ -244,8 +244,8 @@ export default async function Home() {
                     <h3>
                       <Link href={COMMUNITY_EVENTS_HREF}>Cryptmas Con 2026</Link>
                     </h3>
-                    <p className="meta">Saturday, December 26, 2026 | 3:00pm (doors open 2:00pm)</p>
-                    <p>The Southgate House Revival</p>
+                    <p className="meta">Saturday, December 26, 2026 | 3:00pm (doors 2:00pm)</p>
+                    <p>The Southgate House Revival, 111 E. 6th St., Newport, KY 41071</p>
                     <p>Dungeon synth, dice and hot chocolate. CONington is running two games. All ages. Grab a ticket, claim a seat.</p>
                     <ExternalLink className="rsvp" href={CRYPTMAS_URL}>
                       Tickets

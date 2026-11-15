@@ -85,7 +85,8 @@ function communityEventToListing(event: EventItem): Listing {
 
   const parts = event.location.split(",").map((p) => p.trim());
   const venue = parts.length >= 3 ? parts.slice(0, -2).join(", ") : undefined;
-  const city = parts.length >= 3 ? parts.slice(-2).join(", ") : event.location;
+  const city =
+    event.city ?? (parts.length >= 3 ? parts.slice(-2).join(", ") : event.location);
 
   return {
     id: `conington-community-${event.sortDate}`,

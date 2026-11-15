@@ -16,6 +16,8 @@ export type EventItem = {
    *  invite to someone else's community event. Overrides the default
    *  "Hosted by CONington Community" attribution on the Gaming Calendar. */
   hostedBy?: string;
+  /** "City, ST" for the Gaming Calendar. Falls back to parsing `location`. */
+  city?: string;
   /** Venue coordinates, geocoded via OpenStreetMap Nominatim -- drives the
    *  Gaming Calendar's distance filter. */
   lat?: number;
@@ -40,9 +42,10 @@ export const COMMUNITY_EVENTS: EventItem[] = [
   {
     sortDate: "2026-12-26",
     date: "December 26, 2026",
-    time: "3pm (doors\u00a02pm)",
+    time: "3:00pm (doors 2:00pm)",
     title: "Cryptmas Con 2026",
-    location: "The Southgate House Revival",
+    location: "The Southgate House Revival, 111 E. 6th St., Newport, KY 41071",
+    city: "Newport, KY",
     description:
       "Dungeon synth in your ears. Dice in your hand. Hot chocolate flowing in the gaming tavern. CONington is running TWO games at Cryptmas Con, so grab a ticket, claim a seat, and brave the winter wilds with us. All ages. Live fantasy music and vendors too.",
     externalRegister: {

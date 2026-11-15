@@ -124,7 +124,7 @@ export function EventCard({
             href={externalRegister.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="cut-corners font-display inline-block w-fit max-w-full bg-pink px-4 py-2 text-center text-sm leading-tight tracking-widest whitespace-normal text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
+            className="cut-corners font-display inline-flex min-h-11 w-fit max-w-full items-center justify-center bg-pink px-6 py-3 text-center text-xl leading-none tracking-widest whitespace-normal text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
           >
             {externalRegister.label}
             <span className="sr-only"> (opens in a new tab)</span>

@@ -26,6 +26,8 @@ const CREATURE_CURATION_URL = "https://creaturecuration.com/";
 const TROLL_LORD_URL = "https://trolllord.com/";
 const DISCORD_URL = "https://discord.gg/6R25Yua66";
 const COMMUNITY_EVENTS_HREF = "/community-events";
+const CRYPTMAS_URL = "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/";
+const CRYPTMAS_END = "2026-12-26";
 
 const RAGNABORG_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(RAGNABORG_REEL)}&show_text=false&width=267&t=0`;
 
@@ -79,6 +81,14 @@ const CALENDAR: CalendarEvent[] = [
     place: "Columbus, OH",
   },
   {
+    end: CRYPTMAS_END,
+    city: "Newport, KY",
+    date: "Dec 26, 2026",
+    title: "Cryptmas Con 2026",
+    star: true,
+    place: "Newport, KY",
+  },
+  {
     end: "2027-10-10",
     city: "Covington, KY",
     date: "Oct 8-10, 2027",
@@ -98,7 +108,7 @@ function coverLine(events: CalendarEvent[]): string {
   let online = false;
   for (const event of events) {
     if (event.city === "online") online = true;
-    else if (!found.includes(event.city)) found.push(event.city);
+    else if (event.city && !found.includes(event.city)) found.push(event.city);
   }
   found.sort((a, b) => {
     const ia = CITY_ORDER.indexOf(a);
@@ -218,7 +228,7 @@ export default async function Home() {
           <div className="events">
             <div className="up-col">
               <div className="ev-list">
-                {datedEventIsCurrent("2026-11-15", today) ? (
+                {datedEventIsCurrent(CRYPTMAS_END, today) ? (
                 <article className="ticket">
                   <Link
                     className="stub"
@@ -226,20 +236,20 @@ export default async function Home() {
                     aria-hidden="true"
                     tabIndex={-1}
                   >
-                    <span className="mo">Nov</span>
-                    <span className="day">15</span>
+                    <span className="mo">Dec</span>
+                    <span className="day">26</span>
                     <span className="adm">Admit one</span>
                   </Link>
                   <div className="ev-body">
                     <h3>
-                      <Link href={COMMUNITY_EVENTS_HREF}>The Hollow Season</Link>
+                      <Link href={COMMUNITY_EVENTS_HREF}>Cryptmas Con 2026</Link>
                     </h3>
-                    <p className="meta">Sunday, November 15, 2026 | 12-4pm</p>
-                    <p>Fei House, 640 Main St, Covington, KY</p>
-                    <p>A one-shot set in early colonial Virginia | Limited seats</p>
-                    <Link className="rsvp" href={COMMUNITY_EVENTS_HREF}>
-                      RSVP
-                    </Link>
+                    <p className="meta">Saturday, December 26, 2026 | 3:00pm (doors 2:00pm)</p>
+                    <p>{"The Southgate House Revival, 111\u00A0E. 6th St., Newport, KY 41071"}</p>
+                    <p>Dungeon synth, dice and hot chocolate. CONington is running two games. All ages. Grab a ticket, claim a seat.</p>
+                    <ExternalLink className="rsvp" href={CRYPTMAS_URL}>
+                      Tickets
+                    </ExternalLink>
                   </div>
                 </article>
                 ) : null}

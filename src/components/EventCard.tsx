@@ -12,8 +12,12 @@ type EventCardProps = {
   rsvpEventKey?: string;
   /** External registration link, used when RSVP is handled by a third party. */
   externalRegister?: { href: string; label: string };
+  /** Secondary line, such as a table sign-up mailto. */
+  tableSignup?: { href: string; label: string };
   /** Promo art shown next to the RSVP form. */
   image?: { src: string; alt: string };
+  /** Portrait flyer beside the copy on wide screens, above it on phones. */
+  flyer?: { src: string; alt: string; width: number; height: number };
   /** Small venue/host logo shown beside the title. */
   venueLogo?: { src: string; alt: string };
   /** Slight pinned-to-corkboard tilt, in degrees. Straightens out on hover. */
@@ -28,7 +32,9 @@ export function EventCard({
   description,
   rsvpEventKey,
   externalRegister,
+  tableSignup,
   image,
+  flyer,
   venueLogo,
   rotate = 0,
 }: EventCardProps) {
@@ -76,7 +82,38 @@ export function EventCard({
         <span className="h-3 w-3 shrink-0 translate-x-1/2 rounded-[50%] border-2 border-ink bg-paper" />
       </div>
 
+      <div className={flyer ? "flex flex-col items-center gap-6 md:flex-row md:items-start" : undefined}>
+        {flyer && (
+          <a
+            href={flyer.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block w-[220px] max-w-full shrink-0 border-2 border-ink shadow-[4px_4px_0_var(--ink)] md:w-[240px]"
+          >
+            <Image
+              src={flyer.src}
+              alt={flyer.alt}
+              width={flyer.width}
+              height={flyer.height}
+              sizes="240px"
+              className="h-auto w-full"
+            />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+        <div className={flyer ? "w-full min-w-0 flex-1" : undefined}>
       <p className="text-ink/80">{description}</p>
+
+      {tableSignup && (
+        <p className="mt-4 text-ink/80">
+          <a
+            href={tableSignup.href}
+            className="font-semibold underline decoration-pink decoration-2 underline-offset-4"
+          >
+            {tableSignup.label}
+          </a>
+        </p>
+      )}
 
       {rsvpEventKey && (
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
@@ -96,7 +133,7 @@ export function EventCard({
       )}
 
       {externalRegister && (
-        <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
           {image && (
             <Image
               src={image.src}
@@ -110,12 +147,15 @@ export function EventCard({
             href={externalRegister.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="cut-corners font-display inline-block w-fit bg-pink px-4 py-2 text-sm tracking-widest text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
+            className="cut-corners font-display inline-flex min-h-11 w-fit max-w-full items-center justify-center bg-pink px-6 py-3 text-center text-xl leading-none tracking-widest whitespace-normal text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:opacity-90"
           >
             {externalRegister.label}
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>
       )}
+        </div>
+      </div>
     </article>
   );
 }

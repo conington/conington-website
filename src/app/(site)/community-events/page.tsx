@@ -117,7 +117,9 @@ export default async function CommunityEventsPage() {
                     description={event.description}
                     rsvpEventKey={event.rsvpEventKey}
                     externalRegister={event.externalRegister}
+                    tableSignup={event.tableSignup}
                     image={event.image}
+                    flyer={event.flyer}
                     venueLogo={event.venueLogo}
                   />
                 );

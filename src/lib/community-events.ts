@@ -16,6 +16,8 @@ export type EventItem = {
    *  invite to someone else's community event. Overrides the default
    *  "Hosted by CONington Community" attribution on the Gaming Calendar. */
   hostedBy?: string;
+  /** "City, ST" for the Gaming Calendar. Falls back to parsing `location`. */
+  city?: string;
   /** Venue coordinates, geocoded via OpenStreetMap Nominatim -- drives the
    *  Gaming Calendar's distance filter. */
   lat?: number;
@@ -24,27 +26,48 @@ export type EventItem = {
   image?: { src: string; alt: string };
   /** Optional small venue/host logo shown beside the title on the Community page. */
   venueLogo?: { src: string; alt: string };
+  /** Gaming Calendar price line. Defaults to "Free" when omitted. */
+  cost?: string;
+  /** Gaming Calendar note. Defaults to the host attribution when omitted. */
+  note?: string;
+  /** Set false when CONington is playing, not hosting. */
+  coningtonHosted?: boolean;
+  /** Pink-star spotlight without claiming CONington hosts the event. */
+  spotlight?: boolean;
+  /** Extra line under the description, e.g. a table sign-up mailto. */
+  tableSignup?: { href: string; label: string };
+  /** Portrait flyer. Shown on the community card, not the home page. */
+  flyer?: { src: string; alt: string; width: number; height: number };
 };
 
 export const COMMUNITY_EVENTS: EventItem[] = [
   {
-    sortDate: "2026-11-15",
-    date: "November 15, 2026",
-    time: "12–4pm",
-    title: "The Hollow Season",
-    location: "Fei House, 640 Main St, Covington, KY 41011",
+    sortDate: "2026-12-26",
+    date: "December 26, 2026",
+    time: "3:00pm (doors 2:00pm)",
+    title: "Cryptmas Con 2026",
+    location: "The Southgate House Revival, 111\u00A0E. 6th St., Newport, KY 41071",
+    city: "Newport, KY",
     description:
-      "Early colonial Virginia. Beyond the settled coast, a small mountain community has been cut off for months. The crops have failed, the game has disappeared, and hunger has settled over the valley like a curse. Something is moving through the wilderness — something gaunt, ancient, and impossible to kill by ordinary means. Iron and gunshot can wound it, but the settlement exhausted its ammunition long ago. Survival may depend on an alliance with the Native people who know the mountains, understand the threat, and have every reason to distrust the colonists asking for their help. An American Gothic one-shot about famine, desperation, and the cost of deciding who counts as human when there is not enough to go around.",
-    rsvpEventKey: "TTRPG: The Hollow Season",
-    lat: 39.082888,
-    lng: -84.517311,
-    image: {
-      src: "/community-events/legend-in-the-mist.jpg",
-      alt: "Legend in the Mist: The Rustic Fantasy Role-Playing Game, Core Book cover",
+      "Dungeon synth in your ears. Dice in your hand. Hot chocolate flowing in the gaming tavern. CONington is running TWO games at Cryptmas Con, so grab a ticket, claim a seat, and brave the winter wilds with us. All ages. Live fantasy music and vendors too.",
+    externalRegister: {
+      href: "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/",
+      label: "Tickets & event info",
     },
-    venueLogo: {
-      src: "/community-events/fei-house-logo.jpg",
-      alt: "Fei House logo",
+    tableSignup: {
+      href: "mailto:fantasyaudiomagazine@gmail.com",
+      label:
+        "Table sign-up: email fantasyaudiomagazine@gmail.com with proof of ticket purchase",
     },
+    flyer: {
+      src: "/events/cryptmas-con-2026-flyer.jpg",
+      alt: "Cryptmas Con 2026 flyer: live dungeon synth and fantasy gaming folkmoot, Saturday December 26th, Southgate House Revival, Newport KY. Doors 2pm, music 3pm.",
+      width: 849,
+      height: 1200,
+    },
+    cost: "Tickets required",
+    note: "CONington is running two games",
+    coningtonHosted: false,
+    spotlight: true,
   },
 ];

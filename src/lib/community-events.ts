@@ -36,6 +36,8 @@ export type EventItem = {
   spotlight?: boolean;
   /** Extra line under the description, e.g. a table sign-up mailto. */
   tableSignup?: { href: string; label: string };
+  /** Portrait flyer. Shown on the community card, not the home page. */
+  flyer?: { src: string; alt: string; width: number; height: number };
 };
 
 export const COMMUNITY_EVENTS: EventItem[] = [
@@ -56,6 +58,12 @@ export const COMMUNITY_EVENTS: EventItem[] = [
       href: "mailto:fantasyaudiomagazine@gmail.com",
       label:
         "Table sign-up: email fantasyaudiomagazine@gmail.com with proof of ticket purchase",
+    },
+    flyer: {
+      src: "/events/cryptmas-con-2026-flyer.jpg",
+      alt: "Cryptmas Con 2026 flyer: live dungeon synth and fantasy gaming folkmoot, Saturday December 26th, Southgate House Revival, Newport KY. Doors 2pm, music 3pm.",
+      width: 849,
+      height: 1200,
     },
     cost: "Tickets required",
     note: "CONington is running two games",

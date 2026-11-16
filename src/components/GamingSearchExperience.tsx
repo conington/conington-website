@@ -349,7 +349,11 @@ export function GamingSearchExperience({
               href={banner.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)]"
+              className={`cut-corners block w-full overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)] ${
+                promoBanners.length === 1
+                  ? "max-w-[1560px] justify-self-center md:max-w-[600px]"
+                  : ""
+              }`}
             >
               <Image
                 src={banner.src}

@@ -236,6 +236,28 @@ export function GamingSearchExperience({
     localListings.find((l) => l.id === "conington-2027")?.link ??
     "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
 
+  // One-time promo banners drop off the morning after their last Eastern day,
+  // same as dated calendar events. A single remaining banner uses the full row
+  // so the grid doesn't leave an empty cell.
+  const promoBanners = [
+    {
+      end: "2027-10-10",
+      href: coningtonKickstarterLink,
+      src: "/community-events/conington-2027-banner.png",
+      alt: "CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables. Back it on Kickstarter.",
+      width: 1560,
+      height: 878,
+    },
+    {
+      end: "2026-11-08",
+      href: "https://gameconjunction.com/",
+      src: "/community-events/game-con-junction-banner.png",
+      alt: "Game Con Junction 2026 -- Louisville Marriott East, November 6-8 -- get your badge today at gameconjunction.com",
+      width: 1080,
+      height: 1080,
+    },
+  ].filter((banner) => datedEventIsCurrent(banner.end, asOfDay));
+
   return (
     <div>
       {/* Same card treatment as GamingDirectory's filter panel below --
@@ -317,36 +339,29 @@ export function GamingSearchExperience({
             : `No listings yet near ${submitted}.`}
       </p>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <a
-          href={coningtonKickstarterLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)]"
+      {promoBanners.length > 0 && (
+        <div
+          className={`mt-6 grid grid-cols-1 gap-4 ${promoBanners.length > 1 ? "sm:grid-cols-2" : ""}`}
         >
-          <Image
-            src="/community-events/conington-2027-banner.png"
-            alt="CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables. Back it on Kickstarter."
-            width={1560}
-            height={878}
-            className="h-auto w-full"
-          />
-        </a>
-        <a
-          href="https://gameconjunction.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)]"
-        >
-          <Image
-            src="/community-events/game-con-junction-banner.png"
-            alt="Game Con Junction 2026 -- Louisville Marriott East, November 6-8 -- get your badge today at gameconjunction.com"
-            width={1080}
-            height={1080}
-            className="h-auto w-full"
-          />
-        </a>
-      </div>
+          {promoBanners.map((banner) => (
+            <a
+              key={banner.src}
+              href={banner.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)]"
+            >
+              <Image
+                src={banner.src}
+                alt={banner.alt}
+                width={banner.width}
+                height={banner.height}
+                className="h-auto w-full"
+              />
+            </a>
+          ))}
+        </div>
+      )}
 
       <div
         className={`mt-6 transition-shadow duration-500 ${

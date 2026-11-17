@@ -346,11 +346,11 @@ export default async function Home() {
             <div className="ft-notes">
               <h3 id="ft-title">Vaesen</h3>
               <p id="ft-blurb">
-                Vaesen from{" "}
+                Host The Face spotlights Vaesen from{" "}
                 <ExternalLink className="tlg" href={VAESEN_URL}>
                   Free League
                 </ExternalLink>
-                , Nordic horror roleplaying. What&apos;s your favorite horror setting? Tell us in the comments.
+                , a Nordic horror roleplaying game. What&apos;s your favorite horror setting? Tell us in the comments on Facebook.
               </p>
               <ExternalLink className="ft-link" href={VAESEN_URL}>
                 Check out Vaesen

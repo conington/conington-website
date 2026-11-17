@@ -1057,9 +1057,12 @@
   .v14-home .site-footer .foot-pipe{display:none}
   .v14-home .site-footer .foot-rest{display:block}
   .v14-home .fineprint{min-width:0;max-width:100%}
-  .v14-home .fine-break{display:block}
+  .v14-home .fine-break{display:none}
   .v14-home .fine-place{
-    display:block;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:2px;
     width:100%;
     max-width:100%;
     min-width:0;

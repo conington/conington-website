@@ -514,7 +514,14 @@ export default async function Home() {
             </div>
             <div className="fine-meta">
               <span>&copy; 2026 CONington, LLC</span>
-              <span>Indie Tabletop Gaming Convention | Covington, KY</span>
+              <span className="fine-place">
+                <span className="foot-seg">Indie Tabletop Gaming Convention</span>
+                <span className="foot-pipe" aria-hidden="true">
+                  {" "}
+                  |{" "}
+                </span>
+                <span className="foot-seg">Covington, KY</span>
+              </span>
             </div>
           </div>
         </div>

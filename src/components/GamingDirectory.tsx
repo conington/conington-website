@@ -692,6 +692,20 @@ export function ListingRow({
   );
 }
 
+const POST_LINK = "join The CONington Post";
+
+function CostLine({ cost }: { cost: string }) {
+  const at = cost.indexOf(POST_LINK);
+  if (at === -1) return cost;
+  return (
+    <>
+      {cost.slice(0, at)}
+      <span className="inline border-b-[3px] border-pink pb-px">{POST_LINK}</span>
+      {cost.slice(at + POST_LINK.length)}
+    </>
+  );
+}
+
 // Compact variant for a long, browse-at-a-glance list (the Conventions
 // section, which can run a dozen-plus cards deep) -- same visual language
 // as ListingRow, just tighter: smaller type, no venue/note line, more cards
@@ -736,7 +750,7 @@ export function ConventionCard({
       </p>
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
-        {listing.cost}
+        <CostLine cost={listing.cost} />
       </p>
     </a>
   );

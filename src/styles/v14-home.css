@@ -972,46 +972,49 @@
   .v14-home .ks-tag,.v14-home .ks-togo,.v14-home .ks-tape{transform:none}
 }
 
-/* Rectangular worn stamp over the banner's KICKSTARTER word. Percentages are
-   of the image box. 2deg of tilt; the rotated box stays above 89% down. */
+/* Flat black patch erases the banner's KICKSTARTER word. The tilted stamp
+   sits on top of it and uses the home hero's worn green ring. */
+.promo-banner .ks-cover{
+  position:absolute;
+  z-index:2;
+  left:30.7%;
+  top:78.3%;
+  width:38.5%;
+  height:8.3%;
+  background:#000;
+  pointer-events:none;
+}
 .promo-banner .ks-stamp{
   --ks-green:#05ce78;
   position:absolute;
   z-index:3;
-  left:30.9%;
-  top:77.75%;
-  width:38.2%;
-  height:9.3%;
+  left:40.4%;
+  top:69.85%;
+  width:19.2%;
+  height:16.8%;
   margin:0;
-  padding:0 1.5%;
+  padding:0;
   box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  justify-content:center;
+  display:grid;
+  place-items:center;
   border:0;
   background:transparent;
   color:var(--ks-green);
   text-align:center;
   text-transform:uppercase;
-  transform:rotate(-2deg);
+  transform:rotate(-7deg);
   transform-origin:center center;
   pointer-events:none;
   container-type:size;
 }
-.promo-banner .ks-stamp::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  background:#000;
-}
 .promo-banner .ks-stamp-ring{
   position:absolute;
   inset:0;
-  border-radius:0;
-  border:1.5px solid var(--ks-green);
+  border-radius:50%;
+  border:5cqmin solid var(--ks-green);
   background:transparent;
-  box-shadow:inset 0 0 0 1px #000, inset 0 0 0 2.5px var(--ks-green);
-  --stamp-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100'><filter id='r' x='-6%' y='-25%' width='112%' height='150%'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='6' xChannelSelector='R' yChannelSelector='G'/></filter><rect x='1' y='2' width='798' height='96' fill='white' filter='url(%23r)'/></svg>");
+  box-shadow:inset 0 0 0 1.6cqmin #000, inset 0 0 0 4.2cqmin var(--ks-green);
+  --stamp-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='r' x='-15%' y='-15%' width='130%' height='130%'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='5' xChannelSelector='R' yChannelSelector='G'/></filter><circle cx='50' cy='50' r='46' fill='white' filter='url(%23r)'/></svg>");
   -webkit-mask-image:var(--stamp-mask);
   mask-image:var(--stamp-mask);
   -webkit-mask-size:100% 100%;
@@ -1023,21 +1026,24 @@
   position:relative;
   z-index:1;
   display:flex;
-  flex-direction:row;
-  align-items:baseline;
-  justify-content:center;
-  gap:.28em;
-  max-width:100%;
+  flex-direction:column;
+  align-items:center;
+  gap:0;
+  max-width:92%;
   font-family:var(--font-bebas),Impact,"Arial Narrow",sans-serif;
-  font-size:88cqh;
+  font-size:52cqmin;
   font-weight:400;
-  line-height:.82;
-  letter-spacing:.01em;
-  white-space:nowrap;
+  line-height:.9;
+  letter-spacing:.02em;
+  text-align:center;
+  -webkit-text-stroke:.45px var(--ks-green);
+  paint-order:stroke fill;
+  text-shadow:.35px 0 0 var(--ks-green);
 }
-.promo-banner .ks-stamp-brand{font-size:.72em;letter-spacing:.06em;line-height:1}
-.promo-banner .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.82}
+.promo-banner .ks-stamp-brand{font-size:.46em;letter-spacing:.12em;line-height:1}
+.promo-banner .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.9}
 .v14-home .site-footer .foot-seg{white-space:nowrap}
+.v14-home .site-footer .foot-pipe{white-space:pre}
 .v14-home .site-footer .foot-post{
   white-space:nowrap;
   color:var(--paper);
@@ -1045,4 +1051,9 @@
   text-decoration-color:var(--pink);
   text-decoration-thickness:3px;
   text-underline-offset:3px;
+}
+@media (max-width:767px){
+  .v14-home .site-footer .foot-line{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .v14-home .site-footer .foot-pipe{display:none}
+  .v14-home .site-footer .foot-rest{display:block}
 }

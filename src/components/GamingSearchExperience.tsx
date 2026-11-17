@@ -356,7 +356,12 @@ export function GamingSearchExperience({
                     height={banner.height}
                     className="h-auto w-full"
                   />
-                  {banner.fundedStamp ? <KickstarterFundedStamp /> : null}
+                  {banner.fundedStamp ? (
+                    <>
+                      <span className="ks-cover" aria-hidden="true" />
+                      <KickstarterFundedStamp />
+                    </>
+                  ) : null}
                 </span>
               </>
             );

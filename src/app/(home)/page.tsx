@@ -472,14 +472,26 @@ export default async function Home() {
               <img src="/home/logo.webp" alt="CONington dragon knight logo" />
               <h2>See you in Covington</h2>
             </div>
-            <p>
-              <span className="foot-seg">CONington 2027&nbsp;|</span>{" "}
-              <span className="foot-seg">October 8-10, 2027&nbsp;|</span>{" "}
-              <span className="foot-seg">Covington, KY.</span> Get the con news first:{" "}
-              <Link className="foot-post" href="/the-conington-post#signup">
-                join The CONington Post
-              </Link>
-              .
+            <p className="foot-line">
+              <span className="foot-seg">CONington 2027</span>
+              <span className="foot-pipe" aria-hidden="true">
+                {" "}
+                |{" "}
+              </span>
+              <span className="foot-seg">October 8-10, 2027</span>
+              <span className="foot-pipe" aria-hidden="true">
+                {" "}
+                |{" "}
+              </span>
+              <span className="foot-seg">Covington, KY.</span>
+              <span className="foot-rest">
+                {" "}
+                Get the con news first:{" "}
+                <Link className="foot-post" href="/the-conington-post#signup">
+                  join The CONington Post
+                </Link>
+                .
+              </span>
             </p>
           </div>
           <nav aria-label="Social">

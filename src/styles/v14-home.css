@@ -977,10 +977,10 @@
 .promo-banner .ks-cover{
   position:absolute;
   z-index:2;
-  left:30.7%;
-  top:78.3%;
-  width:38.5%;
-  height:8.3%;
+  left:30.0%;
+  top:77.6%;
+  width:40.2%;
+  height:9.6%;
   background:#000;
   pointer-events:none;
 }
@@ -1047,10 +1047,9 @@
 .v14-home .site-footer .foot-post{
   white-space:nowrap;
   color:var(--paper);
-  text-decoration:underline;
-  text-decoration-color:var(--pink);
-  text-decoration-thickness:3px;
-  text-underline-offset:3px;
+  text-decoration:none;
+  border-bottom:3px solid var(--pink);
+  padding-bottom:1px;
 }
 @media (max-width:767px){
   .v14-home .site-footer .foot-line{display:flex;flex-direction:column;align-items:flex-start;gap:2px}

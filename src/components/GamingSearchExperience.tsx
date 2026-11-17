@@ -348,7 +348,7 @@ export function GamingSearchExperience({
             }`;
             const art = (
               <>
-                <span className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all group-hover:shadow-[6px_6px_0_var(--pink)]">
+                <span className="cut-corners relative block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all group-hover:shadow-[6px_6px_0_var(--pink)]">
                   <Image
                     src={banner.src}
                     alt={banner.alt}
@@ -356,8 +356,8 @@ export function GamingSearchExperience({
                     height={banner.height}
                     className="h-auto w-full"
                   />
+                  {banner.fundedStamp ? <KickstarterFundedStamp /> : null}
                 </span>
-                {banner.fundedStamp ? <KickstarterFundedStamp /> : null}
               </>
             );
             return banner.href.startsWith("/") ? (

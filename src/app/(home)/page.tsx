@@ -14,10 +14,10 @@ const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
 const KICKSTARTER_URL =
   "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
 const SHOW_VENDOR_CARD = false;
+const VAESEN_REEL = "https://www.facebook.com/reel/1521336579819297/";
+const VAESEN_URL = "https://freeleaguepublishing.com/games/vaesen/";
 const RAGNABORG_REEL = "https://www.facebook.com/reel/2103370546940475/";
 const RAGNABORG_URL = "https://www.brokenbraingames.com";
-const RAGNABORG_KICKSTARTER =
-  "https://www.brokenbraingames.com/ragnaborg-core-book-kickstarter";
 const PIRATE_BORG_REEL = "https://www.facebook.com/reel/1159093443339841/";
 const PIRATE_BORG_URL = "https://www.limithron.com/pirateborg";
 const VAST_GRIMM_REEL = "https://www.facebook.com/reel/944933168344345/";
@@ -29,7 +29,7 @@ const COMMUNITY_EVENTS_HREF = "/community-events";
 const CRYPTMAS_URL = "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/";
 const CRYPTMAS_END = "2026-12-26";
 
-const RAGNABORG_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(RAGNABORG_REEL)}&show_text=false&width=267&t=0`;
+const VAESEN_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(VAESEN_REEL)}&show_text=false&width=267&t=0`;
 
 const CITY_ORDER = [
   "Covington, KY",
@@ -317,47 +317,59 @@ export default async function Home() {
                 <div className="reel-frame">
                   <img
                     className="reel-still"
-                    alt=""
-                    width={675}
-                    height={1200}
-                    src="/home/reel-still-ragnaborg.jpg"
+                    alt="A person holding a copy of Vaesen, Nordic Horror Roleplaying, by Free League."
+                    width={270}
+                    height={480}
+                    src="/home/reel-still-vaesen.jpg"
                     fetchPriority="high"
                   />
-                  <ExternalLink className="reel-fallback" href={RAGNABORG_REEL}>
+                  <ExternalLink className="reel-fallback" href={VAESEN_REEL}>
                     <span className="play" aria-hidden="true" />
                     <span className="reel-fallback-label">Watch The Face on Facebook</span>
                   </ExternalLink>
                   <iframe
-                    src={RAGNABORG_PLUGIN}
+                    src={VAESEN_PLUGIN}
                     width={267}
                     height={476}
                     style={{ border: "none", overflow: "hidden" }}
                     scrolling="no"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    title="Face Time, RagnaBorg"
+                    title="Face Time, Vaesen"
                   />
                 </div>
               </div>
-              <ExternalLink className="watch-fb" href={RAGNABORG_REEL}>
+              <ExternalLink className="watch-fb" href={VAESEN_REEL}>
                 Watch on Facebook
               </ExternalLink>
             </div>
             <div className="ft-notes">
-              <h3 id="ft-title">RagnaBorg</h3>
+              <h3 id="ft-title">Vaesen</h3>
               <p id="ft-blurb">
-                Host The Face spotlights RagnaBorg from{" "}
-                <ExternalLink className="tlg" href={RAGNABORG_URL}>
-                  Broken Brain Games
+                Host The Face spotlights Vaesen from{" "}
+                <ExternalLink className="tlg" href={VAESEN_URL}>
+                  Free League
                 </ExternalLink>
-                , a Viking hack on the Mörk Borg engine set in the last days of Ragnarok.
+                , a Nordic horror roleplaying game. What&apos;s your favorite horror setting? Tell us in the comments on Facebook.
               </p>
-              <ExternalLink className="ft-link" href={RAGNABORG_KICKSTARTER}>
-                Check out RagnaBorg
+              <ExternalLink className="ft-link" href={VAESEN_URL}>
+                Check out Vaesen
               </ExternalLink>
               <div className="ft-prev" id="ft-prev">
                 <h3>Previous episodes</h3>
                 <ul>
+                  <li>
+                    <a href={RAGNABORG_REEL} target="_blank" rel="noopener noreferrer">
+                      <span className="ep-title">
+                        RagnaBorg
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                    </a>
+                    <a className="ep-who" href={RAGNABORG_URL} target="_blank" rel="noopener noreferrer">
+                      Broken Brain Games
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
                   <li>
                     <a href={PIRATE_BORG_REEL} target="_blank" rel="noopener noreferrer">
                       <span className="ep-title">

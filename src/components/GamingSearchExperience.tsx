@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useMemo, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { GamingDirectory, ConventionCard } from "@/components/GamingDirectory";
+import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
@@ -229,24 +231,18 @@ export function GamingSearchExperience({
     [filteredLocalListings],
   );
 
-  // Pulls CONington 2027's own listing so this banner always points at the
-  // same auto-switching Kickstarter link as the Conventions list below,
-  // instead of duplicating that date-conditional logic here.
-  const coningtonKickstarterLink =
-    localListings.find((l) => l.id === "conington-2027")?.link ??
-    "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
-
   // One-time promo banners drop off the morning after their last Eastern day,
-  // same as dated calendar events. A single remaining banner uses the full row
-  // so the grid doesn't leave an empty cell.
+  // same as dated calendar events. A single remaining banner fills the phone
+  // row and is capped and centered from the tablet breakpoint up.
   const promoBanners = [
     {
       end: "2027-10-10",
-      href: coningtonKickstarterLink,
+      href: "/the-conington-post#signup",
       src: "/community-events/conington-2027-banner.png",
-      alt: "CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables. Back it on Kickstarter.",
+      alt: "CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables.",
       width: 1560,
       height: 878,
+      fundedStamp: true,
     },
     {
       end: "2026-11-08",
@@ -255,6 +251,7 @@ export function GamingSearchExperience({
       alt: "Game Con Junction 2026 -- Louisville Marriott East, November 6-8 -- get your badge today at gameconjunction.com",
       width: 1080,
       height: 1080,
+      fundedStamp: false,
     },
   ].filter((banner) => datedEventIsCurrent(banner.end, asOfDay));
 
@@ -343,27 +340,42 @@ export function GamingSearchExperience({
         <div
           className={`mt-6 grid grid-cols-1 gap-4 ${promoBanners.length > 1 ? "sm:grid-cols-2" : ""}`}
         >
-          {promoBanners.map((banner) => (
-            <a
-              key={banner.src}
-              href={banner.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`cut-corners block w-full overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[6px_6px_0_var(--pink)] ${
-                promoBanners.length === 1
-                  ? "max-w-[1560px] justify-self-center md:max-w-[600px]"
-                  : ""
-              }`}
-            >
-              <Image
-                src={banner.src}
-                alt={banner.alt}
-                width={banner.width}
-                height={banner.height}
-                className="h-auto w-full"
-              />
-            </a>
-          ))}
+          {promoBanners.map((banner) => {
+            const className = `promo-banner group relative block w-full ${
+              promoBanners.length === 1
+                ? "max-w-[1560px] justify-self-center md:max-w-[600px]"
+                : ""
+            }`;
+            const art = (
+              <>
+                <span className="cut-corners block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all group-hover:shadow-[6px_6px_0_var(--pink)]">
+                  <Image
+                    src={banner.src}
+                    alt={banner.alt}
+                    width={banner.width}
+                    height={banner.height}
+                    className="h-auto w-full"
+                  />
+                </span>
+                {banner.fundedStamp ? <KickstarterFundedStamp /> : null}
+              </>
+            );
+            return banner.href.startsWith("/") ? (
+              <Link key={banner.src} href={banner.href} className={className}>
+                {art}
+              </Link>
+            ) : (
+              <a
+                key={banner.src}
+                href={banner.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={className}
+              >
+                {art}
+              </a>
+            );
+          })}
         </div>
       )}
 

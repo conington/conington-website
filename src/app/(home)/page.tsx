@@ -11,8 +11,6 @@ import { postSignupEnabled } from "@/lib/post-signup";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
-const KICKSTARTER_URL =
-  "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention";
 const SHOW_VENDOR_CARD = false;
 const VAESEN_REEL = "https://www.facebook.com/reel/1521336579819297/";
 const VAESEN_URL = "https://freeleaguepublishing.com/games/vaesen/";
@@ -475,11 +473,12 @@ export default async function Home() {
               <h2>See you in Covington</h2>
             </div>
             <p>
-              CONington 2027 | October 8-10, 2027 | Covington, KY. Help us hit $5,000 and pass it before the Kickstarter ends November 7, 2026.
+              CONington 2027 | October 8-10, 2027 | Covington, KY. Get the con news first:{" "}
+              <Link className="foot-post" href="/the-conington-post#signup">
+                join The CONington Post
+              </Link>
+              .
             </p>
-            <ExternalLink className="btn-ks" href={KICKSTARTER_URL}>
-              Back CONington 2027 on Kickstarter
-            </ExternalLink>
           </div>
           <nav aria-label="Social">
             <ul className="social">

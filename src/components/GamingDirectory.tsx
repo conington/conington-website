@@ -653,8 +653,9 @@ export function ListingRow({
   return (
     <a
       href={listing.link}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...(listing.link.startsWith("/")
+        ? {}
+        : { target: "_blank" as const, rel: "noopener noreferrer" })}
       className={`cut-corners group relative flex flex-col border-2 bg-paper p-4 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
         isToday ? "pr-20" : ""
       } ${spotlighted ? "border-pink border-l-8" : "border-ink"}`}
@@ -706,8 +707,9 @@ export function ConventionCard({
   return (
     <a
       href={listing.link}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...(listing.link.startsWith("/")
+        ? {}
+        : { target: "_blank" as const, rel: "noopener noreferrer" })}
       className={`cut-corners group relative flex flex-col border-2 bg-paper p-3 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
         isToday ? "pr-14" : ""
       } ${spotlighted ? "border-pink border-l-6" : "border-ink"}`}

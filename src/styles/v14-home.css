@@ -1030,7 +1030,9 @@
 }
 .promo-banner .ks-stamp-brand{font-size:.46em;letter-spacing:.12em;line-height:1}
 .promo-banner .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.9}
+.v14-home .site-footer .foot-seg{white-space:nowrap}
 .v14-home .site-footer .foot-post{
+  white-space:nowrap;
   color:var(--paper);
   text-decoration:underline;
   text-decoration-color:var(--pink);

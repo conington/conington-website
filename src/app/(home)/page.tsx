@@ -473,7 +473,9 @@ export default async function Home() {
               <h2>See you in Covington</h2>
             </div>
             <p>
-              CONington 2027 | October 8-10, 2027 | Covington, KY. Get the con news first:{" "}
+              <span className="foot-seg">CONington 2027&nbsp;|</span>{" "}
+              <span className="foot-seg">October 8-10, 2027&nbsp;|</span>{" "}
+              <span className="foot-seg">Covington, KY.</span> Get the con news first:{" "}
               <Link className="foot-post" href="/the-conington-post#signup">
                 join The CONington Post
               </Link>

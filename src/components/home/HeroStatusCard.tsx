@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from "react";
+import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import { daysToGoLabel, daysUntilConington, timeUntilNextDayCount } from "@/lib/con-countdown";
 
 const UPDATES_HREF = "/the-conington-post#signup";
@@ -145,15 +146,7 @@ export function HeroStatusCard() {
         if (!event.currentTarget.contains(event.relatedTarget)) publishPause({ focus: false });
       }}
     >
-      {shown === 0 ? (
-        <p className="ks-stamp">
-          <span className="ks-stamp-ring" aria-hidden="true" />
-          <span className="ks-stamp-word">
-            <span className="ks-stamp-brand">Kickstarter</span>
-            <span className="ks-stamp-status">Funded</span>
-          </span>
-        </p>
-      ) : null}
+      {shown === 0 ? <KickstarterFundedStamp /> : null}
 
       <div
         className="ks-rotator"

@@ -108,15 +108,9 @@ export const LISTINGS: Listing[] = [
     schedule: "October 8-10, 2027 -- more details to come",
     date: "2027-10-08T00:00:00",
     endDate: "2027-10-10T23:59:59",
-    cost: "See Kickstarter for details",
-    // The campaign's own link picks up a `?ref=ckwpdl` tag once it launches
-    // on 10/8/2026 -- switches automatically rather than needing a manual
-    // edit that day.
-    link:
-      new Date() >= new Date("2026-10-08T00:00:00-04:00")
-        ? "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention?ref=ckwpdl"
-        : "https://www.kickstarter.com/projects/conington2027/conington-2027-indie-tabletop-gaming-convention",
-    note: "CONington's own indie tabletop gaming convention -- back on Kickstarter",
+    cost: "Get the con news first: join The CONington Post.",
+    link: "/the-conington-post#signup",
+    note: "CONington's own indie tabletop gaming convention. Get the con news first: join The CONington Post.",
     coningtonHosted: true,
   },
 

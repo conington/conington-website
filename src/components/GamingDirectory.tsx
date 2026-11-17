@@ -653,8 +653,9 @@ export function ListingRow({
   return (
     <a
       href={listing.link}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...(listing.link.startsWith("/")
+        ? {}
+        : { target: "_blank" as const, rel: "noopener noreferrer" })}
       className={`cut-corners group relative flex flex-col border-2 bg-paper p-4 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
         isToday ? "pr-20" : ""
       } ${spotlighted ? "border-pink border-l-8" : "border-ink"}`}
@@ -691,6 +692,20 @@ export function ListingRow({
   );
 }
 
+const POST_LINK = "join The CONington Post";
+
+function CostLine({ cost }: { cost: string }) {
+  const at = cost.indexOf(POST_LINK);
+  if (at === -1) return cost;
+  return (
+    <>
+      {cost.slice(0, at)}
+      <span className="inline border-b-[3px] border-pink pb-px">{POST_LINK}</span>
+      {cost.slice(at + POST_LINK.length)}
+    </>
+  );
+}
+
 // Compact variant for a long, browse-at-a-glance list (the Conventions
 // section, which can run a dozen-plus cards deep) -- same visual language
 // as ListingRow, just tighter: smaller type, no venue/note line, more cards
@@ -706,8 +721,9 @@ export function ConventionCard({
   return (
     <a
       href={listing.link}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...(listing.link.startsWith("/")
+        ? {}
+        : { target: "_blank" as const, rel: "noopener noreferrer" })}
       className={`cut-corners group relative flex flex-col border-2 bg-paper p-3 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
         isToday ? "pr-14" : ""
       } ${spotlighted ? "border-pink border-l-6" : "border-ink"}`}
@@ -734,7 +750,7 @@ export function ConventionCard({
       </p>
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
-        {listing.cost}
+        <CostLine cost={listing.cost} />
       </p>
     </a>
   );

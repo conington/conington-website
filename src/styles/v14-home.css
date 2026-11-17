@@ -1006,21 +1006,18 @@
   transform-origin:center center;
   pointer-events:none;
   container-type:size;
+  overflow:hidden;
+  border-radius:7px;
 }
 .promo-banner .ks-stamp-ring{
   position:absolute;
   inset:0;
-  border-radius:50%;
-  border:3.2cqh solid var(--ks-green);
+  border-radius:7px;
+  border:2px solid var(--ks-green);
   background:transparent;
-  box-shadow:inset 0 0 0 1cqh #000, inset 0 0 0 2.6cqh var(--ks-green);
-  --stamp-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='r' x='-15%' y='-15%' width='130%' height='130%'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' seed='4' result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='3' xChannelSelector='R' yChannelSelector='G'/></filter><circle cx='50' cy='50' r='46' fill='white' filter='url(%23r)'/></svg>");
-  -webkit-mask-image:var(--stamp-mask);
-  mask-image:var(--stamp-mask);
-  -webkit-mask-size:100% 100%;
-  mask-size:100% 100%;
-  -webkit-mask-repeat:no-repeat;
-  mask-repeat:no-repeat;
+  box-shadow:inset 0 0 0 1px #000, inset 0 0 0 3px var(--ks-green);
+  -webkit-mask-image:none;
+  mask-image:none;
 }
 .promo-banner .ks-stamp-word{
   position:relative;
@@ -1036,9 +1033,6 @@
   line-height:.9;
   letter-spacing:.02em;
   text-align:center;
-  -webkit-text-stroke:.45px var(--ks-green);
-  paint-order:stroke fill;
-  text-shadow:.35px 0 0 var(--ks-green);
 }
 .promo-banner .ks-stamp-brand{font-size:.46em;letter-spacing:.12em;line-height:1}
 .promo-banner .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.9}

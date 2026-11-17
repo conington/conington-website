@@ -359,7 +359,7 @@ export function GamingSearchExperience({
                   {banner.fundedStamp ? (
                     <>
                       <span className="ks-cover" aria-hidden="true" />
-                      <KickstarterFundedStamp />
+                      <KickstarterFundedStamp wordOnly />
                     </>
                   ) : null}
                 </span>

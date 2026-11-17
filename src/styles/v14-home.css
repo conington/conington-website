@@ -1044,6 +1044,7 @@
 .promo-banner .ks-stamp-status{font-size:1em;letter-spacing:.03em;line-height:.9}
 .v14-home .site-footer .foot-seg{white-space:nowrap}
 .v14-home .site-footer .foot-pipe{white-space:pre}
+.v14-home .fine-break{display:none}
 .v14-home .site-footer .foot-post{
   white-space:nowrap;
   color:var(--paper);
@@ -1055,5 +1056,17 @@
   .v14-home .site-footer .foot-line{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
   .v14-home .site-footer .foot-pipe{display:none}
   .v14-home .site-footer .foot-rest{display:block}
-  .v14-home .fine-place{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .v14-home .fineprint{min-width:0;max-width:100%}
+  .v14-home .fine-break{display:block}
+  .v14-home .fine-place{
+    display:block;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  .v14-home .fine-place .foot-seg{
+    display:block;
+    white-space:normal;
+    max-width:100%;
+  }
 }

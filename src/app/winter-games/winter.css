@@ -25,7 +25,7 @@
 .wg-root * { box-sizing: border-box; }
 .wg-root button, .wg-root input, .wg-root select, .wg-root textarea { font: inherit; }
 .wg-root :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
-.wg-stage { position: relative; }
+.wg-stage { position: relative; z-index: 1; }
 .wg-swag {
   position: relative;
   height: 128px;
@@ -85,12 +85,26 @@
 .wg-shell { position: relative; z-index: 1; width: min(1180px, calc(100% - 24px)); margin: 0 auto; padding: 8px 0 48px; }
 .wg-host { width: min(1280px, calc(100% - 28px)); }
 .wg-card {
-  background: rgba(8, 10, 14, .78);
+  position: relative;
+  background: rgba(8, 10, 14, .86);
   color: var(--cream);
-  border: 1px solid rgba(244, 239, 228, .16);
+  border: 2px solid rgba(225, 6, 58, .55);
+  box-shadow: 0 0 0 1px rgba(26, 170, 85, .45);
   border-radius: 16px;
-  padding: 22px;
+  padding: 36px 22px 22px;
   margin: 0 0 16px;
+}
+.wg-card::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 10px;
+  height: 12px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #e1063a 3px, transparent 4px) 0 2px / 28px 12px repeat-x,
+    radial-gradient(circle, #1aaa55 3px, transparent 4px) 14px 2px / 28px 12px repeat-x;
 }
 .wg-root h1, .wg-root h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
@@ -156,6 +170,50 @@
 .wg-btn.ice, .wg-btn.pine, .wg-btn.ghost, .wg-menu button[aria-current="true"] {
   background: var(--green);
   color: var(--cream);
+  border: 0;
+}
+.wg-btn.wg-warn {
+  background: transparent;
+  color: #ffd5dc;
+  border: 2px solid #e1063a;
+}
+.wg-btn.wg-warn::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 8px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 12px solid #e1063a;
+  vertical-align: -1px;
+}
+.wg-leave {
+  display: block;
+  width: min(100%, 280px);
+  margin: 22px auto 8px;
+  background: transparent;
+  color: var(--cream);
+  border: 2px solid rgba(244, 239, 228, .75);
+  min-height: 44px;
+  font-size: 16px;
+}
+.wg-optout { min-height: 44px; }
+.wg-steps { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 14px; }
+.wg-accents { display: flex; justify-content: space-around; align-items: flex-end; gap: 12px; margin: 12px auto 8px; width: min(520px, 100%); pointer-events: none; }
+.wg-wreath, .wg-tree { width: min(150px, 38vw); height: auto; display: block; }
+.wg-root::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28vh;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 100%, rgba(225, 6, 58, .22), transparent 60%),
+    radial-gradient(ellipse at 82% 100%, rgba(26, 170, 85, .22), transparent 60%);
 }
 .wg-btn:disabled { opacity: .45; cursor: not-allowed; }
 .wg-menu { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
@@ -234,7 +292,7 @@
 .wg-square.candyCane { background: repeating-linear-gradient(135deg, #fff, #fff 6px, var(--red) 6px, var(--red) 12px); color: #111; }
 .wg-square.meltingSnowman { background: #d7e7ee; color: #111; }
 .wg-square.challenge { background: #123224; color: var(--cream); }
-.wg-pad { touch-action: none; width: min(100%, 520px); background: var(--cream); border: 3px solid var(--cream); border-radius: 12px; }
+.wg-pad { touch-action: none; width: 100%; background: var(--cream); border: 3px solid var(--cream); border-radius: 12px; }
 .wg-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .wg-gallery figure { margin: 0; background: rgba(0, 0, 0, .35); border: 2px solid rgba(244, 239, 228, .3); padding: 8px; color: var(--cream); }
 .wg-gallery img { width: 100%; height: auto; background: var(--cream); }
@@ -299,7 +357,6 @@
   }
   .wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, .85), 0 0 6px rgba(26, 170, 85, .28); }
   .wg-lights { margin-bottom: 28px; }
-  .wg-leave { background: transparent; color: var(--cream); border: 2px solid var(--cream); min-height: 44px; box-shadow: none; }
 }
 @media (min-width: 768px) {
   .wg-shell { width: min(1180px, calc(100% - 168px)); }

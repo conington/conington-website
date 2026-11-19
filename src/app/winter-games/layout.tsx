@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BottomStrand, Decorations } from "./decorations";
+import { Accents, BottomStrand, Decorations } from "./decorations";
 import "./winter.css";
 
 export const metadata: Metadata = {
@@ -16,6 +16,7 @@ export default function WinterGamesLayout({ children }: { children: React.ReactN
       <div className="wg-stage">
         <Decorations />
         <Suspense fallback={<p className="wg-shell">Loading…</p>}>{children}</Suspense>
+        <Accents />
         <BottomStrand />
       </div>
     </div>

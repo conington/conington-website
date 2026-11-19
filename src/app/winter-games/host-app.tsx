@@ -71,13 +71,13 @@ export function HostApp({ hostCodeConfigured, joinUrl }: { hostCodeConfigured: b
                 <button className="wg-btn ice" type="button" onClick={() => setConfirmEnd(false)}>
                   Keep playing
                 </button>
-                <button className="wg-btn" type="button" onClick={() => { setConfirmEnd(false); void send(code, { type: "end" }, apply, setError); }}>
+                <button className="wg-btn wg-warn" type="button" onClick={() => { setConfirmEnd(false); void send(code, { type: "end" }, apply, setError); }}>
                   Yes, end the event
                 </button>
               </div>
             </div>
           ) : (
-            <button className="wg-btn" type="button" onClick={() => setConfirmEnd(true)}>
+            <button className="wg-btn wg-warn" type="button" onClick={() => setConfirmEnd(true)}>
               End event
             </button>
           )}
@@ -155,7 +155,7 @@ function Lobby({ view, code, apply, setError }: ActionProps) {
   return (
     <section className="wg-card">
       <div className="wg-row">
-        <button className="wg-btn" type="button" onClick={() => send(code, { type: "makeTeams" }, apply, setError)}>Make teams</button>
+        <button className="wg-btn ice" type="button" onClick={() => send(code, { type: "makeTeams" }, apply, setError)}>Make teams</button>
         <label>
           Starting team{" "}
           <select className="wg-inline" aria-label="Starting team" value={view.startTeam} onChange={(event) => send(code, { type: "startTeam", team: event.target.value }, apply, setError)}>
@@ -205,7 +205,7 @@ function PlayerChip({ id, name, team, code, apply, setError }: { id: string; nam
         <option value="">No team</option>
         {TEAMS.map((item) => <option key={item} value={item}>{TEAM_META[item].name}</option>)}
       </select>
-      <button type="button" className="wg-btn" onClick={() => send(code, { type: "remove", playerId: id }, apply, setError)}>Remove</button>
+      <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "remove", playerId: id }, apply, setError)}>Remove</button>
     </div>
   );
 }
@@ -275,7 +275,7 @@ function Jeopardy({ view, code, apply, setError }: ActionProps) {
             ))}
           </div>
           <ScoreButtons code={code} apply={apply} setError={setError} type="jeopardyScore" />
-          <button type="button" className="wg-btn" onClick={() => send(code, { type: "jeopardyEnd" }, apply, setError)}>End Jeopardy</button>
+          <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "jeopardyEnd" }, apply, setError)}>End Jeopardy</button>
         </div>
       )}
     </section>
@@ -320,7 +320,7 @@ function Survey({ view, code, apply, setError }: ActionProps) {
         <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "surveyClose" }, apply, setError)}>Close survey</button>
         <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "surveyNext" }, apply, setError)}>Next prompt</button>
         <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "surveyFlip" }, apply, setError)}>Flip next answer</button>
-        <button type="button" className="wg-btn" onClick={() => send(code, { type: "surveyEnd" }, apply, setError)}>End</button>
+        <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "surveyEnd" }, apply, setError)}>End</button>
       </div>
       {game.phase === "round" ? (
         <>
@@ -363,6 +363,11 @@ function Survey({ view, code, apply, setError }: ActionProps) {
   );
 }
 
+function snowStep(phase: string, step: "start" | "vote" | "reveal" | "next"): string {
+  const next = phase === "setup" ? "start" : phase === "draw" || phase === "gallery" ? "vote" : phase === "vote" ? "reveal" : phase === "reveal" ? "next" : "";
+  return step === next ? "wg-btn" : "wg-btn ice";
+}
+
 function Snowman({ view, code, apply, setError }: ActionProps) {
   const game = view.snowman;
   const [prompt, setPrompt] = useState(game.prompt);
@@ -385,15 +390,23 @@ function Snowman({ view, code, apply, setError }: ActionProps) {
           <button key={item} type="button" className="wg-btn ice" onClick={() => { setPrompt(item); void send(code, { type: "snowPrompt", prompt: item }, apply, setError); }}>{item}</button>
         ))}
       </div>
-      <div className="wg-row">
-        <button type="button" className="wg-btn" onClick={() => send(code, { type: "snowStart" }, apply, setError)}>Start</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowAdd" }, apply, setError)}>+30 seconds</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowGallery" }, apply, setError)}>Show gallery</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowVote" }, apply, setError)}>Open voting</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowCloseVote" }, apply, setError)}>Close voting</button>
-        <button type="button" className="wg-btn" onClick={() => send(code, { type: "snowReveal" }, apply, setError)}>Reveal</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowNext" }, apply, setError)}>Next round</button>
-        <button type="button" className="wg-btn" onClick={() => send(code, { type: "snowEnd" }, apply, setError)}>End</button>
+      <div className="wg-steps">
+        <div className="wg-row">
+          <button type="button" className={snowStep(game.phase, "start")} disabled={game.phase !== "setup"} onClick={() => send(code, { type: "snowStart" }, apply, setError)}>Start</button>
+          <button type="button" className="wg-btn ice" disabled={game.phase !== "draw"} onClick={() => send(code, { type: "snowAdd" }, apply, setError)}>+30 seconds</button>
+        </div>
+        <div className="wg-row">
+          <button type="button" className={snowStep(game.phase, "vote")} disabled={game.phase !== "draw" && game.phase !== "gallery"} onClick={() => send(code, { type: "snowVote" }, apply, setError)}>Open voting</button>
+          <button type="button" className="wg-btn ice" disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowCloseVote" }, apply, setError)}>Close voting</button>
+          <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowGallery" }, apply, setError)}>Show gallery</button>
+        </div>
+        <div className="wg-row">
+          <button type="button" className={snowStep(game.phase, "reveal")} disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowReveal" }, apply, setError)}>Reveal</button>
+        </div>
+        <div className="wg-row">
+          <button type="button" className={snowStep(game.phase, "next")} disabled={game.phase !== "reveal"} onClick={() => send(code, { type: "snowNext" }, apply, setError)}>Next round</button>
+          <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "snowEnd" }, apply, setError)}>End</button>
+        </div>
       </div>
       <p>{game.voteCount} of {game.voters} voted.</p>
       {game.phase === "draw" ? <p className="wg-timer">{game.remainingMs == null ? "" : Math.ceil(game.remainingMs / 1000)}</p> : null}
@@ -435,8 +448,8 @@ function Race({ view, code, apply, setError }: ActionProps) {
       <div className="wg-row">
         <button type="button" className="wg-btn" onClick={() => send(code, { type: "raceStart" }, apply, setError)}>Start</button>
         <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "raceSkip" }, apply, setError)}>Skip turn</button>
-        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "raceAgain" }, apply, setError)}>Play again</button>
-        <button type="button" className="wg-btn" onClick={() => send(code, { type: "raceEnd" }, apply, setError)}>End race</button>
+        <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "raceAgain" }, apply, setError)}>Play again</button>
+        <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "raceEnd" }, apply, setError)}>End race</button>
       </div>
       {TEAMS.map((team) => (
         <label key={team} className="wg-field">

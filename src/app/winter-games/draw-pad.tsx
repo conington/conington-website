@@ -100,9 +100,6 @@ export function DrawPad({ onDone, disabled }: { onDone: (image: string) => void;
         <button type="button" className="wg-btn ice" onClick={() => setStrokes((current) => current.slice(0, -1))}>
           Undo
         </button>
-        <button type="button" className="wg-btn ice" onClick={() => setStrokes([])}>
-          Clear
-        </button>
         <button
           type="button"
           className="wg-btn"
@@ -114,6 +111,9 @@ export function DrawPad({ onDone, disabled }: { onDone: (image: string) => void;
           }}
         >
           Done
+        </button>
+        <button type="button" className="wg-btn wg-warn" onClick={() => setStrokes([])}>
+          Clear
         </button>
       </div>
     </div>

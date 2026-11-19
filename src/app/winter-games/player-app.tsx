@@ -48,13 +48,14 @@ export function PlayerApp() {
         {liveLine(view)}
       </p>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <TeamBar view={view} onLeave={() => leaveGame(view.you?.id ?? "", apply)} />
+      <TeamBar view={view} />
       {view.screen === "welcome" ? <Lobby view={view} /> : null}
       {view.screen === "jeopardy" ? <Jeopardy view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "survey" ? <Survey view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "snowman" ? <Snowman view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "race" ? <Race view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "results" && view.results ? <Results view={view} /> : null}
+      <LeaveGame onLeave={() => leaveGame(view.you?.id ?? "", apply)} />
     </>
   );
 }
@@ -143,7 +144,7 @@ function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
   void play(playerId, { action: "leave" }).then(onView).finally(finish);
 }
 
-function TeamBar({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
+function TeamBar({ view }: { view: PlayerView }) {
   const team = view.you?.team ? TEAM_META[view.you.team] : null;
   return (
     <div className="wg-row">
@@ -155,10 +156,27 @@ function TeamBar({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
       ) : (
         <span className="wg-pill">No team</span>
       )}
-      <button className="wg-btn wg-leave" type="button" onClick={onLeave}>
-        Leave game
-      </button>
     </div>
+  );
+}
+
+function LeaveGame({ onLeave }: { onLeave: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  if (confirming) {
+    return (
+      <section className="wg-card" role="dialog" aria-labelledby="leave-title">
+        <h2 id="leave-title">Are you sure?</h2>
+        <div className="wg-row">
+          <button className="wg-btn ice" type="button" onClick={() => setConfirming(false)}>Stay</button>
+          <button className="wg-btn wg-warn" type="button" onClick={onLeave}>Leave</button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <button className="wg-btn wg-leave" type="button" onClick={() => setConfirming(true)}>
+      Leave game
+    </button>
   );
 }
 
@@ -276,16 +294,16 @@ function Snowman({ view, onError, onView }: { view: PlayerView; onError: (value:
       <h1>Snowman</h1>
       <p>Round {game.round} of {game.rounds}</p>
       {game.phase === "setup" ? (
-        <label className="wg-field">
-          <input
-            type="checkbox"
-            checked={game.optOut}
-            onChange={(event) => {
-              void play(id, { action: "optOut", optOut: event.target.checked }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again."));
-            }}
-          />{" "}
-          I would rather not draw
-        </label>
+        <button
+          className="wg-btn ice wg-optout"
+          type="button"
+          aria-pressed={game.optOut}
+          onClick={() => {
+            void play(id, { action: "optOut", optOut: !game.optOut }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again."));
+          }}
+        >
+          {game.optOut ? "I will draw" : "I would rather not draw"}
+        </button>
       ) : null}
       {game.phase === "draw" ? (
         <>

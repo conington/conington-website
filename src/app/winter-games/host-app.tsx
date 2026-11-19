@@ -16,7 +16,7 @@ const MENUS = [
   ["results", "Final Results"],
 ] as const;
 
-export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
+export function HostApp({ hostCodeConfigured, joinUrl }: { hostCodeConfigured: boolean; joinUrl: string }) {
   const hydrated = useHydrated();
   const code = useHostCode();
   const { view, error, setError, apply } = useHostPoll(code, hydrated);
@@ -45,8 +45,8 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       ) : (
         <>
           <p className="wg-kicker">Game code</p>
-          <p className="wg-code">{view.code}</p>
-          <p>Join at {typeof window === "undefined" ? "" : window.location.origin}/winter-games</p>
+          <p className="wg-gamecode">{view.code}</p>
+          <p className="wg-join">{joinUrl}</p>
           <LightStrand />
           <div className="wg-menu">
             {MENUS.map(([screen, label]) => (
@@ -150,6 +150,7 @@ function send(code: string, body: Record<string, unknown>, apply: (view: HostVie
 }
 
 function Lobby({ view, code, apply, setError }: ActionProps) {
+  const unassigned = view.players.filter((player) => !player.team);
   return (
     <section className="wg-card">
       <div className="wg-row">
@@ -180,25 +181,31 @@ function Lobby({ view, code, apply, setError }: ActionProps) {
           </div>
         ))}
       </div>
-      <h2>No team</h2>
-      {view.players.filter((player) => !player.team).map((player) => (
-        <PlayerChip key={player.id} id={player.id} name={player.nickname} team={null} code={code} apply={apply} setError={setError} />
-      ))}
+      <section className="wg-team wg-noteam">
+        <h2>No team</h2>
+        {unassigned.length ? (
+          unassigned.map((player) => (
+            <PlayerChip key={player.id} id={player.id} name={player.nickname} team={null} code={code} apply={apply} setError={setError} />
+          ))
+        ) : (
+          <p>Everyone has a team.</p>
+        )}
+      </section>
     </section>
   );
 }
 
 function PlayerChip({ id, name, team, code, apply, setError }: { id: string; name: string; team: TeamId | null; code: string; apply: (view: HostView) => void; setError: (value: string | null) => void }) {
   return (
-    <span className="wg-pill" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", id)}>
-      {name}
+    <div className="wg-member" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", id)}>
+      <span className="wg-name">{name}</span>
       <label className="wg-sr">Move {name}</label>
       <select aria-label={`Move ${name}`} value={team ?? ""} onChange={(event) => send(code, { type: "movePlayer", playerId: id, team: event.target.value || null }, apply, setError)}>
         <option value="">No team</option>
         {TEAMS.map((item) => <option key={item} value={item}>{TEAM_META[item].name}</option>)}
       </select>
       <button type="button" className="wg-btn" onClick={() => send(code, { type: "remove", playerId: id }, apply, setError)}>Remove</button>
-    </span>
+    </div>
   );
 }
 

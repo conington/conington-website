@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import { hostCodeConfigured } from "@/lib/winter-games/host-code";
+import { winterJoinAddress } from "@/lib/winter-games/join-address";
 import { backendKind } from "@/lib/winter-games/store";
 import { HostApp } from "../host-app";
 
@@ -15,6 +17,12 @@ export const metadata: Metadata = {
 
 export default async function WinterHostPage() {
   await connection();
+  const headerList = await headers();
+  const joinUrl = winterJoinAddress({
+    vercelEnv: process.env.VERCEL_ENV,
+    branchUrl: process.env.VERCEL_BRANCH_URL,
+    host: headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "",
+  });
   if (backendKind() === "unconfigured") {
     return (
       <main className="wg-shell wg-host">
@@ -29,7 +37,7 @@ export default async function WinterHostPage() {
   return (
     <main className="wg-shell wg-host">
       <h1 className="wg-titlecard">Winter team games</h1>
-      <HostApp hostCodeConfigured={hostCodeConfigured()} />
+      <HostApp hostCodeConfigured={hostCodeConfigured()} joinUrl={joinUrl} />
     </main>
   );
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { completedLines, freshCard } from "./bingo";
 import { boardProblems, CONTENT } from "./content";
+import { winterJoinAddress } from "./join-address";
 import { applyHostAction, freshState, joinPlayer, makeTeams, rollForTeam, submitJeopardy } from "./logic";
 import { answersMatch } from "./match";
 
@@ -40,6 +41,23 @@ function testBoard() {
   const problems = boardProblems(touching);
   assert.equal(problems.some((line) => line.includes("7 challenges")), true);
   assert.equal(problems.some((line) => line.includes("next to each other")), true);
+}
+
+function testJoinAddress() {
+  assert.equal(winterJoinAddress({ vercelEnv: "production", host: "conington-abc-con-ington.vercel.app" }), "conington.org/winter-games");
+  assert.equal(
+    winterJoinAddress({
+      vercelEnv: "preview",
+      branchUrl: "conington-git-cursor-winter-games-1cdb-con-ington.vercel.app",
+      host: "conington-kuglytj2u-con-ington.vercel.app",
+    }),
+    "conington-git-cursor-winter-games-1cdb-con-ington.vercel.app/winter-games",
+  );
+  assert.equal(
+    winterJoinAddress({ vercelEnv: "preview", host: "conington-kuglytj2u-con-ington.vercel.app" }),
+    "conington.org/winter-games",
+  );
+  assert.equal(winterJoinAddress({ host: "localhost:3461" }), "localhost:3461/winter-games");
 }
 
 function testTeams() {
@@ -106,6 +124,7 @@ function testBingo() {
 
 testMatch();
 testBoard();
+testJoinAddress();
 testTeams();
 testJeopardyLock();
 testRaceNoChain();

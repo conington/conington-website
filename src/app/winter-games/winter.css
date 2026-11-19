@@ -86,7 +86,22 @@
 .wg-title, .wg-titlecard { font-size: clamp(42px, 6vw, 72px); }
 .wg-host h1, .wg-host .wg-titlecard { font-size: clamp(52px, 6vw, 88px); }
 .wg-kicker { letter-spacing: .16em; text-transform: uppercase; font-size: 13px; margin: 0 0 8px; color: var(--cream); }
+.wg-host .wg-kicker { font-size: 20px; }
 .wg-code { font-size: clamp(72px, 12vw, 128px); margin: 0; }
+.wg-host .wg-gamecode {
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
+  font-size: clamp(64px, 10vw, 128px);
+  line-height: .88;
+  letter-spacing: .04em;
+  margin: 0;
+}
+.wg-host .wg-join {
+  font-size: clamp(28px, 2.6vw, 40px);
+  font-weight: 750;
+  line-height: 1.2;
+  margin: 8px 0 18px;
+  overflow-wrap: anywhere;
+}
 .wg-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .wg-btn, .wg-root button.wg-btn {
   background: var(--red);
@@ -115,7 +130,9 @@
   min-height: 48px;
 }
 .wg-error { background: #3a1020; color: #ffd5dc; padding: 10px 12px; border-radius: 10px; }
-.wg-host p, .wg-host li, .wg-host label { font-size: 20px; }
+.wg-host p, .wg-host li, .wg-host label, .wg-host .wg-member, .wg-host select, .wg-host input, .wg-host textarea { font-size: 22px; }
+.wg-host .wg-btn { font-size: 22px; }
+.wg-host h2 { font-size: clamp(32px, 3vw, 48px); }
 .wg-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .wg-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .wg-clue {
@@ -126,8 +143,26 @@
 .wg-clue.used { background: #3a3a3a; color: #b9b3a8; text-shadow: none; }
 .wg-cat { font-size: clamp(18px, 2vw, 28px); text-align: center; margin: 0; }
 .wg-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.wg-team { border: 3px solid var(--cream); border-radius: 14px; padding: 10px; background: rgba(0, 0, 0, .35); min-height: 88px; }
-.wg-team h2 { margin: 0 0 6px; font-size: 26px; }
+.wg-team { border: 3px solid var(--cream); border-radius: 14px; padding: 10px; background: rgba(0, 0, 0, .35); min-height: 88px; min-width: 0; }
+.wg-team h2 { margin: 0 0 10px; font-size: clamp(32px, 3vw, 44px); overflow-wrap: anywhere; }
+.wg-noteam { margin-top: 10px; border-color: rgba(244, 239, 228, .55); }
+.wg-host .wg-member {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 2px solid rgba(244, 239, 228, .4);
+  border-radius: 12px;
+  background: #0c0e12;
+}
+.wg-host .wg-member .wg-name { font-weight: 750; overflow-wrap: anywhere; }
+.wg-host .wg-member select, .wg-host .wg-member .wg-btn { width: 100%; max-width: 100%; min-width: 0; }
+.wg-host .wg-member select { min-height: 48px; }
 .wg-pill { display: inline-flex; gap: 6px; align-items: center; border: 2px solid rgba(244, 239, 228, .4); border-radius: 999px; padding: 4px 8px; margin: 2px; background: #0c0e12; color: var(--cream); }
 .wg-timer { font-size: clamp(64px, 10vw, 112px); margin: 0; }
 .wg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -175,6 +210,11 @@
 .wg-celebrate { font-size: clamp(42px, 8vw, 72px); margin: 0; }
 @media (max-width: 800px) {
   .wg-teams, .wg-path { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .wg-teams { grid-template-columns: 1fr; }
+}
+@media (max-width: 800px) {
   .wg-board { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .wg-clue { min-height: 44px; font-size: 22px; padding: 4px; }
   .wg-bingo button { min-height: 68px; font-size: 12px; padding: 16px 4px 6px; }

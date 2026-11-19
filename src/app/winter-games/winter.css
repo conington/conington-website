@@ -63,7 +63,7 @@
   background: linear-gradient(#6e675e, #6e675e) 0 14px / 100% 4px no-repeat;
 }
 .wg-lights > span { flex: 0 0 auto; }
-.wg-bottom { margin: 28px 0 12px; }
+.wg-bottom { width: 100%; margin: 20px 0 8px; }
 .wg-cardstrand { display: none; }
 .wg-sides { display: none; }
 .wg-side {
@@ -118,9 +118,9 @@
   letter-spacing: .03em;
   line-height: .92;
   color: var(--cream);
-  text-shadow: 0 0 1px rgba(225, 6, 58, .9), 0 0 8px rgba(225, 6, 58, .38);
+  text-shadow: 0 0 1px rgba(225, 6, 58, 1), 0 0 16px rgba(225, 6, 58, .75);
 }
-.wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, .9), 0 0 8px rgba(26, 170, 85, .36); }
+.wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 16px rgba(26, 170, 85, .72); }
 .wg-titlecard {
   display: inline-block;
   margin: 18px 0 22px;
@@ -193,7 +193,7 @@
   margin-right: 8px;
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
-  border-bottom: 12px solid #e1063a;
+  border-bottom: 12px solid #f4efe4;
   vertical-align: -1px;
 }
 .wg-menu button.wg-btn {
@@ -310,7 +310,7 @@
 .wg-square.candyCane { background: repeating-linear-gradient(135deg, #fff, #fff 6px, var(--red) 6px, var(--red) 12px); color: #111; }
 .wg-square.meltingSnowman { background: #d7e7ee; color: #111; }
 .wg-square.challenge { background: #123224; color: var(--cream); }
-.wg-pad { touch-action: none; width: 100%; background: var(--cream); border: 3px solid var(--cream); border-radius: 12px; }
+.wg-pad { touch-action: none; width: 100%; background-color: #f7f4ee; background-image: none; border: 3px solid #f7f4ee; border-radius: 12px; }
 .wg-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .wg-gallery figure { margin: 0; background: rgba(0, 0, 0, .35); border: 2px solid rgba(244, 239, 228, .3); padding: 8px; color: var(--cream); }
 .wg-gallery img { width: 100%; height: auto; background: var(--cream); }
@@ -320,12 +320,12 @@
   height: auto;
   min-height: 96px;
   color: #1a120c;
-  border: 6px solid transparent;
+  --stripe: 6px;
+  border: var(--stripe) solid transparent;
   border-radius: 12px;
   padding: 22px 5px 8px;
-  background:
-    linear-gradient(#f7f4ee, #f7f4ee) padding-box,
-    repeating-linear-gradient(135deg, #e1063a 0 7px, #f7f7f7 7px 14px) border-box;
+  background: #f7f4ee;
+  background-image: none;
   font-size: 11px;
   font-weight: 650;
   line-height: 1.25;
@@ -335,10 +335,22 @@
   hyphens: none;
   text-align: center;
 }
+.wg-bingo button::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--stripe) * -1);
+  border-radius: inherit;
+  padding: var(--stripe);
+  background: repeating-linear-gradient(135deg, #e1063a 0 7px, #f7f7f7 7px 14px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
 .wg-bingo button[aria-pressed="true"] {
-  background:
-    linear-gradient(#e7f6ec, #e7f6ec) padding-box,
-    repeating-linear-gradient(135deg, #e1063a 0 7px, #f7f7f7 7px 14px) border-box;
+  background: #e7f6ec;
+  background-image: none;
   box-shadow: 0 0 14px 2px rgba(26, 170, 85, .55);
 }
 .wg-bingo button[aria-pressed="true"]::after {
@@ -368,12 +380,12 @@
   .wg-host button.wg-clue { min-height: 52px; font-size: 32px; padding: 4px; }
   .wg-scoreboard, .wg-adjust { grid-template-columns: 1fr; }
   .wg-bingo { gap: 4px; }
-  .wg-bingo button { min-height: 104px; font-size: 11px; padding: 20px 3px 8px; border-width: 4px; }
+  .wg-bingo button { min-height: 104px; font-size: 11px; padding: 20px 3px 8px; }
   .wg-card:has(.wg-bingo) { padding: 12px 6px; }
   .wg-root h1, .wg-root h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
-    text-shadow: 0 0 1px rgba(225, 6, 58, .85), 0 0 6px rgba(225, 6, 58, .3);
+    text-shadow: 0 0 1px rgba(225, 6, 58, 1), 0 0 12px rgba(225, 6, 58, .7);
   }
-  .wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, .85), 0 0 6px rgba(26, 170, 85, .28); }
+  .wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 12px rgba(26, 170, 85, .68); }
   .wg-lights { margin-bottom: 28px; }
 }
 @media (min-width: 768px) {
@@ -389,7 +401,7 @@
   .wg-shell:has(.wg-bingo) { width: 100%; }
   .wg-card:has(.wg-bingo) { padding: 8px 4px; }
   .wg-bingo { gap: 3px; }
-  .wg-bingo button { border-width: 3px; padding: 18px 2px 6px; font-size: 10px; hyphens: none; word-break: normal; overflow-wrap: normal; }
+  .wg-bingo button { --stripe: 3px; padding: 18px 2px 6px; font-size: 10px; hyphens: none; word-break: normal; overflow-wrap: normal; }
 }
 @media (max-width: 700px) {
   .wg-swag-row > span:nth-child(n + 9) { display: none; }

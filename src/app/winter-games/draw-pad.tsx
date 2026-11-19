@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const PAPER = "#f6f1e6";
+const PAPER = "#f7f4ee";
 const COLORS = [
   { id: "ink", label: "Black", value: "#1b1520" },
   { id: "cranberry", label: "Cranberry", value: "#d94b5a" },
@@ -32,6 +32,7 @@ export function DrawPad({ onDone, disabled }: { onDone: (image: string) => void;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const width = canvas.width;
+    ctx.clearRect(0, 0, width, width);
     ctx.fillStyle = PAPER;
     ctx.fillRect(0, 0, width, width);
     for (const stroke of strokes) {

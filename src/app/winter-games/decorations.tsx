@@ -15,6 +15,21 @@ function BulbRow({ count, className }: { count: number; className: string }) {
   );
 }
 
+function DrapedStrand({ count, className }: { count: number; className: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <svg className="wg-swag-wire" viewBox="0 0 1000 90" preserveAspectRatio="none">
+        <path d="M20,16 Q500,78 980,16" fill="none" stroke="#6e675e" strokeWidth="4" />
+      </svg>
+      <div className="wg-swag-row">
+        {Array.from({ length: count }, (_, index) => (
+          <span key={index} style={{ marginTop: `${hang(index, count)}px` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LightStrand() {
   return <BulbRow count={16} className="wg-lights" />;
 }
@@ -22,16 +37,7 @@ export function LightStrand() {
 export function Decorations() {
   return (
     <>
-      <div className="wg-swag" aria-hidden="true">
-        <svg className="wg-swag-wire" viewBox="0 0 1000 90" preserveAspectRatio="none">
-          <path d="M20,16 Q500,78 980,16" fill="none" stroke="#6e675e" strokeWidth="4" />
-        </svg>
-        <div className="wg-swag-row">
-          {Array.from({ length: SWAG }, (_, index) => (
-            <span key={index} style={{ marginTop: `${hang(index, SWAG)}px` }} />
-          ))}
-        </div>
-      </div>
+      <DrapedStrand count={SWAG} className="wg-swag" />
       <div className="wg-sides" aria-hidden="true">
         <BulbRow count={8} className="wg-side wg-side-left" />
         <BulbRow count={8} className="wg-side wg-side-right" />
@@ -44,7 +50,7 @@ export function Decorations() {
 }
 
 export function BottomStrand() {
-  return <BulbRow count={18} className="wg-lights wg-bottom" />;
+  return <DrapedStrand count={18} className="wg-swag wg-bottom" />;
 }
 
 export function Accents() {

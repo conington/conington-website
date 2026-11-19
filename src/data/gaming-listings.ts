@@ -639,6 +639,8 @@ export const LISTINGS: Listing[] = [
     link: "https://boone.libnet.info/event/17054563",
     note: "Adults. Old School Essentials. Meeting Room.",
     gameTypes: ["ttrpg"],
+    lat: 38.995805,
+    lng: -84.631373,
   },
   {
     id: "adult-board-game-club-hyde-park",

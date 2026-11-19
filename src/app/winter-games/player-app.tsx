@@ -174,9 +174,11 @@ function LeaveGame({ onLeave }: { onLeave: () => void }) {
     );
   }
   return (
-    <button className="wg-btn wg-leave" type="button" onClick={() => setConfirming(true)}>
-      Leave game
-    </button>
+    <div className="wg-leavebar">
+      <button className="wg-btn wg-leave" type="button" onClick={() => setConfirming(true)}>
+        Leave game
+      </button>
+    </div>
   );
 }
 

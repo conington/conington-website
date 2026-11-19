@@ -11,6 +11,14 @@ const BEA = "22222222-2222-4222-8222-222222222222";
 const CY = "33333333-3333-4333-8333-333333333333";
 const DEE = "44444444-4444-4444-8444-444444444444";
 
+function testNumberWords() {
+  assert.equal(answersMatch("5", "five"), true);
+  assert.equal(answersMatch("five", "5"), true);
+  assert.equal(answersMatch("0", "zero"), true);
+  assert.equal(answersMatch("zero", "0"), true);
+  console.log("testNumberWords passed: 5 matches five, and 0 matches zero");
+}
+
 function testMatch() {
   assert.equal(answersMatch(" olaf ", "Olaf"), true);
   assert.equal(answersMatch("Olafs", "Olaf"), true);
@@ -122,6 +130,7 @@ function testBingo() {
   assert.equal(completedLines(marks) >= 1, true);
 }
 
+testNumberWords();
 testMatch();
 testBoard();
 testJoinAddress();

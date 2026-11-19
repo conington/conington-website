@@ -390,23 +390,17 @@ function Snowman({ view, code, apply, setError }: ActionProps) {
           <button key={item} type="button" className="wg-btn ice" onClick={() => { setPrompt(item); void send(code, { type: "snowPrompt", prompt: item }, apply, setError); }}>{item}</button>
         ))}
       </div>
-      <div className="wg-steps">
-        <div className="wg-row">
-          <button type="button" className={snowStep(game.phase, "start")} disabled={game.phase !== "setup"} onClick={() => send(code, { type: "snowStart" }, apply, setError)}>Start</button>
-          <button type="button" className="wg-btn ice" disabled={game.phase !== "draw"} onClick={() => send(code, { type: "snowAdd" }, apply, setError)}>+30 seconds</button>
-        </div>
-        <div className="wg-row">
-          <button type="button" className={snowStep(game.phase, "vote")} disabled={game.phase !== "draw" && game.phase !== "gallery"} onClick={() => send(code, { type: "snowVote" }, apply, setError)}>Open voting</button>
-          <button type="button" className="wg-btn ice" disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowCloseVote" }, apply, setError)}>Close voting</button>
-          <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowGallery" }, apply, setError)}>Show gallery</button>
-        </div>
-        <div className="wg-row">
-          <button type="button" className={snowStep(game.phase, "reveal")} disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowReveal" }, apply, setError)}>Reveal</button>
-        </div>
-        <div className="wg-row">
-          <button type="button" className={snowStep(game.phase, "next")} disabled={game.phase !== "reveal"} onClick={() => send(code, { type: "snowNext" }, apply, setError)}>Next round</button>
-          <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "snowEnd" }, apply, setError)}>End</button>
-        </div>
+      <div className="wg-row wg-snowsteps">
+        <button type="button" className={snowStep(game.phase, "start")} disabled={game.phase !== "setup"} onClick={() => send(code, { type: "snowStart" }, apply, setError)}>Start</button>
+        <button type="button" className={snowStep(game.phase, "vote")} disabled={game.phase !== "draw" && game.phase !== "gallery"} onClick={() => send(code, { type: "snowVote" }, apply, setError)}>Voting</button>
+        <button type="button" className={snowStep(game.phase, "reveal")} disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowReveal" }, apply, setError)}>Reveal</button>
+        <button type="button" className={snowStep(game.phase, "next")} disabled={game.phase !== "reveal"} onClick={() => send(code, { type: "snowNext" }, apply, setError)}>Next</button>
+      </div>
+      <div className="wg-row">
+        <button type="button" className="wg-btn ice" disabled={game.phase !== "draw"} onClick={() => send(code, { type: "snowAdd" }, apply, setError)}>+30 seconds</button>
+        <button type="button" className="wg-btn ice" disabled={game.phase !== "vote"} onClick={() => send(code, { type: "snowCloseVote" }, apply, setError)}>Close voting</button>
+        <button type="button" className="wg-btn ice" onClick={() => send(code, { type: "snowGallery" }, apply, setError)}>Show gallery</button>
+        <button type="button" className="wg-btn wg-warn" onClick={() => send(code, { type: "snowEnd" }, apply, setError)}>End</button>
       </div>
       <p>{game.voteCount} of {game.voters} voted.</p>
       {game.phase === "draw" ? <p className="wg-timer">{game.remainingMs == null ? "" : Math.ceil(game.remainingMs / 1000)}</p> : null}

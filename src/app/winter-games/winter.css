@@ -206,14 +206,16 @@
   color: #d9ffe8;
   border: 2px solid #1aaa55;
 }
-.wg-leave {
-  display: block;
-  width: min(100%, 280px);
-  margin: 22px auto 8px;
+.wg-leavebar { display: flex; justify-content: center; margin: 28px 0 16px; }
+.wg-root button.wg-btn.wg-leave {
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
   background: transparent;
   color: var(--cream);
-  border: 2px solid rgba(244, 239, 228, .75);
+  border: 2px solid #f4efe4;
   min-height: 44px;
+  padding: 8px 18px;
   font-size: 16px;
 }
 .wg-optout { min-height: 44px; }

@@ -360,20 +360,8 @@ body.wg-no-scratches::after {
   box-shadow: 0 0 14px 2px rgba(26, 170, 85, .55);
 }
 .wg-bingo button[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 12px;
-  height: 16px;
-  border-radius: 7px 7px 9px 9px;
-  background: var(--bulb-red);
-  box-shadow: 0 0 8px 2px var(--bulb-red);
+  content: none;
 }
-.wg-bingo button:nth-child(5n + 2)[aria-pressed="true"]::after { background: var(--bulb-green); box-shadow: 0 0 8px 2px var(--bulb-green), 0 0 16px var(--bulb-green); }
-.wg-bingo button:nth-child(5n + 3)[aria-pressed="true"]::after { background: var(--bulb-blue); box-shadow: 0 0 8px 2px var(--bulb-blue), 0 0 16px var(--bulb-blue); }
-.wg-bingo button:nth-child(5n + 4)[aria-pressed="true"]::after { background: var(--bulb-pink); box-shadow: 0 0 8px 2px var(--bulb-pink), 0 0 16px var(--bulb-pink); }
-.wg-bingo button:nth-child(5n + 5)[aria-pressed="true"]::after { background: var(--bulb-white); box-shadow: 0 0 8px 2px var(--bulb-white), 0 0 16px rgba(247, 247, 247, .85); }
 .wg-celebrate { font-size: clamp(42px, 8vw, 72px); margin: 0; }
 @media (max-width: 800px) {
   .wg-teams, .wg-path { grid-template-columns: repeat(2, minmax(0, 1fr)); }

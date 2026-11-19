@@ -1,73 +1,100 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { completedLines, freshCard } from "@/lib/winter-games/bingo";
+import { dealCard, FREE_ID, isBingo, symbolLabel, validCard, type BingoCard } from "@/lib/winter-games/bingo";
 import { BINGO_STORAGE_KEY } from "@/lib/winter-games/constants";
-import { LightStrand } from "./decorations";
 
-type Card = { squares: string[]; marks: boolean[] };
+import { BingoIcon } from "./bingo-icons";
 
-let cardSnapshot: Card | null = null;
+let snapshot: BingoCard | null = null;
+const listeners = new Set<() => void>();
 
-function loadCard(): Card {
+function readCard(): BingoCard {
+  if (snapshot) return snapshot;
   try {
     const raw = localStorage.getItem(BINGO_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Card;
-      if (Array.isArray(parsed.squares) && parsed.squares.length === 25 && Array.isArray(parsed.marks)) {
-        parsed.marks[12] = true;
+      const parsed: unknown = JSON.parse(raw);
+      if (validCard(parsed)) {
+        snapshot = parsed;
         return parsed;
       }
     }
   } catch {
-    // Make a new card below.
+    // A broken save becomes a new card below.
   }
-  const next = freshCard();
+  snapshot = dealCard();
+  localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify(snapshot));
+  return snapshot;
+}
+
+function writeCard(next: BingoCard) {
+  snapshot = next;
   localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify(next));
-  return next;
+  for (const listener of listeners) listener();
 }
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("winter-bingo", onChange);
-  return () => window.removeEventListener("winter-bingo", onChange);
-}
-
-function getCard(): Card {
-  cardSnapshot ??= loadCard();
-  return cardSnapshot;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function BingoApp() {
-  const card = useSyncExternalStore(subscribe, getCard, () => null);
+  const card = useSyncExternalStore(subscribe, readCard, () => null);
+  const [confirmNew, setConfirmNew] = useState(false);
   if (!card) return <p>Shuffling your card…</p>;
-  const lines = completedLines(card.marks);
+  const won = isBingo(card.marks);
   return (
-    <section className="wg-card">
-      <h1 className="wg-titlecard">Winter workday bingo</h1>
-      <p>Mark the small winter moments you notice through the day. At the meeting, type your line count in the call chat.</p>
-      <p aria-live="polite">Lines completed: {lines}</p>
-      {lines > 0 ? <p className="wg-celebrate">Bingo</p> : null}
-      <LightStrand />
-      <div className="wg-bingo">
-        {card.squares.map((square, index) => (
-          <button
-            key={`${square}-${index}`}
-            type="button"
-            aria-pressed={card.marks[index]}
-            disabled={index === 12}
-            onClick={() => {
-              const marks = card.marks.map((marked, markIndex) => (markIndex === index ? !marked : marked));
-              marks[12] = true;
-              cardSnapshot = { squares: card.squares, marks };
-              localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify(cardSnapshot));
-              window.dispatchEvent(new Event("winter-bingo"));
-            }}
-          >
-            {square}
-          </button>
-        ))}
-      </div>
-    </section>
+    <>
+      <h1 className="wg-bingo-title">BINGO</h1>
+      <section className="wg-card">
+        <p>Tap a picture to mark it. Tap it again to take the mark off. Five in a line is bingo.</p>
+        {won ? <p className="wg-bingo-banner" role="status">BINGO!</p> : null}
+        <div className="wg-bingo">
+          {card.cells.map((id, index) => {
+            const free = id === FREE_ID;
+            const marked = Boolean(card.marks[index]);
+            const name = free ? "FREE" : symbolLabel(id);
+            if (free) {
+              return (
+                <div key="free" className="wg-tile wg-tile-on" aria-label="Free. This space is already marked.">
+                  <span className="wg-bingo-free">FREE</span>
+                </div>
+              );
+            }
+            return (
+              <button
+                key={`${id}-${index}`}
+                type="button"
+                className="wg-tile"
+                aria-pressed={marked}
+                aria-label={marked ? `${name}, marked` : name}
+                onClick={() => {
+                  const current = readCard();
+                  const marks = current.marks.map((item, itemIndex) => (itemIndex === index ? !item : item));
+                  marks[12] = true;
+                  writeCard({ cells: current.cells, marks });
+                }}
+              >
+                <BingoIcon id={id} />
+                <span className="wg-bingo-label">{name}</span>
+              </button>
+            );
+          })}
+        </div>
+        {confirmNew ? (
+          <div className="wg-confirm">
+            <p>Make a new card? This card and its marks will be thrown away.</p>
+            <div className="wg-row">
+              <button type="button" className="wg-btn ice" onClick={() => setConfirmNew(false)}>Keep this card</button>
+              <button type="button" className="wg-btn wg-warn" onClick={() => { writeCard(dealCard()); setConfirmNew(false); }}>Yes, new card</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="wg-btn" onClick={() => setConfirmNew(true)}>New card</button>
+        )}
+      </section>
+    </>
   );
 }

@@ -346,6 +346,8 @@ const ICONS: Record<string, () => ReactNode> = {
   ),
 };
 
+export const BINGO_ICON_IDS = Object.keys(ICONS);
+
 export function BingoIcon({ id }: { id: string }) {
   const Icon = ICONS[id];
   if (!Icon) return null;

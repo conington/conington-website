@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
-import { BINGO_SYMBOLS, dealCard, drawSymbol, isBingo } from "./bingo";
+import { BINGO_ICON_IDS } from "../../app/winter-games/bingo-icons";
+import { BINGO_SYMBOLS, dealCard, drawSymbol, isBingo, validCalled, validCard } from "./bingo";
 import { boardProblems, CONTENT } from "./content";
 import { winterJoinAddress } from "./join-address";
 import { PLAYER_COLORS } from "./constants";
@@ -172,12 +173,12 @@ function testRaceNoChain() {
 
 function testBingoSymbols() {
   let checks = 0;
-  const ok = (value: unknown, expected?: unknown) => {
+  function ok(value: unknown, expected?: unknown) {
     checks += 1;
     if (arguments.length === 1) assert.ok(value);
     else assert.equal(value, expected);
-  };
-  const ids = BINGO_SYMBOLS.map((symbol) => symbol.id);
+  }
+  const ids: string[] = BINGO_SYMBOLS.map((symbol) => symbol.id);
   ok(BINGO_SYMBOLS.length >= 40 && BINGO_SYMBOLS.length <= 50);
   ok(new Set(ids).size, ids.length);
   const card = dealCard(() => 0.37);
@@ -189,6 +190,13 @@ function testBingoSymbols() {
   ok(new Set(picked).size, 24);
   for (const id of picked) ok(ids.includes(id));
   ok(JSON.stringify(dealCard(() => 0.2).cells), JSON.stringify(dealCard(() => 0.2).cells));
+  ok(validCard(card), true);
+  ok(validCard({ cells: card.cells, marks: card.marks.map(() => false) }), false);
+  ok(validCalled(["snowman", "tree"]), true);
+  ok(validCalled(["snowman", "snowman"]), false);
+  ok(validCalled(["not-a-symbol"]), false);
+  ok([...ids].sort().join(), [...BINGO_ICON_IDS].sort().join());
+  for (const symbol of BINGO_SYMBOLS) ok(symbol.label, symbol.label.toUpperCase());
 
   const quiet = Array.from({ length: 25 }, (_, index) => index === 12);
   ok(isBingo(quiet), false);

@@ -71,8 +71,26 @@ const LINES = [
 
 const IDS = BINGO_SYMBOLS.map((symbol) => symbol.id);
 
+const ID_SET = new Set<string>(IDS);
+
 export function symbolLabel(id: string): string {
   return BINGO_SYMBOLS.find((symbol) => symbol.id === id)?.label ?? "";
+}
+
+export function validCard(value: unknown): value is BingoCard {
+  if (!value || typeof value !== "object") return false;
+  const card = value as BingoCard;
+  if (!Array.isArray(card.cells) || card.cells.length !== 25) return false;
+  if (!Array.isArray(card.marks) || card.marks.length !== 25) return false;
+  if (card.cells[12] !== FREE_ID || card.marks[12] !== true) return false;
+  if (card.marks.some((mark) => typeof mark !== "boolean")) return false;
+  const picked = card.cells.filter((id) => id !== FREE_ID);
+  return picked.length === 24 && new Set(picked).size === 24 && picked.every((id) => ID_SET.has(id));
+}
+
+export function validCalled(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false;
+  return value.every((id) => typeof id === "string" && ID_SET.has(id)) && new Set(value).size === value.length;
 }
 
 export function isBingo(marks: readonly boolean[]): boolean {
@@ -87,7 +105,7 @@ export function dealCard(random: () => number = Math.random): BingoCard {
     pool[index] = pool[swap] ?? "";
     pool[swap] = current;
   }
-  const cells = pool.slice(0, 24);
+  const cells: string[] = pool.slice(0, 24);
   cells.splice(12, 0, FREE_ID);
   return { cells, marks: cells.map((_, index) => index === 12) };
 }

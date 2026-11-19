@@ -12,7 +12,8 @@ export const DRAW_GRACE_MS = 5_000;
 export const MAX_DRAWING_CHARS = 80_000;
 
 export const PLAYER_STORAGE_KEY = "winter-games-player:v1";
-export const BINGO_STORAGE_KEY = "winter-games-bingo:v1";
+export const BINGO_STORAGE_KEY = "winter-games-bingo:v2";
+export const BINGO_CALLER_KEY = "winter-games-bingo-caller:v1";
 
 export type PlayerId = string;
 

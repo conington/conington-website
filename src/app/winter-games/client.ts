@@ -2,11 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { HOST_CODE_HEADER, HOST_STORAGE_KEY, PLAYER_STORAGE_KEY } from "@/lib/winter-games/constants";
-
-export { HOST_CODE_HEADER };
-
-let memoryHostCode: string | null = null;
+import { PLAYER_STORAGE_KEY } from "@/lib/winter-games/constants";
 
 function emptySubscribe() {
   return () => {};
@@ -16,48 +12,10 @@ export function useHydrated(): boolean {
   return useSyncExternalStore(emptySubscribe, () => true, () => false);
 }
 
-function subscribeHost(onChange: () => void) {
-  window.addEventListener("winter-games-host", onChange);
-  return () => window.removeEventListener("winter-games-host", onChange);
-}
-
-export function readStoredHostCode(): string | null {
-  if (memoryHostCode) return memoryHostCode;
-  try {
-    return sessionStorage.getItem(HOST_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeStoredHostCode(code: string) {
-  memoryHostCode = code;
-  try {
-    sessionStorage.setItem(HOST_STORAGE_KEY, code);
-  } catch {
-    // The code still lives in this tab.
-  }
-  window.dispatchEvent(new Event("winter-games-host"));
-}
-
-export function clearStoredHostCode() {
-  memoryHostCode = null;
-  try {
-    sessionStorage.removeItem(HOST_STORAGE_KEY);
-  } catch {
-    // Ignore storage failures.
-  }
-  window.dispatchEvent(new Event("winter-games-host"));
-}
-
-export function useHostCode(): string | null {
-  return useSyncExternalStore(subscribeHost, readStoredHostCode, () => null);
-}
-
-let seatSnapshot: { id: string; code: string } | null = null;
+let seatSnapshot: { id: string } | null = null;
 let seatRaw: string | null = null;
 
-export function readPlayerSeat(): { id: string; code: string } | null {
+export function readPlayerSeat(): { id: string } | null {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(PLAYER_STORAGE_KEY);
@@ -71,16 +29,16 @@ export function readPlayerSeat(): { id: string; code: string } | null {
     return null;
   }
   try {
-    const parsed = JSON.parse(raw) as { id?: string; code?: string };
-    seatSnapshot = parsed.id && parsed.code ? { id: parsed.id, code: parsed.code } : null;
+    const parsed = JSON.parse(raw) as { id?: string };
+    seatSnapshot = parsed.id ? { id: parsed.id } : null;
   } catch {
     seatSnapshot = null;
   }
   return seatSnapshot;
 }
 
-export function writePlayerSeat(id: string, code: string) {
-  localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify({ id, code }));
+export function writePlayerSeat(id: string) {
+  localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify({ id }));
   window.dispatchEvent(new Event("winter-games-player"));
 }
 
@@ -98,7 +56,7 @@ function subscribePlayer(onChange: () => void) {
   };
 }
 
-export function usePlayerSeat(): { id: string; code: string } | null {
+export function usePlayerSeat(): { id: string } | null {
   return useSyncExternalStore(subscribePlayer, readPlayerSeat, () => null);
 }
 

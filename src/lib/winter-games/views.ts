@@ -1,7 +1,8 @@
 import { CONTENT, type Clue } from "./content";
-import { TEAM_META, TEAMS, type TeamId } from "./constants";
+import { TEAM_COLORS, type TeamId } from "./constants";
 import {
   activePlayers,
+  activeTeams,
   clueLooksRight,
   jeopardyRemaining,
   raceCard,
@@ -20,25 +21,31 @@ type PublicTeam = {
   name: string;
   icon: string;
   color: string;
+  ink: string;
   members: { id: string; nickname: string }[];
 };
 
 function teamsOf(state: GameState): PublicTeam[] {
-  return TEAMS.map((id) => ({
-    id,
-    name: TEAM_META[id].name,
-    icon: TEAM_META[id].icon,
-    color: TEAM_META[id].color,
-    members: activePlayers(state)
-      .filter((player) => player.team === id)
-      .map((player) => ({ id: player.id, nickname: player.nickname })),
-  }));
+  return activeTeams(state).map((name, index) => {
+    const look = TEAM_COLORS[index % TEAM_COLORS.length] ?? TEAM_COLORS[0];
+    return {
+      id: name,
+      name,
+      icon: name.slice(0, 1).toUpperCase(),
+      color: look.color,
+      ink: look.ink,
+      members: activePlayers(state)
+        .filter((player) => player.team === name)
+        .map((player) => ({ id: player.id, nickname: player.nickname })),
+    };
+  });
 }
 
-function winners(scores: Record<TeamId, number>): TeamId[] {
-  const best = Math.max(...TEAMS.map((team) => scores[team]));
-  if (TEAMS.every((team) => scores[team] === 0) && best === 0) return [];
-  return TEAMS.filter((team) => scores[team] === best);
+function winners(scores: Record<TeamId, number>, teams: readonly TeamId[]): TeamId[] {
+  if (teams.length === 0) return [];
+  const best = Math.max(...teams.map((team) => scores[team] ?? 0));
+  if (best <= 0) return [];
+  return teams.filter((team) => (scores[team] ?? 0) === best);
 }
 
 function jeopardyBlock(state: GameState, now: number, player: Player | null, host: boolean) {
@@ -52,7 +59,7 @@ function jeopardyBlock(state: GameState, now: number, player: Player | null, hos
     judging,
     turn: game.turn,
     turnName: teamName(game.turn),
-    order: turnOrder(state.startTeam),
+    order: turnOrder(state),
     used: game.used,
     categories: CONTENT.jeopardy.categories,
     clues: CONTENT.jeopardy.clues.map((item) => ({
@@ -75,16 +82,17 @@ function jeopardyBlock(state: GameState, now: number, player: Player | null, hos
     scores: game.scores,
     yourAnswer: teamAnswer?.text ?? null,
     locked: Boolean(teamAnswer),
-    answers: host && judging && clue ? teamAnswers(game.answers[clue.id], clue) : null,
+    answers: host && judging && clue ? teamAnswers(state, game.answers[clue.id], clue) : null,
     marks: host && clue ? game.marks[clue.id] ?? {} : {},
   };
 }
 
 function teamAnswers(
+  state: GameState,
   bag: Partial<Record<TeamId, { text: string; playerId: string }>> | undefined,
   clue: Clue,
 ) {
-  return TEAMS.map((team) => {
+  return activeTeams(state).map((team) => {
     const answer = bag?.[team];
     return {
       team,
@@ -130,7 +138,7 @@ function surveyBlock(state: GameState, now: number, player: Player | null, host:
     }),
     allGuesses:
       host && survey.phase === "round" && (survey.endsAt == null || survey.endsAt <= now)
-        ? TEAMS.map((team) => ({ team, name: teamName(team), guesses: survey.guesses[key]?.[team] ?? [] }))
+        ? activeTeams(state).map((team) => ({ team, name: teamName(team), guesses: survey.guesses[key]?.[team] ?? [] }))
         : [],
     confirmed: survey.confirmed[key] ?? {},
     scores: survey.scores,
@@ -231,8 +239,8 @@ function resultsBlock(state: GameState) {
       return { id, nickname: names.get(id) ?? "Player", votes: count, image };
     });
   return {
-    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state.jeopardy.scores) : [], scores: state.jeopardy.scores },
-    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state.survey.scores) : [], scores: state.survey.scores },
+    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state.jeopardy.scores, activeTeams(state)) : [], scores: state.jeopardy.scores },
+    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state.survey.scores, activeTeams(state)) : [], scores: state.survey.scores },
     race: { winner: state.race.winner, positions: state.race.positions },
     snowman: artists,
   };

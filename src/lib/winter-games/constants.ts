@@ -12,15 +12,15 @@ export const DRAW_GRACE_MS = 5_000;
 export const MAX_DRAWING_CHARS = 80_000;
 
 export const PLAYER_STORAGE_KEY = "winter-games-player:v1";
-export const HOST_STORAGE_KEY = "winter-games-host-code:v1";
 export const BINGO_STORAGE_KEY = "winter-games-bingo:v1";
-export const HOST_CODE_HEADER = "x-winter-games-host-code";
+export const MAX_TEAM_LENGTH = 24;
 
-export const TEAMS = ["snowflake", "mitten", "pinecone"] as const;
-export type TeamId = (typeof TEAMS)[number];
+export type TeamId = string;
 
-export const TEAM_META: Record<TeamId, { name: string; color: string; icon: string; label: string }> = {
-  snowflake: { name: "Team Snowflake", color: "#f7f7f7", icon: "❄", label: "Snowflake" },
-  mitten: { name: "Team Mitten", color: "#e1063a", icon: "▣", label: "Mitten" },
-  pinecone: { name: "Team Pinecone", color: "#1aaa55", icon: "▲", label: "Pinecone" },
-};
+export const TEAM_COLORS = [
+  { color: "#f7f7f7", ink: "#16131a" },
+  { color: "#e1063a", ink: "#ffffff" },
+  { color: "#1aaa55", ink: "#16131a" },
+  { color: "#3b82f6", ink: "#ffffff" },
+  { color: "#ff4fa3", ink: "#16131a" },
+] as const;

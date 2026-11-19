@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     if (!playerId) throw new GameError("That request didn't look right.", 400);
     const now = Date.now();
     return mutateGame((state) => {
-      const next = joinPlayer(state, playerId, String(body.nickname ?? ""), String(body.code ?? ""));
+      const next = joinPlayer(state, playerId, String(body.nickname ?? ""), String(body.team ?? ""));
       return { state: next, value: playerView(next, now, playerId) };
     });
   });

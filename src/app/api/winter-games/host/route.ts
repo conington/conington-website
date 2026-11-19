@@ -1,5 +1,4 @@
 import { GameError } from "@/lib/winter-games/errors";
-import { assertHostCode, hostCodeFrom } from "@/lib/winter-games/host-code";
 import { applyHostAction, type HostAction } from "@/lib/winter-games/logic";
 import { clearing, mutateGame, readGame } from "@/lib/winter-games/store";
 import { hostView } from "@/lib/winter-games/views";
@@ -9,16 +8,14 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+export async function GET() {
   return handle(async () => {
-    assertHostCode(hostCodeFrom(request));
     return hostView(await readGame(), Date.now());
   });
 }
 
 export async function POST(request: Request) {
   return handle(async () => {
-    assertHostCode(hostCodeFrom(request));
     const body = asRecord(await readBody(request));
     if (typeof body.type !== "string") throw new GameError("Unknown host action.", 400);
     const action = body as HostAction;

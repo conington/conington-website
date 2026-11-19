@@ -4,9 +4,9 @@ import { ENDED_TTL_SECONDS, STATE_TTL_SECONDS } from "./constants";
 import { GameError } from "./errors";
 import { endedState, freshState, type GameState } from "./logic";
 
-const DATA_KEY = "winter-games:v1";
-const ENDED_KEY = "winter-games:v1:ended";
-const LOCK_KEY = "winter-games:v1:lock";
+const DATA_KEY = process.env.VERCEL_ENV === "production" ? "winter-games:v1" : "winter-games:preview:v1";
+const ENDED_KEY = `${DATA_KEY}:ended`;
+const LOCK_KEY = `${DATA_KEY}:lock`;
 
 const RELEASE_LOCK = `
 if redis.call("get", KEYS[1]) == ARGV[1] then

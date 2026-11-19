@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { MAX_NAME_LENGTH, POLL_MS, TEAM_META, type TeamId } from "@/lib/winter-games/constants";
+import { MAX_NAME_LENGTH, MAX_TEAM_LENGTH, POLL_MS } from "@/lib/winter-games/constants";
 import type { PlayerView } from "@/lib/winter-games/views";
 import { DrawPad } from "./draw-pad";
 import { RaceBoard } from "./race-board";
@@ -101,17 +101,17 @@ function seatId(): string {
 }
 
 function Join({ error, onError, onView }: { error: string | null; onError: (value: string | null) => void; onView: (view: PlayerView) => void }) {
-  const [code, setCode] = useState("");
   const [nickname, setNickname] = useState("");
+  const [team, setTeam] = useState("");
   return (
     <form
       className="wg-card"
       onSubmit={(event) => {
         event.preventDefault();
         const id = seatId();
-        void postJson<PlayerView>("/api/winter-games/join", { playerId: id, nickname, code })
+        void postJson<PlayerView>("/api/winter-games/join", { playerId: id, nickname, team })
           .then((view) => {
-            writePlayerSeat(id, code.trim().toUpperCase());
+            writePlayerSeat(id);
             onView(view);
           })
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."));
@@ -119,21 +119,20 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
     >
       <p className="wg-kicker">Winter team games</p>
       <h1>Join the game</h1>
+      <p>Type your name and a team name. People who type the same team name play together.</p>
       <label className="wg-field">
-        Game code
-        <input value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" required aria-label="Game code" />
+        Your name
+        <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Your name" />
       </label>
       <label className="wg-field">
-        Nickname
-        <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Nickname" />
+        Team name
+        <input value={team} maxLength={MAX_TEAM_LENGTH} onChange={(event) => setTeam(event.target.value)} required aria-label="Team name" />
       </label>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
       <button className="wg-btn ice" type="submit">Join</button>
     </form>
   );
 }
-
-const TEAM_TEXT = { snowflake: "#16131a", mitten: "#ffffff", pinecone: "#16131a" } as const;
 
 function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
   const finish = () => clearPlayerSeat();
@@ -145,17 +144,15 @@ function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
 }
 
 function TeamBar({ view }: { view: PlayerView }) {
-  const team = view.you?.team ? TEAM_META[view.you.team] : null;
+  const team = view.teams.find((item) => item.id === view.you?.team);
   return (
     <div className="wg-row">
       <strong>{view.you?.nickname}</strong>
-      {team && view.you?.team ? (
-        <span className="wg-pill" style={{ background: team.color, color: TEAM_TEXT[view.you.team] }}>
-          <span aria-hidden="true">{team.icon}</span> {team.name}
+      {team ? (
+        <span className="wg-pill" style={{ background: team.color, color: team.ink }}>
+          {team.name}
         </span>
-      ) : (
-        <span className="wg-pill">No team</span>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -183,12 +180,11 @@ function LeaveGame({ onLeave }: { onLeave: () => void }) {
 }
 
 function Lobby({ view }: { view: PlayerView }) {
-  const team = view.you?.team ? TEAM_META[view.you.team].name : null;
   return (
     <section className="wg-card">
       <h1>You are in, {view.you?.nickname}.</h1>
-      <p>Waiting for the host.</p>
-      {team ? <p>You are on {team}.</p> : <p>The host will put you on a team.</p>}
+      <p>{view.live ? "Waiting for the host." : "Waiting for the host to start."}</p>
+      {view.you?.team ? <p>You are on {view.you.team}.</p> : null}
     </section>
   );
 }
@@ -351,13 +347,13 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
     <section className="wg-card">
       <h1>Race to the North Pole</h1>
       <p>{game.message}</p>
-      <RaceBoard layout={view.race.layout} positions={view.race.positions} highlight={view.you?.team} />
+      <RaceBoard layout={view.race.layout} positions={view.race.positions} teams={view.teams} highlight={view.you?.team} />
       {game.yourTurn && game.phase === "turn" && !game.rolled ? (
         <button className="wg-btn" type="button" onClick={() => { void play(id, { action: "roll" }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again.")); }}>
           Roll
         </button>
       ) : game.phase === "turn" ? <p>Waiting for {game.turnName}.</p> : null}
-      {game.phase === "tie" && game.tieTeams.includes(view.you?.team as TeamId) && view.you?.team && game.tieRolls[view.you.team] == null ? (
+      {game.phase === "tie" && view.you?.team && game.tieTeams.includes(view.you.team) && game.tieRolls[view.you.team] == null ? (
         <button className="wg-btn" type="button" onClick={() => { void play(id, { action: "roll" }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again.")); }}>
           Roll
         </button>
@@ -374,7 +370,7 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
           )}
         </>
       ) : null}
-      {game.phase === "done" && game.winner ? <p>{TEAM_META[game.winner].name} reached the North Pole.</p> : null}
+      {game.phase === "done" && game.winner ? <p>{game.winner} reached the North Pole.</p> : null}
     </section>
   );
 }
@@ -385,9 +381,9 @@ function Results({ view }: { view: PlayerView }) {
   return (
     <section className="wg-card">
       <h1>Final Results</h1>
-      <Trophy label="Jeopardy" names={results.jeopardy.winners.map((team) => TEAM_META[team].name)} />
-      <Trophy label="Survey Says" names={results.survey.winners.map((team) => TEAM_META[team].name)} />
-      <Trophy label="Race" names={results.race.winner ? [TEAM_META[results.race.winner].name] : []} />
+      <Trophy label="Jeopardy" names={results.jeopardy.winners} />
+      <Trophy label="Survey Says" names={results.survey.winners} />
+      <Trophy label="Race" names={results.race.winner ? [results.race.winner] : []} />
       <h2>Snowman</h2>
       {results.snowman.map((artist) => (
         <figure key={artist.id}>

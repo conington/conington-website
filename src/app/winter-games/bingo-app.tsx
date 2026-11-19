@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { completedLines, freshCard } from "@/lib/winter-games/bingo";
 import { BINGO_STORAGE_KEY } from "@/lib/winter-games/constants";
+import { LightStrand } from "./decorations";
 
 type Card = { squares: string[]; marks: boolean[] };
 
@@ -43,11 +44,11 @@ export function BingoApp() {
   const lines = completedLines(card.marks);
   return (
     <section className="wg-card">
-      <p className="wg-kicker">Winter workday bingo</p>
-      <h1>Your card</h1>
+      <h1 className="wg-titlecard">Winter workday bingo</h1>
       <p>Mark the small winter moments you notice through the day. At the meeting, type your line count in the call chat.</p>
       <p aria-live="polite">Lines completed: {lines}</p>
       {lines > 0 ? <p className="wg-celebrate">Bingo</p> : null}
+      <LightStrand />
       <div className="wg-bingo">
         {card.squares.map((square, index) => (
           <button

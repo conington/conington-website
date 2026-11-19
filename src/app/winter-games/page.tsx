@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function WinterGamesPage() {
   return (
     <main className="wg-shell">
-      <h1 className="wg-title">Winter team games</h1>
+      <h1 className="wg-titlecard">Winter team games</h1>
       <PlayerApp />
     </main>
   );

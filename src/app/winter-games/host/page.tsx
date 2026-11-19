@@ -18,6 +18,7 @@ export default async function WinterHostPage() {
   if (backendKind() === "unconfigured") {
     return (
       <main className="wg-shell wg-host">
+        <h1 className="wg-titlecard">Winter team games</h1>
         <section className="wg-card">
           <h1>The game is not set up yet</h1>
           <p>The scoreboard needs the same Redis settings as the other live games.</p>
@@ -27,6 +28,7 @@ export default async function WinterHostPage() {
   }
   return (
     <main className="wg-shell wg-host">
+      <h1 className="wg-titlecard">Winter team games</h1>
       <HostApp hostCodeConfigured={hostCodeConfigured()} />
     </main>
   );

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { POLL_MS, TEAM_META, TEAMS, type TeamId } from "@/lib/winter-games/constants";
 import type { HostView } from "@/lib/winter-games/views";
 import { HOST_CODE_HEADER, clearStoredHostCode, getJson, postJson, useHostCode, useHydrated, writeStoredHostCode } from "./client";
+import { LightStrand } from "./decorations";
 
 const MENUS = [
   ["welcome", "Welcome"],
@@ -36,6 +37,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
       {!view.live || view.ended ? (
         <section className="wg-card">
+          <LightStrand />
           <h1>Winter team games</h1>
           <button className="wg-btn" type="button" onClick={() => send(code, { type: "start" }, apply, setError)}>Start the game</button>
         </section>
@@ -44,9 +46,10 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           <p className="wg-kicker">Game code</p>
           <p className="wg-code">{view.code}</p>
           <p>Join at {typeof window === "undefined" ? "" : window.location.origin}/winter-games</p>
+          <LightStrand />
           <div className="wg-menu">
             {MENUS.map(([screen, label]) => (
-              <button key={screen} type="button" className="wg-btn ice" aria-current={view.screen === screen} onClick={() => send(code, { type: "screen", screen }, apply, setError)}>
+              <button key={screen} type="button" className="wg-btn" aria-current={view.screen === screen} onClick={() => send(code, { type: "screen", screen }, apply, setError)}>
                 {label}
               </button>
             ))}
@@ -59,7 +62,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           {view.screen === "race" ? <Race view={view} code={code} apply={apply} setError={setError} /> : null}
           {view.screen === "results" ? <Results view={view} /> : null}
           <button
-            className="wg-btn ghost"
+            className="wg-btn"
             type="button"
             onClick={() => {
               if (window.confirm("End the event and delete nicknames, answers, drawings, and scores?")) {
@@ -87,6 +90,7 @@ function Unlock({ error, onError }: { error: string | null; onError: (value: str
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "That code doesn't match."));
       }}
     >
+      <LightStrand />
       <h1>Enter the host code</h1>
       <label className="wg-field">
         Host code

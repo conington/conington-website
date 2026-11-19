@@ -132,7 +132,7 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
   );
 }
 
-const TEAM_TEXT = { snowflake: "#16131a", mitten: "#1a0508", pinecone: "#f4efe4" } as const;
+const TEAM_TEXT = { snowflake: "#16131a", mitten: "#ffffff", pinecone: "#16131a" } as const;
 
 function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
   const finish = () => clearPlayerSeat();
@@ -155,7 +155,7 @@ function TeamBar({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
       ) : (
         <span className="wg-pill">No team</span>
       )}
-      <button className="wg-btn" type="button" onClick={onLeave}>
+      <button className="wg-btn wg-leave" type="button" onClick={onLeave}>
         Leave game
       </button>
     </div>

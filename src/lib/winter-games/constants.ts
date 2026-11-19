@@ -20,7 +20,7 @@ export const TEAMS = ["snowflake", "mitten", "pinecone"] as const;
 export type TeamId = (typeof TEAMS)[number];
 
 export const TEAM_META: Record<TeamId, { name: string; color: string; icon: string; label: string }> = {
-  snowflake: { name: "Team Snowflake", color: "#d7e7ee", icon: "❄", label: "Snowflake" },
-  mitten: { name: "Team Mitten", color: "#e24b5a", icon: "▣", label: "Mitten" },
-  pinecone: { name: "Team Pinecone", color: "#2f6b4f", icon: "▲", label: "Pinecone" },
+  snowflake: { name: "Team Snowflake", color: "#f7f7f7", icon: "❄", label: "Snowflake" },
+  mitten: { name: "Team Mitten", color: "#e1063a", icon: "▣", label: "Mitten" },
+  pinecone: { name: "Team Pinecone", color: "#1aaa55", icon: "▲", label: "Pinecone" },
 };

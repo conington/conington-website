@@ -1,6 +1,6 @@
 import { TEAM_META, TEAMS, type TeamId } from "@/lib/winter-games/constants";
 
-const TOKEN_TEXT = { snowflake: "#16131a", mitten: "#1a0508", pinecone: "#f4efe4" } as const;
+const TOKEN_TEXT = { snowflake: "#16131a", mitten: "#ffffff", pinecone: "#16131a" } as const;
 
 const KIND: Record<string, string> = {
   candyCane: "Cane",

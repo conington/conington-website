@@ -129,7 +129,7 @@ function Roster({ view, apply, setError }: ActionProps) {
       <div className="wg-teams">
         {view.teams.map((team) => (
           <div key={team.id} className="wg-team" style={{ borderColor: team.color }}>
-            <h2 style={{ color: team.ink }}>{team.name}</h2>
+            <h2 style={{ color: team.color }}>{team.name}</h2>
             {team.members.map((member) => (
               <div key={member.id} className="wg-member">
                 <span className="wg-name">{member.nickname}</span>
@@ -220,7 +220,7 @@ function Scoreboard({ teams, scores }: { teams: HostView["teams"]; scores: Recor
     <div className="wg-scoreboard">
       {teams.map((team) => (
         <p key={team.id} className="wg-score" style={{ borderColor: team.color }}>
-          <span style={{ color: team.ink }}>{team.name}</span>
+          <span style={{ color: team.color }}>{team.name}</span>
           <strong>{scores[team.id] ?? 0}</strong>
         </p>
       ))}

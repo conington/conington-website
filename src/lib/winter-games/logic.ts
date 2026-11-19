@@ -291,6 +291,13 @@ export function joinPlayer(state: GameState, id: string, nickname: string, code:
   return commit(state, { players });
 }
 
+export function leavePlayer(state: GameState, playerId: string): GameState {
+  if (!state.players.some((player) => player.id === playerId)) {
+    throw new GameError("You're not in this game.", 403);
+  }
+  return commit(state, { players: state.players.filter((player) => player.id !== playerId) });
+}
+
 export function removePlayer(state: GameState, playerId: string): GameState {
   requireLive(state);
   if (!state.players.some((player) => player.id === playerId)) throw new GameError("That player isn't here.", 404);

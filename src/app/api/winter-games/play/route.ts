@@ -1,5 +1,6 @@
 import { GameError } from "@/lib/winter-games/errors";
 import {
+  leavePlayer,
   rollForTeam,
   setOptOut,
   submitDrawing,
@@ -51,6 +52,8 @@ function apply(
       return submitDrawing(state, playerId, String(body.image ?? ""), now);
     case "vote":
       return submitVote(state, playerId, String(body.artistId ?? ""), now);
+    case "leave":
+      return leavePlayer(state, playerId);
     case "roll":
       return rollForTeam(state, playerId, now);
     case "race":

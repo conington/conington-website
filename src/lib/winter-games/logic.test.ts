@@ -16,6 +16,11 @@ function testMatch() {
   assert.equal(answersMatch("Cesnica", "Česnica"), true);
   assert.equal(answersMatch("yule log", "A log", ["Yule log", "log"]), true);
   assert.equal(answersMatch("olafx", "Olaf"), false);
+  assert.equal(answersMatch("5", "five"), true);
+  assert.equal(answersMatch("five", "5"), true);
+  assert.equal(answersMatch("12", "twelve"), true);
+  assert.equal(answersMatch("six", "6"), true);
+  assert.equal(answersMatch("five", "six"), false);
 }
 
 function testBoard() {

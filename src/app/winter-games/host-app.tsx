@@ -20,6 +20,7 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
   const hydrated = useHydrated();
   const code = useHostCode();
   const { view, error, setError, apply } = useHostPoll(code, hydrated);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   if (!hydrated) return <p>Loading…</p>;
   if (!hostCodeConfigured) {
     return (
@@ -61,17 +62,24 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           {view.screen === "snowman" ? <Snowman view={view} code={code} apply={apply} setError={setError} /> : null}
           {view.screen === "race" ? <Race view={view} code={code} apply={apply} setError={setError} /> : null}
           {view.screen === "results" ? <Results view={view} /> : null}
-          <button
-            className="wg-btn"
-            type="button"
-            onClick={() => {
-              if (window.confirm("End the event and delete nicknames, answers, drawings, and scores?")) {
-                void send(code, { type: "end" }, apply, setError);
-              }
-            }}
-          >
-            End event
-          </button>
+          {confirmEnd ? (
+            <div className="wg-card" role="dialog" aria-labelledby="end-title">
+              <h2 id="end-title">End the event for everyone?</h2>
+              <p>Nicknames, answers, drawings, and scores will be deleted.</p>
+              <div className="wg-row">
+                <button className="wg-btn ice" type="button" onClick={() => setConfirmEnd(false)}>
+                  Keep playing
+                </button>
+                <button className="wg-btn" type="button" onClick={() => { setConfirmEnd(false); void send(code, { type: "end" }, apply, setError); }}>
+                  Yes, end the event
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="wg-btn" type="button" onClick={() => setConfirmEnd(true)}>
+              End event
+            </button>
+          )}
         </>
       )}
     </>

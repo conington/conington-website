@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { MAX_NAME_LENGTH, POLL_MS, TEAM_META, type TeamId } from "@/lib/winter-games/constants";
@@ -22,11 +21,9 @@ export function PlayerApp() {
     return (
       <section className="wg-card">
         <h1>You have been removed from this game</h1>
-        <p>
-          <Link href="/winter-games" onClick={() => clearPlayerSeat()}>
-            Back to Join
-          </Link>
-        </p>
+        <button className="wg-btn" type="button" onClick={() => clearPlayerSeat()}>
+          Back to Join
+        </button>
       </section>
     );
   }
@@ -35,6 +32,9 @@ export function PlayerApp() {
       <section className="wg-card">
         <h1>The host ended this game</h1>
         <p>Thanks for playing.</p>
+        <button className="wg-btn" type="button" onClick={() => clearPlayerSeat()}>
+          Back to Join
+        </button>
       </section>
     );
   }
@@ -47,7 +47,7 @@ export function PlayerApp() {
         {liveLine(view)}
       </p>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <TeamBar view={view} />
+      <TeamBar view={view} onLeave={() => leaveGame(view.you?.id ?? "", apply)} />
       {view.screen === "welcome" ? <Lobby view={view} /> : null}
       {view.screen === "jeopardy" ? <Jeopardy view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "survey" ? <Survey view={view} onError={setError} onView={apply} /> : null}
@@ -131,19 +131,33 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
   );
 }
 
-function TeamBar({ view }: { view: PlayerView }) {
+const TEAM_TEXT = { snowflake: "#16131a", mitten: "#1a0508", pinecone: "#f4efe4" } as const;
+
+function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
+  const finish = () => clearPlayerSeat();
+  if (!playerId) {
+    finish();
+    return;
+  }
+  void play(playerId, { action: "leave" }).then(onView).finally(finish);
+}
+
+function TeamBar({ view, onLeave }: { view: PlayerView; onLeave: () => void }) {
   const team = view.you?.team ? TEAM_META[view.you.team] : null;
   return (
-    <p className="wg-row">
+    <div className="wg-row">
       <strong>{view.you?.nickname}</strong>
-      {team ? (
-        <span className="wg-pill" style={{ background: team.color, color: view.you?.team === "mitten" ? "#f6f1e6" : "#16131a" }}>
+      {team && view.you?.team ? (
+        <span className="wg-pill" style={{ background: team.color, color: TEAM_TEXT[view.you.team] }}>
           <span aria-hidden="true">{team.icon}</span> {team.name}
         </span>
       ) : (
         <span className="wg-pill">No team</span>
       )}
-    </p>
+      <button className="wg-btn" type="button" onClick={onLeave}>
+        Leave game
+      </button>
+    </div>
   );
 }
 

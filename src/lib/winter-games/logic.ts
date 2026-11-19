@@ -79,7 +79,6 @@ export type GameState = {
   revision: number;
   ended: boolean;
   live: boolean;
-  code: string;
   screen: Screen;
   players: Player[];
   teamsMade: boolean;
@@ -163,7 +162,6 @@ export function freshState(): GameState {
     revision: 0,
     ended: false,
     live: false,
-    code: "",
     screen: "welcome",
     players: [],
     teamsMade: false,
@@ -661,7 +659,7 @@ function land(position: number, kind: "roll" | "bonus"): { position: number; mes
 
 function applyRoll(state: GameState, team: TeamId, roll: number, now: number): GameState {
   const race = state.race;
-  const start = race.positions[team];
+  const start = race.positions[team] ?? 0;
   const moved = Math.min(30, start + roll);
   const effect = land(moved, "roll");
   let message = effect.message || `Rolled ${roll}.`;
@@ -760,7 +758,7 @@ function judgeChallenge(state: GameState, right: boolean): GameState {
       },
     });
   }
-  const next = Math.min(30, race.positions[team] + 2);
+  const next = Math.min(30, (race.positions[team] ?? 0) + 2);
   const won = next >= 30;
   return commit(state, {
     race: {
@@ -919,7 +917,14 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
       const teams = activeTeams(state);
       if (teams.length === 0) throw new GameError("Wait for a team to join.", 400);
       return commit(state, {
-        race: { ...freshRace(), phase: "turn", turn: state.startTeam || teams[0] || "", deck: dealRace(), message: "First team, roll." },
+        race: {
+          ...freshRace(),
+          phase: "turn",
+          turn: state.startTeam || teams[0] || "",
+          deck: dealRace(),
+          positions: Object.fromEntries(teams.map((team) => [team, 0])),
+          message: "First team, roll.",
+        },
       });
     }
     case "raceJudge":
@@ -941,7 +946,16 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
       return commit(state, { race: { ...state.race, positions: { ...state.race.positions, [team]: square } } });
     }
     case "raceAgain":
-      return commit(state, { race: { ...freshRace(), phase: "turn", turn: state.startTeam || activeTeams(state)[0] || "", deck: dealRace(), message: "Rematch. Roll." } });
+      return commit(state, {
+        race: {
+          ...freshRace(),
+          phase: "turn",
+          turn: state.startTeam || activeTeams(state)[0] || "",
+          deck: dealRace(),
+          positions: Object.fromEntries(activeTeams(state).map((team) => [team, 0])),
+          message: "Rematch. Roll.",
+        },
+      });
     case "raceEnd":
       return endRaceEarly(state);
     default:

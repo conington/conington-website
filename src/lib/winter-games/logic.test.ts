@@ -75,7 +75,7 @@ function testTeams() {
   assert.equal(state.players.find((player) => player.id === P1)?.team, "Red");
   assert.equal(state.players.find((player) => player.id === P2)?.team, "Red");
   assert.equal(state.players.find((player) => player.id === P3)?.team, "Blue");
-  assert.equal(state.code, "");
+  assert.equal("code" in state, false);
 }
 
 function testJeopardyLock() {

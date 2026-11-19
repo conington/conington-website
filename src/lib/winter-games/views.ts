@@ -256,7 +256,6 @@ export function hostView(state: GameState, now: number) {
     serverNow: now,
     ended: state.ended,
     live: state.live,
-    code: state.code,
     screen: state.screen as Screen,
     players: state.players.filter((player) => !player.removed).map((player) => ({
       id: player.id,

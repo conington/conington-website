@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { MAX_NAME_LENGTH, POLL_MS, TEAM_META, type TeamId } from "@/lib/winter-games/constants";
 import type { PlayerView } from "@/lib/winter-games/views";
 import { DrawPad } from "./draw-pad";
+import { RaceBoard } from "./race-board";
 import { clearPlayerSeat, getJson, postJson, useHydrated, usePlayerSeat, writePlayerSeat } from "./client";
 
 export function PlayerApp() {
@@ -330,7 +331,7 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
     <section className="wg-card">
       <h1>Race to the North Pole</h1>
       <p>{game.message}</p>
-      <MiniMap view={view} />
+      <RaceBoard layout={view.race.layout} positions={view.race.positions} highlight={view.you?.team} />
       {game.yourTurn && game.phase === "turn" && !game.rolled ? (
         <button className="wg-btn" type="button" onClick={() => { void play(id, { action: "roll" }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again.")); }}>
           Roll
@@ -355,18 +356,6 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
       ) : null}
       {game.phase === "done" && game.winner ? <p>{TEAM_META[game.winner].name} reached the North Pole.</p> : null}
     </section>
-  );
-}
-
-function MiniMap({ view }: { view: PlayerView }) {
-  const team = view.you?.team;
-  return (
-    <div className="wg-path" aria-label="Race map">
-      {view.race.layout.map((square, index) => {
-        const here = team ? view.race.positions[team] === index + 1 : false;
-        return <div key={index} className={`wg-square ${square} ${here ? "on" : ""}`}>{index + 1}</div>;
-      })}
-    </div>
   );
 }
 

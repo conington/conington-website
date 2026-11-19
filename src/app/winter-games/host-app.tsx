@@ -6,6 +6,7 @@ import { POLL_MS, TEAM_META, TEAMS, type TeamId } from "@/lib/winter-games/const
 import type { HostView } from "@/lib/winter-games/views";
 import { HOST_CODE_HEADER, clearStoredHostCode, getJson, postJson, useHostCode, useHydrated, writeStoredHostCode } from "./client";
 import { LightStrand } from "./decorations";
+import { RaceBoard } from "./race-board";
 
 const MENUS = [
   ["welcome", "Welcome"],
@@ -55,7 +56,7 @@ export function HostApp({ hostCodeConfigured, joinUrl }: { hostCodeConfigured: b
               </button>
             ))}
           </div>
-          <Lobby view={view} code={code} apply={apply} setError={setError} />
+          {view.screen === "welcome" ? <Lobby view={view} code={code} apply={apply} setError={setError} /> : <TeamSummary view={view} />}
           {view.screen === "welcome" ? <Welcome view={view} code={code} apply={apply} setError={setError} /> : null}
           {view.screen === "jeopardy" ? <Jeopardy view={view} code={code} apply={apply} setError={setError} /> : null}
           {view.screen === "survey" ? <Survey view={view} code={code} apply={apply} setError={setError} /> : null}
@@ -211,12 +212,20 @@ function PlayerChip({ id, name, team, code, apply, setError }: { id: string; nam
 
 type ActionProps = { view: HostView; code: string; apply: (view: HostView) => void; setError: (value: string | null) => void };
 
+function TeamSummary({ view }: { view: HostView }) {
+  return (
+    <p className="wg-summary">
+      {view.teams.map((team) => `${team.icon} ${team.name}: ${team.members.map((member) => member.nickname).join(", ") || "empty"}`).join(" · ")}
+    </p>
+  );
+}
+
 function Welcome({ view, code, apply, setError }: ActionProps) {
   const [names, setNames] = useState("");
   return (
     <section className="wg-card">
       <h1>Welcome</h1>
-      <p>Bingo tie-breaker</p>
+      <p className="wg-lead">Bingo tie-breaker</p>
       <label className="wg-field">
         Tied names
         <textarea aria-label="Tied names" value={names} onChange={(event) => setNames(event.target.value)} />
@@ -232,7 +241,8 @@ function Jeopardy({ view, code, apply, setError }: ActionProps) {
   return (
     <section className="wg-card">
       <h1>Jeopardy</h1>
-      <p>{game.turnName} picks. {TEAMS.map((team) => `${TEAM_META[team].label} ${game.scores[team]}`).join(" · ")}</p>
+      <p className="wg-turn">{game.turnName} picks.</p>
+      <Scoreboard scores={game.scores} />
       {game.clue ? (
         <>
           <p className="wg-timer">{game.remainingMs == null ? "" : Math.ceil(game.remainingMs / 1000)}</p>
@@ -272,14 +282,27 @@ function Jeopardy({ view, code, apply, setError }: ActionProps) {
   );
 }
 
+function Scoreboard({ scores }: { scores: Record<TeamId, number> }) {
+  return (
+    <div className="wg-scoreboard">
+      {TEAMS.map((team) => (
+        <p key={team} className="wg-score" style={{ borderColor: TEAM_META[team].color }}>
+          <span>{TEAM_META[team].icon} {TEAM_META[team].name}</span>
+          <strong>{scores[team]}</strong>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ScoreButtons({ code, apply, setError, type }: { code: string; apply: (view: HostView) => void; setError: (value: string | null) => void; type: string }) {
   return (
-    <div className="wg-row">
+    <div className="wg-adjust">
       {TEAMS.map((team) => (
-        <span key={team}>
+        <div key={team}>
           <button type="button" className="wg-btn ice" onClick={() => send(code, { type, team, delta: 100 }, apply, setError)}>+ {TEAM_META[team].label}</button>
-          <button type="button" className="wg-btn ice" onClick={() => send(code, { type, team, delta: -100 }, apply, setError)}>−</button>
-        </span>
+          <button type="button" className="wg-btn ice" onClick={() => send(code, { type, team, delta: -100 }, apply, setError)}>− {TEAM_META[team].label}</button>
+        </div>
       ))}
     </div>
   );
@@ -290,6 +313,7 @@ function Survey({ view, code, apply, setError }: ActionProps) {
   return (
     <section className="wg-card">
       <h1>Survey Says</h1>
+      <Scoreboard scores={game.scores} />
       <p>{game.finished} of {game.total} finished.</p>
       <div className="wg-row">
         <button type="button" className="wg-btn" onClick={() => send(code, { type: "surveyStart" }, apply, setError)}>Start survey</button>
@@ -396,16 +420,7 @@ function Race({ view, code, apply, setError }: ActionProps) {
       {game.boardError ? <p className="wg-error">{game.boardError}</p> : null}
       <p>{game.message}</p>
       <p>Turn: {game.turnName}. {game.lastRoll ? `Last roll ${game.lastRoll}.` : ""}</p>
-      <div className="wg-path">
-        {game.layout.map((square, index) => (
-          <div key={index} className={`wg-square ${square}`}>
-            {index + 1}
-            {TEAMS.filter((team) => game.positions[team] === index + 1).map((team) => (
-              <span key={team}> {TEAM_META[team].icon}</span>
-            ))}
-          </div>
-        ))}
-      </div>
+      <RaceBoard layout={game.layout} positions={game.positions} />
       {game.challenge ? (
         <>
           <p className="wg-timer">{Math.ceil(game.challenge.remainingMs / 1000)}</p>

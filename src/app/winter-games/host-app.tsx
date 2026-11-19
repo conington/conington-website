@@ -230,7 +230,7 @@ function Welcome({ view, code, apply, setError }: ActionProps) {
         Tied names
         <textarea aria-label="Tied names" value={names} onChange={(event) => setNames(event.target.value)} />
       </label>
-      <button className="wg-btn" type="button" onClick={() => send(code, { type: "bingoPick", names: names.split(/[\n,]/) }, apply, setError)}>Random pick</button>
+      <button className="wg-btn ice" type="button" onClick={() => send(code, { type: "bingoPick", names: names.split(/[\n,]/) }, apply, setError)}>Random pick</button>
       {view.tiePick ? <p className="wg-code">{view.tiePick}</p> : null}
     </section>
   );

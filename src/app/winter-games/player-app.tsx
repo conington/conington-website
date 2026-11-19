@@ -128,7 +128,7 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
         <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Nickname" />
       </label>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <button className="wg-btn" type="submit">Join</button>
+      <button className="wg-btn ice" type="submit">Join</button>
     </form>
   );
 }

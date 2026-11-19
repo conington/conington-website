@@ -1,8 +1,8 @@
-const SWAG = 28;
+const SWAG = 16;
 
 function hang(index: number, count: number): number {
   const t = count <= 1 ? 0 : index / (count - 1);
-  return Math.round(6 + Math.sin(t * Math.PI) * 42);
+  return Math.round(Math.sin(t * Math.PI) * 28);
 }
 
 function BulbRow({ count, className }: { count: number; className: string }) {
@@ -23,12 +23,14 @@ export function Decorations() {
   return (
     <>
       <div className="wg-swag" aria-hidden="true">
-        <svg className="wg-swag-wire" viewBox="0 0 1000 120" preserveAspectRatio="none">
-          <path d="M0,22 Q500,108 1000,22" fill="none" stroke="#3a342c" strokeWidth="6" />
+        <svg className="wg-swag-wire" viewBox="0 0 1000 90" preserveAspectRatio="none">
+          <path d="M20,16 Q500,78 980,16" fill="none" stroke="#6e675e" strokeWidth="4" />
         </svg>
-        {Array.from({ length: SWAG }, (_, index) => (
-          <span key={index} style={{ left: `${6 + (index / (SWAG - 1)) * 88}%`, top: `${hang(index, SWAG)}px` }} />
-        ))}
+        <div className="wg-swag-row">
+          {Array.from({ length: SWAG }, (_, index) => (
+            <span key={index} style={{ marginTop: `${hang(index, SWAG)}px` }} />
+          ))}
+        </div>
       </div>
       <div className="wg-sides" aria-hidden="true">
         <BulbRow count={8} className="wg-side wg-side-left" />

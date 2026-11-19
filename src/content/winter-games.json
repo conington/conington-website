@@ -1,0 +1,118 @@
+{
+  "jeopardy": {
+    "categories": [
+      "Holiday Movies",
+      "Christmas Food",
+      "Winter Around the World",
+      "Toys and Gifts",
+      "Snow and Ice"
+    ],
+    "clues": [
+      { "category": "Holiday Movies", "value": 100, "clue": "In \"Frozen,\" what is the snowman's name?", "answer": "Olaf", "alternates": [] },
+      { "category": "Holiday Movies", "value": 200, "clue": "In \"Home Alone,\" what is the name of the boy left at home?", "answer": "Kevin", "alternates": ["Kevin McCallister"] },
+      { "category": "Holiday Movies", "value": 300, "clue": "In \"Elf,\" what is the name of the human raised by elves?", "answer": "Buddy", "alternates": [] },
+      { "category": "Holiday Movies", "value": 400, "clue": "In \"How the Grinch Stole Christmas!,\" what is the Grinch's dog called?", "answer": "Max", "alternates": [] },
+      { "category": "Holiday Movies", "value": 500, "clue": "In \"A Christmas Carol,\" what is Scrooge's first name?", "answer": "Ebenezer", "alternates": [] },
+      { "category": "Christmas Food", "value": 100, "clue": "Which red-and-white striped candy is shaped like a hook?", "answer": "Candy cane", "alternates": [] },
+      { "category": "Christmas Food", "value": 200, "clue": "Stollen, a fruit bread dusted with sugar, is a Christmas tradition from which country?", "answer": "Germany", "alternates": [] },
+      { "category": "Christmas Food", "value": 300, "clue": "The French Bûche de Noël cake is shaped like what?", "answer": "A log", "alternates": ["Yule log", "log"] },
+      { "category": "Christmas Food", "value": 400, "clue": "Panettone, a tall sweet Christmas bread, comes from which country?", "answer": "Italy", "alternates": [] },
+      { "category": "Christmas Food", "value": 500, "clue": "What is the round Christmas bread that families share in Serbia called?", "answer": "Česnica", "alternates": ["Cesnica"] },
+      { "category": "Winter Around the World", "value": 100, "clue": "Rovaniemi, called the official hometown of Santa Claus, is in which country?", "answer": "Finland", "alternates": [] },
+      { "category": "Winter Around the World", "value": 200, "clue": "Which country gives London a giant Christmas tree for Trafalgar Square every year?", "answer": "Norway", "alternates": [] },
+      { "category": "Winter Around the World", "value": 300, "clue": "In Serbia and other Orthodox countries that follow the old calendar, what date is Christmas?", "answer": "January 7", "alternates": ["Jan 7", "7 January"] },
+      { "category": "Winter Around the World", "value": 400, "clue": "The famous Sapporo Snow Festival takes place in which country?", "answer": "Japan", "alternates": [] },
+      { "category": "Winter Around the World", "value": 500, "clue": "In Italy, what is the name of the kind old woman who brings children gifts on the night of January 5?", "answer": "La Befana", "alternates": ["Befana"] },
+      { "category": "Toys and Gifts", "value": 100, "clue": "What famous six-colored cube puzzle was invented in Hungary?", "answer": "Rubik's Cube", "alternates": ["Rubiks cube", "Rubik cube"] },
+      { "category": "Toys and Gifts", "value": 200, "clue": "Which wooden figure that cracks nuts is a German Christmas tradition and the name of a famous ballet?", "answer": "The Nutcracker", "alternates": ["Nutcracker"] },
+      { "category": "Toys and Gifts", "value": 300, "clue": "What are Russian wooden nesting dolls called?", "answer": "Matryoshka", "alternates": ["Matryoshka dolls", "Babushka dolls"] },
+      { "category": "Toys and Gifts", "value": 400, "clue": "LEGO bricks come from which country?", "answer": "Denmark", "alternates": [] },
+      { "category": "Toys and Gifts", "value": 500, "clue": "In the Netherlands, who brings gifts on the evening of December 5?", "answer": "Sinterklaas", "alternates": [] },
+      { "category": "Snow and Ice", "value": 100, "clue": "How many sides or points does a snowflake usually have?", "answer": "Six", "alternates": ["6"] },
+      { "category": "Snow and Ice", "value": 200, "clue": "What is a hanging spike of ice, often found on a roof edge, called?", "answer": "An icicle", "alternates": ["icicle"] },
+      { "category": "Snow and Ice", "value": 300, "clue": "At what temperature in Celsius does water freeze?", "answer": "0 °C", "alternates": ["0", "zero", "32 °F", "32 F", "32"] },
+      { "category": "Snow and Ice", "value": 400, "clue": "What is a heavy snowstorm with strong winds and very low visibility called?", "answer": "A blizzard", "alternates": ["blizzard"] },
+      { "category": "Snow and Ice", "value": 500, "clue": "Which continent is covered by the largest ice sheet on Earth?", "answer": "Antarctica", "alternates": [] }
+    ]
+  },
+  "survey": {
+    "prompts": [
+      "Name a food you love on a cold day.",
+      "Name something you'd see on a Christmas tree.",
+      "Name an outdoor winter activity.",
+      "Name a warm drink.",
+      "Name a gift you'd always be happy to get.",
+      "Name something people do on New Year's Eve."
+    ]
+  },
+  "snowman": {
+    "prompts": [
+      "A snowman ice skating",
+      "A snowman building a snowperson",
+      "A snowman decorating a tree",
+      "A snowman sledding down a hill",
+      "A snowman in a snowball fight"
+    ]
+  },
+  "race": {
+    "layout": [
+      "candyCane", "plain", "challenge", "plain", "meltingSnowman", "plain",
+      "challenge", "plain", "candyCane", "plain", "challenge", "plain",
+      "meltingSnowman", "plain", "challenge", "plain", "candyCane", "plain",
+      "challenge", "plain", "meltingSnowman", "plain", "challenge", "plain",
+      "challenge", "candyCane", "plain", "meltingSnowman", "challenge", "plain"
+    ],
+    "challenges": [
+      { "type": "trivia", "text": "Which reindeer has a red nose?", "answer": "Rudolph", "alternates": [] },
+      { "type": "trivia", "text": "In the classic poem \"A Visit from St. Nicholas,\" how many reindeer pull Santa's sleigh?", "answer": "Eight", "alternates": ["8"] },
+      { "type": "trivia", "text": "The famous ICEHOTEL in Jukkasjärvi, rebuilt from ice every winter, is in which country?", "answer": "Sweden", "alternates": [] },
+      { "type": "trivia", "text": "In the Northern Hemisphere, which month has the shortest day of the year?", "answer": "December", "alternates": [] },
+      { "type": "trivia", "text": "Which plant with red and green leaves, originally from Mexico, is a popular Christmas decoration?", "answer": "Poinsettia", "alternates": [] },
+      { "type": "trivia", "text": "Do wild penguins live mostly in the Northern or Southern Hemisphere?", "answer": "Southern", "alternates": ["Southern Hemisphere"] },
+      { "type": "trivia", "text": "Polar bears live near which pole?", "answer": "The North Pole", "alternates": ["North", "Arctic"] },
+      { "type": "trivia", "text": "How many days of Christmas are in the classic carol?", "answer": "Twelve", "alternates": ["12"] },
+      { "type": "name3", "text": "Name 3 things you wear to stay warm.", "examples": ["scarf", "gloves", "hat", "coat", "boots"] },
+      { "type": "name3", "text": "Name 3 Christmas tree decorations.", "examples": ["star", "lights", "ornaments or baubles", "tinsel", "angel"] },
+      { "type": "name3", "text": "Name 3 winter sports.", "examples": ["skiing", "ice hockey", "snowboarding", "figure skating", "curling"] },
+      { "type": "name3", "text": "Name 3 animals that live where it snows.", "examples": ["polar bear", "reindeer", "arctic fox", "penguin", "snowy owl"] },
+      { "type": "name3", "text": "Name 3 winter or holiday films.", "examples": ["Frozen", "Home Alone", "Elf", "The Polar Express"] },
+      { "type": "name3", "text": "Name 3 things that are white.", "examples": ["snow", "milk", "clouds", "polar bear", "paper"] },
+      { "type": "name3", "text": "Name 3 countries where it snows.", "examples": ["Serbia", "Canada", "Norway", "Japan", "Finland"] },
+      { "type": "name3", "text": "Name 3 things you'd find in a gift stocking.", "examples": ["candy", "socks", "small toy", "fruit", "chocolate"] }
+    ]
+  },
+  "bingo": {
+    "squares": [
+      "Drank something warm",
+      "Wore something cozy",
+      "Took a stretch break",
+      "Looked out the window at the weather",
+      "Wore something red or green",
+      "Wished someone happy holidays",
+      "Heard a holiday song",
+      "Saw a snowflake (real or pictured)",
+      "Wore fun or patterned socks",
+      "Had a cookie or sweet treat",
+      "Saw holiday lights",
+      "Wrapped a gift",
+      "Sent a kind message to a teammate",
+      "Laughed out loud",
+      "Wore a scarf or hat",
+      "Used a blanket",
+      "Watched a bit of a holiday film",
+      "Took a short walk",
+      "Drank a glass of water",
+      "Stepped outside for fresh air",
+      "Spotted a wreath or pine tree",
+      "Ate something with cinnamon or ginger",
+      "Thanked someone",
+      "Tidied your desk",
+      "Listened to music while working",
+      "Wore slippers",
+      "Had soup",
+      "Shared a holiday or winter tradition with someone",
+      "Planned something fun for the weekend",
+      "Smiled at someone on a video call"
+    ]
+  }
+}

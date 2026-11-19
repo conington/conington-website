@@ -1,0 +1,112 @@
+.wg-root {
+  --ink: #16131a;
+  --night: #12161c;
+  --pine: #1d3b30;
+  --pine-2: #274a3c;
+  --cranberry: #d94b5a;
+  --cream: #f6f1e6;
+  --ice: #d5e4ea;
+  --plum: #6d3a78;
+  --muted: #5c6570;
+  min-height: 100%;
+  color: var(--cream);
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(217, 75, 90, 0.22), transparent 46%),
+    radial-gradient(ellipse at 80% 0%, rgba(213, 228, 234, 0.16), transparent 32%),
+    var(--night);
+  font-family: var(--font-inter), "Helvetica Neue", Arial, sans-serif;
+  font-size: 18px;
+  line-height: 1.45;
+}
+.wg-root * { box-sizing: border-box; }
+.wg-root button, .wg-root input, .wg-root select, .wg-root textarea { font: inherit; color: inherit; }
+.wg-root :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+.wg-lights { display: flex; justify-content: space-between; gap: 8px; padding: 8px 4vw 0; pointer-events: none; }
+.wg-lights span {
+  width: 14px; height: 18px; border-radius: 8px 8px 10px 10px;
+  background: var(--cranberry); box-shadow: 0 0 12px var(--cranberry);
+  transform: rotate(4deg);
+}
+.wg-lights span:nth-child(3n) { background: var(--ice); box-shadow: 0 0 12px var(--ice); transform: rotate(-6deg); }
+.wg-lights span:nth-child(3n+1) { background: var(--cream); box-shadow: 0 0 10px var(--cream); }
+.wg-lights span:nth-child(4n) { background: var(--pine-2); box-shadow: 0 0 10px #3d8f68; }
+.wg-lights span { animation: wg-twinkle 1.8s ease-in-out infinite; }
+@keyframes wg-twinkle { 50% { opacity: 0.35; } }
+.wg-snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.wg-snow i {
+  position: absolute; top: -10%; color: rgba(246, 241, 230, 0.8); font-style: normal;
+  animation: wg-fall linear infinite;
+}
+@keyframes wg-fall { to { transform: translateY(110vh); } }
+.wg-shell { position: relative; z-index: 1; width: min(1180px, calc(100% - 24px)); margin: 0 auto; padding: 12px 0 48px; }
+.wg-host { width: min(1280px, calc(100% - 28px)); }
+.wg-card {
+  background: var(--cream); color: var(--ink);
+  border: 3px solid #2a201c; border-radius: 18px 22px 16px 20px;
+  box-shadow: 7px 7px 0 #0b0d11; padding: 22px;
+}
+.wg-card h1, .wg-host h1, .wg-title {
+  font-family: var(--font-bebas), Impact, sans-serif;
+  font-weight: 400; letter-spacing: 0.02em; line-height: 0.92; margin: 0 0 10px;
+}
+.wg-title { font-size: clamp(40px, 6vw, 68px); color: var(--cream); }
+.wg-host .wg-title, .wg-host h1 { font-size: clamp(48px, 6vw, 84px); }
+.wg-kicker { font-family: var(--font-space-mono), monospace; letter-spacing: 0.14em; text-transform: uppercase; font-size: 13px; margin: 0 0 8px; }
+.wg-code { font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(72px, 12vw, 128px); line-height: 0.85; margin: 0; letter-spacing: 0.06em; }
+.wg-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wg-btn, .wg-root button.wg-btn {
+  background: var(--cranberry); color: var(--cream); border: 3px solid #2a201c;
+  border-radius: 12px 14px 11px 13px; padding: 10px 16px; cursor: pointer; min-height: 48px;
+}
+.wg-btn.ice { background: var(--ice); color: var(--ink); }
+.wg-btn.pine { background: var(--pine); color: var(--cream); }
+.wg-btn.ghost { background: transparent; color: var(--cream); border-color: var(--cream); }
+.wg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.wg-menu { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.wg-menu button[aria-current="true"] { background: var(--ink); color: var(--cream); }
+.wg-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; font-weight: 650; }
+.wg-field input, .wg-field textarea, .wg-field select, .wg-inline {
+  background: #fff; color: var(--ink); border: 3px solid #2a201c; border-radius: 10px; padding: 10px 12px; min-height: 48px;
+}
+.wg-error { background: #3a1020; color: #ffd5dc; padding: 10px 12px; border-radius: 10px; }
+.wg-note { color: var(--muted); }
+.wg-host .wg-note, .wg-host p, .wg-host li, .wg-host label { font-size: 20px; }
+.wg-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.wg-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wg-clue {
+  min-height: 58px; font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(26px, 3vw, 40px);
+  background: var(--pine); color: var(--cream); border: 3px solid #14261e; width: 100%;
+}
+.wg-clue.used { background: #c9c3b8; color: #5c534c; }
+.wg-cat { font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(18px, 2vw, 28px); text-align: center; }
+.wg-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wg-team { border: 3px solid #2a201c; border-radius: 14px; padding: 10px; background: #fff; min-height: 88px; }
+.wg-team h2 { margin: 0 0 6px; font-size: 22px; }
+.wg-pill { display: inline-flex; gap: 6px; align-items: center; border: 2px solid #2a201c; border-radius: 999px; padding: 2px 8px; margin: 2px; background: var(--cream); }
+.wg-timer { font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(64px, 10vw, 112px); line-height: 0.9; margin: 0; }
+.wg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wg-path { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.wg-square { min-height: 52px; border: 2px solid #2a201c; border-radius: 8px; background: #fff; font-size: 13px; padding: 4px; }
+.wg-square.on { outline: 4px solid var(--cranberry); }
+.wg-square.candyCane { background: repeating-linear-gradient(135deg, #fff, #fff 6px, var(--cranberry) 6px, var(--cranberry) 12px); }
+.wg-square.meltingSnowman { background: var(--ice); }
+.wg-square.challenge { background: #efe2c9; }
+.wg-pad { touch-action: none; width: min(100%, 520px); background: var(--cream); border: 3px solid #2a201c; border-radius: 12px; }
+.wg-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.wg-gallery figure { margin: 0; background: #fff; border: 3px solid #2a201c; padding: 8px; }
+.wg-gallery img { width: 100%; height: auto; background: var(--cream); }
+.wg-bingo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wg-bingo button { min-height: 84px; background: #fff; color: var(--ink); border: 3px solid #2a201c; border-radius: 10px; padding: 6px; }
+.wg-bingo button[aria-pressed="true"] { background: var(--pine); color: var(--cream); }
+.wg-celebrate { font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(42px, 8vw, 72px); color: var(--cranberry); margin: 0; }
+@media (max-width: 800px) {
+  .wg-teams, .wg-path { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wg-board { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .wg-clue { min-height: 44px; font-size: 22px; padding: 4px; }
+  .wg-bingo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .wg-bingo button { min-height: 64px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-lights span { box-shadow: none; animation: none; opacity: 1; }
+  .wg-snow i { animation: none; top: 12%; }
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter, Pirata_One, Space_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import "./globals.css";
 import "@/styles/v14-home.css";
 
@@ -50,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="h-full">
         {children}
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

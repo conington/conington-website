@@ -1,3 +1,8 @@
+body.wg-no-grit::before,
+body.wg-no-grit::after {
+  content: none;
+  display: none;
+}
 .wg-root {
   --night: #050608;
   --cream: #f4efe4;

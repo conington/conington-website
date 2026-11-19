@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect } from "react";
+
 const SWAG = 16;
 
 function hang(index: number, count: number): number {
@@ -35,6 +39,10 @@ export function LightStrand() {
 }
 
 export function Decorations() {
+  useEffect(() => {
+    document.body.classList.add("wg-no-grit");
+    return () => document.body.classList.remove("wg-no-grit");
+  }, []);
   return (
     <>
       <DrapedStrand count={SWAG} className="wg-swag" />

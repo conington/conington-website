@@ -25,7 +25,21 @@ function testMatch() {
 
 function testBoard() {
   assert.equal(CONTENT.boardError, null);
+  assert.equal(CONTENT.race.challenges.length, 16);
+  assert.equal(CONTENT.race.challenges.some((card) => card.text.startsWith("Which reindeer has a red nose")), true);
+  assert.equal(CONTENT.race.challenges.some((card) => card.text.startsWith("Name 3 things you'd find in a gift stocking")), true);
+  const counts = { candyCane: 0, meltingSnowman: 0, challenge: 0, plain: 0 };
+  for (const square of CONTENT.race.layout) counts[square] += 1;
+  assert.deepEqual(counts, { candyCane: 4, meltingSnowman: 4, challenge: 7, plain: 15 });
+  assert.equal(CONTENT.race.layout[29], "plain");
+  assert.equal(CONTENT.race.layout.some((square, index) => square !== "plain" && CONTENT.race.layout[index + 1] !== "plain" && index < 29), false);
   assert.deepEqual(boardProblems(["plain"]), ["The race board needs exactly 30 squares."]);
+  const touching = Array.from({ length: 30 }, () => "plain");
+  touching[0] = "candyCane";
+  touching[1] = "challenge";
+  const problems = boardProblems(touching);
+  assert.equal(problems.some((line) => line.includes("7 challenges")), true);
+  assert.equal(problems.some((line) => line.includes("next to each other")), true);
 }
 
 function testTeams() {
@@ -64,6 +78,7 @@ function testRaceNoChain() {
   state = joinPlayer(state, ADA, "Ada", state.code);
   state = makeTeams(state);
   state = applyHostAction(state, { type: "raceStart" }, 1_000);
+  assert.deepEqual([...state.race.deck].sort((a, b) => a - b), CONTENT.race.challenges.map((_, index) => index));
   const team = state.race.turn;
   state = applyHostAction(state, { type: "startTeam", team }, 1_000);
   state = { ...state, race: { ...state.race, turn: team, phase: "turn", rolled: false } };

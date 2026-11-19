@@ -60,7 +60,7 @@
       "challenge", "plain", "candyCane", "plain", "challenge", "plain",
       "meltingSnowman", "plain", "challenge", "plain", "candyCane", "plain",
       "challenge", "plain", "meltingSnowman", "plain", "challenge", "plain",
-      "challenge", "candyCane", "plain", "meltingSnowman", "challenge", "plain"
+      "candyCane", "plain", "meltingSnowman", "plain", "challenge", "plain"
     ],
     "challenges": [
       { "type": "trivia", "text": "Which reindeer has a red nose?", "answer": "Rudolph", "alternates": [] },

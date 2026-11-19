@@ -39,22 +39,12 @@ export function boardProblems(layout: readonly string[]): string[] {
     return problems;
   }
   const count = (kind: RaceSquare) => layout.filter((square) => square === kind).length;
-  if (count("candyCane") !== 4 || count("meltingSnowman") !== 4 || count("challenge") !== 8 || count("plain") !== 14) {
-    problems.push("Use 4 candy canes, 4 melting snowmen, 8 challenges, and 14 plain squares.");
+  if (count("candyCane") !== 4 || count("meltingSnowman") !== 4 || count("challenge") !== 7 || count("plain") !== 15) {
+    problems.push("Use 4 candy canes, 4 melting snowmen, 7 challenges, and 15 plain squares.");
   }
   if (layout[29] !== "plain") problems.push("Square 30 has to be a plain square.");
-  let run = 0;
-  let pairs = 0;
-  for (const square of layout) {
-    if (square === "plain") {
-      run = 0;
-      continue;
-    }
-    run += 1;
-    if (run === 2) pairs += 1;
-    if (run >= 3) problems.push("Don't put three special squares in a row.");
-  }
-  if (pairs > 2) problems.push("Spread the special squares out. Only two pairs can sit together.");
+  const adjacent = layout.some((square, index) => square !== "plain" && layout[index - 1] != null && layout[index - 1] !== "plain");
+  if (adjacent) problems.push("No two special squares can sit next to each other.");
   return problems;
 }
 

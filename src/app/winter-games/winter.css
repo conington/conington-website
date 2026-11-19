@@ -1,5 +1,4 @@
-body.wg-no-grit::before,
-body.wg-no-grit::after {
+body.wg-no-scratches::after {
   content: none;
   display: none;
 }

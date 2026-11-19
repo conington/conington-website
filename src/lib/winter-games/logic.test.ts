@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { completedLines, freshCard } from "./bingo";
+import { BINGO_SYMBOLS, dealCard, drawSymbol, isBingo } from "./bingo";
 import { boardProblems, CONTENT } from "./content";
 import { winterJoinAddress } from "./join-address";
 import { PLAYER_COLORS } from "./constants";
@@ -170,17 +170,59 @@ function testRaceNoChain() {
   }
 }
 
-function testBingo() {
-  const card = freshCard(() => 0.5);
-  assert.equal(card.squares[12], "FREE");
-  assert.equal(card.squares.length, 25);
-  const marks = Array.from({ length: 25 }, (_, index) => index < 5 || index === 12);
-  marks[0] = true;
-  marks[1] = true;
-  marks[2] = true;
-  marks[3] = true;
-  marks[4] = true;
-  assert.equal(completedLines(marks) >= 1, true);
+function testBingoSymbols() {
+  let checks = 0;
+  const ok = (value: unknown, expected?: unknown) => {
+    checks += 1;
+    if (arguments.length === 1) assert.ok(value);
+    else assert.equal(value, expected);
+  };
+  const ids = BINGO_SYMBOLS.map((symbol) => symbol.id);
+  ok(BINGO_SYMBOLS.length >= 40 && BINGO_SYMBOLS.length <= 50);
+  ok(new Set(ids).size, ids.length);
+  const card = dealCard(() => 0.37);
+  ok(card.cells.length, 25);
+  ok(card.cells[12], "free");
+  ok(card.marks[12], true);
+  const picked = card.cells.filter((id) => id !== "free");
+  ok(picked.length, 24);
+  ok(new Set(picked).size, 24);
+  for (const id of picked) ok(ids.includes(id));
+  ok(JSON.stringify(dealCard(() => 0.2).cells), JSON.stringify(dealCard(() => 0.2).cells));
+
+  const quiet = Array.from({ length: 25 }, (_, index) => index === 12);
+  ok(isBingo(quiet), false);
+  const row = [...quiet];
+  for (let index = 0; index < 5; index += 1) row[index] = true;
+  ok(isBingo(row), true);
+  const column = [...quiet];
+  for (let index = 0; index < 5; index += 1) column[index * 5 + 3] = true;
+  ok(isBingo(column), true);
+  const down = [...quiet];
+  for (const index of [0, 6, 12, 18, 24]) down[index] = true;
+  ok(isBingo(down), true);
+  down[24] = false;
+  ok(isBingo(down), false);
+  const up = [...quiet];
+  for (const index of [4, 8, 12, 16, 20]) up[index] = true;
+  ok(isBingo(up), true);
+
+  let seed = 17;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const called: string[] = [];
+  while (called.length < ids.length) {
+    const next = drawSymbol(called, random);
+    ok(next != null);
+    ok(called.includes(next ?? ""), false);
+    called.push(next ?? "");
+  }
+  ok(drawSymbol(called, random), null);
+  ok(called.length, ids.length);
+  ok([...called].sort().join(), [...ids].sort().join());
+  console.log(`bingo symbol tests passed: ${checks} checks, ${ids.length} symbols`);
 }
 
 testNumberWords();
@@ -192,5 +234,5 @@ testTokenColorsHaveNoYellow();
 testTrickyPlayerNames();
 testJeopardyLock();
 testRaceNoChain();
-testBingo();
+testBingoSymbols();
 console.log("winter games tests passed");

@@ -22,7 +22,6 @@ export type WinterContent = {
   survey: { prompts: string[] };
   snowman: { prompts: string[] };
   race: { layout: RaceSquare[]; challenges: RaceCard[] };
-  bingo: { squares: string[] };
   boardError: string | null;
 };
 
@@ -69,7 +68,6 @@ function load(): WinterContent {
     survey: { prompts: raw.survey.prompts },
     snowman: { prompts: raw.snowman.prompts },
     race: { layout: raw.race.layout as RaceSquare[], challenges },
-    bingo: { squares: raw.bingo.squares },
     boardError: problems.length > 0 ? problems.join(" ") : null,
   };
 }

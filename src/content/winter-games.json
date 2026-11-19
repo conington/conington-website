@@ -80,39 +80,5 @@
       { "type": "name3", "text": "Name 3 countries where it snows.", "examples": ["Serbia", "Canada", "Norway", "Japan", "Finland"] },
       { "type": "name3", "text": "Name 3 things you'd find in a gift stocking.", "examples": ["candy", "socks", "small toy", "fruit", "chocolate"] }
     ]
-  },
-  "bingo": {
-    "squares": [
-      "Drank something warm",
-      "Wore something cozy",
-      "Took a stretch break",
-      "Looked out the window at the weather",
-      "Wore something red or green",
-      "Wished someone happy holidays",
-      "Heard a holiday song",
-      "Saw a snowflake (real or pictured)",
-      "Wore fun or patterned socks",
-      "Had a cookie or sweet treat",
-      "Saw holiday lights",
-      "Wrapped a gift",
-      "Sent a kind message to a friend",
-      "Laughed out loud",
-      "Wore a scarf or hat",
-      "Used a blanket",
-      "Watched a bit of a holiday movie",
-      "Took a short walk",
-      "Drank a glass of water",
-      "Stepped outside for fresh air",
-      "Spotted a wreath or pine tree",
-      "Ate something with cinnamon or ginger",
-      "Thanked someone",
-      "Tidied a desk",
-      "Listened to music while working",
-      "Wore slippers",
-      "Had soup",
-      "Shared a holiday or winter tradition with someone",
-      "Planned something fun for the weekend",
-      "Smiled at someone on a video call"
-    ]
   }
 }

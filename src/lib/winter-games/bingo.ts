@@ -1,4 +1,58 @@
-import { CONTENT } from "./content";
+export const BINGO_SYMBOLS = [
+  { id: "snowman", label: "SNOWMAN" },
+  { id: "mitten", label: "MITTEN" },
+  { id: "reindeer", label: "REINDEER" },
+  { id: "gingerbread", label: "GINGERBREAD" },
+  { id: "candy-cane", label: "CANDY CANE" },
+  { id: "snowflake", label: "SNOWFLAKE" },
+  { id: "tree", label: "TREE" },
+  { id: "wreath", label: "WREATH" },
+  { id: "gift", label: "GIFT" },
+  { id: "stocking", label: "STOCKING" },
+  { id: "sleigh", label: "SLEIGH" },
+  { id: "bell", label: "BELL" },
+  { id: "cocoa", label: "HOT COCOA" },
+  { id: "ornament", label: "ORNAMENT" },
+  { id: "scarf", label: "SCARF" },
+  { id: "skate", label: "ICE SKATE" },
+  { id: "penguin", label: "PENGUIN" },
+  { id: "bear", label: "POLAR BEAR" },
+  { id: "sled", label: "SLED" },
+  { id: "lights", label: "STRING LIGHTS" },
+  { id: "holly", label: "HOLLY" },
+  { id: "cookie", label: "COOKIE" },
+  { id: "candle", label: "CANDLE" },
+  { id: "star", label: "STAR" },
+  { id: "globe", label: "SNOW GLOBE" },
+  { id: "igloo", label: "IGLOO" },
+  { id: "fire", label: "FIREPLACE" },
+  { id: "hat", label: "HAT" },
+  { id: "boots", label: "BOOTS" },
+  { id: "icicle", label: "ICICLE" },
+  { id: "moon", label: "MOON" },
+  { id: "owl", label: "OWL" },
+  { id: "fox", label: "FOX" },
+  { id: "pinecone", label: "PINE CONE" },
+  { id: "angel", label: "ANGEL" },
+  { id: "drum", label: "DRUM" },
+  { id: "teddy", label: "TEDDY BEAR" },
+  { id: "bauble", label: "BAUBLE" },
+  { id: "ski", label: "SKI" },
+  { id: "tea", label: "HOT TEA" },
+  { id: "earmuffs", label: "EARMUFFS" },
+  { id: "snowball", label: "SNOWBALL" },
+  { id: "sweater", label: "SWEATER" },
+  { id: "lantern", label: "LANTERN" },
+] as const;
+
+export type BingoSymbolId = (typeof BINGO_SYMBOLS)[number]["id"];
+
+export const FREE_ID = "free";
+
+export type BingoCard = {
+  cells: string[];
+  marks: boolean[];
+};
 
 const LINES = [
   [0, 1, 2, 3, 4],
@@ -15,20 +69,31 @@ const LINES = [
   [4, 8, 12, 16, 20],
 ];
 
-export function completedLines(marks: readonly boolean[]): number {
-  return LINES.filter((line) => line.every((index) => marks[index])).length;
+const IDS = BINGO_SYMBOLS.map((symbol) => symbol.id);
+
+export function symbolLabel(id: string): string {
+  return BINGO_SYMBOLS.find((symbol) => symbol.id === id)?.label ?? "";
 }
 
-export function freshCard(random: () => number = Math.random): { squares: string[]; marks: boolean[] } {
-  const pool = [...CONTENT.bingo.squares];
+export function isBingo(marks: readonly boolean[]): boolean {
+  return LINES.some((line) => line.every((index) => marks[index]));
+}
+
+export function dealCard(random: () => number = Math.random): BingoCard {
+  const pool = [...IDS];
   for (let index = pool.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
-    const current = pool[index];
+    const current = pool[index] ?? "";
     pool[index] = pool[swap] ?? "";
-    pool[swap] = current ?? "";
+    pool[swap] = current;
   }
-  const squares = pool.slice(0, 24);
-  squares.splice(12, 0, "FREE");
-  const marks = squares.map((_, index) => index === 12);
-  return { squares, marks };
+  const cells = pool.slice(0, 24);
+  cells.splice(12, 0, FREE_ID);
+  return { cells, marks: cells.map((_, index) => index === 12) };
+}
+
+export function drawSymbol(called: readonly string[], random: () => number = Math.random): string | null {
+  const left = IDS.filter((id) => !called.includes(id));
+  if (left.length === 0) return null;
+  return left[Math.floor(random() * left.length)] ?? null;
 }

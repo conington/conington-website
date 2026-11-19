@@ -459,7 +459,8 @@ body.wg-no-scratches::after {
   .wg-host button.wg-clue { min-height: 52px; font-size: 32px; padding: 4px; }
   .wg-scoreboard, .wg-adjust { grid-template-columns: 1fr; }
   .wg-bingo { gap: 4px; }
-  .wg-card:has(.wg-bingo) { padding: 12px 6px; }
+  .wg-card:has(.wg-bingo),
+  .wg-card:has(.wg-call) { padding: 36px 14px 16px; }
   .wg-root h1, .wg-root h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
     text-shadow: 0 0 1px rgba(225, 6, 58, 1), 0 0 12px rgba(225, 6, 58, .7);
   }
@@ -479,7 +480,7 @@ body.wg-no-scratches::after {
   .wg-shell:has(.wg-bingo),
   .wg-shell:has(.wg-call) { width: 100%; }
   .wg-card:has(.wg-bingo),
-  .wg-card:has(.wg-call) { padding: 8px 4px; }
+  .wg-card:has(.wg-call) { padding: 36px 12px 14px; }
   .wg-bingo { gap: 3px; }
   .wg-tile { --stripe: 3px; padding: 2px 1px 1px; border-radius: 8px; }
 }

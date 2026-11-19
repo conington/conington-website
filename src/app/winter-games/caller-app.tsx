@@ -67,8 +67,9 @@ export function CallerApp() {
             className="wg-btn"
             disabled={finished}
             onClick={() => {
-              const next = drawSymbol(called);
-              if (next) writeCalled([...called, next]);
+              const current = readCalled();
+              const next = drawSymbol(current);
+              if (next) writeCalled([...current, next]);
             }}
           >
             Call next

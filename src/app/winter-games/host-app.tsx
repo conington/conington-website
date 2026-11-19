@@ -452,7 +452,7 @@ function Results({ view }: { view: HostView }) {
   const results = view.results;
   return (
     <section className="wg-card">
-      <h1>Final results</h1>
+      <h1>Final Results</h1>
       <p><span aria-hidden="true">🏆 </span>Jeopardy: {results.jeopardy.winners.map((team) => TEAM_META[team].name).join(" and ") || "Not played"}</p>
       <p><span aria-hidden="true">🏆 </span>Survey Says: {results.survey.winners.map((team) => TEAM_META[team].name).join(" and ") || "Not played"}</p>
       <p><span aria-hidden="true">🏆 </span>Race: {results.race.winner ? TEAM_META[results.race.winner].name : "Not played"}</p>

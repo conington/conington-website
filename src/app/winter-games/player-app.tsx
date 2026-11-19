@@ -364,7 +364,7 @@ function Results({ view }: { view: PlayerView }) {
   if (!results) return null;
   return (
     <section className="wg-card">
-      <h1>Final results</h1>
+      <h1>Final Results</h1>
       <Trophy label="Jeopardy" names={results.jeopardy.winners.map((team) => TEAM_META[team].name)} />
       <Trophy label="Survey Says" names={results.survey.winners.map((team) => TEAM_META[team].name)} />
       <Trophy label="Race" names={results.race.winner ? [TEAM_META[results.race.winner].name] : []} />

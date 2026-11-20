@@ -5,8 +5,8 @@ import { Accents, BottomStrand, Decorations } from "./decorations";
 import "./winter.css";
 
 export const metadata: Metadata = {
-  title: "Winter team games",
-  description: "An unlisted winter game for a work team.",
+  title: "Winter Games",
+  description: "An unlisted winter party game.",
   robots: { index: false, follow: false },
 };
 

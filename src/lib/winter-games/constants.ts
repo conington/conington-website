@@ -13,23 +13,13 @@ export const MAX_DRAWING_CHARS = 80_000;
 
 export const PLAYER_STORAGE_KEY = "winter-games-player:v1";
 export const BINGO_STORAGE_KEY = "winter-games-bingo:v1";
-export const MAX_TEAM_LENGTH = 24;
 
-export type TeamId = string;
-
-export const MIN_TEAMS = 2;
-export const MAX_TEAMS = 5;
-export const DEFAULT_TEAM_COUNT = 2;
+export type PlayerId = string;
 
 export const PUBLIC_JOIN_ADDRESS = "conington.org/winter-games";
 
-/** Fixed team ids. Team names are only labels, so a name like "constructor" can never become a map key. */
-export const TEAM_IDS = ["t1", "t2", "t3", "t4", "t5"] as const;
-
-export const DEFAULT_TEAM_NAMES = ["Team Frostbite", "Team Jingle", "Team Snowdrift", "Team Icicle", "Team Cocoa"] as const;
-
-/** Five team colors. No yellow. */
-export const TEAM_COLORS = [
+/** Token colors for the race board. No yellow. Assigned by join order, not stored. */
+export const PLAYER_COLORS = [
   { color: "#5bc8f5", ink: "#16131a" },
   { color: "#e1063a", ink: "#ffffff" },
   { color: "#1aaa55", ink: "#16131a" },

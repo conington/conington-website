@@ -1,7 +1,7 @@
 import { GameError } from "@/lib/winter-games/errors";
 import {
   leavePlayer,
-  rollForTeam,
+  rollForPlayer,
   setOptOut,
   submitDrawing,
   submitGuess,
@@ -55,7 +55,7 @@ function apply(
     case "leave":
       return leavePlayer(state, playerId);
     case "roll":
-      return rollForTeam(state, playerId, now);
+      return rollForPlayer(state, playerId, now);
     case "race":
       return submitRaceAnswer(state, playerId, String(body.text ?? ""), now);
     default:

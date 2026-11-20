@@ -3,19 +3,14 @@ import assert from "node:assert/strict";
 import { completedLines, freshCard } from "./bingo";
 import { boardProblems, CONTENT } from "./content";
 import { winterJoinAddress } from "./join-address";
-import { DEFAULT_TEAM_NAMES, TEAM_COLORS } from "./constants";
-import { activeTeams, applyHostAction, freshState, joinPlayer, own, rollForTeam, smallestTeam, submitJeopardy, teamName, type GameState } from "./logic";
+import { PLAYER_COLORS } from "./constants";
+import { activePlayers, applyHostAction, freshState, joinPlayer, own, playerName, rollForPlayer, submitJeopardy } from "./logic";
 import { hostView, playerView } from "./views";
 import { answersMatch } from "./match";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
 const P3 = "33333333-3333-4333-8333-333333333333";
-const P4 = "44444444-4444-4444-8444-444444444444";
-
-function teamOf(state: GameState, id: string) {
-  return state.players.find((player) => player.id === id)?.team ?? null;
-}
 
 function testNumberWords() {
   assert.equal(answersMatch("5", "five"), true);
@@ -74,60 +69,38 @@ function testJoinAddress() {
   assert.equal(winterJoinAddress({ host: "localhost:3461" }), "localhost:3461/winter-games");
 }
 
-function testTeams() {
+function testJoinAndScores() {
   let state = applyHostAction(freshState(), { type: "start" }, 0);
   state = joinPlayer(state, P1, "Elf");
   state = joinPlayer(state, P2, "Snow");
-  // Before the host makes teams, nobody has a team.
-  assert.equal(teamOf(state, P1), null);
-  assert.equal(playerView(state, 0, P1).you?.team, null);
-  assert.equal(playerView(state, 0, P1).teams.length, 0);
-  assert.throws(() => applyHostAction(state, { type: "makeTeams", count: 1 }, 0), /2 to 5/);
-  assert.throws(() => applyHostAction(state, { type: "makeTeams", count: 6 }, 0), /2 to 5/);
-  state = applyHostAction(state, { type: "makeTeams", count: 2 }, 0);
-  assert.deepEqual(state.teams.map((team) => team.name), ["Team Frostbite", "Team Jingle"]);
-  assert.notEqual(teamOf(state, P1), teamOf(state, P2));
-  // Late joiners go to the smallest team.
+  assert.equal(playerView(state, 0, P1).you?.nickname, "Elf");
+  assert.equal(playerView(state, 0, P1).you && "team" in (playerView(state, 0, P1).you as object), false);
+  assert.equal("teams" in playerView(state, 0, P1), false);
+  assert.equal("teamsMade" in hostView(state, 0), false);
+  assert.deepEqual(hostView(state, 0).players.map((player) => player.nickname), ["Elf", "Snow"]);
+  assert.throws(() => joinPlayer(state, P3, "elf"), /already has that name/);
   state = joinPlayer(state, P3, "Pip");
-  state = joinPlayer(state, P4, "Juno");
-  const sizes = state.teams.map((team) => state.players.filter((player) => player.team === team.id).length);
-  assert.deepEqual(sizes, [2, 2]);
-  // Rejoining keeps your team.
-  const before = teamOf(state, P3);
   state = joinPlayer(state, P3, "Pip");
-  assert.equal(teamOf(state, P3), before);
-  // Host can move a player.
-  const other = state.teams.find((team) => team.id !== teamOf(state, P1))?.id;
-  state = applyHostAction(state, { type: "movePlayer", playerId: P1, team: other }, 0);
-  assert.equal(teamOf(state, P1), other);
-  assert.throws(() => applyHostAction(state, { type: "movePlayer", playerId: P1, team: "t5" }, 0), /Pick a team/);
-  // Reshuffle into 4 teams splits evenly and keeps renamed names.
-  state = applyHostAction(state, { type: "renameTeam", team: "t1", name: "Elf Squad" }, 0);
-  state = applyHostAction(state, { type: "makeTeams", count: 4 }, 0);
-  assert.deepEqual(state.teams.map((team) => team.name), ["Elf Squad", "Team Jingle", "Team Snowdrift", "Team Icicle"]);
-  for (const team of state.teams) assert.equal(state.players.filter((player) => player.team === team.id).length, 1);
-  assert.throws(() => applyHostAction(state, { type: "renameTeam", team: "t2", name: "elf squad" }, 0), /already has that name/);
-  const view = hostView(state, 0);
-  assert.equal(view.teams.length, 4);
-  assert.equal(new Set(view.teams.map((team) => team.color)).size, 4);
+  assert.equal(activePlayers(state).length, 3);
+  assert.throws(() => applyHostAction(state, { type: "makeTeams", count: 2 }, 0), /Unknown host action/);
+  assert.throws(() => applyHostAction(state, { type: "movePlayer", playerId: P1, team: "t1" }, 0), /Unknown host action/);
+  assert.throws(() => applyHostAction(state, { type: "startTeam", team: P1 }, 0), /Unknown host action/);
+  state = applyHostAction(state, { type: "jeopardyScore", playerId: P1, delta: 200 }, 0);
+  state = applyHostAction(state, { type: "jeopardyScore", playerId: P2, delta: 100 }, 0);
+  assert.equal(own(state.jeopardy.scores, P1), 200);
+  assert.equal(own(state.jeopardy.scores, P2), 100);
+  state = applyHostAction(state, { type: "remove", playerId: P3 }, 0);
+  assert.equal(activePlayers(state).length, 2);
+  assert.equal(hostView(state, 0).players.map((player) => player.nickname).includes("Pip"), false);
+  const done = { ...state, jeopardy: { ...state.jeopardy, status: "done" as const } };
+  assert.deepEqual(hostView(done, 0).results.jeopardy.winners, ["Elf"]);
   assert.equal("code" in state, false);
-  console.log("testTeams passed: name-only join, auto teams, move, rename, reshuffle");
+  console.log("testJoinAndScores passed: name-only join, per-player scores, remove, no group actions");
 }
 
-function testSmallestTeamTies() {
-  let state = applyHostAction(freshState(), { type: "makeTeams", count: 3 }, 0);
-  state = joinPlayer(state, P1, "Elf");
-  // All three teams were empty, so any could be picked; with one player, the other two tie.
-  const seen = new Set<string>();
-  for (let index = 0; index < 3; index += 1) seen.add(smallestTeam(state, () => index) ?? "");
-  assert.equal(seen.has(teamOf(state, P1) ?? ""), false);
-  assert.equal(seen.size, 2);
-}
-
-function testDefaultsHaveNoYellow() {
-  assert.deepEqual([...DEFAULT_TEAM_NAMES], ["Team Frostbite", "Team Jingle", "Team Snowdrift", "Team Icicle", "Team Cocoa"]);
-  assert.equal(TEAM_COLORS.length, 5);
-  for (const { color } of TEAM_COLORS) {
+function testTokenColorsHaveNoYellow() {
+  assert.equal(PLAYER_COLORS.length, 5);
+  for (const { color } of PLAYER_COLORS) {
     const r = parseInt(color.slice(1, 3), 16);
     const g = parseInt(color.slice(3, 5), 16);
     const b = parseInt(color.slice(5, 7), 16);
@@ -136,72 +109,63 @@ function testDefaultsHaveNoYellow() {
   }
 }
 
-function testTrickyTeamNames() {
+function testTrickyPlayerNames() {
   let state = applyHostAction(freshState(), { type: "start" }, 0);
-  state = joinPlayer(state, P1, "Elf");
-  state = joinPlayer(state, P2, "Snow");
-  state = applyHostAction(state, { type: "makeTeams", count: 2 }, 0);
-  state = applyHostAction(state, { type: "renameTeam", team: "t1", name: "constructor" }, 0);
-  state = applyHostAction(state, { type: "renameTeam", team: "t2", name: "__proto__" }, 0);
-  assert.equal(teamName(state, "t1"), "constructor");
-  assert.equal(teamName(state, "t2"), "__proto__");
-  assert.equal(teamName(state, "constructor"), "a team");
-  assert.equal(teamName(state, "__proto__"), "a team");
+  state = joinPlayer(state, P1, "constructor");
+  state = joinPlayer(state, P2, "__proto__");
+  assert.equal(playerName(state, P1), "constructor");
+  assert.equal(playerName(state, P2), "__proto__");
+  assert.equal(playerName(state, "constructor"), "a player");
+  assert.equal(playerName(state, "__proto__"), "a player");
   assert.equal(own({}, "constructor"), undefined);
   assert.equal(own({}, "__proto__"), undefined);
-  // Team names can never be used as map keys in host actions.
+  // Nicknames can never be used as map keys in host actions.
   for (const bad of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
-    assert.throws(() => applyHostAction(state, { type: "jeopardyScore", team: bad, delta: 100 }, 0), /Pick a team/);
-    assert.throws(() => applyHostAction(state, { type: "raceMove", team: bad, square: 5 }, 0), /Pick a team/);
-    assert.throws(() => applyHostAction(state, { type: "movePlayer", playerId: P1, team: bad }, 0), /Pick a team/);
+    assert.throws(() => applyHostAction(state, { type: "jeopardyScore", playerId: bad, delta: 100 }, 0), /Pick a player/);
+    assert.throws(() => applyHostAction(state, { type: "raceMove", playerId: bad, square: 5 }, 0), /Pick a player/);
   }
-  state = applyHostAction(state, { type: "jeopardyScore", team: "t1", delta: 200 }, 0);
-  state = applyHostAction(state, { type: "jeopardyScore", team: "t2", delta: 100 }, 0);
-  assert.equal(own(state.jeopardy.scores, "t1"), 200);
-  assert.equal(own(state.jeopardy.scores, "t2"), 100);
+  state = applyHostAction(state, { type: "jeopardyScore", playerId: P1, delta: 200 }, 0);
+  state = applyHostAction(state, { type: "jeopardyScore", playerId: P2, delta: 100 }, 0);
+  assert.equal(own(state.jeopardy.scores, P1), 200);
+  assert.equal(own(state.jeopardy.scores, P2), 100);
   assert.equal(own(state.jeopardy.scores, "constructor"), undefined);
   state = applyHostAction(state, { type: "raceStart" }, 0);
-  assert.deepEqual(Object.keys(state.race.positions).sort(), ["t1", "t2"]);
+  assert.deepEqual(Object.keys(state.race.positions).sort(), [P1, P2].sort());
   const view = hostView(state, 0);
-  assert.deepEqual(view.teams.map((team) => team.name), ["constructor", "__proto__"]);
+  assert.deepEqual(view.players.map((player) => player.nickname), ["constructor", "__proto__"]);
   assert.deepEqual(view.results.jeopardy.winners, []);
   const done = { ...state, jeopardy: { ...state.jeopardy, status: "done" as const } };
   assert.deepEqual(hostView(done, 0).results.jeopardy.winners, ["constructor"]);
-  // Nothing leaked onto Object.prototype.
-  assert.equal(({} as Record<string, unknown>).t1, undefined);
+  assert.equal(({} as Record<string, unknown>)[P1], undefined);
   assert.equal(Object.getPrototypeOf({}), Object.prototype);
-  assert.equal(activeTeams(state).length, 2);
-  console.log("testTrickyTeamNames passed: constructor and __proto__ are safe team names");
+  assert.equal(activePlayers(state).length, 2);
+  console.log("testTrickyPlayerNames passed: constructor and __proto__ are safe nicknames");
 }
 
 function testJeopardyLock() {
   let state = applyHostAction(freshState(), { type: "start" }, 1_000);
   state = joinPlayer(state, P1, "One");
   state = joinPlayer(state, P2, "Two");
-  state = applyHostAction(state, { type: "makeTeams", count: 2 }, 1_500);
-  const red = teamOf(state, P1) ?? "";
   const clue = CONTENT.jeopardy.clues[0];
   assert.ok(clue);
   state = applyHostAction(state, { type: "jeopardyOpen", clueId: clue.id }, 2_000);
   state = submitJeopardy(state, P1, "Olaf", 2_100);
   assert.throws(() => submitJeopardy(state, P1, "Other", 2_200), /locked/i);
-  state = applyHostAction(state, { type: "jeopardyScore", team: red, delta: -500 }, 3_000);
-  assert.equal(own(state.jeopardy.scores, red), 0);
+  state = applyHostAction(state, { type: "jeopardyScore", playerId: P1, delta: -500 }, 3_000);
+  assert.equal(own(state.jeopardy.scores, P1), 0);
 }
 
 function testRaceNoChain() {
   let state = applyHostAction(freshState(), { type: "start" }, 0);
   state = joinPlayer(state, P1, "One");
-  state = applyHostAction(state, { type: "makeTeams", count: 2 }, 500);
   state = applyHostAction(state, { type: "raceStart" }, 1_000);
   assert.deepEqual([...state.race.deck].sort((a, b) => a - b), CONTENT.race.challenges.map((_, index) => index));
-  const team = state.race.turn;
-  assert.equal(team, teamOf(state, P1));
-  state = { ...state, race: { ...state.race, turn: team, phase: "turn", rolled: false } };
+  assert.equal(state.race.turn, P1);
+  state = { ...state, race: { ...state.race, turn: P1, phase: "turn", rolled: false } };
   assert.equal(CONTENT.race.layout[0], "candyCane");
-  state = rollForTeam(state, P1, 1_100);
+  state = rollForPlayer(state, P1, 1_100);
   if (state.race.lastRoll === 1) {
-    assert.equal(state.race.positions[team], 4);
+    assert.equal(state.race.positions[P1], 4);
     assert.equal(state.race.phase, "turn");
   }
 }
@@ -223,10 +187,9 @@ testNumberWords();
 testMatch();
 testBoard();
 testJoinAddress();
-testTeams();
-testSmallestTeamTies();
-testDefaultsHaveNoYellow();
-testTrickyTeamNames();
+testJoinAndScores();
+testTokenColorsHaveNoYellow();
+testTrickyPlayerNames();
 testJeopardyLock();
 testRaceNoChain();
 testBingo();

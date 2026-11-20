@@ -1,15 +1,14 @@
 import { CONTENT, type Clue } from "./content";
-import { MAX_TEAMS, MIN_TEAMS, TEAM_COLORS, TEAM_IDS, type TeamId } from "./constants";
+import { PLAYER_COLORS, type PlayerId } from "./constants";
 import {
   activePlayers,
-  activeTeams,
   clueLooksRight,
   jeopardyRemaining,
   own,
+  playerName,
   raceCard,
   snowmanPoints,
   surveyGroups,
-  teamName,
   topSlots,
   turnOrder,
   type GameState,
@@ -17,42 +16,34 @@ import {
   type Screen,
 } from "./logic";
 
-type PublicTeam = {
-  id: TeamId;
-  name: string;
-  icon: string;
+export type PublicPlayer = {
+  id: PlayerId;
+  nickname: string;
   color: string;
   ink: string;
-  members: { id: string; nickname: string }[];
 };
 
-function teamLook(id: TeamId) {
-  const index = Math.max(0, (TEAM_IDS as readonly string[]).indexOf(id));
-  return TEAM_COLORS[index % TEAM_COLORS.length] ?? TEAM_COLORS[0];
+function playerLook(index: number) {
+  return PLAYER_COLORS[index % PLAYER_COLORS.length] ?? PLAYER_COLORS[0];
 }
 
-function teamsOf(state: GameState): PublicTeam[] {
-  if (!state.teamsMade) return [];
-  return state.teams.map((team) => {
-    const look = teamLook(team.id);
+function playersOf(state: GameState): PublicPlayer[] {
+  return activePlayers(state).map((player, index) => {
+    const look = playerLook(index);
     return {
-      id: team.id,
-      name: team.name,
-      icon: team.name.replace(/^team\s+/i, "").slice(0, 1).toUpperCase(),
+      id: player.id,
+      nickname: player.nickname,
       color: look.color,
       ink: look.ink,
-      members: activePlayers(state)
-        .filter((player) => player.team === team.id)
-        .map((player) => ({ id: player.id, nickname: player.nickname })),
     };
   });
 }
 
-function winners(state: GameState, scores: Record<TeamId, number>, teams: readonly TeamId[]): string[] {
-  if (teams.length === 0) return [];
-  const best = Math.max(...teams.map((team) => own(scores, team) ?? 0));
+function winners(state: GameState, scores: Record<PlayerId, number>, players: readonly PlayerId[]): string[] {
+  if (players.length === 0) return [];
+  const best = Math.max(...players.map((playerId) => own(scores, playerId) ?? 0));
   if (best <= 0) return [];
-  return teams.filter((team) => (own(scores, team) ?? 0) === best).map((team) => teamName(state, team));
+  return players.filter((playerId) => (own(scores, playerId) ?? 0) === best).map((playerId) => playerName(state, playerId));
 }
 
 function jeopardyBlock(state: GameState, now: number, player: Player | null, host: boolean) {
@@ -60,12 +51,12 @@ function jeopardyBlock(state: GameState, now: number, player: Player | null, hos
   const remainingMs = jeopardyRemaining(game, now);
   const judging = game.status === "open" && remainingMs === 0;
   const clue = game.clueId ? CONTENT.jeopardy.clues.find((item) => item.id === game.clueId) ?? null : null;
-  const teamAnswer = player?.team && clue ? own(own(game.answers, clue.id), player.team) ?? null : null;
+  const yourAnswer = player && clue ? own(own(game.answers, clue.id), player.id) ?? null : null;
   return {
     status: game.status,
     judging,
     turn: game.turn,
-    turnName: teamName(state, game.turn),
+    turnName: playerName(state, game.turn),
     order: turnOrder(state),
     used: game.used,
     categories: CONTENT.jeopardy.categories,
@@ -87,23 +78,23 @@ function jeopardyBlock(state: GameState, now: number, player: Player | null, hos
     remainingMs,
     paused: game.paused,
     scores: game.scores,
-    yourAnswer: teamAnswer?.text ?? null,
-    locked: Boolean(teamAnswer),
-    answers: host && judging && clue ? teamAnswers(state, game.answers[clue.id], clue) : null,
+    yourAnswer: yourAnswer?.text ?? null,
+    locked: Boolean(yourAnswer),
+    answers: host && judging && clue ? playerAnswers(state, game.answers[clue.id], clue) : null,
     marks: host && clue ? game.marks[clue.id] ?? {} : {},
   };
 }
 
-function teamAnswers(
+function playerAnswers(
   state: GameState,
-  bag: Partial<Record<TeamId, { text: string; playerId: string }>> | undefined,
+  bag: Partial<Record<PlayerId, { text: string; playerId: string }>> | undefined,
   clue: Clue,
 ) {
-  return activeTeams(state).map((team) => {
-    const answer = own(bag, team);
+  return activePlayers(state).map((item) => {
+    const answer = own(bag, item.id);
     return {
-      team,
-      name: teamName(state, team),
+      playerId: item.id,
+      name: item.nickname,
       text: answer?.text ?? "",
       looksRight: answer ? clueLooksRight(clue, answer.text) : false,
     };
@@ -116,7 +107,7 @@ function surveyBlock(state: GameState, now: number, player: Player | null, host:
   const slots = topSlots(survey, survey.prompt);
   const shown = survey.flipped[survey.prompt] ?? 0;
   const key = String(survey.prompt);
-  const guesses = player?.team ? own(own(survey.guesses, key), player.team) ?? [] : [];
+  const guesses = player ? own(own(survey.guesses, key), player.id) ?? [] : [];
   return {
     phase: survey.phase,
     prompts: CONTENT.survey.prompts,
@@ -145,7 +136,7 @@ function surveyBlock(state: GameState, now: number, player: Player | null, host:
     }),
     allGuesses:
       host && survey.phase === "round" && (survey.endsAt == null || survey.endsAt <= now)
-        ? activeTeams(state).map((team) => ({ team, name: teamName(state, team), guesses: own(own(survey.guesses, key), team) ?? [] }))
+        ? activePlayers(state).map((item) => ({ playerId: item.id, name: item.nickname, guesses: own(own(survey.guesses, key), item.id) ?? [] }))
         : [],
     confirmed: survey.confirmed[key] ?? {},
     scores: survey.scores,
@@ -201,15 +192,15 @@ function raceBlock(state: GameState, now: number, player: Player | null, host: b
     layout: CONTENT.race.layout,
     positions: race.positions,
     turn: race.turn,
-    turnName: teamName(state, race.turn),
-    yourTurn: player?.team === race.turn,
+    turnName: playerName(state, race.turn),
+    yourTurn: player?.id === race.turn,
     rolled: race.rolled,
     lastRoll: race.lastRoll,
     message: race.message,
     boardError: CONTENT.boardError,
     winner: race.winner,
-    winnerName: race.winner ? teamName(state, race.winner) : null,
-    tieTeams: race.tieTeams,
+    winnerName: race.winner ? playerName(state, race.winner) : null,
+    tiePlayers: race.tiePlayers,
     tieRolls: race.tieRolls,
     challenge: card
       ? {
@@ -221,7 +212,7 @@ function raceBlock(state: GameState, now: number, player: Player | null, host: b
           looksRight: showAnswer && card.type === "trivia" && race.challenge?.text
             ? answersMatchSafe(race.challenge.text, card)
             : false,
-          response: player?.team === race.turn || (host && judging) ? race.challenge?.text ?? "" : "",
+          response: player?.id === race.turn || (host && judging) ? race.challenge?.text ?? "" : "",
           locked: Boolean(race.challenge?.text),
         }
       : null,
@@ -246,10 +237,11 @@ function resultsBlock(state: GameState) {
       }
       return { id, nickname: names.get(id) ?? "Player", votes: count, image };
     });
+  const people = activePlayers(state).map((player) => player.id);
   return {
-    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state, state.jeopardy.scores, activeTeams(state)) : [], scores: state.jeopardy.scores },
-    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state, state.survey.scores, activeTeams(state)) : [], scores: state.survey.scores },
-    race: { winner: state.race.winner ? teamName(state, state.race.winner) : null, positions: state.race.positions },
+    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state, state.jeopardy.scores, people) : [], scores: state.jeopardy.scores },
+    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state, state.survey.scores, people) : [], scores: state.survey.scores },
+    race: { winner: state.race.winner ? playerName(state, state.race.winner) : null, positions: state.race.positions },
     snowman: artists,
   };
 }
@@ -265,18 +257,8 @@ export function hostView(state: GameState, now: number) {
     ended: state.ended,
     live: state.live,
     screen: state.screen as Screen,
-    players: state.players.filter((player) => !player.removed).map((player) => ({
-      id: player.id,
-      nickname: player.nickname,
-      team: player.team,
-    })),
-    unteamed: activePlayers(state).filter((player) => !player.team).map((player) => player.id),
-    teams: teamsOf(state),
-    teamsMade: state.teamsMade,
-    teamCount: state.teamCount,
-    minTeams: MIN_TEAMS,
-    maxTeams: MAX_TEAMS,
-    startTeam: state.startTeam,
+    players: playersOf(state),
+    startPlayer: state.startPlayer,
     tiePick: state.tiePick,
     jeopardy: jeopardyBlock(state, now, null, true),
     survey: surveyBlock(state, now, null, true),
@@ -288,6 +270,7 @@ export function hostView(state: GameState, now: number) {
 
 export function playerView(state: GameState, now: number, playerId: string | null) {
   const player = playerId ? state.players.find((item) => item.id === playerId) ?? null : null;
+  const seated = player && !player.removed ? player : null;
   return {
     role: "player" as const,
     revision: state.revision,
@@ -296,13 +279,12 @@ export function playerView(state: GameState, now: number, playerId: string | nul
     live: state.live,
     screen: state.screen as Screen,
     removed: Boolean(player?.removed),
-    you: player && !player.removed ? { id: player.id, nickname: player.nickname, team: player.team } : null,
-    teams: teamsOf(state),
-    teamsMade: state.teamsMade,
-    jeopardy: jeopardyBlock(state, now, player && !player.removed ? player : null, false),
-    survey: surveyBlock(state, now, player && !player.removed ? player : null, false),
-    snowman: snowmanBlock(state, now, player && !player.removed ? player : null),
-    race: raceBlock(state, now, player && !player.removed ? player : null, false),
+    you: seated ? { id: seated.id, nickname: seated.nickname } : null,
+    players: playersOf(state),
+    jeopardy: jeopardyBlock(state, now, seated, false),
+    survey: surveyBlock(state, now, seated, false),
+    snowman: snowmanBlock(state, now, seated),
+    race: raceBlock(state, now, seated, false),
     results: state.screen === "results" ? resultsBlock(state) : null,
   };
 }

@@ -8,6 +8,15 @@ import { DrawPad } from "./draw-pad";
 import { RaceBoard } from "./race-board";
 import { clearPlayerSeat, getJson, postJson, useHydrated, usePlayerSeat, writePlayerSeat } from "./client";
 
+const NOW_PLAYING: Record<string, string> = {
+  welcome: "Waiting for the host.",
+  jeopardy: "Now playing: Jeopardy",
+  survey: "Now playing: Survey Says",
+  snowman: "Now playing: Snowman",
+  race: "Now playing: Race to the North Pole",
+  results: "Now playing: Final Results",
+};
+
 export function PlayerApp() {
   const hydrated = useHydrated();
   const seat = usePlayerSeat();
@@ -48,7 +57,7 @@ export function PlayerApp() {
         {liveLine(view)}
       </p>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      {view.screen === "welcome" ? null : <TeamBar view={view} />}
+      {view.screen === "welcome" ? null : <NameBar view={view} />}
       {view.screen === "welcome" ? <Lobby view={view} /> : null}
       {view.screen === "jeopardy" ? <Jeopardy view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "survey" ? <Survey view={view} onError={setError} onView={apply} /> : null}
@@ -116,9 +125,9 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."));
       }}
     >
-      <p className="wg-kicker">Winter team games</p>
+      <p className="wg-kicker">Winter Games</p>
       <h1>Join the game</h1>
-      <p>Type your name and tap Join. The game puts you on a team.</p>
+      <p>Type your name and tap Join.</p>
       <label className="wg-field">
         Your name
         <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Your name" autoComplete="nickname" />
@@ -138,16 +147,10 @@ function leaveGame(playerId: string, onView: (view: PlayerView) => void) {
   void play(playerId, { action: "leave" }).then(onView).finally(finish);
 }
 
-function TeamBar({ view }: { view: PlayerView }) {
-  const team = view.teams.find((item) => item.id === view.you?.team);
+function NameBar({ view }: { view: PlayerView }) {
   return (
     <div className="wg-row">
       <strong>{view.you?.nickname}</strong>
-      {team ? (
-        <span className="wg-pill" style={{ background: team.color, color: team.ink }}>
-          {team.name}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -175,20 +178,12 @@ function LeaveGame({ onLeave }: { onLeave: () => void }) {
 }
 
 function Lobby({ view }: { view: PlayerView }) {
-  const team = view.teams.find((item) => item.id === view.you?.team);
+  const name = view.you?.nickname ?? "";
   return (
     <section className="wg-card wg-lobby">
-      <p className="wg-you">{view.you?.nickname}</p>
-      {team ? (
-        <>
-          <p className="wg-badge" style={{ background: team.color, color: team.ink }} role="status">
-            You&apos;re on {team.name}!
-          </p>
-          <p>{view.live ? "Waiting for the host." : "Waiting for the host to start."}</p>
-        </>
-      ) : (
-        <p className="wg-wait" role="status">You&apos;re in! Waiting for teams...</p>
-      )}
+      <p className="wg-you">{name}</p>
+      <p className="wg-in" role="status">You&apos;re in, {name}!</p>
+      <p>{view.live ? NOW_PLAYING[view.screen] ?? "Waiting for the host." : "Waiting for the host to start."}</p>
     </section>
   );
 }
@@ -220,8 +215,8 @@ function Jeopardy({ view, onError, onView }: { view: PlayerView; onError: (value
               }}
             >
               <label className="wg-field">
-                Your team answer
-                <input value={text} onChange={(event) => setText(event.target.value)} aria-label="Your team answer" />
+                Your answer
+                <input value={text} onChange={(event) => setText(event.target.value)} aria-label="Your answer" />
               </label>
               <button className="wg-btn" type="submit">Send answer</button>
             </form>
@@ -351,13 +346,13 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
     <section className="wg-card">
       <h1>Race to the North Pole</h1>
       <p>{game.message}</p>
-      <RaceBoard layout={view.race.layout} positions={view.race.positions} teams={view.teams} highlight={view.you?.team} />
+      <RaceBoard layout={view.race.layout} positions={view.race.positions} players={view.players} highlight={view.you?.id} />
       {game.yourTurn && game.phase === "turn" && !game.rolled ? (
         <button className="wg-btn" type="button" onClick={() => { void play(id, { action: "roll" }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again.")); }}>
           Roll
         </button>
       ) : game.phase === "turn" ? <p>Waiting for {game.turnName}.</p> : null}
-      {game.phase === "tie" && view.you?.team && game.tieTeams.includes(view.you.team) && game.tieRolls[view.you.team] == null ? (
+      {game.phase === "tie" && view.you?.id && game.tiePlayers.includes(view.you.id) && game.tieRolls[view.you.id] == null ? (
         <button className="wg-btn" type="button" onClick={() => { void play(id, { action: "roll" }).then(onView).catch((err: unknown) => onError(err instanceof Error ? err.message : "Try again.")); }}>
           Roll
         </button>

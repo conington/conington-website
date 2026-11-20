@@ -6,14 +6,14 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Winter team games",
+  title: "Winter Games",
   robots: { index: false, follow: false },
 };
 
 export default function WinterGamesPage() {
   return (
     <main className="wg-shell">
-      <h1 className="wg-titlecard">Winter team games</h1>
+      <h1 className="wg-titlecard">Winter Games</h1>
       <PlayerApp />
     </main>
   );

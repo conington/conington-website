@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { MAX_NAME_LENGTH, MAX_TEAM_LENGTH, POLL_MS } from "@/lib/winter-games/constants";
+import { MAX_NAME_LENGTH, POLL_MS } from "@/lib/winter-games/constants";
 import type { PlayerView } from "@/lib/winter-games/views";
 import { DrawPad } from "./draw-pad";
 import { RaceBoard } from "./race-board";
@@ -48,7 +48,7 @@ export function PlayerApp() {
         {liveLine(view)}
       </p>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <TeamBar view={view} />
+      {view.screen === "welcome" ? null : <TeamBar view={view} />}
       {view.screen === "welcome" ? <Lobby view={view} /> : null}
       {view.screen === "jeopardy" ? <Jeopardy view={view} onError={setError} onView={apply} /> : null}
       {view.screen === "survey" ? <Survey view={view} onError={setError} onView={apply} /> : null}
@@ -102,14 +102,13 @@ function seatId(): string {
 
 function Join({ error, onError, onView }: { error: string | null; onError: (value: string | null) => void; onView: (view: PlayerView) => void }) {
   const [nickname, setNickname] = useState("");
-  const [team, setTeam] = useState("");
   return (
     <form
       className="wg-card"
       onSubmit={(event) => {
         event.preventDefault();
         const id = seatId();
-        void postJson<PlayerView>("/api/winter-games/join", { playerId: id, nickname, team })
+        void postJson<PlayerView>("/api/winter-games/join", { playerId: id, nickname })
           .then((view) => {
             writePlayerSeat(id);
             onView(view);
@@ -119,17 +118,13 @@ function Join({ error, onError, onView }: { error: string | null; onError: (valu
     >
       <p className="wg-kicker">Winter team games</p>
       <h1>Join the game</h1>
-      <p>Type your name and a team name. People who type the same team name play together.</p>
+      <p>Type your name and tap Join. The game puts you on a team.</p>
       <label className="wg-field">
         Your name
-        <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Your name" />
-      </label>
-      <label className="wg-field">
-        Team name
-        <input value={team} maxLength={MAX_TEAM_LENGTH} onChange={(event) => setTeam(event.target.value)} required aria-label="Team name" />
+        <input value={nickname} maxLength={MAX_NAME_LENGTH} onChange={(event) => setNickname(event.target.value)} required aria-label="Your name" autoComplete="nickname" />
       </label>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <button className="wg-btn ice" type="submit">Join</button>
+      <button className="wg-btn ice wg-join-btn" type="submit">Join</button>
     </form>
   );
 }
@@ -180,11 +175,20 @@ function LeaveGame({ onLeave }: { onLeave: () => void }) {
 }
 
 function Lobby({ view }: { view: PlayerView }) {
+  const team = view.teams.find((item) => item.id === view.you?.team);
   return (
-    <section className="wg-card">
-      <h1>You are in, {view.you?.nickname}.</h1>
-      <p>{view.live ? "Waiting for the host." : "Waiting for the host to start."}</p>
-      {view.you?.team ? <p>You are on {view.you.team}.</p> : null}
+    <section className="wg-card wg-lobby">
+      <p className="wg-you">{view.you?.nickname}</p>
+      {team ? (
+        <>
+          <p className="wg-badge" style={{ background: team.color, color: team.ink }} role="status">
+            You&apos;re on {team.name}!
+          </p>
+          <p>{view.live ? "Waiting for the host." : "Waiting for the host to start."}</p>
+        </>
+      ) : (
+        <p className="wg-wait" role="status">You&apos;re in! Waiting for teams...</p>
+      )}
     </section>
   );
 }
@@ -370,7 +374,7 @@ function Race({ view, onError, onView }: { view: PlayerView; onError: (value: st
           )}
         </>
       ) : null}
-      {game.phase === "done" && game.winner ? <p>{game.winner} reached the North Pole.</p> : null}
+      {game.phase === "done" && game.winnerName ? <p>{game.winnerName} reached the North Pole.</p> : null}
     </section>
   );
 }

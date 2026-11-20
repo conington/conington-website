@@ -1,10 +1,11 @@
 import { CONTENT, type Clue } from "./content";
-import { TEAM_COLORS, type TeamId } from "./constants";
+import { MAX_TEAMS, MIN_TEAMS, TEAM_COLORS, TEAM_IDS, type TeamId } from "./constants";
 import {
   activePlayers,
   activeTeams,
   clueLooksRight,
   jeopardyRemaining,
+  own,
   raceCard,
   snowmanPoints,
   surveyGroups,
@@ -25,27 +26,33 @@ type PublicTeam = {
   members: { id: string; nickname: string }[];
 };
 
+function teamLook(id: TeamId) {
+  const index = Math.max(0, (TEAM_IDS as readonly string[]).indexOf(id));
+  return TEAM_COLORS[index % TEAM_COLORS.length] ?? TEAM_COLORS[0];
+}
+
 function teamsOf(state: GameState): PublicTeam[] {
-  return activeTeams(state).map((name, index) => {
-    const look = TEAM_COLORS[index % TEAM_COLORS.length] ?? TEAM_COLORS[0];
+  if (!state.teamsMade) return [];
+  return state.teams.map((team) => {
+    const look = teamLook(team.id);
     return {
-      id: name,
-      name,
-      icon: name.slice(0, 1).toUpperCase(),
+      id: team.id,
+      name: team.name,
+      icon: team.name.replace(/^team\s+/i, "").slice(0, 1).toUpperCase(),
       color: look.color,
       ink: look.ink,
       members: activePlayers(state)
-        .filter((player) => player.team === name)
+        .filter((player) => player.team === team.id)
         .map((player) => ({ id: player.id, nickname: player.nickname })),
     };
   });
 }
 
-function winners(scores: Record<TeamId, number>, teams: readonly TeamId[]): TeamId[] {
+function winners(state: GameState, scores: Record<TeamId, number>, teams: readonly TeamId[]): string[] {
   if (teams.length === 0) return [];
-  const best = Math.max(...teams.map((team) => scores[team] ?? 0));
+  const best = Math.max(...teams.map((team) => own(scores, team) ?? 0));
   if (best <= 0) return [];
-  return teams.filter((team) => (scores[team] ?? 0) === best);
+  return teams.filter((team) => (own(scores, team) ?? 0) === best).map((team) => teamName(state, team));
 }
 
 function jeopardyBlock(state: GameState, now: number, player: Player | null, host: boolean) {
@@ -53,12 +60,12 @@ function jeopardyBlock(state: GameState, now: number, player: Player | null, hos
   const remainingMs = jeopardyRemaining(game, now);
   const judging = game.status === "open" && remainingMs === 0;
   const clue = game.clueId ? CONTENT.jeopardy.clues.find((item) => item.id === game.clueId) ?? null : null;
-  const teamAnswer = player?.team && clue ? game.answers[clue.id]?.[player.team] ?? null : null;
+  const teamAnswer = player?.team && clue ? own(own(game.answers, clue.id), player.team) ?? null : null;
   return {
     status: game.status,
     judging,
     turn: game.turn,
-    turnName: teamName(game.turn),
+    turnName: teamName(state, game.turn),
     order: turnOrder(state),
     used: game.used,
     categories: CONTENT.jeopardy.categories,
@@ -93,10 +100,10 @@ function teamAnswers(
   clue: Clue,
 ) {
   return activeTeams(state).map((team) => {
-    const answer = bag?.[team];
+    const answer = own(bag, team);
     return {
       team,
-      name: teamName(team),
+      name: teamName(state, team),
       text: answer?.text ?? "",
       looksRight: answer ? clueLooksRight(clue, answer.text) : false,
     };
@@ -109,7 +116,7 @@ function surveyBlock(state: GameState, now: number, player: Player | null, host:
   const slots = topSlots(survey, survey.prompt);
   const shown = survey.flipped[survey.prompt] ?? 0;
   const key = String(survey.prompt);
-  const guesses = player?.team ? survey.guesses[key]?.[player.team] ?? [] : [];
+  const guesses = player?.team ? own(own(survey.guesses, key), player.team) ?? [] : [];
   return {
     phase: survey.phase,
     prompts: CONTENT.survey.prompts,
@@ -138,7 +145,7 @@ function surveyBlock(state: GameState, now: number, player: Player | null, host:
     }),
     allGuesses:
       host && survey.phase === "round" && (survey.endsAt == null || survey.endsAt <= now)
-        ? activeTeams(state).map((team) => ({ team, name: teamName(team), guesses: survey.guesses[key]?.[team] ?? [] }))
+        ? activeTeams(state).map((team) => ({ team, name: teamName(state, team), guesses: own(own(survey.guesses, key), team) ?? [] }))
         : [],
     confirmed: survey.confirmed[key] ?? {},
     scores: survey.scores,
@@ -194,13 +201,14 @@ function raceBlock(state: GameState, now: number, player: Player | null, host: b
     layout: CONTENT.race.layout,
     positions: race.positions,
     turn: race.turn,
-    turnName: teamName(race.turn),
+    turnName: teamName(state, race.turn),
     yourTurn: player?.team === race.turn,
     rolled: race.rolled,
     lastRoll: race.lastRoll,
     message: race.message,
     boardError: CONTENT.boardError,
     winner: race.winner,
+    winnerName: race.winner ? teamName(state, race.winner) : null,
     tieTeams: race.tieTeams,
     tieRolls: race.tieRolls,
     challenge: card
@@ -239,9 +247,9 @@ function resultsBlock(state: GameState) {
       return { id, nickname: names.get(id) ?? "Player", votes: count, image };
     });
   return {
-    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state.jeopardy.scores, activeTeams(state)) : [], scores: state.jeopardy.scores },
-    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state.survey.scores, activeTeams(state)) : [], scores: state.survey.scores },
-    race: { winner: state.race.winner, positions: state.race.positions },
+    jeopardy: { winners: state.jeopardy.status === "done" || state.jeopardy.used.length > 0 ? winners(state, state.jeopardy.scores, activeTeams(state)) : [], scores: state.jeopardy.scores },
+    survey: { winners: state.survey.phase === "done" || state.survey.phase === "round" ? winners(state, state.survey.scores, activeTeams(state)) : [], scores: state.survey.scores },
+    race: { winner: state.race.winner ? teamName(state, state.race.winner) : null, positions: state.race.positions },
     snowman: artists,
   };
 }
@@ -265,6 +273,9 @@ export function hostView(state: GameState, now: number) {
     unteamed: activePlayers(state).filter((player) => !player.team).map((player) => player.id),
     teams: teamsOf(state),
     teamsMade: state.teamsMade,
+    teamCount: state.teamCount,
+    minTeams: MIN_TEAMS,
+    maxTeams: MAX_TEAMS,
     startTeam: state.startTeam,
     tiePick: state.tiePick,
     jeopardy: jeopardyBlock(state, now, null, true),

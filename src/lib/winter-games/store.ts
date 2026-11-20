@@ -4,7 +4,8 @@ import { ENDED_TTL_SECONDS, STATE_TTL_SECONDS } from "./constants";
 import { GameError } from "./errors";
 import { endedState, freshState, type GameState } from "./logic";
 
-const DATA_KEY = process.env.VERCEL_ENV === "production" ? "winter-games:v1" : "winter-games:preview:v1";
+// v2 starts the live game empty. The old v1 keys are never read again, and nothing is deleted.
+const DATA_KEY = process.env.VERCEL_ENV === "production" ? "winter-games:v2" : "winter-games:preview:v2";
 const ENDED_KEY = `${DATA_KEY}:ended`;
 const LOCK_KEY = `${DATA_KEY}:lock`;
 
@@ -90,7 +91,7 @@ function assertConfigured(): BackendKind {
 function isGameState(value: unknown): value is GameState {
   if (!value || typeof value !== "object") return false;
   const record = value as Partial<GameState>;
-  return record.v === 1 && typeof record.revision === "number" && Array.isArray(record.players);
+  return record.v === 2 && typeof record.revision === "number" && Array.isArray(record.players) && Array.isArray(record.teams);
 }
 
 export async function readGame(): Promise<GameState> {

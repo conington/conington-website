@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { POLL_MS } from "@/lib/winter-games/constants";
+import { POLL_MS, PUBLIC_JOIN_ADDRESS } from "@/lib/winter-games/constants";
 import type { HostView } from "@/lib/winter-games/views";
 import { getJson, postJson, useHydrated } from "./client";
 import { LightStrand } from "./decorations";
@@ -17,7 +17,7 @@ const MENUS = [
   ["results", "Final Results"],
 ] as const;
 
-export function HostApp({ joinUrl }: { joinUrl: string }) {
+export function HostApp({ testUrl }: { testUrl: string | null }) {
   const hydrated = useHydrated();
   const { view, error, setError, apply } = useHostPoll(hydrated);
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -27,7 +27,7 @@ export function HostApp({ joinUrl }: { joinUrl: string }) {
     <>
       <p className="wg-sr" aria-live="polite">{view.jeopardy.judging ? "Time is up." : ""}</p>
       {error ? <p className="wg-error" role="alert">{error}</p> : null}
-      <p className="wg-join">Players join at {joinUrl}</p>
+      <JoinAddress testUrl={testUrl} />
       {!view.live || view.ended ? (
         <section className="wg-card">
           <LightStrand />
@@ -113,11 +113,132 @@ function send(body: Record<string, unknown>, apply: (view: HostView) => void, se
   });
 }
 
+function JoinAddress({ testUrl }: { testUrl: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard
+      ?.writeText(`https://${PUBLIC_JOIN_ADDRESS}`)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => setCopied(false));
+  };
+  return (
+    <div className="wg-join">
+      <p className="wg-join-label">Players join at</p>
+      <p className="wg-join-url">
+        <span className="wg-nowrap">{PUBLIC_JOIN_ADDRESS.split("/")[0]}/</span>
+        <wbr />
+        <span className="wg-nowrap">{PUBLIC_JOIN_ADDRESS.split("/").slice(1).join("/")}</span>
+      </p>
+      <button type="button" className="wg-btn ice" onClick={copy}>{copied ? "Copied!" : "Copy link"}</button>
+      {testUrl ? <p className="wg-join-test">Test site: {testUrl}</p> : null}
+    </div>
+  );
+}
+
+function TeamMaker({ view, apply, setError }: ActionProps) {
+  const [count, setCount] = useState(view.teamCount);
+  const [confirming, setConfirming] = useState(false);
+  const make = () => {
+    setConfirming(false);
+    void send({ type: "makeTeams", count }, apply, setError);
+  };
+  const options = Array.from({ length: view.maxTeams - view.minTeams + 1 }, (_, index) => view.minTeams + index);
+  return (
+    <div className="wg-teammaker">
+      <label>
+        Number of teams{" "}
+        <select className="wg-inline" aria-label="Number of teams" value={count} onChange={(event) => setCount(Number(event.target.value))}>
+          {options.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+      {!view.teamsMade ? (
+        <button type="button" className="wg-btn" onClick={make} disabled={view.players.length === 0}>Make teams</button>
+      ) : confirming ? (
+        <div className="wg-confirm" role="dialog" aria-labelledby="reshuffle-title">
+          <p id="reshuffle-title"><strong>Reshuffle teams?</strong> Everyone gets a new random team.</p>
+          <div className="wg-row">
+            <button type="button" className="wg-btn ice" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className="wg-btn wg-warn" onClick={make}>Yes, reshuffle</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="wg-btn ice" onClick={() => setConfirming(true)}>Reshuffle teams</button>
+      )}
+    </div>
+  );
+}
+
+function TeamName({ team, apply, setError }: { team: HostView["teams"][number]; apply: (view: HostView) => void; setError: (value: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(team.name);
+  if (!editing) {
+    return (
+      <div className="wg-teamhead" style={{ background: team.color, color: team.ink }}>
+        <h2>{team.name}</h2>
+        <button type="button" className="wg-rename" style={{ color: team.ink, borderColor: team.ink }} onClick={() => { setName(team.name); setEditing(true); }}>
+          Rename
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="wg-teamhead"
+      style={{ background: team.color, color: team.ink }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        setEditing(false);
+        void send({ type: "renameTeam", team: team.id, name }, apply, setError);
+      }}
+    >
+      <input aria-label={`New name for ${team.name}`} value={name} maxLength={24} onChange={(event) => setName(event.target.value)} autoFocus />
+      <button type="submit" className="wg-rename" style={{ color: team.ink, borderColor: team.ink }}>Save</button>
+    </form>
+  );
+}
+
+function Member({ member, teamId, view, apply, setError }: { member: { id: string; nickname: string }; teamId: string | null } & ActionProps) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="wg-member">
+      <span className="wg-name">{member.nickname}</span>
+      {view.teamsMade ? (
+        <select aria-label={`Move ${member.nickname} to`} value={teamId ?? ""} onChange={(event) => send({ type: "movePlayer", playerId: member.id, team: event.target.value }, apply, setError)}>
+          {teamId ? null : <option value="">Pick a team</option>}
+          {view.teams.map((team) => <option key={team.id} value={team.id}>{team.id === teamId ? team.name : `Move to ${team.name}`}</option>)}
+        </select>
+      ) : null}
+      {confirming ? (
+        <div className="wg-confirm" role="dialog" aria-label={`Remove ${member.nickname}?`}>
+          <p><strong>Remove {member.nickname}?</strong></p>
+          <div className="wg-row">
+            <button type="button" className="wg-btn ice" onClick={() => setConfirming(false)}>Cancel</button>
+            <button type="button" className="wg-btn wg-warn" onClick={() => { setConfirming(false); void send({ type: "remove", playerId: member.id }, apply, setError); }}>Yes, remove</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="wg-btn wg-warn" onClick={() => setConfirming(true)}>Remove</button>
+      )}
+    </div>
+  );
+}
+
 function Roster({ view, apply, setError }: ActionProps) {
+  const waiting = view.players.filter((player) => !player.team);
   return (
     <section className="wg-card">
       <h2>Who has joined</h2>
-      {view.teams.length === 0 ? <p>No one has joined yet.</p> : null}
+      {view.players.length === 0 ? <p>No one has joined yet.</p> : null}
+      <TeamMaker key={view.teamsMade ? "made" : "new"} view={view} apply={apply} setError={setError} />
+      {waiting.length > 0 ? (
+        <div className="wg-team wg-waiting">
+          <h2>{view.teamsMade ? "No team yet" : "Joined, waiting for teams"}</h2>
+          {waiting.map((member) => <Member key={member.id} member={member} teamId={null} view={view} apply={apply} setError={setError} />)}
+        </div>
+      ) : null}
       {view.startTeam ? (
         <label>
           Starting team{" "}
@@ -126,19 +247,17 @@ function Roster({ view, apply, setError }: ActionProps) {
           </select>
         </label>
       ) : null}
-      <div className="wg-teams">
-        {view.teams.map((team) => (
-          <div key={team.id} className="wg-team" style={{ borderColor: team.color }}>
-            <h2 style={{ color: team.color }}>{team.name}</h2>
-            {team.members.map((member) => (
-              <div key={member.id} className="wg-member">
-                <span className="wg-name">{member.nickname}</span>
-                <button type="button" className="wg-btn wg-warn" onClick={() => send({ type: "remove", playerId: member.id }, apply, setError)}>Remove</button>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      {view.teams.length > 0 ? (
+        <div className="wg-teams" data-count={view.teams.length}>
+          {view.teams.map((team) => (
+            <div key={team.id} className="wg-team" style={{ borderColor: team.color, background: `color-mix(in srgb, ${team.color} 18%, #0c0e12)` }}>
+              <TeamName key={team.name} team={team} apply={apply} setError={setError} />
+              {team.members.length === 0 ? <p className="wg-empty">No players yet</p> : null}
+              {team.members.map((member) => <Member key={member.id} member={member} teamId={team.id} view={view} apply={apply} setError={setError} />)}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 
+import { PUBLIC_JOIN_ADDRESS } from "@/lib/winter-games/constants";
 import { winterJoinAddress } from "@/lib/winter-games/join-address";
 import { backendKind } from "@/lib/winter-games/store";
 import { HostApp } from "../host-app";
@@ -36,7 +37,7 @@ export default async function WinterHostPage() {
   return (
     <main className="wg-shell wg-host">
       <h1 className="wg-titlecard">Winter team games</h1>
-      <HostApp joinUrl={joinUrl} />
+      <HostApp testUrl={joinUrl === PUBLIC_JOIN_ADDRESS ? null : joinUrl} />
     </main>
   );
 }

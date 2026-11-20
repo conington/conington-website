@@ -17,10 +17,22 @@ export const MAX_TEAM_LENGTH = 24;
 
 export type TeamId = string;
 
+export const MIN_TEAMS = 2;
+export const MAX_TEAMS = 5;
+export const DEFAULT_TEAM_COUNT = 2;
+
+export const PUBLIC_JOIN_ADDRESS = "conington.org/winter-games";
+
+/** Fixed team ids. Team names are only labels, so a name like "constructor" can never become a map key. */
+export const TEAM_IDS = ["t1", "t2", "t3", "t4", "t5"] as const;
+
+export const DEFAULT_TEAM_NAMES = ["Team Frostbite", "Team Jingle", "Team Snowdrift", "Team Icicle", "Team Cocoa"] as const;
+
+/** Five team colors. No yellow. */
 export const TEAM_COLORS = [
-  { color: "#f7f7f7", ink: "#16131a" },
+  { color: "#5bc8f5", ink: "#16131a" },
   { color: "#e1063a", ink: "#ffffff" },
   { color: "#1aaa55", ink: "#16131a" },
-  { color: "#3b82f6", ink: "#ffffff" },
+  { color: "#8a3ffc", ink: "#ffffff" },
   { color: "#ff4fa3", ink: "#16131a" },
 ] as const;

@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 
 import { CONTENT, clueById, type Clue, type RaceCard } from "./content";
-import { MAX_TEAM_LENGTH, type TeamId } from "./constants";
+import { DEFAULT_TEAM_COUNT, DEFAULT_TEAM_NAMES, MAX_TEAM_LENGTH, MAX_TEAMS, MIN_TEAMS, TEAM_IDS, type TeamId } from "./constants";
 import {
   DRAW_GRACE_MS,
   DRAW_MS,
@@ -74,14 +74,18 @@ export type RaceState = {
   tieRolls: Partial<Record<TeamId, number>>;
 };
 
+export type Team = { id: TeamId; name: string };
+
 export type GameState = {
-  v: 1;
+  v: 2;
   revision: number;
   ended: boolean;
   live: boolean;
   screen: Screen;
   players: Player[];
   teamsMade: boolean;
+  teamCount: number;
+  teams: Team[];
   startTeam: TeamId;
   tiePick: string | null;
   jeopardy: JeopardyState;
@@ -158,13 +162,15 @@ export function freshRace(): RaceState {
 
 export function freshState(): GameState {
   return {
-    v: 1,
+    v: 2,
     revision: 0,
     ended: false,
     live: false,
     screen: "welcome",
     players: [],
     teamsMade: false,
+    teamCount: DEFAULT_TEAM_COUNT,
+    teams: [],
     startTeam: "",
     tiePick: null,
     jeopardy: freshJeopardy(),
@@ -193,17 +199,51 @@ export function teamKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** Reads a value from a record only if the key is the record's own property (never from Object.prototype). */
+export function own<T>(record: Partial<Record<string, T>> | null | undefined, key: string | null | undefined): T | undefined {
+  if (!record || key == null) return undefined;
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+function teamMap(state: GameState): Map<TeamId, Team> {
+  return new Map((state.teamsMade ? state.teams : []).map((team) => [team.id, team]));
+}
+
+export function isTeam(state: GameState, value: unknown): value is TeamId {
+  return typeof value === "string" && teamMap(state).has(value);
+}
+
+function requireTeam(state: GameState, value: unknown): TeamId {
+  if (!isTeam(state, value)) throw new GameError("Pick a team.", 400);
+  return value;
+}
+
+/** Teams that have at least one player, in team order. */
 export function activeTeams(state: GameState): TeamId[] {
-  const seen = new Set<string>();
-  const names: TeamId[] = [];
-  for (const player of state.players) {
-    if (player.removed || !player.team) continue;
-    const key = teamKey(player.team);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(player.team);
+  if (!state.teamsMade) return [];
+  const used = new Set(activePlayers(state).map((player) => player.team).filter(Boolean));
+  return state.teams.filter((team) => used.has(team.id)).map((team) => team.id);
+}
+
+export function defaultTeams(count: number): Team[] {
+  return TEAM_IDS.slice(0, count).map((id, index) => ({ id, name: DEFAULT_TEAM_NAMES[index] ?? `Team ${index + 1}` }));
+}
+
+function teamSizes(state: GameState, teams: readonly Team[]): Map<TeamId, number> {
+  const sizes = new Map<TeamId, number>(teams.map((team) => [team.id, 0]));
+  for (const player of activePlayers(state)) {
+    if (player.team && sizes.has(player.team)) sizes.set(player.team, (sizes.get(player.team) ?? 0) + 1);
   }
-  return names;
+  return sizes;
+}
+
+/** The team with the fewest players. Ties are broken at random. */
+export function smallestTeam(state: GameState, pick: (count: number) => number = randomInt): TeamId | null {
+  if (!state.teamsMade || state.teams.length === 0) return null;
+  const sizes = teamSizes(state, state.teams);
+  const fewest = Math.min(...sizes.values());
+  const tied = state.teams.filter((team) => sizes.get(team.id) === fewest);
+  return tied[pick(tied.length)]?.id ?? tied[0]?.id ?? null;
 }
 
 export function turnOrder(state: GameState): TeamId[] {
@@ -221,6 +261,10 @@ export function nextTeam(current: TeamId, state: GameState): TeamId {
   return order[(at + 1) % order.length] ?? current;
 }
 
+export function activePlayers(state: GameState): Player[] {
+  return state.players.filter((player) => !player.removed);
+}
+
 function shuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let index = copy.length - 1; index > 0; index -= 1) {
@@ -232,9 +276,6 @@ function shuffle<T>(items: readonly T[]): T[] {
   return copy;
 }
 
-export function activePlayers(state: GameState): Player[] {
-  return state.players.filter((player) => !player.removed);
-}
 
 function playerById(state: GameState, id: string): Player {
   const player = state.players.find((item) => item.id === id && !item.removed);
@@ -294,16 +335,9 @@ function cleanTeam(value: unknown): string {
   return trimmed;
 }
 
-function resolveTeam(state: GameState, value: unknown): string {
-  const cleaned = cleanTeam(value);
-  const key = teamKey(cleaned);
-  return activeTeams(state).find((name) => teamKey(name) === key) ?? cleaned;
-}
-
-export function joinPlayer(state: GameState, id: string, nickname: string, teamName: string): GameState {
+export function joinPlayer(state: GameState, id: string, nickname: string): GameState {
   if (state.ended) throw new GameError("The host ended this game.", 400);
   const name = nick(nickname);
-  const team = resolveTeam(state, teamName);
   const taken = activePlayers(state).some(
     (player) => player.id !== id && player.nickname.localeCompare(name, undefined, { sensitivity: "accent" }) === 0,
   );
@@ -312,17 +346,53 @@ export function joinPlayer(state: GameState, id: string, nickname: string, teamN
     throw new GameError("This game is full.", 409);
   }
   const existing = state.players.find((player) => player.id === id);
+  const keep = existing && !existing.removed && isTeam(state, existing.team) ? existing.team : null;
+  const team = keep ?? smallestTeam(state);
   const players = existing
     ? state.players.map((player) => (player.id === id ? { ...player, nickname: name, team, removed: false } : player))
     : [...state.players, { id, nickname: name, team, removed: false }];
-  const startTeam = state.startTeam || team;
-  return commit(state, {
-    players,
-    teamsMade: true,
+  return withTurns(commit(state, { players }));
+}
+
+/** Makes sure the starting team and whose-turn fields point at a team that has players. */
+function withTurns(state: GameState): GameState {
+  const teams = activeTeams(state);
+  const first = teams[0] ?? "";
+  const startTeam = teams.includes(state.startTeam) ? state.startTeam : first;
+  return {
+    ...state,
     startTeam,
-    jeopardy: { ...state.jeopardy, turn: state.jeopardy.turn || startTeam },
-    race: { ...state.race, turn: state.race.turn || startTeam },
+    jeopardy: { ...state.jeopardy, turn: teams.includes(state.jeopardy.turn) ? state.jeopardy.turn : startTeam },
+    race: { ...state.race, turn: teams.includes(state.race.turn) || state.race.phase === "done" ? state.race.turn : startTeam },
+  };
+}
+
+/** Splits every player evenly at random into `count` teams. Names the host already typed are kept. */
+export function makeTeams(state: GameState, countValue: unknown): GameState {
+  if (state.ended) throw new GameError("The host ended this game.", 400);
+  const count = Number(countValue);
+  if (!Number.isInteger(count) || count < MIN_TEAMS || count > MAX_TEAMS) {
+    throw new GameError(`Pick ${MIN_TEAMS} to ${MAX_TEAMS} teams.`, 400);
+  }
+  const named = new Map(state.teams.map((team) => [team.id, team.name]));
+  const teams = defaultTeams(count).map((team) => ({ id: team.id, name: named.get(team.id) ?? team.name }));
+  const order = shuffle(activePlayers(state).map((player) => player.id));
+  const offset = randomInt(count);
+  const placed = new Map<string, TeamId>();
+  order.forEach((playerId, index) => {
+    const team = teams[(index + offset) % count];
+    if (team) placed.set(playerId, team.id);
   });
+  const players = state.players.map((player) => (player.removed ? player : { ...player, team: placed.get(player.id) ?? null }));
+  return withTurns(commit(state, { players, teams, teamCount: count, teamsMade: true }));
+}
+
+export function renameTeam(state: GameState, teamValue: unknown, nameValue: unknown): GameState {
+  const team = requireTeam(state, teamValue);
+  const name = cleanTeam(nameValue);
+  const clash = state.teams.some((item) => item.id !== team && teamKey(item.name) === teamKey(name));
+  if (clash) throw new GameError("Another team already has that name.", 409);
+  return commit(state, { teams: state.teams.map((item) => (item.id === team ? { ...item, name } : item)) });
 }
 
 export function leavePlayer(state: GameState, playerId: string): GameState {
@@ -333,20 +403,20 @@ export function leavePlayer(state: GameState, playerId: string): GameState {
 }
 
 export function removePlayer(state: GameState, playerId: string): GameState {
-  requireLive(state);
+  if (state.ended) throw new GameError("The host ended this game.", 400);
   if (!state.players.some((player) => player.id === playerId)) throw new GameError("That player isn't here.", 404);
-  return commit(state, {
+  return withTurns(commit(state, {
     players: state.players.map((player) => (player.id === playerId ? { ...player, removed: true, team: null } : player)),
-  });
+  }));
 }
 
-export function movePlayer(state: GameState, playerId: string, team: TeamId | null): GameState {
-  requireLive(state);
-  const nextTeamName = team ? resolveTeam(state, team) : null;
-  return commit(state, {
-    players: state.players.map((player) => (player.id === playerId && !player.removed ? { ...player, team: nextTeamName } : player)),
-    teamsMade: true,
-  });
+export function movePlayer(state: GameState, playerId: string, teamValue: unknown): GameState {
+  if (state.ended) throw new GameError("The host ended this game.", 400);
+  const team = requireTeam(state, teamValue);
+  if (!activePlayers(state).some((player) => player.id === playerId)) throw new GameError("That player isn't here.", 404);
+  return withTurns(commit(state, {
+    players: state.players.map((player) => (player.id === playerId && !player.removed ? { ...player, team } : player)),
+  }));
 }
 
 function openJeopardy(state: GameState, clueId: string, now: number): GameState {
@@ -396,12 +466,12 @@ function addJeopardyTime(state: GameState): GameState {
 export function submitJeopardy(state: GameState, playerId: string, text: string, now: number): GameState {
   requireLive(state);
   const player = playerById(state, playerId);
-  if (!player.team) throw new GameError("You need a team name.", 400);
+  if (!player.team) throw new GameError("Wait for the host to make teams.", 400);
   const game = state.jeopardy;
   if (game.status !== "open" || !game.clueId) throw new GameError("There's no clue open.", 400);
   if ((jeopardyRemaining(game, now) ?? 0) <= 0) throw new GameError("Time is up.", 400);
   const team = player.team;
-  const existing = game.answers[game.clueId]?.[team];
+  const existing = own(own(game.answers, game.clueId), team);
   if (existing) throw new GameError("Answer locked in.", 409);
   const answer = text.trim().replace(/\s+/g, " ");
   if (!answer) throw new GameError("Type an answer.", 400);
@@ -423,7 +493,7 @@ function finishClue(state: GameState, marks: JeopardyState["marks"]): GameState 
   const scores = { ...game.scores };
   if (clue && game.clueId) {
     for (const team of Object.keys(marks[game.clueId] ?? {})) {
-      if (marks[game.clueId]?.[team] === "right") scores[team] = clampScore((scores[team] ?? 0) + clue.value);
+      if (own(own(marks, game.clueId), team) === "right") scores[team] = clampScore((own(scores, team) ?? 0) + clue.value);
     }
   }
   const used = game.clueId ? [...game.used, game.clueId] : game.used;
@@ -453,7 +523,7 @@ function markJeopardy(state: GameState, team: TeamId, verdict: "right" | "wrong"
     [game.clueId]: { ...game.marks[game.clueId], [team]: verdict },
   };
   const teams = activeTeams(state);
-  const complete = teams.length > 0 && teams.every((item) => marks[game.clueId ?? ""]?.[item]);
+  const complete = teams.length > 0 && teams.every((item) => own(own(marks, game.clueId), item));
   if (!complete) {
     return commit(state, { jeopardy: { ...game, marks } });
   }
@@ -461,7 +531,7 @@ function markJeopardy(state: GameState, team: TeamId, verdict: "right" | "wrong"
 }
 
 function adjust(scores: Record<TeamId, number>, team: TeamId, delta: number): Record<TeamId, number> {
-  return { ...scores, [team]: clampScore((scores[team] ?? 0) + delta) };
+  return { ...scores, [team]: clampScore((own(scores, team) ?? 0) + delta) };
 }
 
 function closeSurvey(state: GameState): GameState {
@@ -507,7 +577,7 @@ function startSurveyRound(state: GameState, now: number): GameState {
 export function submitGuess(state: GameState, playerId: string, text: string, now: number): GameState {
   requireLive(state);
   const player = playerById(state, playerId);
-  if (!player.team) throw new GameError("You need a team name.", 400);
+  if (!player.team) throw new GameError("Wait for the host to make teams.", 400);
   const survey = state.survey;
   if (survey.phase !== "round" || survey.endsAt == null || survey.endsAt <= now) {
     throw new GameError("Guessing is closed.", 400);
@@ -515,7 +585,7 @@ export function submitGuess(state: GameState, playerId: string, text: string, no
   const guess = text.trim().replace(/\s+/g, " ");
   if (!guess || guess.length > 40) throw new GameError("Keep the guess to a few words.", 400);
   const key = String(survey.prompt);
-  const current = survey.guesses[key]?.[player.team] ?? [];
+  const current = own(own(survey.guesses, key), player.team) ?? [];
   if (current.length >= 3) throw new GameError("Your team already has 3 guesses.", 409);
   return commit(state, {
     survey: {
@@ -544,7 +614,7 @@ function confirmSurvey(state: GameState, team: TeamId, slot: number): GameState 
   const revealedIndex = slots.length - shownFromEnd;
   if (slot < revealedIndex && survey.phase === "round") throw new GameError("Flip that answer first.", 400);
   const key = String(survey.prompt);
-  const current = new Set(survey.confirmed[key]?.[team] ?? []);
+  const current = new Set(own(own(survey.confirmed, key), team) ?? []);
   const adding = !current.has(slot);
   if (adding) current.add(slot);
   else current.delete(slot);
@@ -615,7 +685,7 @@ export function submitVote(state: GameState, playerId: string, artistId: string,
   if (snow.endsAt != null && now > snow.endsAt) throw new GameError("Voting is closed.", 400);
   if (artistId === playerId) throw new GameError("Pick someone else's drawing.", 400);
   const key = String(snow.round);
-  if (!snow.drawings[key]?.[artistId]) throw new GameError("That drawing isn't in the gallery.", 400);
+  if (!own(own(snow.drawings, key), artistId)) throw new GameError("That drawing isn't in the gallery.", 400);
   return commit(state, {
     snowman: { ...snow, votes: { ...snow.votes, [key]: { ...snow.votes[key], [playerId]: artistId } } },
   });
@@ -659,7 +729,7 @@ function land(position: number, kind: "roll" | "bonus"): { position: number; mes
 
 function applyRoll(state: GameState, team: TeamId, roll: number, now: number): GameState {
   const race = state.race;
-  const start = race.positions[team] ?? 0;
+  const start = own(race.positions, team) ?? 0;
   const moved = Math.min(30, start + roll);
   const effect = land(moved, "roll");
   let message = effect.message || `Rolled ${roll}.`;
@@ -704,23 +774,23 @@ export function rollForTeam(state: GameState, playerId: string, now: number): Ga
   requireLive(state);
   const player = playerById(state, playerId);
   const race = state.race;
-  if (!player.team) throw new GameError("You need a team name.", 400);
+  if (!player.team) throw new GameError("Wait for the host to make teams.", 400);
   if (race.phase === "tie") return tieRoll(state, player.team);
   if (race.phase !== "turn" || race.rolled) throw new GameError("It isn't time to roll.", 400);
-  if (player.team !== race.turn) throw new GameError(`Waiting for ${teamName(race.turn)}.`, 400);
+  if (player.team !== race.turn) throw new GameError(`Waiting for ${teamName(state, race.turn)}.`, 400);
   return applyRoll(state, player.team, randomInt(1, 7), now);
 }
 
 function tieRoll(state: GameState, team: TeamId): GameState {
   const race = state.race;
   if (!race.tieTeams.includes(team)) throw new GameError("Your team isn't in the tie-break.", 400);
-  if (race.tieRolls[team] != null) throw new GameError("Your team already rolled.", 409);
+  if (own(race.tieRolls, team) != null) throw new GameError("Your team already rolled.", 409);
   const tieRolls = { ...race.tieRolls, [team]: randomInt(1, 7) };
-  if (race.tieTeams.some((item) => tieRolls[item] == null)) {
+  if (race.tieTeams.some((item) => own(tieRolls, item) == null)) {
     return commit(state, { race: { ...race, tieRolls } });
   }
-  const best = Math.max(...race.tieTeams.map((item) => tieRolls[item] ?? 0));
-  const leaders = race.tieTeams.filter((item) => tieRolls[item] === best);
+  const best = Math.max(...race.tieTeams.map((item) => own(tieRolls, item) ?? 0));
+  const leaders = race.tieTeams.filter((item) => own(tieRolls, item) === best);
   if (leaders.length === 1) {
     return commit(state, { race: { ...race, tieRolls, phase: "done", winner: leaders[0] ?? null, message: "Tie-break won." } });
   }
@@ -758,7 +828,7 @@ function judgeChallenge(state: GameState, right: boolean): GameState {
       },
     });
   }
-  const next = Math.min(30, (race.positions[team] ?? 0) + 2);
+  const next = Math.min(30, (own(race.positions, team) ?? 0) + 2);
   const won = next >= 30;
   return commit(state, {
     race: {
@@ -778,8 +848,8 @@ function endRaceEarly(state: GameState): GameState {
   const race = state.race;
   const teams = activeTeams(state);
   if (teams.length === 0) throw new GameError("No teams have joined.", 400);
-  const best = Math.max(...teams.map((team) => race.positions[team] ?? 0));
-  const leaders = teams.filter((team) => (race.positions[team] ?? 0) === best);
+  const best = Math.max(...teams.map((team) => own(race.positions, team) ?? 0));
+  const leaders = teams.filter((team) => (own(race.positions, team) ?? 0) === best);
   if (leaders.length === 1) {
     return commit(state, { race: { ...race, phase: "done", winner: leaders[0] ?? null, message: "Furthest along wins.", challenge: null } });
   }
@@ -788,8 +858,9 @@ function endRaceEarly(state: GameState): GameState {
   });
 }
 
-export function teamName(team: TeamId): string {
-  return team || "a team";
+export function teamName(state: GameState, team: TeamId | null | undefined): string {
+  if (!team) return "a team";
+  return teamMap(state).get(team)?.name ?? "a team";
 }
 
 export function raceCard(index: number): RaceCard {
@@ -812,7 +883,11 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
       const next = freshState();
       next.live = true;
       next.players = kept;
-      next.teamsMade = kept.some((player) => player.team);
+      if (!state.ended) {
+        next.teamsMade = state.teamsMade;
+        next.teamCount = state.teamCount;
+        next.teams = state.teams;
+      }
       const teams = activeTeams(next);
       next.startTeam = teams[0] ?? "";
       next.jeopardy.turn = next.startTeam;
@@ -829,11 +904,15 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
     case "remove":
       return removePlayer(state, String(action.playerId ?? ""));
     case "movePlayer":
-      return movePlayer(state, String(action.playerId ?? ""), typeof action.team === "string" && action.team.trim() ? action.team : null);
+      return movePlayer(state, String(action.playerId ?? ""), action.team);
+    case "makeTeams":
+      return makeTeams(state, action.count);
+    case "renameTeam":
+      return renameTeam(state, action.team, action.name);
     case "startTeam": {
       requireLive(state);
-      const team = String(action.team ?? "");
-      if (!activeTeams(state).includes(team)) throw new GameError("Pick a team that has joined.", 400);
+      const team = requireTeam(state, action.team);
+      if (!activeTeams(state).includes(team)) throw new GameError("Pick a team that has players.", 400);
       return commit(state, {
         startTeam: team,
         jeopardy: { ...state.jeopardy, turn: state.jeopardy.status === "board" ? team : state.jeopardy.turn },
@@ -855,10 +934,10 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
     case "jeopardyAdd":
       return addJeopardyTime(state);
     case "jeopardyMark":
-      return markJeopardy(state, action.team as TeamId, action.verdict === "right" ? "right" : "wrong", now);
+      return markJeopardy(state, requireTeam(state, action.team), action.verdict === "right" ? "right" : "wrong", now);
     case "jeopardyScore":
       return commit(state, {
-        jeopardy: { ...state.jeopardy, scores: adjust(state.jeopardy.scores, action.team as TeamId, Number(action.delta) || 0) },
+        jeopardy: { ...state.jeopardy, scores: adjust(state.jeopardy.scores, requireTeam(state, action.team), Number(action.delta) || 0) },
       });
     case "jeopardyEnd":
       return commit(state, { jeopardy: { ...state.jeopardy, status: "done", clueId: null, endsAt: null, paused: false } });
@@ -874,9 +953,9 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
     case "surveyFlip":
       return flipSurvey(state);
     case "surveyConfirm":
-      return confirmSurvey(state, action.team as TeamId, Number(action.slot));
+      return confirmSurvey(state, requireTeam(state, action.team), Number(action.slot));
     case "surveyScore":
-      return commit(state, { survey: { ...state.survey, scores: adjust(state.survey.scores, action.team as TeamId, Number(action.delta) || 0) } });
+      return commit(state, { survey: { ...state.survey, scores: adjust(state.survey.scores, requireTeam(state, action.team), Number(action.delta) || 0) } });
     case "surveyEnd":
       return commit(state, { survey: { ...state.survey, phase: "done", endsAt: null } });
     case "snowRounds": {
@@ -941,7 +1020,7 @@ export function applyHostAction(state: GameState, action: HostAction, now: numbe
         },
       });
     case "raceMove": {
-      const team = action.team as TeamId;
+      const team = requireTeam(state, action.team);
       const square = Math.max(0, Math.min(30, Number(action.square) || 0));
       return commit(state, { race: { ...state.race, positions: { ...state.race.positions, [team]: square } } });
     }

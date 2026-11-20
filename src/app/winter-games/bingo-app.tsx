@@ -49,7 +49,7 @@ export function BingoApp() {
     <>
       <h1 className="wg-bingo-title">BINGO</h1>
       <section className="wg-card">
-        <p>Tap a picture to mark it. Tap it again to take the mark off. Five in a line is bingo.</p>
+        <p>Tap a picture to mark it. Tap it again to take the mark off. Five in a line, across, down, or corner to corner, is bingo.</p>
         {won ? <p className="wg-bingo-banner" role="status">BINGO!</p> : null}
         <div className="wg-bingo">
           {card.cells.map((id, index) => {

@@ -396,12 +396,14 @@ body.wg-no-scratches::after {
   width: 100%;
   max-width: 100%;
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: clamp(11px, 3vw, 18px);
+  font-size: clamp(11px, 3.2vw, 18px);
   font-weight: 400;
-  line-height: .85;
-  letter-spacing: .01em;
+  line-height: .95;
+  letter-spacing: .02em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 .wg-bingo-free {
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;

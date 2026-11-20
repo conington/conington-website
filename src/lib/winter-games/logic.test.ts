@@ -197,6 +197,13 @@ function testBingoSymbols() {
   ok(validCalled(["not-a-symbol"]), false);
   ok([...ids].sort().join(), [...BINGO_ICON_IDS].sort().join());
   for (const symbol of BINGO_SYMBOLS) ok(symbol.label, symbol.label.toUpperCase());
+  for (const dropped of ["sleigh", "candy", "cookie", "teddy", "sweater"]) ok(ids.includes(dropped), false);
+  const labels: string[] = BINGO_SYMBOLS.map((symbol) => symbol.label);
+  ok(labels.includes("HOT CHOCOLATE"), true);
+  ok(labels.includes("HOT COCOA"), false);
+  ok(labels.includes("WINTER HAT"), true);
+  ok(labels.includes("HAT"), false);
+  ok(new Set(labels).size, labels.length);
 
   const quiet = Array.from({ length: 25 }, (_, index) => index === 12);
   ok(isBingo(quiet), false);

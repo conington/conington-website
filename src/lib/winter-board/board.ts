@@ -196,7 +196,7 @@ export const LOOP_BACK = SPACES.findIndex((space) => space.key === LOOP_BACK_KEY
 
 /** Short plain rules for the board screen. */
 export const RULES: readonly string[] = [
-  "Roll and move. Candy canes climb you up. Icy slides send you down.",
+  "Roll and move. Candy canes boost you up. Icy slides send you down.",
   "At a fork, pick the short icy shortcut or the long cozy path.",
   "Collect 3 gifts to enter the North Pole, or loop back for more.",
 ];

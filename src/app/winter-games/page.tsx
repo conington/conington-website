@@ -24,7 +24,7 @@ const GAMES = [
   },
   {
     name: "Race to the North Pole",
-    blurb: "Pick a tree, roll on your turn, dodge icy slides, and collect 3 gifts to win.",
+    blurb: "Pick a tree, roll on your turn, dodge icy slides, and reach the North Pole with 3 gifts.",
     play: "/winter-games/board",
     host: "/winter-games/board/host",
     hostLabel: "Shared board for the host",

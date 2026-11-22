@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { backendKind } from "@/lib/winter-trivia/store";
 import { HostApp } from "../host-app";
 import { NotReady } from "../not-ready";
+import { NowPlaying } from "../../now-playing";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,5 +18,12 @@ export const metadata: Metadata = {
 export default async function HolidayTriviaHostPage() {
   await connection();
   if (backendKind() === "unconfigured") return <NotReady />;
-  return <HostApp />;
+  return (
+    <>
+      <div className="wg-shell wg-nowplaying-wrap">
+        <NowPlaying />
+      </div>
+      <HostApp />
+    </>
+  );
 }

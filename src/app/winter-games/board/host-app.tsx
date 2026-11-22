@@ -11,14 +11,14 @@ import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
 function readJoinLink(): string {
-  return `${window.location.host}/winter-games/board`;
+  return `${window.location.host}/winter-games/play`;
 }
 
 function useJoinLink(): string {
   return useSyncExternalStore(
     () => () => {},
     readJoinLink,
-    () => "conington.org/winter-games/board",
+    () => "conington.org/winter-games/play",
   );
 }
 

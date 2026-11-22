@@ -7,58 +7,28 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const GAMES = [
-  {
-    name: "Holiday Trivia",
-    blurb: "A question on the shared screen. Click your answer in your browser. Fast and right scores more.",
-    play: "/winter-games/trivia",
-    host: "/winter-games/trivia/host",
-    hostLabel: "Host desk",
-  },
-  {
-    name: "Holiday Doodles",
-    blurb: "Everyone draws the same Christmas prompt with the mouse, then votes for a favorite.",
-    play: "/winter-games/doodles",
-    host: "/winter-games/doodles/host",
-    hostLabel: "Host desk",
-  },
-  {
-    name: "Race to the North Pole",
-    blurb: "Pick a tree, roll on your turn, dodge icy slides, and reach the North Pole with 3 gifts.",
-    play: "/winter-games/board",
-    host: "/winter-games/board/host",
-    hostLabel: "Shared board for the host",
-  },
-  {
-    name: "Winter Bingo",
-    blurb: "Each player gets their own picture card. The caller calls pictures one at a time.",
-    play: "/winter-games/bingo",
-    host: "/winter-games/bingo/caller",
-    hostLabel: "Caller page",
-  },
-] as const;
+// Players see this page, so it has no host links. Host links live only on /winter-games/host.
 
 export default function WinterGamesPage() {
   return (
     <main className="wg-shell wg-landing">
       <h1 className="wg-titlecard">Winter Games</h1>
-      <p className="wg-landing-lede">Pick a game. Players open the game link in their browser and type their name.</p>
-      <ul className="wg-games">
-        {GAMES.map((game) => (
-          <li key={game.name} className="wg-card wg-game">
-            <h2>{game.name}</h2>
-            <p>{game.blurb}</p>
-            <div className="wg-row">
-              <Link className="wg-btn" href={game.play}>
-                Play
-              </Link>
-              <Link className="wg-btn ice" href={game.host}>
-                {game.hostLabel}
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <section className="wg-card wg-playcard">
+        <h2>Race to the North Pole, Holiday Trivia and Holiday Doodles</h2>
+        <p>One link for every game. Open it in your browser, type your name once, and the game changes by itself.</p>
+        <Link className="wg-btn wg-btn-big" href="/winter-games/play">
+          Play
+        </Link>
+      </section>
+      <section className="wg-card wg-game">
+        <h2>Winter Bingo</h2>
+        <p>Your own picture card in your browser. Click a picture when the caller calls it.</p>
+        <div className="wg-row">
+          <Link className="wg-btn" href="/winter-games/bingo">
+            Play Bingo
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }

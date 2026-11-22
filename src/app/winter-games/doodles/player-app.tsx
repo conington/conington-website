@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readWinterName, writeWinterName } from "@/lib/winter-games/player-name";
+import { clearWinterName, readWinterName, useWinterName, writeWinterName } from "@/lib/winter-games/player-name";
 import { MAX_NAME_LENGTH, POLL_MS } from "@/lib/winter-doodles/constants";
 import type { PlayerView } from "@/lib/winter-doodles/view-types";
 import { DoodleCanvas, clearSavedInk, type DoodleCanvasHandle } from "./canvas";
@@ -22,13 +22,20 @@ import {
 import { DoodleMark } from "./decorations";
 import { Gallery, Podium, Prompt, Timer, Winners, liveMessage, pagesBesidesWinners, useCountdown } from "./widgets";
 
-export function PlayerApp() {
+/**
+ * On the one player link (/winter-games/play) `autoJoin` joins with the name the
+ * browser saved (in any phase; late joiners watch until the next round), and
+ * `embedded` hides the link back to the games list.
+ */
+export function PlayerApp({ autoJoin = false, embedded = false }: { autoJoin?: boolean; embedded?: boolean } = {}) {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
   const storedName = usePlayerName();
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
-  const rejoining = useAutoRejoin(view, hydrated, playerId, storedName, apply, setError);
+  const rejoiningOld = useAutoRejoin(view, hydrated && !autoJoin, playerId, storedName, apply, setError);
+  const joining = useAutoJoin(autoJoin && hydrated, view, storedName, apply, setError);
+  const rejoining = rejoiningOld || joining;
   const surface =
     view?.you && (view.phase === "voting" || view.phase === "results")
       ? "wall"
@@ -42,9 +49,11 @@ export function PlayerApp() {
     <main className={`wd-shell${drawing ? " wd-shell-draw" : ""}${wide ? " wd-shell-wide" : ""}`}>
       <article className="wd-sheet" data-surface={surface}>
         <header className="wd-top">
-          <Link className="wd-back" href="/winter-games">
-            ← All Winter Games
-          </Link>
+          {embedded ? null : (
+            <Link className="wd-back" href="/winter-games">
+              ← All Winter Games
+            </Link>
+          )}
           <p className="wd-brand">
             <DoodleMark />
             Holiday Doodles
@@ -73,6 +82,8 @@ export function PlayerApp() {
             onLeave={() => {
               forget();
               clearStoredPlayer();
+              // On the one player link a saved name would rejoin right away, so forget it too.
+              if (autoJoin) clearWinterName();
             }}
           />
         ) : null}
@@ -117,6 +128,40 @@ function usePlayerPoll(playerId: string | null, enabled: boolean) {
   }, [enabled, playerId, apply]);
 
   return { view, error, setError, apply, forget };
+}
+
+/** Joins once with the saved name. If that fails (say the name is taken), the normal form shows with the reason. */
+function useAutoJoin(
+  enabled: boolean,
+  view: PlayerView | null,
+  storedName: string | null,
+  apply: (view: PlayerView) => void,
+  setError: (message: string | null) => void,
+): boolean {
+  const winterName = useWinterName();
+  const savedName = winterName || storedName || "";
+  const tried = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const inGame = Boolean(view?.you);
+  useEffect(() => {
+    if (inGame) {
+      tried.current = false;
+      return;
+    }
+    if (!enabled || !view || tried.current || !savedName) return;
+    tried.current = true;
+    void postJson<{ playerId: string; view: PlayerView }>("/api/winter-doodles/join", { name: savedName })
+      .then((result) => {
+        setFailed(false);
+        writeStoredPlayer(result.playerId, result.view.you?.name ?? savedName);
+        apply(result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        setError(err instanceof Error ? err.message : "Could not join.");
+      });
+  }, [enabled, view, inGame, savedName, apply, setError]);
+  return enabled && view != null && !inGame && Boolean(savedName) && !failed;
 }
 
 function useAutoRejoin(

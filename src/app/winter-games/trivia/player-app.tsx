@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MAX_NAME_LENGTH } from "@/lib/winter-trivia/constants";
-import { readWinterName, writeWinterName } from "@/lib/winter-games/player-name";
+import { clearWinterName, readWinterName, useWinterName, writeWinterName } from "@/lib/winter-games/player-name";
 import type { PlayerView } from "@/lib/winter-trivia/view-types";
 import {
   clearStoredPlayerId,
@@ -26,11 +26,19 @@ import {
   useCountdown,
 } from "./widgets";
 
-export function PlayerApp() {
+/**
+ * On the one player link (/winter-games/play) `autoJoin` joins with the name the
+ * browser saved, and `embedded` hides the link back to the games list.
+ */
+export function PlayerApp({ autoJoin = false, embedded = false }: { autoJoin?: boolean; embedded?: boolean } = {}) {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
   const { view, error, setError, apply, forget } = usePlayerPoll(playerId, hydrated);
   const remaining = useCountdown(view);
+  const joining = useAutoJoin(autoJoin && hydrated, view, setError, (id, next) => {
+    writeStoredPlayerId(id);
+    apply(next);
+  });
 
   useEffect(() => {
     if (!view || !playerId || view.you) return;
@@ -42,9 +50,11 @@ export function PlayerApp() {
     <main className="wt-shell">
       <div className="wt-frame">
         <article className="wt-desk">
-          <p className="wt-back">
-            <Link href="/winter-games">← All Winter Games</Link>
-          </p>
+          {embedded ? null : (
+            <p className="wt-back">
+              <Link href="/winter-games">← All Winter Games</Link>
+            </p>
+          )}
           <ShowMast
             eyebrow="Live from the North Pole"
             plate={
@@ -73,7 +83,8 @@ export function PlayerApp() {
               {error}
             </p>
           ) : null}
-          {view ? (
+          {view && joining ? <p className="wt-lede">Taking your seat…</p> : null}
+          {view && !joining ? (
             <PlayerBody
               view={view}
               playerId={playerId}
@@ -84,6 +95,8 @@ export function PlayerApp() {
               onLeave={() => {
                 forget();
                 clearStoredPlayerId();
+                // On the one player link a saved name would rejoin right away, so forget it too.
+                if (autoJoin) clearWinterName();
               }}
             />
           ) : null}
@@ -91,6 +104,41 @@ export function PlayerApp() {
       </div>
     </main>
   );
+}
+
+/** Joins once with the saved name. If that fails (say the name is taken), the normal form shows with the reason. */
+function useAutoJoin(
+  enabled: boolean,
+  view: PlayerView | null,
+  onError: (message: string | null) => void,
+  onJoined: (id: string, view: PlayerView) => void,
+): boolean {
+  const savedName = useWinterName();
+  const tried = useRef(false);
+  const joinedRef = useRef(onJoined);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    joinedRef.current = onJoined;
+  });
+  const inGame = Boolean(view?.you);
+  useEffect(() => {
+    if (inGame) {
+      tried.current = false;
+      return;
+    }
+    if (!enabled || !view || tried.current || !savedName) return;
+    tried.current = true;
+    void postJson<{ playerId: string; view: PlayerView }>("/api/winter-trivia/join", { name: savedName })
+      .then((result) => {
+        setFailed(false);
+        joinedRef.current(result.playerId, result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        onError(err instanceof Error ? err.message : "Could not join.");
+      });
+  }, [enabled, view, inGame, savedName, onError]);
+  return enabled && view != null && !inGame && Boolean(savedName) && !failed;
 }
 
 function usePlayerPoll(playerId: string | null, enabled: boolean) {

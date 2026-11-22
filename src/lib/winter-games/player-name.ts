@@ -64,3 +64,24 @@ function subscribeWinterName(onChange: () => void) {
 export function useWinterName(): string {
   return useSyncExternalStore(subscribeWinterName, readWinterName, () => "");
 }
+
+/** The board tree this browser picked last time, so a rejoin keeps the same piece. */
+export const WINTER_TREE_KEY = "winter-games:tree";
+
+export function readWinterTree(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(WINTER_TREE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeWinterTree(tree: string): void {
+  if (typeof window === "undefined" || !tree) return;
+  try {
+    localStorage.setItem(WINTER_TREE_KEY, tree);
+  } catch {
+    // Not saved. The next join just preselects a free tree.
+  }
+}

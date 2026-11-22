@@ -384,11 +384,19 @@ body.wg-no-scratches::after {
   mask-composite: exclude;
   pointer-events: none;
 }
-.wg-bingo button[aria-pressed="true"],
-.wg-tile-on {
-  background: #e7f6ec;
-  background-image: none;
-  box-shadow: 0 0 0 2px #1aaa55, 0 0 14px 3px rgba(26, 170, 85, .85);
+/* A marked square only gets the dauber blot: no fill change, no glow. */
+.wg-dauber {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 75%;
+  height: auto;
+  aspect-ratio: 1;
+  fill: #d62839;
+  opacity: .7;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 1;
 }
 .wg-icon { width: 68%; height: auto; display: block; }
 .wg-bingo-label {
@@ -512,4 +520,65 @@ body.wg-no-scratches::after {
 }
 @media (max-width: 767px) {
   .wg-bingo { width: min(100%, max(280px, calc((100svh - 355px) / 1.22))); }
+}
+
+/* ---------- One player link, landing Play card ---------- */
+.wg-playcard { text-align: center; margin: 0 0 18px; padding: 28px 20px 26px; }
+.wg-playcard h2 { font-size: clamp(28px, 4vw, 40px); margin: 0 0 10px; }
+.wg-playcard p { margin: 0 auto 18px; max-width: 34em; font-size: 19px; }
+.wg-btn.wg-btn-big, .wg-root button.wg-btn.wg-btn-big {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: min(320px, 100%); min-height: 68px; padding: 16px 32px;
+  font-size: 28px; text-decoration: none;
+  box-shadow: 0 0 0 3px rgba(225, 6, 58, .35), 0 0 26px rgba(225, 6, 58, .45);
+}
+.wg-landing .wg-game { max-width: 520px; }
+
+/* ---------- Waiting room on /winter-games/play ---------- */
+.wg-wait { display: flex; justify-content: center; padding-top: 24px; }
+.wg-wait-card { width: min(520px, 100%); text-align: center; padding: 30px 22px 24px; }
+.wg-root .wg-wait-title { font-size: clamp(52px, 9vw, 76px); margin: 0 0 8px; }
+.wg-wait-lede { font-size: 24px; margin: 0 0 22px; }
+.wg-wait-form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.wg-wait-form .wg-field { margin: 0; font-size: 18px; }
+.wg-wait-form .wg-field input { font-size: 22px; min-height: 56px; }
+.wg-wait-form .wg-btn-big { width: 100%; }
+.wg-wait-status { margin: 16px 0 0; font-size: 18px; color: rgba(244, 239, 228, .9); }
+.wg-wait-note { text-align: center; font-size: 20px; }
+
+/* ---------- Now playing bar (host only) ---------- */
+.wg-nowplaying { background: rgba(5, 6, 8, .82); border: 2px solid rgba(26, 170, 85, .7); border-radius: 12px; padding: 10px 12px; margin: 8px 0 12px; position: relative; z-index: 3; }
+.wg-nowplaying-label { margin: 0 0 8px; font-weight: 700; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.wg-nowplaying-more { text-transform: none; letter-spacing: 0; font-weight: 600; color: #9fe3bb; }
+.wg-nowplaying-btns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.wg-root button.wg-nowplaying-btn {
+  min-height: 40px; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  background: #14181e; color: var(--cream); border: 2px solid rgba(244, 239, 228, .35);
+  font-weight: 700; font-size: 15px; line-height: 1.15;
+}
+.wg-root button.wg-nowplaying-btn.is-on { background: var(--green); border-color: #7fe0a6; box-shadow: 0 0 16px rgba(26, 170, 85, .6); }
+.wg-root button.wg-nowplaying-btn:disabled:not(.is-on) { opacity: .6; cursor: wait; }
+.wg-nowplaying-big { padding: 14px 16px; margin-top: 4px; }
+.wg-nowplaying-big .wg-nowplaying-label { font-size: 22px; }
+.wg-root .wg-nowplaying-big button.wg-nowplaying-btn { min-height: 64px; font-size: 21px; }
+.wg-nowplaying-error { margin: 8px 0 0; color: #ffd5dc; }
+.wg-nowplaying-wrap, .wg-hostpage-top { padding-bottom: 0; }
+.wg-hostpage-wait h2 { font-size: 40px; margin: 0 0 10px; }
+.wg-hostpage-wait p { font-size: 20px; margin: 0 0 10px; }
+.wg-hostpage-links a { color: #9fe3bb; font-weight: 700; }
+@media (max-width: 640px) {
+  .wg-nowplaying-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Bingo rules line: always wraps and reads in full, centered above the card. */
+.wg-root .wg-card > p.wg-bingo-rules {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+  text-align: center;
+  max-width: 70em;
+  margin-inline: auto;
+  padding-inline: 4px;
+  line-height: 1.25;
 }

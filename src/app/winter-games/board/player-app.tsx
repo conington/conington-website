@@ -1,44 +1,84 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardView } from "@/lib/winter-board/logic";
 import { MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
 import { GIFTS_TO_FINISH } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
-import { readWinterName, writeWinterName } from "@/lib/winter-games/player-name";
+import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
 import { LastEvent } from "./last-event";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
-export function BoardPlayerApp() {
+/**
+ * `autoJoin` is set by the one player link (/winter-games/play): a browser that
+ * already saved a name joins straight away with that name and its saved tree.
+ */
+export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}) {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
   const { view, error, setError, apply } = useBoard(playerId, hydrated);
   const me = view?.players.find((p) => p.id === playerId) ?? null;
+  const joined = useCallback(
+    (id: string, next: BoardView) => {
+      writePlayerId(id);
+      const piece = next.players.find((p) => p.id === id)?.tree;
+      if (piece) writeWinterTree(piece);
+      apply(next);
+    },
+    [apply],
+  );
+  const joining = useAutoJoin(autoJoin && hydrated, view, me != null, joined, setError);
+
+  useEffect(() => {
+    if (me?.tree) writeWinterTree(me.tree);
+  }, [me?.tree]);
 
   return (
     <main className="wb-player">
-      {!hydrated || (!view && !error) ? <p className="wb-wait">Loading the board…</p> : null}
+      {!hydrated || (!view && !error) || joining ? <p className="wb-wait">{joining ? "Joining the board…" : "Loading the board…"}</p> : null}
       {error ? (
         <p className="wb-error" role="alert">
           {error}
         </p>
       ) : null}
-      {view && !me ? (
-        <JoinForm
-          view={view}
-          onJoined={(id, next) => {
-            writePlayerId(id);
-            apply(next);
-          }}
-          onError={setError}
-        />
-      ) : null}
+      {view && !me && !joining ? <JoinForm view={view} onJoined={joined} onError={setError} /> : null}
       {view && me && playerId ? <TurnPanel view={view} playerId={playerId} onView={apply} onError={setError} /> : null}
     </main>
   );
+}
+
+/** Joins once with the saved name and tree. If that fails (say the name is taken), the normal form shows with the reason. */
+function useAutoJoin(
+  enabled: boolean,
+  view: BoardView | null,
+  inGame: boolean,
+  onJoined: (id: string, view: BoardView) => void,
+  onError: (message: string | null) => void,
+): boolean {
+  const savedName = useWinterName();
+  const tried = useRef(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (inGame) {
+      tried.current = false;
+      return;
+    }
+    if (!enabled || !view || tried.current || !savedName) return;
+    tried.current = true;
+    void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: savedName, tree: readWinterTree() })
+      .then((result) => {
+        setFailed(false);
+        onJoined(result.playerId, result.view);
+      })
+      .catch((err: unknown) => {
+        setFailed(true);
+        onError(err instanceof Error ? err.message : "Could not join.");
+      });
+  }, [enabled, view, inGame, savedName, onJoined, onError]);
+  return enabled && view != null && !inGame && Boolean(savedName) && !failed;
 }
 
 function JoinForm({
@@ -51,7 +91,7 @@ function JoinForm({
   onError: (message: string | null) => void;
 }) {
   const [name, setName] = useState(() => readWinterName());
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(() => readWinterTree());
   const [pending, setPending] = useState(false);
   const taken = useMemo(() => new Set(view.takenTrees), [view.takenTrees]);
   // Keep a free tree picked at all times, so one click on Join always works.

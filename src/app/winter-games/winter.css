@@ -396,7 +396,7 @@ body.wg-no-scratches::after {
   width: 100%;
   max-width: 100%;
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: clamp(11px, 3.2vw, 18px);
+  font-size: clamp(10px, min(3.2vw, 2svh), 18px);
   font-weight: 400;
   line-height: .95;
   letter-spacing: .02em;
@@ -502,3 +502,14 @@ body.wg-no-scratches::after {
 
 /* Trivia and Doodles bring their own framed set, so skip the extra card strand. */
 .wg-root:has(.wt-root, .wd-root) .wg-cardstrand { display: none; }
+/* Bingo: keep all 25 tiles on one laptop screen (Webex next to it). */
+.wg-bingo { width: min(100%, max(300px, calc((100svh - 240px) / 1.22))); margin-inline: auto; }
+@media (max-height: 900px) {
+  .wg-root h1.wg-bingo-title { font-size: clamp(60px, 10svh, 110px); margin-bottom: 8px; }
+  .wg-shell:has(.wg-bingo) .wg-lights { margin-bottom: 12px; }
+  .wg-card:has(.wg-bingo) { padding-top: 24px; padding-bottom: 14px; }
+  .wg-card:has(.wg-bingo) > p { margin: 0 0 8px; }
+}
+@media (max-width: 767px) {
+  .wg-bingo { width: min(100%, max(280px, calc((100svh - 355px) / 1.22))); }
+}

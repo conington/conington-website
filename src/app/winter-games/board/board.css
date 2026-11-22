@@ -196,7 +196,7 @@
 .wb-joke-q { font-weight: 600; }
 .wb-joke-a { margin-top: 4px; font-weight: 800; color: #bfe9ff; }
 .wb-last-big .wb-last-text { font-size: 24px; }
-.wb-last-big .wb-joke-q, .wb-last-big .wb-joke-a { font-size: 24px; }
+.wb-last-big .wb-joke-q, .wb-last-big .wb-joke-a { font-size: 28px; }
 .wb-kind-ladder { border-color: #ffffff; }
 .wb-kind-slide { border-color: #5bc8f5; }
 .wb-kind-gift, .wb-kind-win { border-color: #e1063a; }
@@ -286,7 +286,8 @@
 @media (max-height: 640px) {
   .wg-root .wb-roll { min-height: 100px; }
   .wb-joke-q, .wb-joke-a { font-size: 18px; }
-  .wb-host .wb-last-big .wb-last-text, .wb-host .wb-last-big .wb-joke-q, .wb-host .wb-last-big .wb-joke-a { font-size: 24px; }
+  .wb-host .wb-last-big .wb-last-text { font-size: 24px; }
+  .wb-host .wb-last-big .wb-joke-q, .wb-host .wb-last-big .wb-joke-a { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .wb-roll.is-live, .wb-token-glow, .wb-last { animation: none; }

@@ -392,9 +392,12 @@ body.wg-no-scratches::after {
   width: 75%;
   height: auto;
   aspect-ratio: 1;
-  fill: #d62839;
-  opacity: .7;
-  mix-blend-mode: multiply;
+  fill: #1f8a4c;
+  stroke: #145c33;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  opacity: .85;
   pointer-events: none;
   z-index: 1;
 }
@@ -558,9 +561,15 @@ body.wg-no-scratches::after {
 }
 .wg-root button.wg-nowplaying-btn.is-on { background: var(--green); border-color: #7fe0a6; box-shadow: 0 0 16px rgba(26, 170, 85, .6); }
 .wg-root button.wg-nowplaying-btn:disabled:not(.is-on) { opacity: .6; cursor: wait; }
-.wg-nowplaying-big { padding: 14px 16px; margin-top: 4px; }
-.wg-nowplaying-big .wg-nowplaying-label { font-size: 22px; }
-.wg-root .wg-nowplaying-big button.wg-nowplaying-btn { min-height: 64px; font-size: 21px; }
+/* Big bar on /winter-games/host: title inline with the buttons, kept short so the game desk below fits on a laptop. */
+.wg-nowplaying-big { display: flex; align-items: center; gap: 14px; padding: 6px 10px; margin: 0 0 6px; }
+.wg-nowplaying-big .wg-nowplaying-label { margin: 0; font-size: 17px; white-space: nowrap; }
+.wg-nowplaying-big .wg-nowplaying-btns { flex: 1; gap: 6px; }
+.wg-root .wg-nowplaying-big button.wg-nowplaying-btn { min-height: 40px; font-size: 17px; padding: 4px 8px; }
+.wg-nowplaying-big .wg-nowplaying-error { margin: 0; }
+@media (max-width: 640px) {
+  .wg-nowplaying-big { flex-direction: column; align-items: stretch; gap: 6px; }
+}
 .wg-nowplaying-error { margin: 8px 0 0; color: #ffd5dc; }
 .wg-nowplaying-wrap, .wg-hostpage-top { padding-bottom: 0; }
 .wg-hostpage-wait h2 { font-size: 40px; margin: 0 0 10px; }
@@ -581,4 +590,18 @@ body.wg-no-scratches::after {
   margin-inline: auto;
   padding-inline: 4px;
   line-height: 1.25;
+}
+
+/* /winter-games/host with Holiday Trivia on: the Now playing bar already names the
+   game, so drop the trivia masthead, and keep Start / Reveal / Next pinned in view. */
+.wg-hostpage .wt-content { padding-top: 0; }
+.wg-hostpage .wt-desk-host .wt-mast { display: none; }
+.wg-hostpage .wt-desk-host { padding-top: 0.6rem; }
+.wg-hostpage .wt-controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 6px 0 4px;
+  background: #1c1612;
+  box-shadow: 0 -10px 14px -8px rgba(0, 0, 0, .7);
 }

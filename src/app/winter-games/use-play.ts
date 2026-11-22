@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { PlayGame, PlayState } from "@/lib/winter-play/play";
 
-export const PLAY_POLL_MS = 800;
+// About 2s keeps Redis reads low. The games keep their own faster polls.
+export const PLAY_POLL_MS = 2000;
 
 async function readJson<T>(response: Response): Promise<T> {
   const data: unknown = await response.json().catch(() => null);
@@ -18,7 +19,7 @@ async function readJson<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-/** Which game the one player link shows. Polls about once a second; newer revisions win. */
+/** Which game the one player link shows. Polls about every 2 seconds; newer revisions win. */
 export function usePlay() {
   const [play, setPlay] = useState<PlayState | null>(null);
   const [error, setError] = useState<string | null>(null);

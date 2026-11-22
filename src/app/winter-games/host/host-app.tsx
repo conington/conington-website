@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { BoardHostApp } from "../board/host-app";
+import { CopyLink } from "../copy-link";
 import { DoodlesFrame } from "../doodles/frame";
 import { HostApp as DoodlesHost } from "../doodles/host-app";
 import { NowPlayingBar } from "../now-playing";
@@ -36,12 +37,14 @@ export function WinterHostApp() {
           <section className="wg-card wg-hostpage-wait">
             <h2>Waiting room is on</h2>
             <p>
-              Players open <strong>/winter-games/play</strong> in their browser and type their name. Pick a game above
-              when everyone is in. Their screens switch by themselves.
+              Send players this one address. They open it in their browser and type their name. Pick a game above when
+              everyone is in. Their screens switch by themselves.
             </p>
+            <CopyLink label="Player address" path="/winter-games/play" />
+            <p>Bingo runs on its own. Send players the Bingo address, then call from the caller page.</p>
+            <CopyLink label="Bingo address" path="/winter-games/bingo" />
             <p className="wg-hostpage-links">
-              Bingo runs on its own: send players <strong>/winter-games/bingo</strong> and call from the{" "}
-              <Link href="/winter-games/bingo/caller">Bingo caller page</Link>.
+              <Link href="/winter-games/bingo/caller">Open the Bingo caller page</Link>
             </p>
           </section>
         </main>

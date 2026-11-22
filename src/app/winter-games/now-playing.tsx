@@ -8,7 +8,7 @@ import { usePlay } from "./use-play";
 
 /**
  * The host's game switcher. Players on /winter-games/play follow it within
- * about a second. `size="big"` is the bar on /winter-games/host; the small one
+ * about 2 seconds. `size="big"` is the bar on /winter-games/host; the small one
  * sits on top of each game's own host page.
  */
 export function NowPlaying({ size = "small" }: { size?: "big" | "small" }) {

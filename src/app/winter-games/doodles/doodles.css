@@ -2,6 +2,16 @@
    Bone paper, ink, a blood ribbon. The moon stays in the wood margin.
    Tokens stay on .wd-root. */
 
+/* The Winter Games layout gives bare h1/h2 a neon headline look. This
+   game styles its own headings, so start them from plain text. */
+.wd-root :where(h1, h2, h3) {
+  font: inherit;
+  letter-spacing: normal;
+  line-height: 1.15;
+  color: inherit;
+  text-shadow: none;
+}
+
 .wd-root {
   --wd-ink: #1a1214;
   --wd-graphite: #3a2c30;
@@ -10,7 +20,7 @@
   --wd-paper-bright: #f7f3ec;
   --wd-tape: #e4d8c8;
   --wd-lamp: #d7ebe0;
-  --wd-oxide: #8d3428;
+  --wd-oxide: #b4052e;
   --wd-prussian: #1e3a56;
   --wd-walnut: #24181c;
   --wd-cork: #e8d9d4;
@@ -20,8 +30,7 @@
   --wd-cork-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.28  0 0 0 0 0.14  0 0 0 0 0.16  0 0 0 0.2 0'/></filter><rect width='100%25' height='100%25' filter='url(%23c)'/></svg>");
   min-height: 100%;
   color: #f3ece4;
-  background-color: #1a1214;
-  background-image: radial-gradient(circle at 88% 0%, rgba(228, 230, 225, 0.22), transparent 28%);
+  background: transparent;
   font-family: var(--wd-text);
   font-size: 1.0625rem;
   line-height: 1.45;
@@ -65,7 +74,6 @@ body:has(.wd-root)::after {
   display: flex;
   flex-direction: column;
   width: min(72rem, calc(100% - 1.25rem));
-  min-height: 100dvh;
   margin: 0 auto;
   padding: 0.75rem 0 1rem;
   box-sizing: border-box;
@@ -261,6 +269,7 @@ p.wd-shell {
 }
 
 .wd-prompt {
+  text-shadow: none;
   display: inline-block;
   width: fit-content;
   max-width: 100%;
@@ -347,10 +356,10 @@ p.wd-shell {
   min-height: 3rem;
   min-width: 8.5rem;
   padding: 0.45rem 1rem;
-  border: 2px solid var(--wd-ink);
+  border: 2px solid #f3ece4;
   border-radius: 2px;
-  background: var(--wd-ink);
-  color: var(--wd-paper-bright);
+  background: #b4052e;
+  color: #ffffff;
   box-shadow: 3px 3px 0 #140e0b;
   font-family: var(--wd-hand);
   font-size: 1.35rem;
@@ -448,7 +457,7 @@ p.wd-shell {
   margin: 0.75rem 0 0;
   padding: 0.7rem 0.85rem;
   background: #f6e4dc;
-  color: #6e1f16;
+  color: #7c1c28;
   font-weight: 650;
   box-shadow: 3px 3px 0 rgba(20, 14, 11, 0.28);
 }
@@ -528,7 +537,7 @@ p.wd-shell {
 }
 
 .wd-timer.is-urgent .wd-timer-ring {
-  background: conic-gradient(#6e1f16 calc(var(--wd-p) * 1turn), #f6d2c8 0);
+  background: conic-gradient(#7c1c28 calc(var(--wd-p) * 1turn), #f6d2c8 0);
 }
 
 .wd-timer-ring::before {
@@ -684,11 +693,11 @@ p.wd-shell {
 }
 
 .wd-marker.is-on .wd-marker-swatch {
-  box-shadow: 0 0 0 2px #141014, 0 0 0 4px #e4572e;
+  box-shadow: 0 0 0 2px #141014, 0 0 0 4px #e1063a;
 }
 
 .wd-marker.is-on .wd-marker-name {
-  box-shadow: inset 0 -2px 0 #e4572e;
+  box-shadow: inset 0 -2px 0 #e1063a;
 }
 
 .wd-nibs {
@@ -741,13 +750,13 @@ p.wd-shell {
 }
 
 .wd-nib.is-on {
-  border-color: #e4572e;
+  border-color: #e1063a;
 }
 
 .wd-nib.is-on .wd-nib-name {
   background: transparent;
   color: #f3ece4;
-  box-shadow: inset 0 -2px 0 #e4572e;
+  box-shadow: inset 0 -2px 0 #e1063a;
   padding: 0.15rem 0.28rem;
 }
 
@@ -775,9 +784,9 @@ p.wd-shell {
 
 .wd-turn-in,
 .wd-turn-in:disabled {
-  background: #9a3018;
+  background: #0e6e37;
   color: #f3ece4;
-  border-color: #9a3018;
+  border-color: #0e6e37;
   opacity: 1;
 }
 
@@ -845,7 +854,7 @@ p.wd-shell {
 }
 
 .wd-card:nth-child(4n) .wd-pushpin {
-  background: radial-gradient(circle at 35% 32%, #fff 0 2px, #c4491d 3px, #6a2414);
+  background: radial-gradient(circle at 35% 32%, #fff 0 2px, #1aaa55 3px, #7c1c28);
 }
 
 .wd-card.is-yours .wd-pushpin {

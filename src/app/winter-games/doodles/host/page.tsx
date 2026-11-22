@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
-import { hostCodeConfigured } from "@/lib/winter-doodles/host-code";
 import { backendKind } from "@/lib/winter-doodles/store";
 import { HostApp } from "../host-app";
 import { NotReady } from "../not-ready";
@@ -18,5 +17,5 @@ export const metadata: Metadata = {
 export default async function HolidayDoodlesHostPage() {
   await connection();
   if (backendKind() === "unconfigured") return <NotReady />;
-  return <HostApp hostCodeConfigured={hostCodeConfigured()} />;
+  return <HostApp />;
 }

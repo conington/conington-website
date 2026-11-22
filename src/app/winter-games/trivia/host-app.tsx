@@ -3,39 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { HostActionName, HostView } from "@/lib/winter-trivia/view-types";
-import {
-  RequestError,
-  clearStoredHostCode,
-  getJson,
-  postJson,
-  useHostCode,
-  useHydrated,
-  writeStoredHostCode,
-} from "./client";
+import { getJson, postJson, useHydrated } from "./client";
 import { ShowMast } from "./decorations";
 import { Chyron, DidYouKnow, FlipReadout, Leaderboard, Options, Podium, useCountdown } from "./widgets";
 
-export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
+export function HostApp() {
   const hydrated = useHydrated();
-  const code = useHostCode();
-  const { view, error, setError, apply } = useHostPoll(code, hydrated && hostCodeConfigured);
-
-  if (!hostCodeConfigured) {
-    return (
-      <main className="wt-shell wt-shell-host">
-        <div className="wt-frame">
-          <section className="wt-desk wt-desk-host">
-            <ShowMast eyebrow="Host desk" plate={<HostPlate />} />
-            <p className="wt-kicker">Booth</p>
-            <h1 className="wt-title">The game is not set up yet</h1>
-            <p className="wt-lede">
-              Add WINTER_GAMES_HOST_CODE in the project settings, then refresh this page.
-            </p>
-          </section>
-        </div>
-      </main>
-    );
-  }
+  const { view, error, setError, apply } = useHostPoll(hydrated);
 
   return (
     <main className="wt-shell wt-shell-host">
@@ -47,26 +21,12 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
               {error}
             </p>
           ) : null}
-          {!hydrated || (code && !view && !error) ? <p className="wt-lede">Opening the host desk…</p> : null}
-          {hydrated && !code ? (
-            <HostGate
-              onUnlocked={(nextCode, nextView) => {
-                writeStoredHostCode(nextCode);
-                apply(nextView);
-              }}
-              onError={setError}
-            />
-          ) : null}
-          {view && code ? (
+          {!hydrated || (!view && !error) ? <p className="wt-lede">Opening the host desk…</p> : null}
+          {view ? (
             <HostBoard
               view={view}
-              code={code}
-              onError={setError}
+                  onError={setError}
               onView={apply}
-              onLock={() => {
-                clearStoredHostCode();
-                setError(null);
-              }}
             />
           ) : null}
         </section>
@@ -78,13 +38,13 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
 function HostPlate() {
   return (
     <p className="wt-liveplate">
-      <span className="wt-liveplate-k">Booth</span>
+      <span className="wt-liveplate-k">Holiday</span>
       <span className="wt-liveplate-v">Host</span>
     </p>
   );
 }
 
-function useHostPoll(code: string | null, enabled: boolean) {
+function useHostPoll(enabled: boolean) {
   const [view, setView] = useState<HostView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,17 +54,15 @@ function useHostPoll(code: string | null, enabled: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!enabled || !code) return;
+    if (!enabled) return;
     let cancelled = false;
     let timer = 0;
-    const headers = { "x-winter-games-host-code": code };
     const pull = async () => {
       try {
-        const next = await getJson<HostView>("/api/winter-trivia/host", headers);
+        const next = await getJson<HostView>("/api/winter-trivia/host");
         if (!cancelled) apply(next);
       } catch (err) {
         if (cancelled) return;
-        if (err instanceof RequestError && err.status === 401) clearStoredHostCode();
         setError(err instanceof Error ? err.message : "Having trouble reaching the game. Retrying…");
       } finally {
         if (!cancelled) timer = window.setTimeout(() => void pull(), 1000);
@@ -115,65 +73,9 @@ function useHostPoll(code: string | null, enabled: boolean) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled, code, apply]);
+  }, [enabled, apply]);
 
   return { view, error, setError, apply };
-}
-
-function HostGate({
-  onUnlocked,
-  onError,
-}: {
-  onUnlocked: (code: string, view: HostView) => void;
-  onError: (message: string | null) => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState(false);
-
-  return (
-    <>
-      <p className="wt-kicker">Booth</p>
-      <h1 className="wt-title">Open the host desk</h1>
-      <p className="wt-lede">
-        Players never see this code. Keep it in the booth, and turn the screen to the room when the
-        board goes up.
-      </p>
-      <form
-        className="wt-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const nextCode = draft.trim();
-          if (!nextCode) return;
-          setPending(true);
-          onError(null);
-          void getJson<HostView>("/api/winter-trivia/host", { "x-winter-games-host-code": nextCode })
-            .then((nextView) => onUnlocked(nextCode, nextView))
-            .catch((err: unknown) => {
-              onError(err instanceof Error ? err.message : "That code didn't work.");
-            })
-            .finally(() => setPending(false));
-        }}
-      >
-        <label className="wt-label" htmlFor="host-code">
-          Host code
-          <input
-            id="host-code"
-            className="wt-input"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            required
-          />
-        </label>
-        <button className="wt-key wt-key-go" type="submit" disabled={pending}>
-          {pending ? "Checking…" : "Open the host desk"}
-        </button>
-      </form>
-    </>
-  );
 }
 
 function advanceFor(view: HostView): { action: HostActionName; label: string } | null {
@@ -191,28 +93,23 @@ function advanceFor(view: HostView): { action: HostActionName; label: string } |
 
 function HostBoard({
   view,
-  code,
   onError,
   onView,
-  onLock,
 }: {
   view: HostView;
-  code: string;
   onError: (message: string | null) => void;
   onView: (view: HostView) => void;
-  onLock: () => void;
 }) {
   const remaining = useCountdown(view);
   const [pending, setPending] = useState<HostActionName | null>(null);
   const [confirm, setConfirm] = useState<null | "reset" | "reveal">(null);
   const advance = advanceFor(view);
-  const headers = { "x-winter-games-host-code": code };
 
   function run(action: HostActionName) {
     setPending(action);
     setConfirm(null);
     onError(null);
-    void postJson<{ view: HostView }>("/api/winter-trivia/host", { action }, headers)
+    void postJson<{ view: HostView }>("/api/winter-trivia/host", { action })
       .then((result) => onView(result.view))
       .catch((err: unknown) => {
         onError(err instanceof Error ? err.message : "That didn't work.");
@@ -365,9 +262,6 @@ function HostBoard({
               Reset
             </button>
           ) : null}
-          <button className="wt-textbtn" type="button" onClick={onLock}>
-            Forget the host code
-          </button>
         </div>
       </div>
       {showBoard ? (

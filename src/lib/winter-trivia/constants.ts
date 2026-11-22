@@ -18,4 +18,3 @@ export const STATE_TTL_SECONDS = 60 * 60 * 24 * 2;
 
 export const PLAYER_STORAGE_KEY = "winter-trivia-player-id:v1";
 
-export const HOST_STORAGE_KEY = "winter-games-host-code:v1";

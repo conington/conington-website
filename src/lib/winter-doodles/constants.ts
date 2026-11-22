@@ -33,6 +33,5 @@ export const PLAYER_STORAGE_KEY = "winter-doodles-player-id:v1";
 
 export const PLAYER_NAME_STORAGE_KEY = "winter-doodles-player-name:v1";
 
-export const HOST_STORAGE_KEY = "winter-games-host-code:v1";
 
 export const POLL_MS = 1500;

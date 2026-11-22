@@ -2,11 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 
-import { HOST_STORAGE_KEY, PLAYER_NAME_STORAGE_KEY, PLAYER_STORAGE_KEY } from "@/lib/winter-doodles/constants";
+import { PLAYER_NAME_STORAGE_KEY, PLAYER_STORAGE_KEY } from "@/lib/winter-doodles/constants";
 
 let memoryPlayerId: string | null = null;
 let memoryPlayerName: string | null = null;
-let memoryHostCode: string | null = null;
 
 function emptySubscribe() {
   return () => {};
@@ -81,32 +80,6 @@ export function usePlayerId(): string | null {
 
 export function usePlayerName(): string | null {
   return useSyncExternalStore(subscribePlayer, readStoredPlayerName, () => null);
-}
-
-function subscribeHost(onChange: () => void) {
-  window.addEventListener("winter-doodles-host", onChange);
-  return () => window.removeEventListener("winter-doodles-host", onChange);
-}
-
-export function readStoredHostCode(): string | null {
-  if (memoryHostCode) return memoryHostCode;
-  return readKey(sessionStorage, HOST_STORAGE_KEY);
-}
-
-export function writeStoredHostCode(code: string) {
-  memoryHostCode = code;
-  writeKey(sessionStorage, HOST_STORAGE_KEY, code);
-  window.dispatchEvent(new Event("winter-doodles-host"));
-}
-
-export function clearStoredHostCode() {
-  memoryHostCode = null;
-  removeKey(sessionStorage, HOST_STORAGE_KEY);
-  window.dispatchEvent(new Event("winter-doodles-host"));
-}
-
-export function useHostCode(): string | null {
-  return useSyncExternalStore(subscribeHost, readStoredHostCode, () => null);
 }
 
 export class RequestError extends Error {

@@ -2,10 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import { HOST_STORAGE_KEY, PLAYER_STORAGE_KEY } from "@/lib/winter-trivia/constants";
+import { PLAYER_STORAGE_KEY } from "@/lib/winter-trivia/constants";
 
 let memoryPlayerId: string | null = null;
-let memoryHostCode: string | null = null;
 
 function emptySubscribe() {
   return () => {};
@@ -55,44 +54,6 @@ export function clearStoredPlayerId() {
 
 export function usePlayerId(): string | null {
   return useSyncExternalStore(subscribePlayer, readStoredPlayerId, () => null);
-}
-
-function subscribeHost(onChange: () => void) {
-  window.addEventListener("winter-games-host", onChange);
-  return () => window.removeEventListener("winter-games-host", onChange);
-}
-
-export function readStoredHostCode(): string | null {
-  if (memoryHostCode) return memoryHostCode;
-  try {
-    return sessionStorage.getItem(HOST_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeStoredHostCode(code: string) {
-  memoryHostCode = code;
-  try {
-    sessionStorage.setItem(HOST_STORAGE_KEY, code);
-  } catch {
-    // The code still lives in this tab's memory for the session.
-  }
-  window.dispatchEvent(new Event("winter-games-host"));
-}
-
-export function clearStoredHostCode() {
-  memoryHostCode = null;
-  try {
-    sessionStorage.removeItem(HOST_STORAGE_KEY);
-  } catch {
-    // Ignore storage failures.
-  }
-  window.dispatchEvent(new Event("winter-games-host"));
-}
-
-export function useHostCode(): string | null {
-  return useSyncExternalStore(subscribeHost, readStoredHostCode, () => null);
 }
 
 export class RequestError extends Error {

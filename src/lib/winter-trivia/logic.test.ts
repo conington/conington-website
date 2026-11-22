@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { QUESTION_MS } from "./constants";
 import { GameError } from "./errors";
-import { assertHostCode } from "./host-code";
 import {
   applyHostAction,
   freshState,
@@ -34,7 +33,6 @@ function clearRedisEnv() {
     "UPSTASH_REDIS_REST_TOKEN",
     "VERCEL",
     "VERCEL_ENV",
-    "WINTER_GAMES_HOST_CODE",
   ]) {
     setEnv(name, undefined);
   }
@@ -142,36 +140,6 @@ function testBackendGuards() {
   assert.equal(backendKind(), "memory");
   clearRedisEnv();
   setEnv("NODE_ENV", "development");
-}
-
-function testHostCode() {
-  clearRedisEnv();
-  assert.throws(() => assertHostCode("anything"), (error: unknown) => {
-    assert.ok(error instanceof GameError);
-    assert.equal(error.status, 503);
-    assert.match(error.message, /isn't configured yet/);
-    return true;
-  });
-  setEnv("WINTER_GAMES_HOST_CODE", "   ");
-  assert.throws(() => assertHostCode("anything"), (error: unknown) => {
-    assert.ok(error instanceof GameError);
-    assert.equal(error.status, 503);
-    return true;
-  });
-  setEnv("WINTER_GAMES_HOST_CODE", "snowglobe-test");
-  assert.throws(() => assertHostCode("squash"), (error: unknown) => {
-    assert.ok(error instanceof GameError);
-    assert.equal(error.status, 401);
-    assert.match(error.message, /doesn't match/);
-    return true;
-  });
-  assert.throws(() => assertHostCode("  "), (error: unknown) => {
-    assert.ok(error instanceof GameError);
-    assert.equal(error.status, 401);
-    return true;
-  });
-  assert.doesNotThrow(() => assertHostCode(" snowglobe-test "));
-  setEnv("WINTER_GAMES_HOST_CODE", undefined);
 }
 
 async function testFullGame() {
@@ -414,7 +382,6 @@ async function main() {
   testQuestions();
   testSpeedFormula();
   testBackendGuards();
-  testHostCode();
   testPointsHelperOnWager();
   await testProductionReadRefuses();
   await testFullGame();

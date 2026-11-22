@@ -4,36 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { POLL_MS } from "@/lib/winter-doodles/constants";
 import type { HostActionName, HostView } from "@/lib/winter-doodles/view-types";
-import {
-  RequestError,
-  clearStoredHostCode,
-  getJson,
-  postJson,
-  useHostCode,
-  useHydrated,
-  writeStoredHostCode,
-} from "./client";
+import { getJson, postJson, useHydrated } from "./client";
 import { DoodleMark } from "./decorations";
 import { Gallery, Podium, Prompt, Timer, Winners, pagesBesidesWinners, useCountdown } from "./widgets";
 
-export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean }) {
+export function HostApp() {
   const hydrated = useHydrated();
-  const code = useHostCode();
-  const { view, error, setError, apply } = useHostPoll(code, hydrated && hostCodeConfigured);
-
-  if (!hostCodeConfigured) {
-    return (
-      <main className="wd-shell">
-        <article className="wd-sheet" data-surface="book">
-          <p className="wd-kicker">Host</p>
-          <h1 className="wd-title">The host code isn&apos;t set</h1>
-          <p className="wd-lede">
-            Add WINTER_GAMES_HOST_CODE in the project settings, then refresh this page. The desk stays locked until then.
-          </p>
-        </article>
-      </main>
-    );
-  }
+  const { view, error, setError, apply } = useHostPoll(hydrated);
 
   return (
     <main className="wd-shell wd-shell-host">
@@ -49,35 +26,19 @@ export function HostApp({ hostCodeConfigured }: { hostCodeConfigured: boolean })
           {error}
         </p>
       ) : null}
-      {!hydrated || (code && !view && !error) ? <p className="wd-wait">Opening the host desk…</p> : null}
-      {hydrated && !code ? (
-        <article className="wd-sheet" data-surface="book">
-          <HostGate
-            onUnlocked={(nextCode, nextView) => {
-              writeStoredHostCode(nextCode);
-              apply(nextView);
-            }}
-            onError={setError}
-          />
-        </article>
-      ) : null}
-      {view && code ? (
+      {!hydrated || (!view && !error) ? <p className="wd-wait">Opening the host desk…</p> : null}
+      {view ? (
         <HostBoard
           view={view}
-          code={code}
           onError={setError}
           onView={apply}
-          onLock={() => {
-            clearStoredHostCode();
-            setError(null);
-          }}
         />
       ) : null}
     </main>
   );
 }
 
-function useHostPoll(code: string | null, enabled: boolean) {
+function useHostPoll(enabled: boolean) {
   const [view, setView] = useState<HostView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,17 +48,15 @@ function useHostPoll(code: string | null, enabled: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!enabled || !code) return;
+    if (!enabled) return;
     let cancelled = false;
     let timer = 0;
-    const headers = { "x-winter-games-host-code": code };
     const pull = async () => {
       try {
-        const next = await getJson<HostView>("/api/winter-doodles/host", headers);
+        const next = await getJson<HostView>("/api/winter-doodles/host");
         if (!cancelled) apply(next);
       } catch (err) {
         if (cancelled) return;
-        if (err instanceof RequestError && err.status === 401) clearStoredHostCode();
         setError(err instanceof Error ? err.message : "Having trouble reaching the game. Retrying…");
       } finally {
         if (!cancelled) timer = window.setTimeout(() => void pull(), POLL_MS);
@@ -108,64 +67,9 @@ function useHostPoll(code: string | null, enabled: boolean) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled, code, apply]);
+  }, [enabled, apply]);
 
   return { view, error, setError, apply };
-}
-
-function HostGate({
-  onUnlocked,
-  onError,
-}: {
-  onUnlocked: (code: string, view: HostView) => void;
-  onError: (message: string | null) => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState(false);
-
-  return (
-    <>
-      <p className="wd-kicker">Host code</p>
-      <h1 className="wd-title">Open the host desk</h1>
-      <p className="wd-lede">
-        This stays in the tab. Players never see it. Share the screen when the room should see the drawings.
-      </p>
-      <form
-        className="wd-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const nextCode = draft.trim();
-          if (!nextCode) return;
-          setPending(true);
-          onError(null);
-          void getJson<HostView>("/api/winter-doodles/host", { "x-winter-games-host-code": nextCode })
-            .then((nextView) => onUnlocked(nextCode, nextView))
-            .catch((err: unknown) => {
-              onError(err instanceof Error ? err.message : "That code didn't work.");
-            })
-            .finally(() => setPending(false));
-        }}
-      >
-        <label className="wd-label" htmlFor="host-code">
-          Key
-          <input
-            id="host-code"
-            className="wd-input"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            required
-          />
-        </label>
-        <button className="wd-btn" type="submit" disabled={pending}>
-          {pending ? "Checking…" : "Unlock"}
-        </button>
-      </form>
-    </>
-  );
 }
 
 function nextEnabled(phase: HostView["phase"]): boolean {
@@ -174,27 +78,22 @@ function nextEnabled(phase: HostView["phase"]): boolean {
 
 function HostBoard({
   view,
-  code,
   onError,
   onView,
-  onLock,
 }: {
   view: HostView;
-  code: string;
   onError: (message: string | null) => void;
   onView: (view: HostView) => void;
-  onLock: () => void;
 }) {
   const remaining = useCountdown(view);
   const [pending, setPending] = useState<HostActionName | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const headers = { "x-winter-games-host-code": code };
 
   function run(action: HostActionName) {
     setPending(action);
     setConfirmReset(false);
     onError(null);
-    void postJson<{ view: HostView }>("/api/winter-doodles/host", { action }, headers)
+    void postJson<{ view: HostView }>("/api/winter-doodles/host", { action })
       .then((result) => onView(result.view))
       .catch((err: unknown) => {
         onError(err instanceof Error ? err.message : "That didn't work.");
@@ -307,9 +206,6 @@ function HostBoard({
             </button>
           </div>
         )}
-        <button className="wd-btn wd-btn-ghost" type="button" onClick={onLock}>
-          Forget the host code
-        </button>
         </div>
       </div>
       {scoring ? null : (

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import "./trivia.css";
 
 // Unlisted. Nothing on the site links here, and every page is noindex.
-// Players join with a display name. The host code stays on the server.
+// Players join with a display name. The host desk is open to anyone with the link.
 
 export const metadata: Metadata = {
   title: "Holiday Trivia",

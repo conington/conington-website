@@ -1,6 +1,16 @@
-/* Fall Trivia is a late-night horror-host broadcast. The page is a dark
-   studio: a practical lighting bar, a purple cyclorama, and a bone desk.
+/* Holiday Trivia: the Fall Trivia broadcast desk, reskinned for the
+   Winter Games night-lights look. The string lights come from the layout.
    Tokens stay on .wt-root so they don't leak into the rest of the site. */
+
+/* The Winter Games layout gives bare h1/h2 a neon headline look. This
+   game styles its own headings, so start them from plain text. */
+.wt-root :where(h1, h2, h3) {
+  font: inherit;
+  letter-spacing: normal;
+  line-height: 1.15;
+  color: inherit;
+  text-shadow: none;
+}
 
 .wt-root {
   --wt-ink: #1a1216;
@@ -16,28 +26,11 @@
   position: relative;
   z-index: 1;
   display: flow-root;
-  min-height: 100dvh;
-  background: var(--wt-cyc);
+  background: transparent;
   color: var(--wt-cream);
   font-family: var(--font-inter), "Source Sans 3", "Segoe UI", sans-serif;
   font-size: 1.0625rem;
   line-height: 1.4;
-}
-
-/* The site layout paints a fixed grain and a pair of diagonal scratches
-   over every page. They read as a big X on this set, so drop them here.
-   This file only loads for /fall-trivia, and :has() keeps the override
-   on while the broadcast is open. */
-html:has(.wt-root),
-body:has(.wt-root) {
-  background: #120e14;
-}
-
-body:has(.wt-root)::before,
-body:has(.wt-root)::after {
-  content: none;
-  display: none;
-  background-image: none;
 }
 
 .wt-root :focus-visible {
@@ -104,7 +97,6 @@ body:has(.wt-root)::after {
 .wt-content {
   position: relative;
   z-index: 1;
-  min-height: 100dvh;
   padding: 0.75rem 0 1.5rem;
 }
 
@@ -195,7 +187,7 @@ body:has(.wt-root)::after {
 
 .wt-desk .wt-mast,
 .wt-desk-host .wt-mast {
-  border-bottom-color: #e4572e;
+  border-bottom-color: #e1063a;
 }
 
 .wt-desk .wt-kicker,
@@ -965,7 +957,7 @@ body:has(.wt-root)::after {
 
 .wt-ranks li.is-you {
   background: #2a1822;
-  box-shadow: inset 4px 0 0 #c4491d;
+  box-shadow: inset 4px 0 0 #1aaa55;
 }
 
 .wt-rank {
@@ -1015,7 +1007,7 @@ body:has(.wt-root)::after {
   max-width: 100%;
   margin: 0.75rem auto 0;
   gap: 0.55rem;
-  border-bottom: 8px solid #e4572e;
+  border-bottom: 8px solid #e1063a;
 }
 
 .wt-step {
@@ -1052,7 +1044,7 @@ body:has(.wt-root)::after {
 
 .wt-step-1 {
   min-height: 10.25rem;
-  background: #9a3018;
+  background: #0e6e37;
   color: var(--wt-cream);
 }
 

@@ -4,14 +4,13 @@ export function DoodleMark() {
       <svg viewBox="0 0 96 96" width="88" height="88">
         <rect x="3" y="3" width="90" height="90" fill="#100e12" stroke="#f3ece4" strokeWidth="6" />
         <path stroke="#f3ece4" strokeWidth="5" d="M48 3v90M3 48h90" />
-        <g fill="none" stroke="#f3ece4" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M8 8 44 14" />
-          <path d="M8 8 42 44" />
-          <path d="M8 8 14 44" />
-          <path d="M22 8c5 12-2 18-14 20" />
-          <path d="M34 10c8 16-6 26-24 30" />
+        <g fill="none" stroke="#f3ece4" strokeWidth="2.6" strokeLinecap="round">
+          <path d="M25 10v30M12 17l26 16M12 33l26-16" />
+          <path d="M21 12l4 3 4-3M21 38l4-3 4 3" />
         </g>
-        <circle cx="70" cy="24" r="10" fill="#f3ece4" />
+        <path d="M71 8 60 26h6l-9 14h28l-9-14h6z" fill="#1aaa55" />
+        <circle cx="66" cy="66" r="9" fill="#e1063a" />
+        <path d="M18 60c6-6 14 6 20 0M18 76c6-6 14 6 20 0" fill="none" stroke="#5bc8f5" strokeWidth="3" strokeLinecap="round" />
       </svg>
     </span>
   );

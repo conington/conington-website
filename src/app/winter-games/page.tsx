@@ -13,14 +13,14 @@ const GAMES = [
     blurb: "A question on the shared screen. Click your answer in your browser. Fast and right scores more.",
     play: "/winter-games/trivia",
     host: "/winter-games/trivia/host",
-    hostLabel: "Host desk (needs the host code)",
+    hostLabel: "Host desk",
   },
   {
     name: "Holiday Doodles",
     blurb: "Everyone draws the same Christmas prompt with the mouse, then votes for a favorite.",
     play: "/winter-games/doodles",
     host: "/winter-games/doodles/host",
-    hostLabel: "Host desk (needs the host code)",
+    hostLabel: "Host desk",
   },
   {
     name: "Race to the North Pole",

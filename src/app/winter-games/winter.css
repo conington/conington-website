@@ -27,7 +27,7 @@ body.wg-no-scratches::after {
   line-height: 1.45;
 }
 .wg-root * { box-sizing: border-box; }
-.wg-root button, .wg-root input, .wg-root select, .wg-root textarea { font: inherit; }
+:where(.wg-root) button, :where(.wg-root) input, :where(.wg-root) select, :where(.wg-root) textarea { font: inherit; }
 .wg-root :focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 .wg-stage { position: relative; z-index: 1; }
 .wg-swag {
@@ -116,7 +116,7 @@ body.wg-no-scratches::after {
     radial-gradient(circle, #e1063a 3px, transparent 4px) 0 2px / 28px 12px repeat-x,
     radial-gradient(circle, #1aaa55 3px, transparent 4px) 14px 2px / 28px 12px repeat-x;
 }
-.wg-root h1, .wg-root h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
+:where(.wg-root) h1, :where(.wg-root) h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
   font-weight: 400;
   letter-spacing: .03em;
@@ -124,7 +124,7 @@ body.wg-no-scratches::after {
   color: var(--cream);
   text-shadow: 0 0 1px rgba(225, 6, 58, 1), 0 0 16px rgba(225, 6, 58, .75);
 }
-.wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 16px rgba(26, 170, 85, .72); }
+:where(.wg-root) h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 16px rgba(26, 170, 85, .72); }
 .wg-titlecard {
   display: inline-block;
   margin: 18px 0 22px;
@@ -463,10 +463,10 @@ body.wg-no-scratches::after {
   .wg-bingo { gap: 4px; }
   .wg-card:has(.wg-bingo),
   .wg-card:has(.wg-call) { padding: 36px 14px 16px; }
-  .wg-root h1, .wg-root h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
+  :where(.wg-root) h1, :where(.wg-root) h2, .wg-title, .wg-code, .wg-timer, .wg-celebrate, .wg-cat {
     text-shadow: 0 0 1px rgba(225, 6, 58, 1), 0 0 12px rgba(225, 6, 58, .7);
   }
-  .wg-root h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 12px rgba(26, 170, 85, .68); }
+  :where(.wg-root) h2, .wg-cat { text-shadow: 0 0 1px rgba(26, 170, 85, 1), 0 0 12px rgba(26, 170, 85, .68); }
   .wg-lights { margin-bottom: 28px; }
 }
 @media (min-width: 768px) {
@@ -499,3 +499,6 @@ body.wg-no-scratches::after {
 .wg-game p { margin: 0 0 14px; }
 .wg-root a.wg-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .wg-root a.wg-btn.ice { background: var(--green); }
+
+/* Trivia and Doodles bring their own framed set, so skip the extra card strand. */
+.wg-root:has(.wt-root, .wd-root) .wg-cardstrand { display: none; }

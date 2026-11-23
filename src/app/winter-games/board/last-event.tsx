@@ -56,3 +56,28 @@ export function LastEvent({
     </div>
   );
 }
+
+/**
+ * The host's event box: at most 2 short lines, so it never pushes the player list off screen.
+ * A joke shows the joke and its answer; anything else shows what happened. Hover shows it all.
+ */
+export function HostEvent({ last }: { last: BoardEvent | null }) {
+  // Before the first roll there is nothing to say, and the rules need the room.
+  if (!last) return null;
+  const joke = last.joke;
+  const answer = joke ? joke.a || "Pick the punchline on your screen!" : "";
+  const full = joke ? `${joke.q} ${answer}` : last.text;
+  return (
+    <div className={`wb-hostevent wb-kind-${last.kind}`} aria-live="polite" key={last.seq} title={joke ? `${last.text} ${full}` : full}>
+      <p className="wb-hostevent-text">
+        {joke ? (
+          <>
+            <span className="wb-hostevent-q">{joke.q}</span> <span className="wb-hostevent-a">{answer}</span>
+          </>
+        ) : (
+          last.text
+        )}
+      </p>
+    </div>
+  );
+}

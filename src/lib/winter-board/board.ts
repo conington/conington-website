@@ -40,15 +40,15 @@ export const JOKES: readonly Joke[] = [
   { q: "Why did Santa hire one more reindeer?", a: "To help with all the deer-dlines.", fakes: ["The sleigh needed a new radio.", "Dasher wanted a day off."] },
   { q: "Why did the snowman leave the meeting early?", a: "He felt a meltdown coming.", fakes: ["Someone turned up the heater.", "He had a carrot appointment."] },
   { q: "Why is the North Pole a great place to work?", a: "The whole team is so chill.", fakes: ["The free cocoa never runs out.", "Nobody ever checks email."] },
-  { q: "Why did the gift come to the meeting?", a: "It wanted to be present.", fakes: ["It heard there would be cake.", "It was all wrapped up in work."] },
+  { q: "Why did the gift come to the meeting?", a: "It wanted to be present.", fakes: ["It heard there would be cake.", "It had a question about the budget."] },
   { q: "Why is hot chocolate always so relaxed?", a: "It knows how to marshmallow out.", fakes: ["It takes long warm baths.", "It never checks the news."] },
   { q: "Why did the Christmas tree visit the barber?", a: "It wanted a trim before the party.", fakes: ["Its branches were getting itchy.", "It had a big date with a wreath."] },
   { q: "Why did the snowflake say no to the party?", a: "It already had a flurry of plans.", fakes: ["It was too tired from falling.", "Its mom said it was too cold."] },
-  { q: "Who won the scarf race?", a: "Nobody knows. It was neck and neck.", fakes: ["The scarf with the most stripes.", "The one who tied first."] },
+  { q: "Who won the scarf race?", a: "Nobody knows. It was neck and neck.", fakes: ["The scarf with the most stripes.", "The one with the longest legs."] },
   { q: "Why did the elf sleep in the fireplace?", a: "He wanted to sleep like a log.", fakes: ["It was the warmest spot in the house.", "Santa took his bed."] },
   { q: "Why are mittens such good friends?", a: "They always go hand in hand.", fakes: ["They are both a little fuzzy.", "They hate being left alone."] },
   { q: "Why did the string lights fail the quiz?", a: "They were not the brightest.", fakes: ["They forgot to study.", "They kept blinking at the answers."] },
-  { q: "Why did the snowman get a job at the bank?", a: "He was great at freezing accounts.", fakes: ["He wanted a cold, hard job.", "He liked counting snowballs."] },
+  { q: "Why did the snowman get a job at the bank?", a: "He was great at freezing accounts.", fakes: ["He wanted to work indoors.", "He liked counting snowballs."] },
   { q: "Why was the gingerbread man so calm at work?", a: "He never crumbled under pressure.", fakes: ["He drank a lot of eggnog.", "He worked from home."] },
   { q: "Why did the ornament get a promotion?", a: "It always knew how to hang in there.", fakes: ["It was the shiniest one on the team.", "It never fell off the tree."] },
   { q: "What did the gift say to the wrapping paper?", a: "Thanks for always having me covered.", fakes: ["You are my best friend, paper.", "Please stop making that noise."] },
@@ -196,9 +196,9 @@ export const STEPS_TO_FINISH: readonly number[] = (() => {
 /** Short plain rules for the board screen. Four lines at most. */
 export const RULES: readonly string[] = [
   "You have 20 seconds a turn: roll as often as you like, then click Stop to move your total. A 1 snows you in: no move.",
-  "Candy canes boost you up, icy slides send you down. At a fork, pick icy (short) or cozy (long).",
-  "Land on a Grinch to steal a gift. Land on a tree to bump it back 3. Every 3rd joke, guess the punchline to move 1.",
-  "Get 3 gifts to enter the North Pole and win, or loop back. When time runs out, everyone gets one last turn, then most gifts wins.",
+  "Candy canes boost you up. Icy slides send you down. At a fork, pick icy (short) or cozy (long).",
+  "Land on a Grinch to steal a gift. Land on another player's tree to bump it back 3. Every 3rd joke, guess the punchline to move 1.",
+  "Get 3 gifts to enter the North Pole and win, or loop back. When time runs out, everyone gets one last turn, then the player with the most gifts wins.",
 ];
 
 /** Squares a Grinch may not sit next to. Gifts and jokes are fine neighbors. */

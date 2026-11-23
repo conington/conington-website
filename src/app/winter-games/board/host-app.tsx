@@ -6,7 +6,7 @@ import { GIFTS_TO_FINISH, RULES } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import { BoardSvg } from "./board-svg";
 import { postJson, useHydrated } from "./client";
-import { LastEvent } from "./last-event";
+import { HostEvent } from "./last-event";
 import { BigClock, FinalLine, RiskMeter, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
@@ -204,13 +204,13 @@ export function BoardHostApp() {
                   <p className="wb-hostnote">
                     Pick for them, or wait {Math.max(0, Math.ceil((view.grinch.deadline - view.now) / 1000))}s and the Grinch grabs from whoever has the most.
                   </p>
-                  <div className="wb-row">
+                  <div className="wb-steal-grid">
                     {view.grinch.targets.map((t) => (
-                      <button key={t.id} className="wb-btn wb-btn-grinch" type="button" disabled={busy} onClick={() => act({ action: "steal", victimId: t.id })}>
+                      <button key={t.id} className="wb-mini wb-mini-grinch" type="button" disabled={busy} onClick={() => act({ action: "steal", victimId: t.id })}>
                         Steal from {t.name}
                       </button>
                     ))}
-                    <button className="wb-btn wb-btn-quiet" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
+                    <button className="wb-mini" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
                       Skip turn
                     </button>
                   </div>
@@ -260,18 +260,13 @@ export function BoardHostApp() {
                 Punchline guess: {quiz.answered.length} of {view.players.length} picked, {Math.max(0, Math.ceil((quiz.endsAt - view.now) / 1000))}s left
               </p>
             ) : null}
-            <LastEvent last={view.last} size="big" />
-            <ul className="wb-roster" aria-label="Players">
+            <HostEvent last={view.last} />
+            <ul className="wb-roster wb-roster-grid" aria-label="Players">
               {view.players.map((player) => (
                 <li key={player.id} className={player.id === view.turnId ? "is-current" : undefined}>
-                  <TreePiece treeId={player.tree} size={30} />
-                  <span className="wb-roster-name">{player.name}</span>
-                  <span className="wb-roster-gifts" title="Gifts">
-                    {Math.min(player.gifts, GIFTS_TO_FINISH)}/{GIFTS_TO_FINISH} gifts
-                  </span>
                   {confirm === player.id ? (
                     <span className="wb-confirm">
-                      Remove?
+                      Remove {player.name}?
                       <button type="button" className="wb-mini wb-mini-warn" disabled={busy} onClick={() => act({ action: "remove", playerId: player.id })}>
                         Yes
                       </button>
@@ -280,9 +275,16 @@ export function BoardHostApp() {
                       </button>
                     </span>
                   ) : (
-                    <button type="button" className="wb-mini" onClick={() => setConfirm(player.id)}>
-                      Remove
-                    </button>
+                    <>
+                      <TreePiece treeId={player.tree} size={22} />
+                      <span className="wb-roster-name">{player.name}</span>
+                      <span className="wb-roster-gifts" title={`${Math.min(player.gifts, GIFTS_TO_FINISH)} of ${GIFTS_TO_FINISH} gifts`}>
+                        {Math.min(player.gifts, GIFTS_TO_FINISH)}/{GIFTS_TO_FINISH}
+                      </span>
+                      <button type="button" className="wb-x" aria-label={`Remove ${player.name}`} title={`Remove ${player.name}`} onClick={() => setConfirm(player.id)}>
+                        ×
+                      </button>
+                    </>
                   )}
                 </li>
               ))}

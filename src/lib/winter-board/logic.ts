@@ -121,7 +121,13 @@ export type BoardState = {
   turnOwner: string | null;
   last: BoardEvent | null;
   winnerId: string | null;
+  /** Counts joke landings this game; every 3rd one is a punchline guess. */
   jokeCursor: number;
+  /**
+   * Jokes not told yet this game, in shuffled order (indexes into JOKES). The next joke is the
+   * first one. When it runs out it is reshuffled, so no joke repeats until all of them are told.
+   */
+  jokeDeck: number[];
   missCursor: number;
   seq: number;
   quiz: Quiz | null;
@@ -160,6 +166,7 @@ export function freshBoard(): BoardState {
     last: null,
     winnerId: null,
     jokeCursor: 0,
+    jokeDeck: [],
     missCursor: 0,
     seq: 0,
     quiz: null,
@@ -338,6 +345,16 @@ export function grinchTargets(state: BoardState, thiefId: string): BoardPlayer[]
   return state.players.filter((entry) => entry.id !== thiefId && entry.gifts > 0);
 }
 
+/** A fresh shuffled deck of every joke. */
+export function shuffledJokes(random: () => number): number[] {
+  const deck = JOKES.map((_, i) => i);
+  for (let i = deck.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 function shuffled(random: () => number): number[] {
   const order = [0, 1, 2];
   for (let i = order.length - 1; i > 0; i -= 1) {
@@ -400,6 +417,7 @@ function land(m: Mover): BoardState {
   let kind: EventKind = via ?? "move";
   let joke: BoardEvent["joke"] = null;
   let jokeCursor = state.jokeCursor;
+  let jokeDeck = state.jokeDeck;
   let missCursor = state.missCursor;
   let quiz = state.quiz;
   let reveal = state.reveal;
@@ -430,7 +448,10 @@ function land(m: Mover): BoardState {
     kind = "gift";
     text += `${player.name} found a gift! That is ${count} of ${GIFTS_TO_FINISH}.${bumpText}`;
   } else if (rest.kind === "joke") {
-    const index = jokeCursor % JOKES.length;
+    // Draw from this game's deck; reshuffle once every joke has been told.
+    const deck = jokeDeck.length > 0 ? jokeDeck : shuffledJokes(m.random);
+    const index = deck[0];
+    jokeDeck = deck.slice(1);
     const picked = JOKES[index];
     const guess = jokeCursor % QUIZ_EVERY === QUIZ_EVERY - 1;
     jokeCursor += 1;
@@ -464,6 +485,7 @@ function land(m: Mover): BoardState {
     ...clearTurn,
     last: event(m, kind, text.trim(), { joke, via, bumped }),
     jokeCursor,
+    jokeDeck,
     missCursor,
     quiz,
     reveal,
@@ -529,7 +551,7 @@ function endOnGifts(state: BoardState, now: number): BoardState {
   const note =
     tied.length > 1
       ? `Nobody reached the North Pole. ${tied.length} players had ${gifts}; ${winner.name} was furthest along.`
-      : `Nobody reached the North Pole. ${winner.name} had the most gifts (${gifts}).`;
+      : `Nobody reached the North Pole. ${winner.name} had ${gifts}, the most of anyone.`;
   const m: Mover = { state, player: winner, lead: "", roll: null, total: null, byHost: false, now, random: Math.random };
   return bump(state, {
     phase: "won",
@@ -885,6 +907,8 @@ export function restart(state: BoardState): BoardState {
     winnerId: null,
     quiz: null,
     reveal: null,
+    jokeCursor: 0,
+    jokeDeck: [],
     stats: freshStats(),
     clockStart: null,
     finalLeft: null,
@@ -1001,6 +1025,7 @@ export function loadBoard(raw: unknown): BoardState {
     ...stored,
     step: typeof stored.step === "number" ? stored.step : 0,
     turnRolls: Array.isArray(stored.turnRolls) ? stored.turnRolls : [],
+    jokeDeck: Array.isArray(stored.jokeDeck) ? stored.jokeDeck.filter((i) => Number.isInteger(i) && i >= 0 && i < JOKES.length) : [],
     turns: typeof stored.turns === "number" ? stored.turns : 0,
     clockMinutes: typeof stored.clockMinutes === "number" ? stored.clockMinutes : DEFAULT_CLOCK_MINUTES,
     stats: stored.stats && typeof stored.stats === "object" ? { ...freshStats(), ...stored.stats } : freshStats(),

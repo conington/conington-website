@@ -80,8 +80,10 @@ export async function mutateBoard(fn: (state: BoardState) => BoardState): Promis
   if (assertConfigured() === "memory") {
     const bucket = memoryBucket();
     const run = bucket.queue.then(() => {
-      bucket.state = fn(structuredClone(bucket.state));
-      return structuredClone(bucket.state);
+      const loaded = structuredClone(bucket.state);
+      const next = fn(loaded);
+      if (next !== loaded) bucket.state = next;
+      return structuredClone(next);
     });
     bucket.queue = run.then(
       () => undefined,
@@ -102,8 +104,10 @@ export async function mutateBoard(fn: (state: BoardState) => BoardState): Promis
     }
     if (!acquired) throw new BoardError("The board is busy. Try again in a second.", 503);
     const raw = await redis.get<unknown>(dataKey());
-    const next = fn(loadBoard(raw));
-    await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
+    const loaded = loadBoard(raw);
+    const next = fn(loaded);
+    // A mutation that changed nothing (for example a timer another screen already settled) writes nothing.
+    if (next !== loaded) await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
     return next;
   } catch (error) {
     if (error instanceof BoardError) throw error;

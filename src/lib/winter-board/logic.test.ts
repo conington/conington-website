@@ -140,6 +140,41 @@ function testJokes() {
   }
 }
 
+function testJokeDeck() {
+  // 24 jokes for 30 joke squares: within one game no joke repeats until every joke is told,
+  // then the deck is reshuffled.
+  let seed = 3;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  let state = withPlayers();
+  const told: string[] = [];
+  for (let i = 0; i < JOKES.length * 2 + 5; i += 1) {
+    const who = currentPlayer(state);
+    assert.ok(who);
+    // Park the player just before the joke at r1-4 and move 1 onto it.
+    state = place({ ...state, quiz: null, reveal: null }, who.id, key("r1-3"));
+    state = rolls(state, who.id, [2], T0);
+    state = { ...state, turnTotal: 1, turnRolls: [1] };
+    state = stop(state, who.id, { now: T0, random });
+    assert.equal(state.last?.kind, "joke");
+    told.push(state.last?.joke?.q ?? "");
+    assert.equal(state.jokeDeck.length, (JOKES.length - (told.length % JOKES.length)) % JOKES.length);
+  }
+  const first = told.slice(0, JOKES.length);
+  const second = told.slice(JOKES.length, JOKES.length * 2);
+  assert.equal(new Set(first).size, JOKES.length, "the first 24 jokes are all different");
+  assert.equal(new Set(second).size, JOKES.length, "so are the next 24");
+  assert.notDeepEqual(first, second, "the deck is reshuffled");
+  // The deck is saved with the game, Play again starts a new one, and old saves load with an empty deck.
+  assert.ok(isBoardState(state));
+  assert.equal(applyHost(state, { action: "restart" }).jokeDeck.length, 0);
+  const legacy = { ...freshBoard() } as Partial<BoardState>;
+  delete legacy.jokeDeck;
+  assert.deepEqual(loadBoard(legacy).jokeDeck, []);
+}
+
 function testTrees() {
   assert.equal(TREES.length, 10);
   assert.equal(new Set(TREES.map((t) => t.topper)).size, 10, "every tree has its own topper");
@@ -438,14 +473,14 @@ function testPunchline() {
   let plain = move(withPlayers(), P1, [4]);
   assert.equal(plain.last?.kind, "joke");
   assert.equal(plain.quiz, null);
-  assert.equal(boardView(plain, P2, T0).last?.joke?.a, JOKES[0].a, "a plain joke shows its answer");
+  assert.equal(boardView(plain, P2, T0).last?.joke?.a, JOKES.find((j) => j.q === plain.last?.joke?.q)?.a, "a plain joke shows its answer");
   assert.doesNotMatch(plain.last?.text ?? "", /punchline/);
   plain = move(plain, P2, [4]);
   assert.equal(plain.quiz, null);
   assert.equal(plain.jokeCursor, 2);
   plain = move(plain, P3, [4]);
   assert.ok(plain.quiz, "the 3rd joke starts a guess");
-  assert.equal(plain.quiz?.joke, 2);
+  assert.equal(JOKES[plain.quiz?.joke ?? -1].q, plain.last?.joke?.q, "the guess is on the joke just told");
 
   // Snow Fox moves 4 onto the joke at r1-4.
   let state = move(quizNext(withPlayers()), P1, [4]);
@@ -455,7 +490,9 @@ function testPunchline() {
   assert.equal(currentPlayer(state)?.id, P2, "the guess never blocks the next turn");
   const view = boardView(state, P2, T0);
   assert.equal(view.quiz?.choices.length, 3);
-  assert.ok(view.quiz?.choices.includes(JOKES[2].a));
+  const told = JOKES[state.quiz.joke];
+  assert.equal(view.quiz?.q, told.q);
+  assert.ok(view.quiz?.choices.includes(told.a));
   assert.equal(view.last?.joke?.a, "", "the punchline stays hidden until the reveal");
   const right = state.quiz.order.indexOf(0);
   const wrong = (right + 1) % 3;
@@ -477,10 +514,10 @@ function testPunchline() {
   assert.equal(state.quiz, null);
   assert.equal(player(state, P2).pos, SPACES[before].next[0]);
   assert.equal(player(state, P3).pos, START, "a wrong pick doesn't move");
-  assert.equal(state.reveal?.a, JOKES[2].a);
+  assert.equal(state.reveal?.a, told.a);
   assert.deepEqual(state.reveal?.winners.map((w) => w.id), [P2]);
   assert.equal(state.turnTotal, 3, "the reveal leaves the turn alone");
-  assert.equal(boardView(state, P2, T0).reveal?.a, JOKES[2].a);
+  assert.equal(boardView(state, P2, T0).reveal?.a, told.a);
   // When everyone answers, it reveals at once.
   let quick = move(quizNext(withPlayers()), P1, [4]);
   const r = quick.quiz?.order.indexOf(0) ?? 0;
@@ -577,7 +614,8 @@ function testClockAndFinalRound() {
   assert.equal(state.phase, "won");
   assert.equal(state.endReason, "gifts");
   assert.equal(state.winnerId, P3);
-  assert.match(state.endNote ?? "", /furthest along/);
+  assert.equal(state.endNote, "Nobody reached the North Pole. 2 players had 2 gifts; Elf Nine was furthest along.");
+  assert.equal(state.last?.text, "Time's up! Elf Nine wins with 2 gifts.");
   assert.equal(state.last?.kind, "win");
   // Reaching the North Pole during the final round wins outright.
   let pole = place(withPlayers(), P2, key("r3-9"), 3);
@@ -599,7 +637,7 @@ function testClockAndFinalRound() {
   most = skipTurn(most, { now: T0 + 30 * 60_000 + 20 });
   assert.equal(most.endReason, "gifts");
   assert.equal(most.winnerId, P3);
-  assert.match(most.endNote ?? "", /most gifts/);
+  assert.equal(most.endNote, "Nobody reached the North Pole. Elf Nine had 2 gifts, the most of anyone.");
   // Play again resets the clock and keeps the minutes.
   const again = applyHost(most, { action: "restart" });
   assert.equal(again.clockStart, null);
@@ -702,6 +740,7 @@ function testFullGameEnds() {
 
 testBoardShape();
 testJokes();
+testJokeDeck();
 testTrees();
 testJoin();
 testValidator();

@@ -7,7 +7,7 @@ import type { BoardView } from "@/lib/winter-board/logic";
 import { BoardSvg } from "./board-svg";
 import { postJson, useHydrated } from "./client";
 import { LastEvent } from "./last-event";
-import { RiskMeter, WinStats } from "./meters";
+import { ClockLine, RiskMeter, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -27,18 +27,22 @@ type HostBody =
   | { action: "roll" | "stop" | "skip" | "restart" | "clear" }
   | { action: "choose"; route: "icy" | "cozy" }
   | { action: "steal"; victimId: string }
+  | { action: "clock"; minutes: number }
   | { action: "remove"; playerId: string };
 
 /** How long a big pop-up stays up on the shared screen. */
 const POPUP_MS = 5000;
 const REVEAL_MS = 7000;
 
-type Popup = { key: string; tone: "bust" | "steal" | "win" | "bump" | "reveal" | "quiz"; title: string; lines: string[] };
+type Popup = { key: string; tone: "bust" | "steal" | "win" | "bump" | "reveal" | "quiz" | "final"; title: string; lines: string[] };
 
 /** Big pop-ups for the shared screen, worked out from the latest event and the server clock. */
 function popupsFor(view: BoardView): Popup[] {
   const out: Popup[] = [];
   const last = view.last;
+  if (view.finalAt && view.phase === "playing" && view.now - view.finalAt < POPUP_MS) {
+    out.push({ key: `f${view.finalAt}`, tone: "final", title: "Final round!", lines: ["Time's up. Everyone gets one last turn."] });
+  }
   if (last && view.now - last.at < POPUP_MS) {
     if (last.kind === "bust") {
       out.push({
@@ -50,7 +54,11 @@ function popupsFor(view: BoardView): Popup[] {
     } else if (last.kind === "steal" && last.victim) {
       out.push({ key: `e${last.seq}`, tone: "steal", title: `${last.name}'s Grinch stole a gift from ${last.victim.name}!`, lines: [] });
     } else if (last.kind === "win") {
-      out.push({ key: `e${last.seq}`, tone: "win", title: `${last.name} made it to the North Pole!`, lines: ["Hooray! Merry Christmas!"] });
+      out.push(
+        view.endReason === "gifts"
+          ? { key: `e${last.seq}`, tone: "win", title: `Time's up! ${last.name} wins!`, lines: [view.endNote ?? ""] }
+          : { key: `e${last.seq}`, tone: "win", title: `${last.name} made it to the North Pole!`, lines: ["Hooray! Merry Christmas!"] },
+      );
     }
     if (last.bumped.length > 0) {
       out.push({
@@ -160,6 +168,7 @@ export function BoardHostApp() {
         ) : null}
         {view ? (
           <>
+            <ClockLine view={view} busy={busy} onMinutes={(minutes) => act({ action: "clock", minutes })} />
             <div className="wb-now">
               {winner ? (
                 <>

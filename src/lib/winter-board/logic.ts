@@ -1,4 +1,4 @@
-import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, previousOf, SPACES, START, type Route } from "./board";
+import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, previousOf, SPACES, START, STEPS_TO_FINISH, type Route } from "./board";
 import { assignTree, isKnownTree, treeById } from "./trees";
 
 export const MAX_NAME_LENGTH = 20;
@@ -9,6 +9,10 @@ export const GRINCH_PICK_MS = 30_000;
 export const QUIZ_MS = 10_000;
 /** How far a bumped tree goes back. */
 export const BUMP_BACK = 3;
+/** The game clock. The host can change it before the first roll. */
+export const DEFAULT_CLOCK_MINUTES = 30;
+export const MIN_CLOCK_MINUTES = 5;
+export const MAX_CLOCK_MINUTES = 90;
 
 export class BoardError extends Error {
   readonly status: number;
@@ -44,7 +48,8 @@ export type EventKind =
   | "skip"
   | "grinch"
   | "grinch-miss"
-  | "steal";
+  | "steal"
+  | "final";
 
 export type PieceRef = { id: string; name: string; tree: string };
 
@@ -118,6 +123,17 @@ export type BoardState = {
   quiz: Quiz | null;
   reveal: Reveal | null;
   stats: BoardStats;
+  /** Counts every time the turn passes, so the final round knows who has had their last turn. */
+  turns: number;
+  clockMinutes: number;
+  /** Set on the first roll. The clock runs from there. */
+  clockStart: number | null;
+  /** When the clock runs out: players still owed their one last turn, in order, the current player first. */
+  finalLeft: string[] | null;
+  finalAt: number | null;
+  /** How the game ended: someone reached the North Pole, or the clock ran out and gifts decided it. */
+  endReason: "pole" | "gifts" | null;
+  endNote: string | null;
 };
 
 const freshStats = (): BoardStats => ({ biggestBust: null, steals: {} });
@@ -143,7 +159,18 @@ export function freshBoard(): BoardState {
     quiz: null,
     reveal: null,
     stats: freshStats(),
+    turns: 0,
+    clockMinutes: DEFAULT_CLOCK_MINUTES,
+    clockStart: null,
+    finalLeft: null,
+    finalAt: null,
+    endReason: null,
+    endNote: null,
   };
+}
+
+function passTurn(state: BoardState): { turn: number; turns: number } {
+  return { turn: nextTurn(state), turns: (state.turns ?? 0) + 1 };
 }
 
 /** Lines for a Grinch with nobody to rob. They rotate. */
@@ -325,6 +352,9 @@ function land(m: Mover): BoardState {
       return bump(after, {
         phase: "won",
         winnerId: player.id,
+        endReason: "pole",
+        endNote: null,
+        finalLeft: null,
         pending: null,
         grinch: null,
         ...clearTurn,
@@ -426,7 +456,7 @@ function land(m: Mover): BoardState {
     quiz,
     reveal,
     seq: m.state.seq + 1,
-    turn: nextTurn(after),
+    ...passTurn(after),
   });
 }
 
@@ -442,10 +472,77 @@ function checkStep(state: BoardState, expected: unknown) {
   }
 }
 
-function turnAction(state: BoardState, expected: unknown, run: () => BoardState): BoardState {
+function turnAction(state: BoardState, expected: unknown, run: () => BoardState, now = Date.now()): BoardState {
   checkStep(state, expected);
   const next = run();
-  return { ...next, step: state.step + 1 };
+  return settleFinal(state, { ...next, step: state.step + 1 }, now);
+}
+
+/** Squares left to the North Pole by the shortest way, for the time's-up tiebreak. */
+function stepsLeft(player: BoardPlayer): number {
+  return STEPS_TO_FINISH[player.pos] ?? 99;
+}
+
+/** The clock ran out: everyone gets one last turn, starting with whoever is playing now. */
+function startFinal(state: BoardState, now: number): BoardState {
+  const n = state.players.length;
+  const start = n ? state.turn % n : 0;
+  const order = Array.from({ length: n }, (_, i) => state.players[(start + i) % n].id);
+  return bump(state, { finalLeft: order, finalAt: now });
+}
+
+/** During the final round, cross off whoever just finished a turn. When nobody is left, most gifts wins. */
+function settleFinal(before: BoardState, after: BoardState, now: number): BoardState {
+  if (!after.finalLeft || after.phase === "won") return after;
+  const present = new Set(after.players.map((entry) => entry.id));
+  let left = after.finalLeft.filter((id) => present.has(id));
+  if ((after.turns ?? 0) > (before.turns ?? 0)) {
+    const done = currentPlayer(before)?.id;
+    left = left.filter((id) => id !== done);
+  }
+  if (left.length > 0 || after.players.length === 0) return left.length === after.finalLeft.length ? after : { ...after, finalLeft: left };
+  return endOnGifts({ ...after, finalLeft: [] }, now);
+}
+
+function endOnGifts(state: BoardState, now: number): BoardState {
+  const order = new Map(state.players.map((entry, i) => [entry.id, i]));
+  const ranked = [...state.players].sort(
+    (a, b) => b.gifts - a.gifts || stepsLeft(a) - stepsLeft(b) || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+  );
+  const winner = ranked[0];
+  const tied = ranked.filter((entry) => entry.gifts === winner.gifts);
+  const gifts = `${winner.gifts} ${winner.gifts === 1 ? "gift" : "gifts"}`;
+  const note =
+    tied.length > 1
+      ? `Nobody reached the North Pole. ${tied.length} players had ${gifts}; ${winner.name} was furthest along.`
+      : `Nobody reached the North Pole. ${winner.name} had the most gifts (${gifts}).`;
+  const m: Mover = { state, player: winner, lead: "", roll: null, total: null, byHost: false, now, random: Math.random };
+  return bump(state, {
+    phase: "won",
+    winnerId: winner.id,
+    endReason: "gifts",
+    endNote: note,
+    pending: null,
+    grinch: null,
+    ...clearTurn,
+    finalLeft: null,
+    last: event(m, "win", `Time's up! ${winner.name} wins with ${gifts}.`),
+    seq: state.seq + 1,
+  });
+}
+
+/** Change the clock before the game starts. */
+export function setClock(state: BoardState, minutes: unknown): BoardState {
+  if (state.clockStart != null) throw new BoardError("The clock already started. Change it after Play again.", 409);
+  const value = typeof minutes === "number" ? Math.round(minutes) : Number.NaN;
+  if (!Number.isFinite(value) || value < MIN_CLOCK_MINUTES || value > MAX_CLOCK_MINUTES) {
+    throw new BoardError(`Pick between ${MIN_CLOCK_MINUTES} and ${MAX_CLOCK_MINUTES} minutes.`);
+  }
+  return bump(state, { clockMinutes: value });
+}
+
+export function clockEndsAt(state: BoardState): number | null {
+  return state.clockStart == null ? null : state.clockStart + state.clockMinutes * 60_000;
 }
 
 function assertTurn(state: BoardState, playerId: string): BoardPlayer {
@@ -464,10 +561,12 @@ export function turnTotalFor(state: BoardState, playerId: string | null): number
 }
 
 /** Push your luck: roll once. A 1 loses the whole turn total and ends the turn. Nothing moves yet. */
-export function roll(state: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+export function roll(input: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+  const now = options.now ?? Date.now();
+  // The clock starts on the first roll of the game.
+  const state = input.clockStart == null && input.phase === "playing" ? { ...input, clockStart: now } : input;
   return turnAction(state, options.step, () => {
     const player = assertTurn(state, playerId);
-    const now = options.now ?? Date.now();
     const value = rollDie(options.random);
     const total = turnTotalFor(state, player.id);
     const m: Mover = {
@@ -489,7 +588,7 @@ export function roll(state: BoardState, playerId: string, options: ActOptions = 
       return bump(state, {
         ...clearTurn,
         stats,
-        turn: nextTurn(state),
+        ...passTurn(state),
         last: event({ ...m, total }, "bust", text),
         seq: state.seq + 1,
       });
@@ -502,7 +601,7 @@ export function roll(state: BoardState, playerId: string, options: ActOptions = 
       last: event({ ...m, total: sum }, "roll", `Rolled a ${value}. ${player.name} has ${sum} so far. Roll again or stop?`),
       seq: state.seq + 1,
     });
-  });
+  }, now);
 }
 
 /** Push your luck: bank the total and move that many squares. */
@@ -525,7 +624,7 @@ export function stop(state: BoardState, playerId: string, options: ActOptions = 
       },
       total,
     );
-  });
+  }, options.now ?? Date.now());
 }
 
 export function chooseRoute(state: BoardState, playerId: string, route: unknown, options: ActOptions = {}): BoardState {
@@ -549,7 +648,7 @@ export function chooseRoute(state: BoardState, playerId: string, route: unknown,
       },
       pending.steps,
     );
-  });
+  }, options.now ?? Date.now());
 }
 
 function doSteal(state: BoardState, victimId: string, now: number, how: "player" | "host" | "auto"): BoardState {
@@ -579,7 +678,7 @@ function doSteal(state: BoardState, victimId: string, now: number, how: "player"
     {
       grinch: null,
       stats,
-      turn: nextTurn(state),
+      ...passTurn(state),
       last: event(m, "steal", text, { victim: ref(victim) }),
       seq: state.seq + 1,
     },
@@ -591,7 +690,7 @@ export function steal(state: BoardState, thiefId: string, victimId: unknown, opt
     if (!state.grinch || state.grinch.playerId !== thiefId) throw new BoardError("The Grinch is not picking right now.", 409);
     if (typeof victimId !== "string") throw new BoardError("Pick someone to steal from.");
     return doSteal(state, victimId, options.now ?? Date.now(), options.byHost ? "host" : "player");
-  });
+  }, options.now ?? Date.now());
 }
 
 /** When the pick times out: take from whoever has the most gifts, nearest in turn order on a tie. */
@@ -614,7 +713,7 @@ function grinchMiss(state: BoardState, now: number, lead: string): BoardState {
   const m: Mover = { state, player: thief, lead, roll: null, total: null, byHost: true, now, random: Math.random };
   return bump(state, {
     grinch: null,
-    turn: nextTurn(state),
+    ...passTurn(state),
     missCursor: state.missCursor + 1,
     last: event(m, "grinch-miss", `${lead}${GRINCH_MISSES[state.missCursor % GRINCH_MISSES.length]}`),
     seq: state.seq + 1,
@@ -659,16 +758,26 @@ export function answerQuiz(state: BoardState, playerId: string, choice: unknown,
 
 /** Timers run on the server: a punchline guess closes after 10 seconds, a Grinch pick after 30. */
 export function needsTick(state: BoardState, now: number): boolean {
-  return Boolean((state.quiz && now >= state.quiz.endsAt) || (state.grinch && now >= state.grinch.since + GRINCH_PICK_MS));
+  const ends = clockEndsAt(state);
+  return Boolean(
+    (state.quiz && now >= state.quiz.endsAt) ||
+      (state.grinch && now >= state.grinch.since + GRINCH_PICK_MS) ||
+      (state.phase === "playing" && !state.finalLeft && ends != null && now >= ends && state.players.length > 0),
+  );
 }
 
 export function tick(state: BoardState, now: number): BoardState {
   let next = state;
   if (next.quiz && now >= next.quiz.endsAt) next = settleQuiz(next, now);
+  const ends = clockEndsAt(next);
+  if (next.phase === "playing" && !next.finalLeft && ends != null && now >= ends && next.players.length > 0) {
+    next = startFinal(next, now);
+  }
   if (next.grinch && now >= next.grinch.since + GRINCH_PICK_MS) {
+    const before = next;
     const victim = autoVictim(next, next.grinch.playerId);
     next = victim ? doSteal(next, victim.id, now, "auto") : grinchMiss(next, now, "");
-    next = { ...next, step: next.step + 1 };
+    next = settleFinal(before, { ...next, step: next.step + 1 }, now);
   }
   return next;
 }
@@ -682,11 +791,11 @@ export function skipTurn(state: BoardState, options: ActOptions = {}): BoardStat
       pending: null,
       grinch: null,
       ...clearTurn,
-      turn: nextTurn(state),
+      ...passTurn(state),
       last: event(m, "skip", `${current.name}'s turn was skipped.`),
       seq: state.seq + 1,
     });
-  });
+  }, options.now ?? Date.now());
 }
 
 export function removePlayer(state: BoardState, playerId: string, now = Date.now()): BoardState {
@@ -714,7 +823,7 @@ export function removePlayer(state: BoardState, playerId: string, now = Date.now
   if (next.grinch && grinchTargets(next, next.grinch.playerId).length === 0) {
     next = grinchMiss(next, now, "Nobody left to rob. ");
   }
-  return next;
+  return settleFinal(state, next, now);
 }
 
 /** Same players, everyone back to the start. */
@@ -732,12 +841,17 @@ export function restart(state: BoardState): BoardState {
     quiz: null,
     reveal: null,
     stats: freshStats(),
+    clockStart: null,
+    finalLeft: null,
+    finalAt: null,
+    endReason: null,
+    endNote: null,
   });
 }
 
 /** Empty board, nobody on it. */
 export function clearBoard(state: BoardState): BoardState {
-  return { ...freshBoard(), revision: state.revision + 1, step: state.step + 1, seq: state.seq };
+  return { ...freshBoard(), revision: state.revision + 1, step: state.step + 1, seq: state.seq, clockMinutes: state.clockMinutes ?? DEFAULT_CLOCK_MINUTES };
 }
 
 export type HostAction = (
@@ -747,6 +861,7 @@ export type HostAction = (
   | { action: "steal"; victimId: string }
   | { action: "skip" }
   | { action: "remove"; playerId: string }
+  | { action: "clock"; minutes: number }
   | { action: "restart" }
   | { action: "clear" }
 ) & { step?: number };
@@ -769,6 +884,9 @@ export function parseHostAction(body: Record<string, unknown>): HostAction {
     case "remove":
       if (typeof body.playerId !== "string") throw new BoardError("Pick a player to remove.");
       return { action: "remove", playerId: body.playerId };
+    case "clock":
+      if (typeof body.minutes !== "number") throw new BoardError("Pick how many minutes.");
+      return { action: "clock", minutes: body.minutes };
     default:
       throw new BoardError("Unknown host action.");
   }
@@ -795,6 +913,8 @@ export function applyHost(state: BoardState, action: HostAction, options: { rand
       return skipTurn(state, opts);
     case "remove":
       return removePlayer(state, action.playerId, options.now);
+    case "clock":
+      return setClock(state, action.minutes);
     case "restart":
       return restart(state);
     case "clear":
@@ -836,6 +956,8 @@ export function loadBoard(raw: unknown): BoardState {
     ...stored,
     step: typeof stored.step === "number" ? stored.step : 0,
     turnRolls: Array.isArray(stored.turnRolls) ? stored.turnRolls : [],
+    turns: typeof stored.turns === "number" ? stored.turns : 0,
+    clockMinutes: typeof stored.clockMinutes === "number" ? stored.clockMinutes : DEFAULT_CLOCK_MINUTES,
     stats: stored.stats && typeof stored.stats === "object" ? { ...freshStats(), ...stored.stats } : freshStats(),
     // An old fork wait used `roll`; keep it working.
     pending: stored.pending ? { playerId: stored.pending.playerId, steps: stored.pending.steps, total: stored.pending.total ?? null } : null,
@@ -866,6 +988,12 @@ export type BoardView = {
   last: BoardEvent | null;
   winnerId: string | null;
   stats: BoardStatsView;
+  clock: { minutes: number; startedAt: number | null; endsAt: number | null };
+  /** Names still owed their last turn once the clock has run out. */
+  finalLeft: string[] | null;
+  finalAt: number | null;
+  endReason: BoardState["endReason"];
+  endNote: string | null;
   takenTrees: string[];
   you: string | null;
 };
@@ -920,6 +1048,13 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     last,
     winnerId: state.winnerId,
     stats: { biggestBust: state.stats.biggestBust, grinchiest },
+    clock: { minutes: state.clockMinutes, startedAt: state.clockStart, endsAt: clockEndsAt(state) },
+    finalLeft: state.finalLeft
+      ? state.finalLeft.map((id) => state.players.find((entry) => entry.id === id)?.name ?? "").filter(Boolean)
+      : null,
+    finalAt: state.finalAt,
+    endReason: state.endReason,
+    endNote: state.endNote,
     takenTrees: state.players.map((entry) => entry.tree),
     you,
   };

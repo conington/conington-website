@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+import { playGame } from "./simulate";
 import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, previousOf, RULES, SPACES, SPECIAL_KINDS, START, validateBoard } from "./board";
 import {
   answerQuiz,
@@ -8,6 +9,7 @@ import {
   BoardError,
   chooseRoute,
   currentPlayer,
+  DEFAULT_CLOCK_MINUTES,
   freshBoard,
   GRINCH_MISSES,
   GRINCH_PICK_MS,
@@ -519,6 +521,81 @@ function testRemoveAndSkip() {
   assert.equal(currentPlayer(tail)?.id, P1);
 }
 
+function testClockAndFinalRound() {
+  let state = withPlayers();
+  assert.equal(state.clockMinutes, DEFAULT_CLOCK_MINUTES);
+  assert.equal(DEFAULT_CLOCK_MINUTES, 30);
+  state = applyHost(state, { action: "clock", minutes: 20 });
+  assert.equal(state.clockMinutes, 20);
+  throwsBoard(() => applyHost(state, { action: "clock", minutes: 2 }), /between/);
+  // The clock starts on the first roll, and can't be changed after that.
+  state = rolls(state, P1, [3], T0);
+  assert.equal(state.clockStart, T0);
+  throwsBoard(() => applyHost(state, { action: "clock", minutes: 40 }), /already started/);
+  const end = T0 + 20 * 60_000;
+  assert.equal(needsTick(state, end - 1), false);
+  assert.equal(needsTick(state, end), true);
+  // Time's up while Snow Fox is mid-turn: a final round starts with Snow Fox, then Ice Owl, then Elf Nine.
+  state = place(place(state, P2, key("r1-2"), 2), P3, key("r1-4"), 2);
+  state = tick(state, end);
+  assert.deepEqual(state.finalLeft, [P1, P2, P3]);
+  assert.equal(state.finalAt, end);
+  assert.equal(state.phase, "playing");
+  assert.deepEqual(boardView(state, null, end).finalLeft, ["Snow Fox", "Ice Owl", "Elf Nine"]);
+  assert.equal(tick(state, end + 5000), state, "the final round starts once");
+  // Snow Fox finishes this turn (a bust still counts as their turn).
+  state = roll(state, P1, { random: die(1), now: end + 1000 });
+  assert.deepEqual(state.finalLeft, [P2, P3]);
+  state = skipTurn(state, { now: end + 2000 });
+  assert.deepEqual(state.finalLeft, [P3]);
+  // Elf Nine's last turn: nobody reached the North Pole. Ice Owl and Elf Nine tie on 2 gifts;
+  // Elf Nine is further along, so Elf Nine wins.
+  state = move(state, P3, [3], end + 3000);
+  assert.equal(state.phase, "won");
+  assert.equal(state.endReason, "gifts");
+  assert.equal(state.winnerId, P3);
+  assert.match(state.endNote ?? "", /furthest along/);
+  assert.equal(state.last?.kind, "win");
+  // Reaching the North Pole during the final round wins outright.
+  let pole = place(withPlayers(), P2, key("r3-6"), 3);
+  pole = rolls(pole, P1, [2], T0);
+  pole = tick(pole, T0 + 30 * 60_000);
+  assert.ok(pole.finalLeft);
+  pole = stop(pole, P1, { now: T0 + 30 * 60_000 + 1 });
+  pole = move(pole, P2, [5], T0 + 30 * 60_000 + 2);
+  assert.equal(pole.phase, "won");
+  assert.equal(pole.endReason, "pole");
+  assert.equal(pole.winnerId, P2);
+  // A player leaving during the final round is crossed off; the last one leaving ends it.
+  let leave = tick(rolls(withPlayers(), P1, [2], T0), T0 + 30 * 60_000);
+  leave = removePlayer(leave, P2, T0 + 30 * 60_000);
+  assert.deepEqual(leave.finalLeft, [P1, P3]);
+  // Most gifts wins outright when there is no tie.
+  let most = place(leave, P3, key("r1-1"), 2);
+  most = stop(most, P1, { now: T0 + 30 * 60_000 + 10 });
+  most = skipTurn(most, { now: T0 + 30 * 60_000 + 20 });
+  assert.equal(most.endReason, "gifts");
+  assert.equal(most.winnerId, P3);
+  assert.match(most.endNote ?? "", /most gifts/);
+  // Play again resets the clock and keeps the minutes.
+  const again = applyHost(most, { action: "restart" });
+  assert.equal(again.clockStart, null);
+  assert.equal(again.finalLeft, null);
+  assert.equal(again.clockMinutes, DEFAULT_CLOCK_MINUTES);
+}
+
+function testSimulation() {
+  // The game-length simulation runs the real engine. Every game ends, and a 30-minute clock
+  // never lets one run much past 30 minutes plus a final round.
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const free = playGame(6, seed, null);
+    assert.ok(free.minutes > 3 && free.minutes < 90, `${free.minutes}`);
+    const timed = playGame(12, seed, 30, 1.6);
+    assert.ok(timed.minutes < 30 + 8, `${timed.minutes}`);
+    if (timed.byClock) assert.ok(timed.finalRoundMinutes > 0);
+  }
+}
+
 function testFullGameEnds() {
   let seed = 7;
   const random = () => {
@@ -572,5 +649,7 @@ testGrinchMissAndLadder();
 testBumping();
 testPunchline();
 testRemoveAndSkip();
+testClockAndFinalRound();
+testSimulation();
 testFullGameEnds();
 console.log("winter board tests passed");

@@ -194,23 +194,25 @@ function TurnPanel({
   // At most the Roll button plus 3 choices: with a guess open, Roll again and Stop wait until you pick.
   const turnHidden = quizOpen && pushing;
 
-  const send = useCallback(
-    (url: string, body: Record<string, unknown>, fallback: string) => {
-      if (pending) return;
-      setPending(true);
-      onError(null);
-      void postJson<BoardView>(url, { playerId, step: view.step, ...body })
-        .then(onView)
-        .catch((err: unknown) => onError(errorText(err, fallback)))
-        .finally(() => setPending(false));
-    },
-    [pending, playerId, view.step, onView, onError],
-  );
+  const step = view.step;
+  function send(url: string, body: Record<string, unknown>, fallback: string) {
+    if (pending) return;
+    setPending(true);
+    onError(null);
+    void postJson<BoardView>(url, { playerId, step, ...body })
+      .then(onView)
+      .catch((err: unknown) => onError(errorText(err, fallback)))
+      .finally(() => setPending(false));
+  }
 
-  const doRoll = useCallback(() => {
+  function doRoll() {
     if (!myTurn || turnHidden) return;
     send("/api/winter-board/roll", {}, "That roll didn't go through.");
-  }, [myTurn, turnHidden, send]);
+  }
+  const rollRef = useRef(doRoll);
+  useEffect(() => {
+    rollRef.current = doRoll;
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -218,11 +220,11 @@ function TurnPanel({
       if (isTyping(event.target)) return;
       if (event.target instanceof HTMLButtonElement) return; // The button handles its own keys.
       event.preventDefault();
-      doRoll();
+      rollRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [doRoll]);
+  }, []);
 
   if (!me) return null;
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
@@ -316,6 +318,11 @@ function TurnPanel({
       </>
     );
     help = myTurn ? "Click Roll, or press Space or Enter. Roll as often as you like." : quizOpen ? "" : "Watch the shared screen.";
+  }
+
+  if (view.finalLeft && !winner) {
+    const mine = view.finalLeft.includes(me.name);
+    help = `${mine ? "Final round! You get one last turn." : "Final round! Your turns are done."}${help ? ` ${help}` : ""}`;
   }
 
   return (

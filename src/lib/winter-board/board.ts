@@ -196,12 +196,30 @@ export const START = 0;
 export const FINISH = SPACES.findIndex((space) => space.kind === "finish");
 export const LOOP_BACK = SPACES.findIndex((space) => space.key === LOOP_BACK_KEY);
 
+/** Fewest squares from each square to the North Pole (ladders and slides not counted). */
+export const STEPS_TO_FINISH: readonly number[] = (() => {
+  const dist = SPACES.map(() => Number.POSITIVE_INFINITY);
+  dist[FINISH] = 0;
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const space of SPACES) {
+      for (const next of space.next) {
+        if (dist[next] + 1 < dist[space.index]) {
+          dist[space.index] = dist[next] + 1;
+          changed = true;
+        }
+      }
+    }
+  }
+  return dist;
+})();
+
 /** Short plain rules for the board screen. Four lines at most. */
 export const RULES: readonly string[] = [
   "Roll as often as you like, then click Stop to move your total. Roll a 1 and you are snowed in: no move.",
   "Candy canes boost you up, icy slides send you down. At a fork, pick icy (short) or cozy (long).",
   "Land on a Grinch to steal a gift. Land on a tree to bump it back 3. Guess a joke's punchline to move 1.",
-  "Collect 3 gifts to enter the North Pole, or loop back for more.",
+  "Get 3 gifts to enter the North Pole and win, or loop back. When time runs out, everyone gets one last turn, then most gifts wins.",
 ];
 
 /** Squares a Grinch may not sit next to. Gifts and jokes are fine neighbors. */

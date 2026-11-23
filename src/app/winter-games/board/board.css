@@ -431,6 +431,13 @@
 .wg-root .wb-popup-steal { background: #10240a; border-color: #5fb92e; }
 .wg-root .wb-popup-win { background: #0e6e37; border-color: #ffffff; animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1), wb-cheer 1.2s ease-in-out .45s 3; }
 .wg-root .wb-popup-bump { background: #2a1450; border-color: #8a3ffc; }
+.wg-root .wb-popup-final { background: #2a0710; border-color: #e1063a; }
+.wg-root .wb-popup-final .wb-popup-title { font-size: 64px; letter-spacing: .02em; }
+.wb-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 18px; font-weight: 700; }
+.wb-clock strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 24px; }
+.wb-clock-note { font-size: 14px; font-weight: 600; opacity: .85; }
+.wb-clock.is-final { padding: 6px 10px; border-radius: 12px; background: #2a0710; border: 2px solid #e1063a; }
+.wb-clock.is-final strong { font-family: inherit; font-size: 20px; }
 .wg-root .wb-popup-quiz { background: #0c0e12; border-color: #f4efe4; padding: 14px 26px; }
 .wg-root .wb-popup-quiz .wb-popup-title { font-size: 40px; }
 .wg-root .wb-popup-quiz .wb-popup-line { font-size: 26px; color: #bfe9ff; }

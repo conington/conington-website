@@ -81,13 +81,15 @@ export function BigClock({ view, busy, onMinutes }: { view: BoardView; busy: boo
         <button type="button" className="wb-mini" disabled={busy || m <= 5} onClick={() => onMinutes(Math.max(5, m - 5))} aria-label="5 minutes less">
           -5
         </button>
-        <p className="wb-bigclock" aria-label={`Game clock ${m} minutes`}>
-          {m}:00
-        </p>
+        <div className="wb-bigclock-stack">
+          <p className="wb-bigclock" aria-label={`Game clock ${m} minutes`}>
+            {m}:00
+          </p>
+          <span className="wb-clock-note">Starts on the first roll</span>
+        </div>
         <button type="button" className="wb-mini" disabled={busy || m >= 90} onClick={() => onMinutes(Math.min(90, m + 5))} aria-label="5 minutes more">
           +5
         </button>
-        <span className="wb-clock-note">Starts on the first roll</span>
       </div>
     );
   }

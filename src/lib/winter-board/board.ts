@@ -5,8 +5,9 @@
  * icy slides move you back, and you need 3 gifts to enter the North Pole.
  * Grinch squares let you steal a gift from another player.
  *
- * Every square is listed in ROWS below by name, so a rule tweak is a
- * one-line change here. Coordinates are in a 1600 x 1000 drawing.
+ * Every square is listed in the rows below, one word per square, so a rule
+ * tweak is a one-line change here. Three rows of 15 plus the forks: 63 squares,
+ * 50 on the shortest walk. Coordinates are in a 2000 x 1000 drawing.
  */
 
 export type SpaceKind = "start" | "joke" | "gift" | "ladder" | "slide" | "fork" | "finish" | "grinch";
@@ -62,91 +63,69 @@ export const JOKES: readonly Joke[] = [
 
 type Row = { key: string; kind: SpaceKind; to?: string }[];
 
+/** Squares in each of the three long rows, fork or finish included. */
+export const ROW_LEN = 15;
+const LAST = ROW_LEN - 1;
+export const FORK_A_KEY = `r1-${LAST}`;
+export const FORK_B_KEY = `r2-${LAST}`;
+
+function row(prefix: string, kinds: string): Row {
+  // "kind" or "kind>target" per square, separated by spaces.
+  return kinds
+    .trim()
+    .split(/\s+/)
+    .map((word, i) => {
+      const [kind, to] = word.split(">");
+      return { key: `${prefix}-${i}`, kind: kind as SpaceKind, ...(to ? { to } : {}) };
+    });
+}
+
 // Row 1 runs left to right along the top.
-const ROW1: Row = [
-  { key: "r1-0", kind: "start" },
-  { key: "r1-1", kind: "joke" },
-  { key: "r1-2", kind: "gift" },
-  { key: "r1-3", kind: "ladder", to: "r2-5" },
-  { key: "r1-4", kind: "joke" },
-  { key: "r1-5", kind: "gift" },
-  { key: "r1-6", kind: "grinch" },
-  { key: "r1-7", kind: "joke" },
-  { key: "r1-8", kind: "fork" },
-];
-// Fork A, right side. Icy is 2 squares straight down. Cozy is 5 squares around.
-const ICY_A: Row = [
-  { key: "ia-0", kind: "slide", to: "r1-4" },
-  { key: "ia-1", kind: "joke" },
-];
-const COZY_A: Row = [
-  { key: "ca-0", kind: "gift" },
-  { key: "ca-1", kind: "grinch" },
-  { key: "ca-2", kind: "gift" },
-  { key: "ca-3", kind: "gift" },
-  { key: "ca-4", kind: "joke" },
-];
+const ROW1 = row("r1", "start joke gift joke joke gift slide>r1-1 joke grinch joke gift ladder>r2-3 joke joke fork");
+// Fork A, right side. Icy is 3 squares straight down. Cozy is 6 squares around.
+const ICY_A = row("ia", "slide>r1-8 joke joke");
+const COZY_A = row("ca", "gift grinch gift joke joke joke");
 // Row 2 runs right to left through the middle.
-const ROW2: Row = [
-  { key: "r2-0", kind: "joke" },
-  { key: "r2-1", kind: "gift" },
-  { key: "r2-2", kind: "slide", to: "r1-6" },
-  { key: "r2-3", kind: "gift" },
-  { key: "r2-4", kind: "joke" },
-  { key: "r2-5", kind: "joke" },
-  { key: "r2-6", kind: "ladder", to: "r3-2" },
-  { key: "r2-7", kind: "joke" },
-  { key: "r2-8", kind: "fork" },
-];
+const ROW2 = row("r2", "joke gift slide>r1-12 joke joke gift grinch joke joke ladder>r3-5 gift joke slide>r2-7 joke fork");
 // Fork B, left side.
-const ICY_B: Row = [
-  { key: "ib-0", kind: "slide", to: "r2-5" },
-  { key: "ib-1", kind: "joke" },
-];
-const COZY_B: Row = [
-  { key: "cb-0", kind: "gift" },
-  { key: "cb-1", kind: "grinch" },
-  { key: "cb-2", kind: "gift" },
-  { key: "cb-3", kind: "joke" },
-  { key: "cb-4", kind: "gift" },
-];
+const ICY_B = row("ib", "slide>r2-11 joke joke");
+const COZY_B = row("cb", "gift joke gift grinch gift joke");
 // Row 3 runs left to right along the bottom to the North Pole.
-const ROW3: Row = [
-  { key: "r3-0", kind: "joke" },
-  { key: "r3-1", kind: "gift" },
-  { key: "r3-2", kind: "grinch" },
-  { key: "r3-3", kind: "gift" },
-  { key: "r3-4", kind: "slide", to: "r2-4" },
-  { key: "r3-5", kind: "joke" },
-  { key: "r3-6", kind: "gift" },
-  { key: "r3-7", kind: "slide", to: "r3-5" },
-  { key: "r3-8", kind: "finish" },
-];
+const ROW3 = row("r3", "joke gift joke slide>r2-11 joke grinch joke gift joke gift joke grinch joke slide>r3-10 finish");
 
 /** Arriving at the North Pole without enough gifts sends you back here. */
-export const LOOP_BACK_KEY = "r2-8";
+export const LOOP_BACK_KEY = FORK_B_KEY;
 
+export const VIEW_W = 2000;
+export const VIEW_H = 1000;
 const TOP = 110;
 const MID = 500;
 const BOTTOM = 890;
-const LEFT = 260;
-const STEP = 135;
+const LEFT = 272;
+const STEP = 104;
+const RIGHT = LEFT + STEP * LAST;
+const ARC_RX = 222;
+const ARC_RY = 195;
 
-function arc(cx: number, cy: number, radius: number, side: 1 | -1, count: number): { x: number; y: number }[] {
+function arc(cx: number, cy: number, side: 1 | -1, count: number): { x: number; y: number }[] {
   return Array.from({ length: count }, (_, index) => {
     const angle = (-90 + (180 / (count + 1)) * (index + 1)) * (Math.PI / 180);
-    return { x: Math.round(cx + side * radius * Math.cos(angle)), y: Math.round(cy + radius * Math.sin(angle)) };
+    return { x: Math.round(cx + side * ARC_RX * Math.cos(angle)), y: Math.round(cy + ARC_RY * Math.sin(angle)) };
   });
+}
+
+function drop(x: number, y0: number, y1: number, count: number): { x: number; y: number }[] {
+  return Array.from({ length: count }, (_, i) => ({ x, y: Math.round(y0 + ((y1 - y0) * (i + 1)) / (count + 1)) }));
 }
 
 function build(): Space[] {
   const placed: { row: Row; points: { x: number; y: number }[]; branch: Route | null }[] = [
     { row: ROW1, points: ROW1.map((_, i) => ({ x: LEFT + STEP * i, y: TOP })), branch: null },
-    { row: ICY_A, points: [{ x: LEFT + STEP * 8, y: 240 }, { x: LEFT + STEP * 8, y: 370 }], branch: "icy" },
-    { row: COZY_A, points: arc(LEFT + STEP * 8, (TOP + MID) / 2, 195, 1, COZY_A.length), branch: "cozy" },
-    { row: ROW2, points: ROW2.map((_, i) => ({ x: LEFT + STEP * (8 - i), y: MID })), branch: null },
-    { row: ICY_B, points: [{ x: LEFT, y: 630 }, { x: LEFT, y: 760 }], branch: "icy" },
-    { row: COZY_B, points: arc(LEFT, (MID + BOTTOM) / 2, 195, -1, COZY_B.length), branch: "cozy" },
+    { row: ICY_A, points: drop(RIGHT, TOP, MID, ICY_A.length), branch: "icy" },
+    { row: COZY_A, points: arc(RIGHT, (TOP + MID) / 2, 1, COZY_A.length), branch: "cozy" },
+    { row: ROW2, points: ROW2.map((_, i) => ({ x: LEFT + STEP * (LAST - i), y: MID })), branch: null },
+    { row: ICY_B, points: drop(LEFT, MID, BOTTOM, ICY_B.length), branch: "icy" },
+    { row: COZY_B, points: arc(LEFT, (MID + BOTTOM) / 2, -1, COZY_B.length), branch: "cozy" },
     { row: ROW3, points: ROW3.map((_, i) => ({ x: LEFT + STEP * i, y: BOTTOM })), branch: null },
   ];
   const spaces: Space[] = [];
@@ -182,8 +161,8 @@ function build(): Space[] {
   chain(ICY_B, "r3-0");
   chain(COZY_B, "r3-0");
   chain(ROW3, null);
-  spaces[at("r1-8")].next = [at("ia-0"), at("ca-0")];
-  spaces[at("r2-8")].next = [at("ib-0"), at("cb-0")];
+  spaces[at(FORK_A_KEY)].next = [at("ia-0"), at("ca-0")];
+  spaces[at(FORK_B_KEY)].next = [at("ib-0"), at("cb-0")];
   for (const row of [ROW1, ICY_A, COZY_A, ROW2, ICY_B, COZY_B, ROW3]) {
     for (const entry of row) if (entry.to) spaces[at(entry.key)].to = at(entry.to);
   }
@@ -232,13 +211,23 @@ export function previousOf(index: number): number[] {
 
 /**
  * Checks the board layout and returns a list of problems (empty when fine).
- * Grinch squares: about 4, never next to another special square on the path.
+ * Grinch squares: about 4 per 41 squares, never next to another special square on the path.
+ * Ladders and slides never sit next to each other.
  * Ladders and slides must land on a plain joke square or a Grinch.
  */
 export function validateBoard(spaces: readonly Space[] = SPACES): string[] {
   const problems: string[] = [];
   const grinches = spaces.filter((space) => space.kind === "grinch");
-  if (grinches.length < 3 || grinches.length > 5) problems.push(`expected about 4 Grinch squares, found ${grinches.length}`);
+  // About 4 on a 41-square board, scaled to the board's size.
+  const aim = Math.round((spaces.length * 4) / 41);
+  if (Math.abs(grinches.length - aim) > 1) problems.push(`expected about ${aim} Grinch squares, found ${grinches.length}`);
+  const movers: SpaceKind[] = ["ladder", "slide"];
+  for (const space of spaces) {
+    if (!movers.includes(space.kind)) continue;
+    for (const i of space.next) {
+      if (movers.includes(spaces[i].kind)) problems.push(`${space.key} sits next to ${spaces[i].kind} ${spaces[i].key}`);
+    }
+  }
   for (const grinch of grinches) {
     const prev = spaces.filter((space) => space.next.includes(grinch.index));
     for (const near of [...prev, ...grinch.next.map((i) => spaces[i])]) {
@@ -266,10 +255,10 @@ export function routeLine(keys: readonly string[]): { x: number; y: number }[] {
 
 export const ROW_KEYS = {
   row1: ROW1.map((entry) => entry.key),
-  icyA: ["r1-8", ...ICY_A.map((entry) => entry.key), "r2-0"],
-  cozyA: ["r1-8", ...COZY_A.map((entry) => entry.key), "r2-0"],
+  icyA: [FORK_A_KEY, ...ICY_A.map((entry) => entry.key), "r2-0"],
+  cozyA: [FORK_A_KEY, ...COZY_A.map((entry) => entry.key), "r2-0"],
   row2: ROW2.map((entry) => entry.key),
-  icyB: ["r2-8", ...ICY_B.map((entry) => entry.key), "r3-0"],
-  cozyB: ["r2-8", ...COZY_B.map((entry) => entry.key), "r3-0"],
+  icyB: [FORK_B_KEY, ...ICY_B.map((entry) => entry.key), "r3-0"],
+  cozyB: [FORK_B_KEY, ...COZY_B.map((entry) => entry.key), "r3-0"],
   row3: ROW3.map((entry) => entry.key),
 };

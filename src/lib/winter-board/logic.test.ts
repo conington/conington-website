@@ -95,14 +95,14 @@ function testBoardShape() {
     assert.equal(SPACES[fork.next[0]].branch, "icy");
     assert.equal(SPACES[fork.next[1]].branch, "cozy");
   }
-  // About 30 squares on the shortest walk.
+  // About 50 squares on the shortest walk.
   let pos = START;
   let steps = 0;
   while (pos !== FINISH) {
     pos = SPACES[pos].next[0];
     steps += 1;
   }
-  assert.ok(steps >= 28 && steps <= 34, `short walk is ${steps}`);
+  assert.ok(steps >= 46 && steps <= 54, `short walk is ${steps}`);
   // Cozy paths are longer and hold more gifts than icy ones. Icy ones hold the slides.
   const icy = SPACES.filter((s) => s.branch === "icy");
   const cozy = SPACES.filter((s) => s.branch === "cozy");
@@ -186,7 +186,7 @@ function testJoin() {
 function testValidator() {
   assert.deepEqual(validateBoard(), []);
   const grinches = SPACES.filter((s) => s.kind === "grinch");
-  assert.equal(grinches.length, 4);
+  assert.equal(grinches.length, 6, "about 4 per 41 squares");
   for (const g of grinches) {
     for (const near of [...previousOf(g.index), ...g.next]) {
       assert.equal(SPECIAL_KINDS.includes(SPACES[near].kind), false, `${g.key} next to ${SPACES[near].key}`);
@@ -197,11 +197,16 @@ function testValidator() {
   assert.ok(SPACES.some((s) => s.kind === "slide" && s.to != null && SPACES[s.to].kind === "grinch"));
   // A bad layout is caught: a Grinch next to the ladder, and a slide onto a gift.
   const broken = SPACES.map((s) => ({ ...s }));
-  broken[key("r1-4")].kind = "grinch";
+  broken[key("r1-12")].kind = "grinch";
   broken[key("ia-0")].to = key("r1-5");
   const problems = validateBoard(broken);
-  assert.ok(problems.some((p) => /r1-4 sits next to ladder/.test(p)), problems.join("; "));
+  assert.ok(problems.some((p) => /r1-12 sits next to ladder/.test(p)), problems.join("; "));
   assert.ok(problems.some((p) => /ia-0 lands on gift/.test(p)), problems.join("; "));
+  // Ladders and slides never sit side by side.
+  const crowded = SPACES.map((s) => ({ ...s }));
+  crowded[key("r1-10")].kind = "slide";
+  crowded[key("r1-10")].to = key("r1-7");
+  assert.ok(validateBoard(crowded).some((p) => /r1-10 sits next to ladder r1-11/.test(p)), validateBoard(crowded).join("; "));
 }
 
 function testPushYourLuck() {
@@ -210,25 +215,25 @@ function testPushYourLuck() {
   throwsBoard(() => roll(state, P2, { random: die(3) }), /not your turn/);
   throwsBoard(() => stop(state, P1), /Roll first/);
   // Rolls add up. Nothing moves until Stop.
-  state = rolls(state, P1, [3, 4, 2]);
+  state = rolls(state, P1, [5, 4, 6]);
   assert.equal(player(state, P1).pos, START);
-  assert.equal(state.turnTotal, 9);
-  assert.deepEqual(state.turnRolls, [3, 4, 2]);
+  assert.equal(state.turnTotal, 15);
+  assert.deepEqual(state.turnRolls, [5, 4, 6]);
   assert.equal(state.last?.kind, "roll");
-  assert.equal(state.last?.total, 9);
+  assert.equal(state.last?.total, 15);
   assert.equal(currentPlayer(state)?.id, P1, "still your turn while you push");
   let view = boardView(state, P2, T0);
-  assert.equal(view.turnTotal, 9);
-  assert.deepEqual(view.turnRolls, [3, 4, 2]);
-  // Stop moves the total: 9 from start passes r1-8 (a fork at 8) so it waits there with 1 left.
+  assert.equal(view.turnTotal, 15);
+  assert.deepEqual(view.turnRolls, [5, 4, 6]);
+  // Stop moves the total: 15 from start passes r1-14 (a fork at 14) so it waits there with 1 left.
   state = stop(state, P1, { now: T0 });
-  assert.equal(player(state, P1).pos, key("r1-8"));
-  assert.deepEqual(state.pending, { playerId: P1, steps: 1, total: 9 });
+  assert.equal(player(state, P1).pos, key("r1-14"));
+  assert.deepEqual(state.pending, { playerId: P1, steps: 1, total: 15 });
   assert.equal(state.turnTotal, 0);
   state = chooseRoute(state, P1, "cozy", { now: T0 });
   assert.equal(player(state, P1).pos, key("ca-0"));
   assert.equal(player(state, P1).gifts, 1);
-  assert.match(state.last?.text ?? "", /^Moved 9\. /);
+  assert.match(state.last?.text ?? "", /^Moved 15\. /);
   assert.equal(currentPlayer(state)?.id, P2);
   // No cap on rolls.
   state = rolls(state, P2, Array.from({ length: 12 }, () => 2));
@@ -238,7 +243,7 @@ function testPushYourLuck() {
   assert.equal(state.turnTotal, 26);
   assert.equal(state.last?.byHost, true);
   state = applyHost(state, { action: "stop" }, { now: T0 });
-  assert.deepEqual(state.pending, { playerId: P2, steps: 18, total: 26 }, "a long move waits at the fork with the rest");
+  assert.deepEqual(state.pending, { playerId: P2, steps: 12, total: 26 }, "a long move waits at the fork with the rest");
   view = boardView(state, null, T0);
   assert.equal(view.turnTotal, 0);
 }
@@ -288,20 +293,20 @@ function testRaces() {
 }
 
 function testLaddersSlidesFinish() {
-  // Ladder: r1-3 climbs to r2-5.
-  const state = move(withPlayers(), P1, [3]);
-  assert.equal(player(state, P1).pos, key("r2-5"));
+  // Ladder: r1-11 climbs to r2-3.
+  const state = move(withPlayers(), P1, [5, 6]);
+  assert.equal(player(state, P1).pos, key("r2-3"));
   assert.equal(state.last?.kind, "ladder");
   assert.equal(state.last?.via, "ladder");
   // Icy slide from a fork pick.
-  let slid = place(withPlayers(), P1, key("r1-7"));
+  let slid = place(withPlayers(), P1, key("r2-13"));
   slid = move(slid, P1, [2]);
   assert.equal(slid.pending?.steps, 1);
   slid = chooseRoute(slid, P1, "icy", { now: T0 });
-  assert.equal(player(slid, P1).pos, key("r1-4"));
+  assert.equal(player(slid, P1).pos, key("r2-11"));
   assert.equal(slid.last?.kind, "slide");
   // Landing exactly on a fork asks right away, and the pick is kept for the next move.
-  let fork = place(withPlayers(), P1, key("r1-6"));
+  let fork = place(withPlayers(), P1, key("r1-12"));
   fork = move(fork, P1, [2]);
   assert.equal(fork.pending?.steps, 0);
   fork = chooseRoute(fork, P1, "cozy", { now: T0 });
@@ -310,14 +315,14 @@ function testLaddersSlidesFinish() {
   fork = move(fork, P1, [2]);
   assert.equal(player(fork, P1).pos, key("ca-1"));
   // Without 3 gifts, the North Pole loops back to fork B.
-  let finish = place(withPlayers(), P1, key("r3-6"), 2);
-  finish = move(finish, P1, [6]);
+  let finish = place(withPlayers(), P1, key("r3-9"), 2);
+  finish = move(finish, P1, [5]);
   assert.equal(player(finish, P1).pos, LOOP_BACK);
   assert.equal(finish.last?.kind, "loop");
   finish = applyHost(finish, { action: "choose", route: "cozy" }, { now: T0 });
   assert.equal(currentPlayer(finish)?.id, P2);
   // With 3 gifts an overshoot still wins.
-  let win = place(withPlayers(), P1, key("r3-6"), 3);
+  let win = place(withPlayers(), P1, key("r3-9"), 3);
   win = move(win, P1, [4, 5]);
   assert.equal(win.phase, "won");
   assert.equal(win.winnerId, P1);
@@ -330,10 +335,10 @@ function testLaddersSlidesFinish() {
 }
 
 function testGrinch() {
-  // Ice Owl has 2 gifts. Snow Fox lands on the Grinch at r1-6.
+  // Ice Owl has 2 gifts. Snow Fox lands on the Grinch at r1-8.
   let state = place(place(withPlayers(), P2, key("r1-1"), 2), P3, key("r1-1"), 0);
-  state = move(state, P1, [2, 4]);
-  assert.equal(player(state, P1).pos, key("r1-6"));
+  state = move(state, P1, [4, 4]);
+  assert.equal(player(state, P1).pos, key("r1-8"));
   assert.equal(state.last?.kind, "grinch");
   assert.equal(state.grinch?.playerId, P1);
   assert.equal(currentPlayer(state)?.id, P1, "the turn waits for the pick");
@@ -375,7 +380,7 @@ function testGrinch() {
   const thiefLeft = removePlayer(state, P1, T0);
   assert.equal(thiefLeft.grinch, null);
   // Thief reaching 3 gifts gets told to head for the North Pole, but has not won yet.
-  const rich = place(state, P1, key("r1-6"), 2);
+  const rich = place(state, P1, key("r1-8"), 2);
   const three = steal(rich, P1, P2, { now: T0 });
   assert.equal(player(three, P1).gifts, 3);
   assert.match(three.last?.text ?? "", /Off to the North Pole!/);
@@ -384,18 +389,18 @@ function testGrinch() {
 
 function testGrinchMissAndLadder() {
   // Nobody has a gift: a miss line, rotating, and the turn passes.
-  let state = move(withPlayers(), P1, [6]);
+  let state = move(withPlayers(), P1, [4, 4]);
   assert.equal(state.last?.kind, "grinch-miss");
   assert.ok(state.last?.text.includes(GRINCH_MISSES[0]));
   assert.equal(state.grinch, null);
   assert.equal(currentPlayer(state)?.id, P2);
-  state = move(state, P2, [6]);
+  state = move(state, P2, [4, 4]);
   assert.ok(state.last?.text.includes(GRINCH_MISSES[1]), "the next miss uses the next line");
   for (const line of GRINCH_MISSES) assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(line), false);
-  // The candy-cane ladder r2-6 lands on the Grinch at r3-2.
-  let ladder = place(place(withPlayers(), P1, key("r2-4")), P2, key("r1-1"), 1);
+  // The candy-cane ladder r2-9 lands on the Grinch at r3-5.
+  let ladder = place(place(withPlayers(), P1, key("r2-7")), P2, key("r1-1"), 1);
   ladder = move(ladder, P1, [2]);
-  assert.equal(player(ladder, P1).pos, key("r3-2"));
+  assert.equal(player(ladder, P1).pos, key("r3-5"));
   assert.equal(ladder.last?.kind, "grinch");
   assert.equal(ladder.last?.via, "ladder");
   assert.equal(ladder.grinch?.playerId, P1);
@@ -412,10 +417,10 @@ function testBumping() {
   assert.deepEqual(state.last?.bumped.map((b) => b.id), [P2]);
   assert.match(state.last?.text ?? "", /Snow Fox bumped Ice Owl back 3!/);
   // Bumps happen where you come to rest, after a ladder.
-  let ladder = place(withPlayers(), P2, key("r2-5"));
-  ladder = move(ladder, P1, [3]);
-  assert.equal(player(ladder, P1).pos, key("r2-5"));
-  assert.equal(player(ladder, P2).pos, key("r2-2"), "back 3 along the path");
+  let ladder = place(withPlayers(), P2, key("r2-3"));
+  ladder = move(ladder, P1, [5, 6]);
+  assert.equal(player(ladder, P1).pos, key("r2-3"));
+  assert.equal(player(ladder, P2).pos, key("r2-0"), "back 3 along the path");
   // Passing over a tree does nothing. Start never bumps.
   let pass = place(withPlayers(), P2, key("r1-2"));
   pass = move(pass, P1, [4]);
@@ -485,16 +490,16 @@ function testPunchline() {
   quick = answerQuiz(quick, P3, (r + 1) % 3, T0 + 30);
   assert.equal(quick.quiz, null);
   assert.equal(quick.reveal?.winners.length, 2);
-  // The bonus step ignores specials: from r1-2 onto the ladder square r1-3, no climb.
-  let bonus = place(move(quizNext(withPlayers()), P1, [4]), P2, key("r1-2"));
+  // The bonus step ignores specials: from r1-10 onto the ladder square r1-11, no climb.
+  let bonus = place(move(quizNext(withPlayers()), P1, [4]), P2, key("r1-10"));
   bonus = answerQuiz(bonus, P2, bonus.quiz?.order.indexOf(0) ?? 0, T0 + 5);
   bonus = closeQuiz(bonus);
-  assert.equal(player(bonus, P2).pos, key("r1-3"));
+  assert.equal(player(bonus, P2).pos, key("r1-11"));
   // No bonus step out of a fork.
-  let atFork = place(move(quizNext(withPlayers()), P1, [4]), P3, key("r1-8"));
+  let atFork = place(move(quizNext(withPlayers()), P1, [4]), P3, key("r1-14"));
   atFork = answerQuiz(atFork, P3, atFork.quiz?.order.indexOf(0) ?? 0, T0 + 5);
   atFork = closeQuiz(atFork);
-  assert.equal(player(atFork, P3).pos, key("r1-8"));
+  assert.equal(player(atFork, P3).pos, key("r1-14"));
   assert.equal(atFork.reveal?.winners[0].moved, false);
   // A new joke closes an open guess first, so two never overlap.
   let twice = move(quizNext(withPlayers()), P1, [4]);
@@ -528,7 +533,7 @@ function testRemoveAndSkip() {
   assert.equal(currentPlayer(push)?.id, P2);
   assert.equal(boardView(push, null, T0).turnTotal, 0);
   // Removing a player stuck at a fork clears the fork.
-  let fork = place(withPlayers(), P1, key("r1-7"));
+  let fork = place(withPlayers(), P1, key("r1-12"));
   fork = move(fork, P1, [3]);
   assert.ok(fork.pending);
   fork = applyHost(fork, { action: "remove", playerId: P1 });
@@ -575,7 +580,7 @@ function testClockAndFinalRound() {
   assert.match(state.endNote ?? "", /furthest along/);
   assert.equal(state.last?.kind, "win");
   // Reaching the North Pole during the final round wins outright.
-  let pole = place(withPlayers(), P2, key("r3-6"), 3);
+  let pole = place(withPlayers(), P2, key("r3-9"), 3);
   pole = rolls(pole, P1, [2], T0);
   pole = tick({ ...pole, turnSince: T0 + 30 * 60_000 }, T0 + 30 * 60_000);
   assert.ok(pole.finalLeft);
@@ -627,7 +632,7 @@ function testTurnTimer() {
   assert.equal(skipped.last?.text, "Ice Owl ran out of time. No move this turn.");
   assert.equal(currentPlayer(skipped)?.id, P3);
   // At a fork the server takes the cozy path.
-  let fork = rolls(place(withPlayers(), P1, key("r1-6")), P1, [4], T0);
+  let fork = rolls(place(withPlayers(), P1, key("r1-12")), P1, [4], T0);
   fork = stop(fork, P1, { now: T0 });
   assert.ok(fork.pending);
   fork = tick(fork, T0 + TURN_MS);
@@ -635,7 +640,7 @@ function testTurnTimer() {
   assert.equal(player(fork, P1).pos, key("ca-1"));
   // The Grinch has its own 30 seconds; the turn timer waits.
   let grinch = place(place(withPlayers(), P2, key("r1-1"), 2), P3, key("r1-1"));
-  grinch = move(grinch, P1, [2, 4], T0);
+  grinch = move(grinch, P1, [4, 4], T0);
   assert.ok(grinch.grinch);
   assert.equal(turnDeadline(grinch), null);
   assert.equal(needsTick(grinch, T0 + TURN_MS + 1), false);

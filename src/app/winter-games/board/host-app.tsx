@@ -23,6 +23,21 @@ function useJoinLink(): string {
   );
 }
 
+/** Narrow screens stack the board above the side panel and draw it small. */
+const NARROW = "(max-width: 700px)";
+
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(NARROW);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
+
 type HostBody =
   | { action: "roll" | "stop" | "skip" | "restart" | "clear" }
   | { action: "choose"; route: "icy" | "cozy" }
@@ -125,6 +140,7 @@ export function BoardHostApp() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   const joinLink = useJoinLink();
+  const narrow = useNarrow();
 
   function act(body: HostBody) {
     if (busy) return;
@@ -155,10 +171,10 @@ export function BoardHostApp() {
         {view ? <BigClock view={view} busy={busy} onMinutes={(minutes) => act({ action: "clock", minutes })} /> : null}
       </header>
       <section className="wb-stage" aria-label="Board">
-        {view ? <BoardSvg view={view} /> : <p className="wb-wait">Loading the board…</p>}
+        {view ? <BoardSvg view={view} bigTags={narrow} /> : <p className="wb-wait">Loading the board…</p>}
         {view ? <Popups view={view} /> : null}
       </section>
-      <aside className="wb-side">
+      <aside className={`wb-side${view && (view.last || view.clock.endsAt != null) ? " is-live" : ""}`}>
         <ol className="wb-rules">
           {RULES.map((rule) => (
             <li key={rule}>{rule}</li>

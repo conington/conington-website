@@ -1,4 +1,4 @@
-import { ROW_KEYS, routeLine, SPACES, type Space } from "@/lib/winter-board/board";
+import { FORK_A_KEY, FORK_B_KEY, ROW_KEYS, routeLine, SPACES, VIEW_H, VIEW_W, type Space } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import { TreeArt } from "./tree-piece";
 import { treeById } from "@/lib/winter-board/trees";
@@ -57,10 +57,11 @@ function Slide({ from, to, used = false }: { from: Space; to: Space; used?: bool
   const my = (from.y + to.y) / 2;
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  // Straight up-and-down slides get a gentle bow. Sideways ones bow more so they clear the path.
-  const bend = Math.abs(dx) < 10 ? 0.12 : 0.22;
-  const cx = mx - dy * bend;
-  const cy = my + dx * bend;
+  // Straight up-and-down slides get a gentle bow. Ones along a row bow into the open gap
+  // between rows (down from the top row, up from the others) so they clear the path.
+  const along = Math.abs(dy) < 10;
+  const cx = along ? mx : mx - dy * 0.12;
+  const cy = along ? my + (from.y < VIEW_H / 3 ? 1 : -1) * Math.abs(dx) * 0.24 : my + dx * 0.12;
   const d = `M${from.x},${from.y} Q${cx},${cy} ${to.x},${to.y}`;
   return (
     <g fill="none" strokeLinecap="round" className={used ? "wb-used" : undefined}>
@@ -170,74 +171,120 @@ function SpaceMark({ space }: { space: Space }) {
   }
 }
 
-type Placed = { id: string; name: string; tree: string; x: number; y: number; current: boolean; bounce: string | null };
+type Placed = { id: string; tree: string; x: number; y: number; scale: number; current: boolean; bounce: string | null };
+type Label = { key: string; x: number; y: number; width: number; size: number; lines: { text: string; current: boolean }[] };
 
-/** Fan several pieces on the same square so every piece and name stays readable. */
-function placeTokens(view: BoardView): Placed[] {
-  const groups = new Map<number, BoardView["players"]>();
-  for (const player of view.players) {
-    const list = groups.get(player.pos) ?? [];
-    list.push(player);
-    groups.set(player.pos, list);
-  }
-  const placed: Placed[] = [];
-  for (const [pos, list] of groups) {
-    const space = SPACES[pos];
-    const n = list.length;
-    list.forEach((player, i) => {
-      // Up to 2 across, then more rows. Every other row shifts a little so names don't stack.
-      const perRow = n === 1 ? 1 : 2;
-      const row = Math.floor(i / perRow);
-      const col = i % perRow;
-      const inRow = Math.min(perRow, n - row * perRow);
-      const rows = Math.ceil(n / perRow);
-      const x = space.x + (col - (inRow - 1) / 2) * 96 + (row % 2) * 22;
-      const y = space.y - 34 + (row - (rows - 1) / 2) * 78;
-      const last = view.last;
-      const fresh = last && view.now - last.at < 4000;
-      let bounce: string | null = null;
-      if (fresh && last.playerId === player.id && last.via) bounce = `${last.via}-${last.seq}`;
-      if (fresh && last.bumped.some((b) => b.id === player.id)) bounce = `bump-${last.seq}`;
-      placed.push({ id: player.id, name: player.name, tree: player.tree, x, y, current: player.id === view.turnId, bounce });
-    });
-  }
-  return placed;
-}
+const LINE_H = 30;
+/** On a narrow screen the board is drawn small, so name tags are drawn about twice as big. */
+const BIG_TAGS = 1.9;
 
 function shortName(name: string): string {
   return name.length > 12 ? `${name.slice(0, 11)}…` : name;
 }
 
+function labelWidth(lines: { text: string }[], size: number): number {
+  return Math.max(64 * size, ...lines.map((line) => (line.text.length * 15 + 28) * size));
+}
+
+function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
+  return Math.abs(a.x - b.x) * 2 < a.width + b.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/**
+ * Pieces sharing a square fan out a little and share one name tag that lists them
+ * (up to 3 names, then "+N more"), so names never print on top of each other.
+ * A tag that would cover a neighbor's tag moves above its trees instead.
+ */
+function placeTokens(view: BoardView, bigTags: boolean): { trees: Placed[]; labels: Label[] } {
+  const size = bigTags ? BIG_TAGS : 1;
+  const groups = new Map<number, BoardView["players"]>();
+  for (const player of view.players) {
+    const list = groups.get(player.pos) ?? [];
+    if (player.id === view.turnId) list.unshift(player);
+    else list.push(player);
+    groups.set(player.pos, list);
+  }
+  const trees: Placed[] = [];
+  const labels: Label[] = [];
+  const boxes: { x: number; y: number; width: number; height: number }[] = [];
+  const last = view.last;
+  const fresh = last && view.now - last.at < 4000;
+  for (const [pos, list] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+    const space = SPACES[pos];
+    const n = list.length;
+    const shown = Math.min(n, 4);
+    const scale = n === 1 ? 1 : 0.86;
+    // Draw the back trees first so the current player's tree sits on top.
+    for (let i = n - 1; i >= 0; i -= 1) {
+      const player = list[i];
+      const slot = Math.min(i, shown - 1);
+      const x = space.x + (n === 1 ? 0 : (slot - (shown - 1) / 2) * 34);
+      const y = space.y - 34 + (n === 1 ? 0 : (slot % 2) * 6);
+      let bounce: string | null = null;
+      if (fresh && last.playerId === player.id && last.via) bounce = `${last.via}-${last.seq}`;
+      if (fresh && last.bumped.some((b) => b.id === player.id)) bounce = `bump-${last.seq}`;
+      trees.push({ id: player.id, tree: player.tree, x, y, scale, current: player.id === view.turnId, bounce });
+    }
+    const names = list.map((player) => ({ text: shortName(player.name), current: player.id === view.turnId }));
+    // Big tags keep to one line: the first name and how many more share the square.
+    const lines = bigTags
+      ? [{ text: n === 1 ? names[0].text : `${names[0].text} +${n - 1}`, current: names[0].current }]
+      : n <= 3
+        ? names
+        : [...names.slice(0, 2), { text: `+${n - 2} more`, current: false }];
+    const width = labelWidth(lines, size);
+    const height = (lines.length * LINE_H + 12) * size;
+    // Under the trees first, then above them, then one more row further out.
+    const spots = [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height]
+      .map((y) => ({ x: Math.min(VIEW_W - width / 2 - 4, Math.max(width / 2 + 4, space.x)), y, width, height }))
+      .filter((spot) => spot.y >= 0 && spot.y + spot.height <= VIEW_H);
+    const box = spots.find((spot) => !boxes.some((b) => overlaps(b, spot))) ?? spots[0];
+    boxes.push(box);
+    labels.push({ key: `at-${pos}`, x: box.x, y: box.y, width, size, lines });
+  }
+  return { trees, labels };
+}
+
 function Token({ token }: { token: Placed }) {
-  const label = shortName(token.name);
-  const long = label.length > 9;
-  const width = Math.max(64, label.length * (long ? 14.5 : 17) + 28);
   return (
     <g className={`wb-token${token.current ? " is-current" : ""}`} style={{ transform: `translate(${token.x}px, ${token.y}px)` }}>
-      {token.current ? <ellipse cx={0} cy={50} rx={62} ry={18} className="wb-token-glow" /> : null}
+      {token.current ? <ellipse cx={0} cy={44} rx={56} ry={16} className="wb-token-glow" /> : null}
       <g key={token.bounce ?? "still"} className={token.bounce ? "wb-bounce" : undefined}>
-        <g transform="translate(-55 -70) scale(1.1)">
+        <g transform={`scale(${token.scale}) translate(-55 -70) scale(1.1)`}>
           <TreeArt tree={treeById(token.tree)} />
         </g>
       </g>
-      <rect x={-width / 2} y={46} width={width} height={40} rx={20} fill={INK} stroke={token.current ? "#ffffff" : "#8c8794"} strokeWidth={3} />
-      <text className={`wb-token-name${long ? " is-long" : ""}`} y={long ? 73 : 75}>
-        {label}
-      </text>
     </g>
   );
 }
 
-export function BoardSvg({ view }: { view: BoardView }) {
+function NameTag({ label }: { label: Label }) {
+  const height = label.lines.length * LINE_H + 12;
+  const current = label.lines.some((line) => line.current);
+  const width = label.width / label.size;
+  return (
+    <g className="wb-nametag" transform={`translate(${label.x} ${label.y}) scale(${label.size})`}>
+      <rect x={-width / 2} y={0} width={width} height={height} rx={18} fill={INK} stroke={current ? "#ffffff" : "#8c8794"} strokeWidth={3} />
+      {label.lines.map((line, i) => (
+        <text key={`${line.text}-${i}`} className={`wb-token-name${line.current ? " is-current" : ""}`} y={6 + LINE_H * (i + 1) - 6}>
+          {line.text}
+        </text>
+      ))}
+    </g>
+  );
+}
+
+export function BoardSvg({ view, bigTags = false }: { view: BoardView; bigTags?: boolean }) {
   const byKey = new Map(SPACES.map((space) => [space.key, space]));
-  const forkA = byKey.get("r1-8");
-  const forkB = byKey.get("r2-8");
+  const forkA = byKey.get(FORK_A_KEY);
+  const forkB = byKey.get(FORK_B_KEY);
+  const { trees, labels } = placeTokens(view, bigTags);
   // Light up the ladder or slide the last move rode, for a few seconds.
   const last = view.last;
   const rider = last && last.via && view.now - last.at < 4000 ? view.players.find((p) => p.id === last.playerId) : null;
   const usedKey = rider ? SPACES.find((s) => s.kind === last?.via && s.to === rider.pos)?.key : null;
   return (
-    <svg className="wb-board" viewBox="0 0 1600 1000" role="img" aria-label="Christmas board with a candy-cane path to the North Pole">
+    <svg className="wb-board" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="Christmas board with a candy-cane path to the North Pole">
       <CandyPath keys={ROW_KEYS.cozyA} />
       <CandyPath keys={ROW_KEYS.cozyB} />
       <CandyPath keys={ROW_KEYS.icyA} icy />
@@ -260,7 +307,7 @@ export function BoardSvg({ view }: { view: BoardView }) {
         <g className="wb-forklabels">
           <text x={forkA.x - 30} y={305} textAnchor="end">ICY</text>
           <text x={forkA.x - 30} y={335} textAnchor="end">SHORTCUT</text>
-          <text x={1590} y={40} textAnchor="end">COZY PATH</text>
+          <text x={VIEW_W - 10} y={40} textAnchor="end">COZY PATH</text>
         </g>
       ) : null}
       {forkB ? (
@@ -270,8 +317,11 @@ export function BoardSvg({ view }: { view: BoardView }) {
           <text x={10} y={440} textAnchor="start">COZY PATH</text>
         </g>
       ) : null}
-      {placeTokens(view).map((token) => (
+      {trees.map((token) => (
         <Token key={token.id} token={token} />
+      ))}
+      {labels.map((label) => (
+        <NameTag key={label.key} label={label} />
       ))}
     </svg>
   );

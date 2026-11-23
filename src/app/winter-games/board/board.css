@@ -261,7 +261,8 @@
 .wb-forklabels text { font-size: 30px; fill: #f4efe4; letter-spacing: .05em; paint-order: stroke; stroke: #050608; stroke-width: 6px; }
 .wb-token { transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
 .wb-token-name { font-family: var(--font-inter), Arial, sans-serif !important; font-size: 28px; font-weight: 800; fill: #ffffff; }
-.wb-token-name.is-long { font-size: 24px; }
+.wb-token-name.is-current { fill: #ffffff; text-decoration: underline; text-decoration-thickness: 3px; }
+.wb-nametag .wb-token-name { font-size: 26px; }
 .wb-token-glow { fill: rgba(225, 6, 58, .55); filter: blur(4px); animation: wb-token-glow 1.4s ease-in-out infinite; }
 @keyframes wb-token-glow { 0%, 100% { fill: rgba(225, 6, 58, .65); } 50% { fill: rgba(26, 170, 85, .7); } }
 
@@ -530,4 +531,21 @@
   .wb-topbar .wb-title { font-size: 30px; flex: 1 1 100%; }
   .wb-topbar .wb-joinline { max-width: none; margin-left: 0; flex: 1 1 0; }
   .wb-bigclock { font-size: 36px; }
+}
+
+/* Once play starts, the side panel leads with the turn and the latest event; the rules move to the end. */
+.wb-side.is-live .wb-rules { order: 9; }
+.wb-side.is-live .wb-endrow { order: 10; }
+
+/* Before the first roll the clock shares its spot with the -5/+5 buttons and a small note,
+   and the whole top bar keeps the same height as during play. */
+.wb-topbar { height: 60px; min-height: 0; }
+.wb-topbar .wb-title { flex: 0 0 auto; }
+.wb-topbar .wb-joinline { flex: 0 1 auto; min-width: 0; max-height: 56px; overflow: hidden; }
+.wb-bigclock-stack { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.wb-bigclock-stack .wb-bigclock { font-size: 34px; line-height: 1.1; padding: 0 12px; }
+.wb-bigclock-stack .wb-clock-note { font-size: 12px; line-height: 1.1; white-space: nowrap; }
+@media (max-width: 700px) {
+  .wb-topbar { height: auto; }
+  .wb-topbar .wb-joinline { max-height: none; }
 }

@@ -39,9 +39,13 @@ function rng(seed: number) {
   };
 }
 
-export type GameResult = { minutes: number; turns: number; byClock: boolean; finalRoundMinutes: number };
+export type GameResult = { minutes: number; turns: number; byClock: boolean; finalRoundMinutes: number; leaderTurns: number };
 
-export function playGame(players: number, seed: number, clockMinutes: number | null, pace = 1): GameResult {
+/**
+ * `pace` scales the SECONDS table. `turnSeconds`, when set, replaces it: every turn takes that long,
+ * whatever happens in it (Site Lead's model, about 15 seconds a turn).
+ */
+export function playGame(players: number, seed: number, clockMinutes: number | null, pace = 1, turnSeconds: number | null = null): GameResult {
   const random = rng(seed);
   let state: BoardState = freshBoard();
   for (let i = 0; i < players; i += 1) {
@@ -53,6 +57,8 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
   const nerve = new Map(state.players.map((p) => [p.id, 6 + Math.floor(random() * 7)]));
   let now = 1_000_000;
   let finalStart: number | null = null;
+  const step = turnSeconds == null ? pace * 1000 : 0;
+  const turnsTaken = new Map<string, number>();
   const t0 = now;
   for (let guard = 0; guard < 100000 && state.phase === "playing"; guard += 1) {
     state = tick(state, now);
@@ -70,34 +76,39 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
     }
     if (state.pending) {
       state = applyHost(state, { action: "choose", route: random() < 0.5 ? "icy" : "cozy" }, { now, random });
-      now += pace * SECONDS.fork * 1000;
+      now += step * SECONDS.fork;
       continue;
     }
     if (state.grinch) {
       const targets = state.players.filter((p) => p.id !== state.grinch?.playerId && p.gifts > 0);
       state = applyHost(state, { action: "steal", victimId: targets[0].id }, { now, random });
-      now += pace * SECONDS.grinch * 1000;
+      now += step * SECONDS.grinch;
       continue;
     }
     const current = currentPlayer(state);
     if (!current) break;
     const turnsBefore = state.turns;
+    const who = current.id;
     if (state.turnTotal >= (nerve.get(current.id) ?? 8)) {
       state = stop(state, current.id, { now, random });
-      now += pace * SECONDS.stop * 1000;
-      if (state.last?.kind === "joke") now += pace * SECONDS.joke * 1000;
+      now += step * SECONDS.stop;
+      if (state.last?.kind === "joke") now += step * SECONDS.joke;
     } else {
       state = roll(state, current.id, { now, random });
-      now += pace * SECONDS.roll * 1000;
-      if (state.last?.kind === "bust") now += pace * SECONDS.bust * 1000;
+      now += step * SECONDS.roll;
+      if (state.last?.kind === "bust") now += step * SECONDS.bust;
     }
-    if (state.turns > turnsBefore) now += pace * SECONDS.handover * 1000;
+    if (state.turns > turnsBefore) {
+      now += turnSeconds == null ? step * SECONDS.handover : turnSeconds * 1000;
+      turnsTaken.set(who, (turnsTaken.get(who) ?? 0) + 1);
+    }
   }
   return {
     minutes: (now - t0) / 60000,
     turns: state.turns,
     byClock: state.endReason === "gifts",
     finalRoundMinutes: finalStart == null ? 0 : (now - finalStart) / 60000,
+    leaderTurns: turnsTaken.get(state.winnerId ?? "") ?? 0,
   };
 }
 
@@ -124,6 +135,22 @@ export function report(games = 400, pace = 1) {
   return rows.join("\n");
 }
 
+/** Site Lead's table: about 15 seconds a turn, 30-minute clock and final round included. */
+export function turnReport(games = 400, turnSeconds = 15) {
+  const rows: string[] = [];
+  rows.push(`${turnSeconds} s a turn, ${games} games each, 30-minute clock with the final round.`);
+  rows.push("players | median min | p90 min | median leader turns | ended by clock | final round median min");
+  for (const n of [12, 10, 8, 6]) {
+    const timed = Array.from({ length: games }, (_, i) => playGame(n, 5000 + i, DEFAULT_CLOCK_MINUTES, 1, turnSeconds));
+    const mins = timed.map((g) => g.minutes);
+    const finals = timed.filter((g) => g.finalRoundMinutes > 0).map((g) => g.finalRoundMinutes);
+    rows.push(
+      `${String(n).padStart(7)} | ${pct(mins, 50).toFixed(1)} | ${pct(mins, 90).toFixed(1)} | ${pct(timed.map((g) => g.leaderTurns), 50)} | ${Math.round((timed.filter((g) => g.byClock).length / games) * 100)}% | ${finals.length ? pct(finals, 50).toFixed(1) : "-"}`,
+    );
+  }
+  return rows.join("\n");
+}
+
 function shortestWalk(): number {
   let pos = 0;
   let steps = 0;
@@ -138,4 +165,6 @@ if (process.argv[1]?.endsWith("simulate.ts")) {
   console.log(report(400, 1));
   console.log("");
   console.log(report(400, 1.6));
+  console.log("");
+  console.log(turnReport(400, 15));
 }

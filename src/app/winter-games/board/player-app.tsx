@@ -9,7 +9,7 @@ import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
 import { LastEvent } from "./last-event";
-import { RiskMeter, WinStats } from "./meters";
+import { RiskMeter, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -364,6 +364,7 @@ function TurnPanel({
           <span>{bust.total ? `You rolled a 1 and lost ${bust.total}.` : "You rolled a 1. No move this turn."}</span>
         </p>
       ) : null}
+      {(myTurn || myFork) && !winner ? <TurnTimer view={view} mine /> : null}
       {action}
       {help ? (
         <p id="wb-roll-help" className="wb-help">

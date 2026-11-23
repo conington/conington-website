@@ -484,3 +484,50 @@
   .wb-rules { font-size: 15px; line-height: 1.25; }
   .wb-rules li + li { margin-top: 2px; }
 }
+
+/* Host top bar: the title and the big game clock. */
+.wb-host { row-gap: 6px; }
+.wb-topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.wb-topbar .wb-joinline { flex: 0 1 auto; max-width: 46%; margin-left: auto; padding: 4px 10px; font-size: 16px; line-height: 1.25; }
+.wb-topbar .wb-joinline strong { font-size: 17px; }
+.wb-topbar .wb-title { font-size: 38px; }
+.wb-bigclock {
+  margin: 0;
+  padding: 0 18px;
+  min-width: 4.2em;
+  border-radius: 14px;
+  border: 3px solid #f4efe4;
+  background: #0c0e12;
+  color: #ffffff;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wb-bigclock.is-red { background: #e1063a; border-color: #ffffff; animation: wb-redpulse 1.2s ease-in-out infinite; }
+.wb-bigclock.is-done { font-size: 28px; padding: 6px 14px; }
+@keyframes wb-redpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(225, 6, 58, .7); } 50% { box-shadow: 0 0 22px 6px rgba(225, 6, 58, .8); } }
+.wb-bigclock-set { display: flex; align-items: center; gap: 10px; }
+
+/* Turn countdown: 20 seconds to act. */
+.wb-turntimer { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 12px; background: #0c0e12; border: 2px solid #5bc8f5; }
+.wb-turntimer-n { flex: 0 0 auto; min-width: 2.4em; font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 22px; font-weight: 700; }
+.wb-turntimer-bar { flex: 1 1 auto; height: 10px; border-radius: 999px; background: #23202b; overflow: hidden; }
+.wb-turntimer-bar span { display: block; height: 100%; background: #5bc8f5; transition: width .8s linear; }
+.wb-turntimer-note { flex: 0 0 auto; font-size: 14px; font-weight: 700; opacity: .9; }
+.wb-turntimer.is-low { border-color: #e1063a; }
+.wb-turntimer.is-low .wb-turntimer-bar span { background: #e1063a; }
+.wb-turntimer.is-low .wb-turntimer-n { color: #ffd5dc; }
+@media (min-width: 1101px) {
+  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 262px); }
+  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 258px); }
+}
+@media (max-width: 520px) { .wb-turntimer-note { display: none; } }
+@media (max-width: 700px) {
+  .wb-topbar { flex-wrap: wrap; gap: 8px; }
+  .wb-topbar .wb-title { font-size: 30px; flex: 1 1 100%; }
+  .wb-topbar .wb-joinline { max-width: none; margin-left: 0; flex: 1 1 0; }
+  .wb-bigclock { font-size: 36px; }
+}

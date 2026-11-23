@@ -9,6 +9,10 @@ export const GRINCH_PICK_MS = 30_000;
 export const QUIZ_MS = 10_000;
 /** How far a bumped tree goes back. */
 export const BUMP_BACK = 3;
+/** Each turn (and each choice in it) has this long before the server acts for the player. */
+export const TURN_MS = 20_000;
+/** Only every 3rd joke gets a punchline guess. The others show the joke and its answer. */
+export const QUIZ_EVERY = 3;
 /** The game clock. The host can change it before the first roll. */
 export const DEFAULT_CLOCK_MINUTES = 30;
 export const MIN_CLOCK_MINUTES = 5;
@@ -131,6 +135,8 @@ export type BoardState = {
   /** When the clock runs out: players still owed their one last turn, in order, the current player first. */
   finalLeft: string[] | null;
   finalAt: number | null;
+  /** When the current player's 20 seconds started. Set by every turn action once the clock runs. */
+  turnSince: number | null;
   /** How the game ended: someone reached the North Pole, or the clock ran out and gifts decided it. */
   endReason: "pole" | "gifts" | null;
   endNote: string | null;
@@ -166,6 +172,7 @@ export function freshBoard(): BoardState {
     finalAt: null,
     endReason: null,
     endNote: null,
+    turnSince: null,
   };
 }
 
@@ -425,9 +432,13 @@ function land(m: Mover): BoardState {
   } else if (rest.kind === "joke") {
     const index = jokeCursor % JOKES.length;
     const picked = JOKES[index];
+    const guess = jokeCursor % QUIZ_EVERY === QUIZ_EVERY - 1;
     jokeCursor += 1;
     kind = "joke";
     joke = { q: picked.q, a: picked.a };
+    if (!guess) {
+      text += `${player.name} landed on a joke.${bumpText}`;
+    } else {
     text += `${player.name} landed on a joke. Pick the punchline!${bumpText}`;
     // A new joke closes any guess still open, so two never overlap.
     const closed = settleQuiz({ ...state, players: state.players }, m.now);
@@ -438,6 +449,7 @@ function land(m: Mover): BoardState {
     // The bonus move may have moved this player's own tree, so read it again.
     const fresh = state.players.find((entry) => entry.id === player.id);
     if (fresh) player = { ...player, pos: fresh.pos };
+    }
   } else if (rest.kind === "fork" && player.route) {
     const path = player.route === "icy" ? "the icy shortcut" : "the cozy path";
     text += `${player.name} will take ${path}.${bumpText}`;
@@ -475,7 +487,9 @@ function checkStep(state: BoardState, expected: unknown) {
 function turnAction(state: BoardState, expected: unknown, run: () => BoardState, now = Date.now()): BoardState {
   checkStep(state, expected);
   const next = run();
-  return settleFinal(state, { ...next, step: state.step + 1 }, now);
+  // Every turn action restarts the 20 seconds, once the game clock is running.
+  const timed = next.clockStart != null ? { ...next, turnSince: now } : next;
+  return settleFinal(state, { ...timed, step: state.step + 1 }, now);
 }
 
 /** Squares left to the North Pole by the shortest way, for the time's-up tiebreak. */
@@ -756,10 +770,36 @@ export function answerQuiz(state: BoardState, playerId: string, choice: unknown,
   return everyone ? settleQuiz(next, now) : next;
 }
 
-/** Timers run on the server: a punchline guess closes after 10 seconds, a Grinch pick after 30. */
+/** Timers run on the server: a turn after 20 seconds, a punchline guess after 10, a Grinch pick after 30, and the game clock. */
+/** When the current player runs out of time, or null when no turn timer is running. */
+export function turnDeadline(state: BoardState): number | null {
+  if (state.phase !== "playing" || state.grinch || state.turnSince == null || state.clockStart == null) return null;
+  if (state.players.length === 0) return null;
+  return state.turnSince + TURN_MS;
+}
+
+/** Out of time: a fork takes the cozy path, a total is banked with Stop, no rolls at all is a skip. */
+function autoTurn(state: BoardState, now: number): BoardState {
+  const current = currentPlayer(state);
+  if (!current) return state;
+  const options: ActOptions = { byHost: true, now, random: Math.random };
+  let next: BoardState;
+  if (state.pending) {
+    next = chooseRoute(state, state.pending.playerId, "cozy", options);
+  } else if (turnTotalFor(state, current.id) > 0) {
+    next = stop(state, current.id, options);
+  } else {
+    next = skipTurn(state, options);
+    return next.last ? { ...next, last: { ...next.last, text: `${current.name} ran out of time. No move this turn.` } } : next;
+  }
+  return next.last ? { ...next, last: { ...next.last, text: `Out of time, so ${current.name} stops. ${next.last.text}` } } : next;
+}
+
 export function needsTick(state: BoardState, now: number): boolean {
   const ends = clockEndsAt(state);
+  const deadline = turnDeadline(state);
   return Boolean(
+    (deadline != null && now >= deadline) ||
     (state.quiz && now >= state.quiz.endsAt) ||
       (state.grinch && now >= state.grinch.since + GRINCH_PICK_MS) ||
       (state.phase === "playing" && !state.finalLeft && ends != null && now >= ends && state.players.length > 0),
@@ -777,8 +817,11 @@ export function tick(state: BoardState, now: number): BoardState {
     const before = next;
     const victim = autoVictim(next, next.grinch.playerId);
     next = victim ? doSteal(next, victim.id, now, "auto") : grinchMiss(next, now, "");
-    next = settleFinal(before, { ...next, step: next.step + 1 }, now);
+    next = settleFinal(before, { ...next, step: next.step + 1, turnSince: now }, now);
   }
+  // At most one timed-out action per look, so each one shows on the screens.
+  const deadline = turnDeadline(next);
+  if (deadline != null && now >= deadline) next = autoTurn(next, now);
   return next;
 }
 
@@ -818,6 +861,8 @@ export function removePlayer(state: BoardState, playerId: string, now = Date.now
     quiz: state.quiz && answers ? { ...state.quiz, answers } : state.quiz,
     winnerId: state.winnerId === playerId ? null : state.winnerId,
     phase: state.winnerId === playerId ? "playing" : state.phase,
+    // Whoever is up now gets their full 20 seconds.
+    turnSince: state.clockStart != null && currentPlayer(state)?.id === playerId ? now : state.turnSince,
   });
   // The Grinch's last possible victim left: nobody to rob, so the turn moves on.
   if (next.grinch && grinchTargets(next, next.grinch.playerId).length === 0) {
@@ -989,6 +1034,8 @@ export type BoardView = {
   winnerId: string | null;
   stats: BoardStatsView;
   clock: { minutes: number; startedAt: number | null; endsAt: number | null };
+  /** When the current player's 20 seconds run out. */
+  turnDeadline: number | null;
   /** Names still owed their last turn once the clock has run out. */
   finalLeft: string[] | null;
   finalAt: number | null;
@@ -1049,6 +1096,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     winnerId: state.winnerId,
     stats: { biggestBust: state.stats.biggestBust, grinchiest },
     clock: { minutes: state.clockMinutes, startedAt: state.clockStart, endsAt: clockEndsAt(state) },
+    turnDeadline: turnDeadline(state),
     finalLeft: state.finalLeft
       ? state.finalLeft.map((id) => state.players.find((entry) => entry.id === id)?.name ?? "").filter(Boolean)
       : null,

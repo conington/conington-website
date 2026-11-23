@@ -7,7 +7,7 @@ import type { BoardView } from "@/lib/winter-board/logic";
 import { BoardSvg } from "./board-svg";
 import { postJson, useHydrated } from "./client";
 import { LastEvent } from "./last-event";
-import { ClockLine, RiskMeter, WinStats } from "./meters";
+import { BigClock, FinalLine, RiskMeter, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -147,15 +147,18 @@ export function BoardHostApp() {
 
   return (
     <main className="wb-host">
+      <header className="wb-topbar">
+        <h1 className="wb-title">Race to the North Pole</h1>
+        <p className="wb-joinline">
+          <span>Join at</span> <strong>{joinLink}</strong>
+        </p>
+        {view ? <BigClock view={view} busy={busy} onMinutes={(minutes) => act({ action: "clock", minutes })} /> : null}
+      </header>
       <section className="wb-stage" aria-label="Board">
         {view ? <BoardSvg view={view} /> : <p className="wb-wait">Loading the board…</p>}
         {view ? <Popups view={view} /> : null}
       </section>
       <aside className="wb-side">
-        <h1 className="wb-title">Race to the North Pole</h1>
-        <p className="wb-joinline">
-          <span>Join at</span> <strong>{joinLink}</strong>
-        </p>
         <ol className="wb-rules">
           {RULES.map((rule) => (
             <li key={rule}>{rule}</li>
@@ -168,7 +171,7 @@ export function BoardHostApp() {
         ) : null}
         {view ? (
           <>
-            <ClockLine view={view} busy={busy} onMinutes={(minutes) => act({ action: "clock", minutes })} />
+            <FinalLine view={view} />
             <div className="wb-now">
               {winner ? (
                 <>
@@ -201,6 +204,7 @@ export function BoardHostApp() {
                   <p className="wb-now-line">
                     <TreePiece treeId={forkPlayer.tree} size={44} /> {forkPlayer.name} is at a fork
                   </p>
+                  <TurnTimer view={view} />
                   <div className="wb-row">
                     <button className="wb-btn wb-btn-icy" type="button" disabled={busy} onClick={() => act({ action: "choose", route: "icy" })}>
                       Pick icy for them
@@ -215,6 +219,7 @@ export function BoardHostApp() {
                   <p className="wb-now-line">
                     <TreePiece treeId={current.tree} size={44} /> {current.name}&apos;s turn
                   </p>
+                  <TurnTimer view={view} />
                   {view.turnTotal > 0 ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Turn total" small /> : null}
                   <div className="wb-row">
                     <button className="wb-btn" type="button" disabled={busy} onClick={() => act({ action: "roll" })}>

@@ -216,9 +216,9 @@ export const STEPS_TO_FINISH: readonly number[] = (() => {
 
 /** Short plain rules for the board screen. Four lines at most. */
 export const RULES: readonly string[] = [
-  "Roll as often as you like, then click Stop to move your total. Roll a 1 and you are snowed in: no move.",
+  "You have 20 seconds a turn: roll as often as you like, then click Stop to move your total. A 1 snows you in: no move.",
   "Candy canes boost you up, icy slides send you down. At a fork, pick icy (short) or cozy (long).",
-  "Land on a Grinch to steal a gift. Land on a tree to bump it back 3. Guess a joke's punchline to move 1.",
+  "Land on a Grinch to steal a gift. Land on a tree to bump it back 3. Every 3rd joke, guess the punchline to move 1.",
   "Get 3 gifts to enter the North Pole and win, or loop back. When time runs out, everyone gets one last turn, then most gifts wins.",
 ];
 

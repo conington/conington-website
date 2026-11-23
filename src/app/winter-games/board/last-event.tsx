@@ -21,7 +21,16 @@ export function Die({ value, size = 72 }: { value: number; size?: number }) {
 }
 
 /** The latest roll, what happened, and the joke if there was one. */
-export function LastEvent({ last, size = "big" }: { last: BoardEvent | null; size?: "big" | "small" }) {
+export function LastEvent({
+  last,
+  size = "big",
+  hideJoke = false,
+}: {
+  last: BoardEvent | null;
+  size?: "big" | "small";
+  /** The player screen shows the joke in the punchline guess instead. */
+  hideJoke?: boolean;
+}) {
   if (!last) {
     return (
       <div className={`wb-last wb-last-${size}`} aria-live="polite">
@@ -38,10 +47,10 @@ export function LastEvent({ last, size = "big" }: { last: BoardEvent | null; siz
           {last.byHost && last.roll != null ? <span className="wb-last-by"> (host rolled)</span> : null}
         </p>
       </div>
-      {last.joke ? (
+      {last.joke && !hideJoke ? (
         <div className="wb-joke">
           <p className="wb-joke-q">{last.joke.q}</p>
-          <p className="wb-joke-a">{last.joke.a}</p>
+          {last.joke.a ? <p className="wb-joke-a">{last.joke.a}</p> : <p className="wb-joke-a is-wait">Pick the punchline on your screen!</p>}
         </div>
       ) : null}
     </div>

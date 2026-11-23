@@ -1,19 +1,28 @@
 import assert from "node:assert/strict";
 
-import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, RULES, SPACES, START } from "./board";
+import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, previousOf, RULES, SPACES, SPECIAL_KINDS, START, validateBoard } from "./board";
 import {
+  answerQuiz,
   applyHost,
   boardView,
   BoardError,
   chooseRoute,
   currentPlayer,
   freshBoard,
+  GRINCH_MISSES,
+  GRINCH_PICK_MS,
   isBoardState,
   joinBoard,
+  loadBoard,
+  needsTick,
   normalizeName,
+  QUIZ_MS,
   removePlayer,
   roll,
   skipTurn,
+  steal,
+  stop,
+  tick,
   type BoardState,
 } from "./logic";
 import { assignTree, EXTRA_TREES, TREES } from "./trees";
@@ -24,6 +33,24 @@ const P3 = "33333333-3333-4333-8333-333333333333";
 
 /** A die that always shows `n`. */
 const die = (n: number) => () => (n - 1) / 6 + 0.01;
+const T0 = 1_000_000;
+
+/** Roll each value in turn for the current player (no stop). */
+function rolls(state: BoardState, id: string, values: number[], now = T0): BoardState {
+  let next = state;
+  for (const v of values) next = roll(next, id, { random: die(v), now });
+  return next;
+}
+
+/** Roll the values, then stop: moves the sum. */
+function move(state: BoardState, id: string, values: number[], now = T0): BoardState {
+  return stop(rolls(state, id, values, now), id, { now, random: die(1) });
+}
+
+/** Everyone answers nothing and the guess times out. */
+function closeQuiz(state: BoardState): BoardState {
+  return state.quiz ? tick(state, state.quiz.endsAt) : state;
+}
 
 const key = (k: string) => {
   const space = SPACES.find((entry) => entry.key === k);
@@ -78,13 +105,17 @@ function testBoardShape() {
   for (const s of SPACES) {
     if (s.kind === "ladder") assert.ok(s.to != null && s.to > s.index, `${s.key} ladder goes up`);
     if (s.kind === "slide") assert.ok(s.to != null && s.to < s.index, `${s.key} slide goes down`);
-    if (s.to != null) assert.equal(SPACES[s.to].kind, "joke", `${s.key} lands on a plain joke square`);
+    if (s.to != null) assert.ok(["joke", "grinch"].includes(SPACES[s.to].kind), `${s.key} lands on a joke or Grinch square`);
     if (s.kind !== "finish") assert.ok(s.next.length >= 1, `${s.key} leads somewhere`);
   }
   assert.ok(SPACES.filter((s) => s.kind === "gift").length >= GIFTS_TO_FINISH * 3);
   assert.ok(SPACES.filter((s) => s.kind === "joke").length >= 12);
   assert.equal(SPACES[LOOP_BACK].kind, "fork");
-  assert.equal(RULES.length, 3);
+  assert.ok(RULES.length <= 4);
+  for (const rule of RULES) {
+    assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(rule), false, "no emojis");
+    assert.equal(/\btap\b|phone/i.test(rule), false, "click, not tap");
+  }
 }
 
 function testJokes() {
@@ -93,6 +124,12 @@ function testJokes() {
   for (const joke of JOKES) {
     assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(joke.q + joke.a), false, "no emojis");
     assert.ok(joke.q.length <= 60 && joke.a.length <= 60, joke.q);
+    assert.equal(joke.fakes.length, 2, joke.q);
+    assert.equal(new Set([joke.a, ...joke.fakes]).size, 3, `${joke.q} has 3 different punchlines`);
+    for (const fake of joke.fakes) {
+      assert.ok(fake.length > 0 && fake.length <= 60, fake);
+      assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(fake), false, "no emojis");
+    }
   }
 }
 
@@ -139,91 +176,317 @@ function testJoin() {
   assert.ok(isBoardState(state));
 }
 
-function testTurnOrderAndMoves() {
+function testValidator() {
+  assert.deepEqual(validateBoard(), []);
+  const grinches = SPACES.filter((s) => s.kind === "grinch");
+  assert.equal(grinches.length, 4);
+  for (const g of grinches) {
+    for (const near of [...previousOf(g.index), ...g.next]) {
+      assert.equal(SPECIAL_KINDS.includes(SPACES[near].kind), false, `${g.key} next to ${SPACES[near].key}`);
+    }
+  }
+  // At least one ladder and one slide drop you onto a Grinch.
+  assert.ok(SPACES.some((s) => s.kind === "ladder" && s.to != null && SPACES[s.to].kind === "grinch"));
+  assert.ok(SPACES.some((s) => s.kind === "slide" && s.to != null && SPACES[s.to].kind === "grinch"));
+  // A bad layout is caught: a Grinch next to the ladder, and a slide onto a gift.
+  const broken = SPACES.map((s) => ({ ...s }));
+  broken[key("r1-4")].kind = "grinch";
+  broken[key("ia-0")].to = key("r1-5");
+  const problems = validateBoard(broken);
+  assert.ok(problems.some((p) => /r1-4 sits next to ladder/.test(p)), problems.join("; "));
+  assert.ok(problems.some((p) => /ia-0 lands on gift/.test(p)), problems.join("; "));
+}
+
+function testPushYourLuck() {
   let state = withPlayers();
   assert.equal(currentPlayer(state)?.id, P1);
   throwsBoard(() => roll(state, P2, { random: die(3) }), /not your turn/);
-  state = roll(state, P1, { random: die(1) });
-  assert.equal(player(state, P1).pos, key("r1-1"));
-  assert.equal(state.last?.kind, "joke");
-  assert.ok(state.last?.joke?.q);
-  assert.equal(state.last?.roll, 1);
+  throwsBoard(() => stop(state, P1), /Roll first/);
+  // Rolls add up. Nothing moves until Stop.
+  state = rolls(state, P1, [3, 4, 2]);
+  assert.equal(player(state, P1).pos, START);
+  assert.equal(state.turnTotal, 9);
+  assert.deepEqual(state.turnRolls, [3, 4, 2]);
+  assert.equal(state.last?.kind, "roll");
+  assert.equal(state.last?.total, 9);
+  assert.equal(currentPlayer(state)?.id, P1, "still your turn while you push");
+  let view = boardView(state, P2, T0);
+  assert.equal(view.turnTotal, 9);
+  assert.deepEqual(view.turnRolls, [3, 4, 2]);
+  // Stop moves the total: 9 from start passes r1-8 (a fork at 8) so it waits there with 1 left.
+  state = stop(state, P1, { now: T0 });
+  assert.equal(player(state, P1).pos, key("r1-8"));
+  assert.deepEqual(state.pending, { playerId: P1, steps: 1, total: 9 });
+  assert.equal(state.turnTotal, 0);
+  state = chooseRoute(state, P1, "cozy", { now: T0 });
+  assert.equal(player(state, P1).pos, key("ca-0"));
+  assert.equal(player(state, P1).gifts, 1);
+  assert.match(state.last?.text ?? "", /^Moved 9\. /);
   assert.equal(currentPlayer(state)?.id, P2);
-  const view = boardView(state, P2);
-  assert.equal(view.turnId, P2);
-  assert.equal(view.you, P2);
-  // Gift square.
-  state = roll(state, P2, { random: die(2) });
-  assert.equal(player(state, P2).pos, key("r1-2"));
-  assert.equal(player(state, P2).gifts, 1);
-  // Ladder: r1-3 climbs to r2-5.
-  state = roll(state, P3, { random: die(3) });
-  assert.equal(player(state, P3).pos, key("r2-5"));
-  assert.equal(state.last?.kind, "ladder");
-  assert.equal(currentPlayer(state)?.id, P1, "turn wraps back to the first player");
-  // Host rolls for the current player.
-  state = applyHost(state, { action: "roll" }, die(3));
-  assert.equal(player(state, P1).pos, key("r1-4"));
+  // No cap on rolls.
+  state = rolls(state, P2, Array.from({ length: 12 }, () => 2));
+  assert.equal(state.turnTotal, 24);
+  // Host can roll again and stop for the current player.
+  state = applyHost(state, { action: "roll" }, { random: die(2), now: T0 });
+  assert.equal(state.turnTotal, 26);
   assert.equal(state.last?.byHost, true);
-  assert.equal(currentPlayer(state)?.id, P2);
+  state = applyHost(state, { action: "stop" }, { now: T0 });
+  assert.deepEqual(state.pending, { playerId: P2, steps: 18, total: 26 }, "a long move waits at the fork with the rest");
+  view = boardView(state, null, T0);
+  assert.equal(view.turnTotal, 0);
 }
 
-function testForkAndSlide() {
-  let state = place(withPlayers(), P1, key("r1-6"));
-  // Roll 4 from r1-6: r1-7, r1-8 (fork, stop and ask) with 2 steps left.
-  state = roll(state, P1, { random: die(4) });
-  assert.equal(player(state, P1).pos, key("r1-8"));
-  assert.deepEqual(state.pending, { playerId: P1, steps: 2, roll: 4 });
-  throwsBoard(() => roll(state, P1, { random: die(1) }), /fork/);
-  throwsBoard(() => chooseRoute(state, P2, "icy"), /no fork/);
-  // Icy: ia-0 then ia-1.
-  const icy = chooseRoute(state, P1, "icy");
-  assert.equal(player(icy, P1).pos, key("ia-1"));
-  assert.equal(icy.pending, null);
-  assert.equal(currentPlayer(icy)?.id, P2);
-  // Host can pick for them instead. Cozy: ca-0, ca-1.
-  const cozy = applyHost(state, { action: "choose", route: "cozy" });
-  assert.equal(player(cozy, P1).pos, key("ca-1"));
-  // Landing on the icy slide sends you back.
-  let slid = chooseRoute({ ...state, pending: { playerId: P1, steps: 1, roll: 3 } }, P1, "icy");
+function testBust() {
+  let state = rolls(withPlayers(), P1, [5, 6, 3]);
+  state = roll(state, P1, { random: die(1), now: T0 });
+  assert.equal(state.last?.kind, "bust");
+  assert.match(state.last?.text ?? "", /Snowed in!/);
+  assert.equal(state.last?.total, 14, "the bust shows the lost total");
+  assert.equal(player(state, P1).pos, START, "the piece doesn't move");
+  assert.equal(state.turnTotal, 0);
+  assert.equal(currentPlayer(state)?.id, P2, "the turn ends");
+  assert.deepEqual(state.stats.biggestBust && { id: state.stats.biggestBust.id, total: state.stats.biggestBust.total }, { id: P1, total: 14 });
+  // A smaller bust doesn't replace the record. A bust on the first roll loses nothing.
+  state = rolls(state, P2, [2, 1]);
+  assert.equal(state.stats.biggestBust?.total, 14);
+  state = roll(state, P3, { random: die(1), now: T0 });
+  assert.equal(state.last?.total, 0);
+  assert.equal(state.stats.biggestBust?.id, P1);
+  // The winner view shows the record.
+  assert.equal(boardView(state, null, T0).stats.biggestBust?.name, "Snow Fox");
+}
+
+function testRaces() {
+  let state = withPlayers();
+  const seen = state.step;
+  state = roll(state, P1, { random: die(4), now: T0, step: seen });
+  // A double click sends the same step again: refused, nothing changes.
+  throwsBoard(() => roll(state, P1, { random: die(4), now: T0, step: seen }), /just changed/);
+  throwsBoard(() => stop(state, P1, { now: T0, step: seen }), /just changed/);
+  // The host and the player click at the same moment: the second one is refused.
+  const hostFirst = applyHost(state, { action: "stop", step: state.step }, { now: T0 });
+  throwsBoard(() => stop(hostFirst, P1, { now: T0, step: state.step }), /just changed/);
+  // Joining doesn't count as a turn change, so a click made while someone joins still works.
+  const joined = joinBoard(state, { playerId: crypto.randomUUID(), name: "Late Elf", tree: "ice" }, 5);
+  assert.equal(joined.step, state.step);
+  const ok = stop(joined, P1, { now: T0, step: state.step });
+  assert.equal(player(ok, P1).pos, key("r1-4"));
+  // Old saves without the new fields still load.
+  const legacy = { ...freshBoard() } as Partial<BoardState>;
+  delete legacy.step;
+  delete legacy.stats;
+  const loaded = loadBoard(legacy);
+  assert.equal(loaded.step, 0);
+  assert.deepEqual(loaded.stats, { biggestBust: null, steals: {} });
+}
+
+function testLaddersSlidesFinish() {
+  // Ladder: r1-3 climbs to r2-5.
+  const state = move(withPlayers(), P1, [3]);
+  assert.equal(player(state, P1).pos, key("r2-5"));
+  assert.equal(state.last?.kind, "ladder");
+  assert.equal(state.last?.via, "ladder");
+  // Icy slide from a fork pick.
+  let slid = place(withPlayers(), P1, key("r1-7"));
+  slid = move(slid, P1, [2]);
+  assert.equal(slid.pending?.steps, 1);
+  slid = chooseRoute(slid, P1, "icy", { now: T0 });
   assert.equal(player(slid, P1).pos, key("r1-4"));
   assert.equal(slid.last?.kind, "slide");
-  // Landing exactly on a fork asks right away, and the pick is kept for the next roll.
-  slid = place(withPlayers(), P1, key("r1-6"));
-  slid = roll(slid, P1, { random: die(2) });
-  assert.equal(slid.pending?.steps, 0);
-  slid = chooseRoute(slid, P1, "cozy");
-  assert.equal(player(slid, P1).pos, key("r1-8"));
-  assert.equal(currentPlayer(slid)?.id, P2);
-  slid = skipTurn(skipTurn(slid));
-  slid = roll(slid, P1, { random: die(1) });
-  assert.equal(player(slid, P1).pos, key("ca-0"));
-}
-
-function testFinish() {
-  // Without 3 gifts, the North Pole sends you back to fork B to collect more.
-  let state = place(withPlayers(), P1, key("r3-6"), 2);
-  state = roll(state, P1, { random: die(6) });
-  assert.equal(player(state, P1).pos, LOOP_BACK);
-  assert.equal(state.last?.kind, "loop");
-  assert.equal(state.pending?.playerId, P1);
-  assert.equal(state.phase, "playing");
-  state = applyHost(state, { action: "choose", route: "cozy" });
-  assert.equal(state.pending, null);
-  assert.equal(currentPlayer(state)?.id, P2);
-  // With 3 gifts, an overshoot still finishes. No exact roll needed.
+  // Landing exactly on a fork asks right away, and the pick is kept for the next move.
+  let fork = place(withPlayers(), P1, key("r1-6"));
+  fork = move(fork, P1, [2]);
+  assert.equal(fork.pending?.steps, 0);
+  fork = chooseRoute(fork, P1, "cozy", { now: T0 });
+  assert.equal(currentPlayer(fork)?.id, P2);
+  fork = skipTurn(skipTurn(fork));
+  fork = move(fork, P1, [2]);
+  assert.equal(player(fork, P1).pos, key("ca-1"));
+  // Without 3 gifts, the North Pole loops back to fork B.
+  let finish = place(withPlayers(), P1, key("r3-6"), 2);
+  finish = move(finish, P1, [6]);
+  assert.equal(player(finish, P1).pos, LOOP_BACK);
+  assert.equal(finish.last?.kind, "loop");
+  finish = applyHost(finish, { action: "choose", route: "cozy" }, { now: T0 });
+  assert.equal(currentPlayer(finish)?.id, P2);
+  // With 3 gifts an overshoot still wins.
   let win = place(withPlayers(), P1, key("r3-6"), 3);
-  win = roll(win, P1, { random: die(6) });
-  assert.equal(player(win, P1).pos, FINISH);
+  win = move(win, P1, [4, 5]);
   assert.equal(win.phase, "won");
   assert.equal(win.winnerId, P1);
   assert.equal(win.last?.kind, "win");
-  throwsBoard(() => roll(win, P2, { random: die(1) }), /over/);
+  throwsBoard(() => roll(win, P2, { random: die(2) }), /over/);
   const again = applyHost(win, { action: "restart" });
-  assert.equal(again.phase, "playing");
   assert.ok(again.players.every((p) => p.pos === START && p.gifts === 0));
-  assert.equal(again.players.length, 3);
+  assert.equal(again.stats.biggestBust, null);
   assert.equal(applyHost(win, { action: "clear" }).players.length, 0);
+}
+
+function testGrinch() {
+  // Ice Owl has 2 gifts. Snow Fox lands on the Grinch at r1-6.
+  let state = place(place(withPlayers(), P2, key("r1-1"), 2), P3, key("r1-1"), 0);
+  state = move(state, P1, [2, 4]);
+  assert.equal(player(state, P1).pos, key("r1-6"));
+  assert.equal(state.last?.kind, "grinch");
+  assert.equal(state.grinch?.playerId, P1);
+  assert.equal(currentPlayer(state)?.id, P1, "the turn waits for the pick");
+  const view = boardView(state, P1, T0);
+  assert.deepEqual(view.grinch?.targets.map((t) => t.id), [P2], "only players with a gift");
+  throwsBoard(() => roll(state, P1, { random: die(2) }), /Grinch/);
+  throwsBoard(() => steal(state, P1, P3), /has a gift/);
+  throwsBoard(() => steal(state, P1, P1), /itself/);
+  throwsBoard(() => steal(state, P2, P1), /not picking/);
+  const stole = steal(state, P1, P2, { now: T0 });
+  assert.equal(player(stole, P1).gifts, 1);
+  assert.equal(player(stole, P2).gifts, 1);
+  assert.equal(stole.last?.kind, "steal");
+  assert.equal(stole.last?.text, "Snow Fox's Grinch stole a gift from Ice Owl!");
+  assert.equal(stole.last?.victim?.id, P2);
+  assert.equal(stole.grinch, null);
+  assert.equal(currentPlayer(stole)?.id, P2);
+  assert.equal(boardView(stole, null, T0).stats.grinchiest?.name, "Snow Fox");
+  // The host picks for an absent player, or skips.
+  const hostPick = applyHost(state, { action: "steal", victimId: P2 }, { now: T0 });
+  assert.equal(player(hostPick, P1).gifts, 1);
+  assert.equal(hostPick.last?.byHost, true);
+  const skipped = applyHost(state, { action: "skip" }, { now: T0 });
+  assert.equal(skipped.grinch, null);
+  assert.equal(currentPlayer(skipped)?.id, P2);
+  // Timeout: after 30s the Grinch grabs from the player with the most gifts.
+  assert.equal(needsTick(state, T0 + GRINCH_PICK_MS - 1), false);
+  assert.equal(needsTick(state, T0 + GRINCH_PICK_MS), true);
+  const timed = tick(state, T0 + GRINCH_PICK_MS);
+  assert.equal(player(timed, P2).gifts, 1);
+  assert.match(timed.last?.text ?? "", /^Time's up!/);
+  assert.equal(timed.step, state.step + 1, "a timeout also refuses stale clicks");
+  // The only victim leaves: a miss line and the turn moves on.
+  const left = removePlayer(state, P2, T0);
+  assert.equal(left.grinch, null);
+  assert.equal(left.last?.kind, "grinch-miss");
+  assert.equal(currentPlayer(left)?.id, P3);
+  // The thief leaves: the pick is gone.
+  const thiefLeft = removePlayer(state, P1, T0);
+  assert.equal(thiefLeft.grinch, null);
+  // Thief reaching 3 gifts gets told to head for the North Pole, but has not won yet.
+  const rich = place(state, P1, key("r1-6"), 2);
+  const three = steal(rich, P1, P2, { now: T0 });
+  assert.equal(player(three, P1).gifts, 3);
+  assert.match(three.last?.text ?? "", /Off to the North Pole!/);
+  assert.equal(three.phase, "playing");
+}
+
+function testGrinchMissAndLadder() {
+  // Nobody has a gift: a miss line, rotating, and the turn passes.
+  let state = move(withPlayers(), P1, [6]);
+  assert.equal(state.last?.kind, "grinch-miss");
+  assert.ok(state.last?.text.includes(GRINCH_MISSES[0]));
+  assert.equal(state.grinch, null);
+  assert.equal(currentPlayer(state)?.id, P2);
+  state = move(state, P2, [6]);
+  assert.ok(state.last?.text.includes(GRINCH_MISSES[1]), "the next miss uses the next line");
+  for (const line of GRINCH_MISSES) assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(line), false);
+  // The candy-cane ladder r2-6 lands on the Grinch at r3-2.
+  let ladder = place(place(withPlayers(), P1, key("r2-4")), P2, key("r1-1"), 1);
+  ladder = move(ladder, P1, [2]);
+  assert.equal(player(ladder, P1).pos, key("r3-2"));
+  assert.equal(ladder.last?.kind, "grinch");
+  assert.equal(ladder.last?.via, "ladder");
+  assert.equal(ladder.grinch?.playerId, P1);
+}
+
+function testBumping() {
+  // Ice Owl sits on r1-5 (a gift). Snow Fox lands there exactly: Ice Owl goes back 3 to r1-2.
+  let state = place(withPlayers(), P2, key("r1-5"), 0);
+  state = move(state, P1, [5]);
+  assert.equal(player(state, P1).pos, key("r1-5"));
+  assert.equal(player(state, P1).gifts, 1, "the mover still gets the square");
+  assert.equal(player(state, P2).pos, key("r1-2"));
+  assert.equal(player(state, P2).gifts, 0, "the bumped tree's new square does nothing");
+  assert.deepEqual(state.last?.bumped.map((b) => b.id), [P2]);
+  assert.match(state.last?.text ?? "", /Snow Fox bumped Ice Owl back 3!/);
+  // Bumps happen where you come to rest, after a ladder.
+  let ladder = place(withPlayers(), P2, key("r2-5"));
+  ladder = move(ladder, P1, [3]);
+  assert.equal(player(ladder, P1).pos, key("r2-5"));
+  assert.equal(player(ladder, P2).pos, key("r2-2"), "back 3 along the path");
+  // Passing over a tree does nothing. Start never bumps.
+  let pass = place(withPlayers(), P2, key("r1-2"));
+  pass = move(pass, P1, [4]);
+  assert.equal(player(pass, P2).pos, key("r1-2"));
+  assert.equal(pass.last?.bumped.length, 0);
+  // Near the start you only go back as far as Start.
+  let near = place(withPlayers(), P2, key("r1-2"), 1);
+  near = move(near, P1, [2]);
+  assert.equal(player(near, P2).pos, START);
+  assert.equal(player(near, P2).gifts, 1);
+}
+
+function testPunchline() {
+  // Snow Fox moves 4 onto the joke at r1-4.
+  let state = move(withPlayers(), P1, [4]);
+  assert.equal(state.last?.kind, "joke");
+  assert.ok(state.quiz);
+  assert.equal(state.quiz.endsAt, T0 + QUIZ_MS);
+  assert.equal(currentPlayer(state)?.id, P2, "the guess never blocks the next turn");
+  const view = boardView(state, P2, T0);
+  assert.equal(view.quiz?.choices.length, 3);
+  assert.ok(view.quiz?.choices.includes(JOKES[0].a));
+  assert.equal(view.last?.joke?.a, "", "the punchline stays hidden until the reveal");
+  const right = state.quiz.order.indexOf(0);
+  const wrong = (right + 1) % 3;
+  // One answer each. Bad picks are refused.
+  state = answerQuiz(state, P2, right, T0 + 1000);
+  throwsBoard(() => answerQuiz(state, P2, wrong, T0 + 1200), /already picked/);
+  throwsBoard(() => answerQuiz(state, P3, 7, T0 + 1200), /three/);
+  assert.equal(boardView(state, P2, T0).quiz?.mine, right);
+  assert.deepEqual(boardView(state, null, T0).quiz?.answered, [P2]);
+  // Turns keep going while the guess is open.
+  state = rolls(state, P2, [3]);
+  state = answerQuiz(state, P3, wrong, T0 + 2000);
+  // Too late after 10 seconds.
+  throwsBoard(() => answerQuiz(state, P1, right, T0 + QUIZ_MS), /Too late/);
+  // Time's up: Ice Owl was right and moves 1 square, ignoring what is there.
+  const before = player(state, P2).pos;
+  assert.equal(needsTick(state, T0 + QUIZ_MS), true);
+  state = tick(state, T0 + QUIZ_MS);
+  assert.equal(state.quiz, null);
+  assert.equal(player(state, P2).pos, SPACES[before].next[0]);
+  assert.equal(player(state, P3).pos, START, "a wrong pick doesn't move");
+  assert.equal(state.reveal?.a, JOKES[0].a);
+  assert.deepEqual(state.reveal?.winners.map((w) => w.id), [P2]);
+  assert.equal(state.turnTotal, 3, "the reveal leaves the turn alone");
+  assert.equal(boardView(state, P2, T0).reveal?.a, JOKES[0].a);
+  // When everyone answers, it reveals at once.
+  let quick = move(withPlayers(), P1, [4]);
+  const r = quick.quiz?.order.indexOf(0) ?? 0;
+  quick = answerQuiz(quick, P1, r, T0 + 10);
+  quick = answerQuiz(quick, P2, r, T0 + 20);
+  assert.ok(quick.quiz);
+  quick = answerQuiz(quick, P3, (r + 1) % 3, T0 + 30);
+  assert.equal(quick.quiz, null);
+  assert.equal(quick.reveal?.winners.length, 2);
+  // The bonus step ignores specials: from r1-2 onto the ladder square r1-3, no climb.
+  let bonus = place(move(withPlayers(), P1, [4]), P2, key("r1-2"));
+  bonus = answerQuiz(bonus, P2, bonus.quiz?.order.indexOf(0) ?? 0, T0 + 5);
+  bonus = closeQuiz(bonus);
+  assert.equal(player(bonus, P2).pos, key("r1-3"));
+  // No bonus step out of a fork.
+  let atFork = place(move(withPlayers(), P1, [4]), P3, key("r1-8"));
+  atFork = answerQuiz(atFork, P3, atFork.quiz?.order.indexOf(0) ?? 0, T0 + 5);
+  atFork = closeQuiz(atFork);
+  assert.equal(player(atFork, P3).pos, key("r1-8"));
+  assert.equal(atFork.reveal?.winners[0].moved, false);
+  // A new joke closes an open guess first, so two never overlap.
+  let twice = move(withPlayers(), P1, [4]);
+  const firstId = twice.quiz?.id;
+  twice = move(twice, P2, [4]);
+  assert.equal(twice.reveal?.id, firstId);
+  assert.notEqual(twice.quiz?.id, firstId);
+  // A player leaving mid-guess drops their answer.
+  let leave = move(withPlayers(), P1, [4]);
+  leave = answerQuiz(leave, P3, 0, T0 + 5);
+  leave = removePlayer(leave, P3, T0 + 6);
+  assert.deepEqual(Object.keys(leave.quiz?.answers ?? {}), []);
 }
 
 function testRemoveAndSkip() {
@@ -231,58 +494,83 @@ function testRemoveAndSkip() {
   state = skipTurn(state);
   assert.equal(currentPlayer(state)?.id, P2);
   assert.equal(state.last?.kind, "skip");
-  // Removing the current player hands the turn to the next one.
   state = removePlayer(state, P2);
   assert.equal(currentPlayer(state)?.id, P3);
-  // Removing someone earlier in the order keeps the same current player.
   state = removePlayer(state, P1);
   assert.equal(currentPlayer(state)?.id, P3);
   state = removePlayer(state, P3);
   assert.equal(currentPlayer(state), null);
   throwsBoard(() => removePlayer(state, P3), /left/);
-  // Removing a player who is stuck at a fork clears the fork.
+  // Removing someone mid-push drops their total.
+  let push = rolls(withPlayers(), P1, [4, 4]);
+  push = removePlayer(push, P1);
+  assert.equal(push.turnTotal, 0);
+  assert.equal(currentPlayer(push)?.id, P2);
+  assert.equal(boardView(push, null, T0).turnTotal, 0);
+  // Removing a player stuck at a fork clears the fork.
   let fork = place(withPlayers(), P1, key("r1-7"));
-  fork = roll(fork, P1, { random: die(1) });
+  fork = move(fork, P1, [3]);
   assert.ok(fork.pending);
   fork = applyHost(fork, { action: "remove", playerId: P1 });
   assert.equal(fork.pending, null);
   assert.equal(currentPlayer(fork)?.id, P2);
-  // Removing the last player in the order wraps the turn to the first.
   let tail = skipTurn(skipTurn(withPlayers()));
-  assert.equal(currentPlayer(tail)?.id, P3);
   tail = removePlayer(tail, P3);
   assert.equal(currentPlayer(tail)?.id, P1);
 }
 
 function testFullGameEnds() {
-  let state = withPlayers();
   let seed = 7;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let turn = 0; turn < 2000 && state.phase === "playing"; turn += 1) {
-    if (state.pending) {
-      state = applyHost(state, { action: "choose", route: random() < 0.5 ? "icy" : "cozy" });
-      continue;
+  for (let game = 0; game < 5; game += 1) {
+    let state = withPlayers();
+    let now = T0;
+    for (let turn = 0; turn < 20000 && state.phase === "playing"; turn += 1) {
+      now += 500;
+      state = tick(state, now);
+      if (state.quiz && random() < 0.5) {
+        const who = state.players.find((p) => state.quiz?.answers[p.id] === undefined);
+        if (who) state = answerQuiz(state, who.id, Math.floor(random() * 3), now);
+      }
+      if (state.pending) {
+        state = applyHost(state, { action: "choose", route: random() < 0.5 ? "icy" : "cozy" }, { now, random });
+        continue;
+      }
+      if (state.grinch) {
+        const targets = state.players.filter((p) => p.id !== state.grinch?.playerId && p.gifts > 0);
+        state = applyHost(state, { action: "steal", victimId: targets[0].id }, { now, random });
+        continue;
+      }
+      const current = currentPlayer(state);
+      assert.ok(current);
+      // Push a little: stop at 8 or more.
+      state = state.turnTotal >= 8 ? stop(state, current.id, { now, random }) : roll(state, current.id, { now, random });
+      assert.ok(isBoardState(state));
+      for (const p of state.players) assert.ok(p.gifts >= 0);
     }
-    const current = currentPlayer(state);
-    assert.ok(current);
-    state = roll(state, current.id, { random });
+    assert.equal(state.phase, "won");
+    const winner = player(state, state.winnerId ?? "");
+    assert.ok(winner.gifts >= GIFTS_TO_FINISH);
+    assert.equal(winner.pos, FINISH);
   }
-  assert.equal(state.phase, "won");
-  const winner = player(state, state.winnerId ?? "");
-  assert.ok(winner.gifts >= GIFTS_TO_FINISH);
-  assert.equal(winner.pos, FINISH);
 }
 
 testBoardShape();
 testJokes();
 testTrees();
 testJoin();
-testTurnOrderAndMoves();
-testForkAndSlide();
-testFinish();
+testValidator();
+testPushYourLuck();
+testBust();
+testRaces();
+testLaddersSlidesFinish();
+testGrinch();
+testGrinchMissAndLadder();
+testBumping();
+testPunchline();
 testRemoveAndSkip();
 testFullGameEnds();
 console.log("winter board tests passed");

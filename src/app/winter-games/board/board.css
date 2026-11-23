@@ -265,6 +265,180 @@
 .wb-token-glow { fill: rgba(225, 6, 58, .55); filter: blur(4px); animation: wb-token-glow 1.4s ease-in-out infinite; }
 @keyframes wb-token-glow { 0%, 100% { fill: rgba(225, 6, 58, .65); } 50% { fill: rgba(26, 170, 85, .7); } }
 
+
+/* Push your luck. */
+.wb-push { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; }
+.wg-root .wb-roll.wb-roll-again { min-height: 112px; font-size: 44px; }
+.wg-root .wb-btn-stop { min-height: 112px; font-size: 34px; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; letter-spacing: .03em; background: #0e6e37; border-radius: 24px; }
+.wg-root .wb-btn-stop span { font-family: var(--font-inter), Arial, sans-serif; font-size: 18px; font-weight: 800; letter-spacing: 0; }
+.wg-root .wb-roll.is-short { min-height: 84px; font-size: 44px; }
+
+/* The risk meter: it fills and shivers more as the turn total grows. */
+.wb-meter { padding: 8px 12px 10px; border-radius: 16px; background: #0c0e12; border: 2px solid #3a3640; }
+.wb-meter-head { display: flex; align-items: baseline; gap: 10px; }
+.wb-meter-label { font-size: 18px; font-weight: 800; }
+.wb-meter-total {
+  display: inline-block;
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
+  font-size: 52px;
+  line-height: .9;
+  animation: wb-grow .4s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wb-meter-rolls { margin-left: auto; font-size: 17px; font-weight: 700; opacity: .85; text-align: right; overflow-wrap: anywhere; }
+.wb-meter-bar { height: 16px; margin-top: 6px; border-radius: 999px; background: #23202b; overflow: hidden; border: 2px solid #16121c; }
+.wb-meter-bar span { display: block; height: 100%; border-radius: 999px; background: #2f8fc4; transition: width .4s ease-out; }
+.wb-meter-1 .wb-meter-bar span { background: #8a3ffc; }
+.wb-meter-2 .wb-meter-bar span { background: #c2185b; }
+.wb-meter-3 .wb-meter-bar span { background: #e1063a; }
+.wb-meter-1 { border-color: #8a3ffc; animation: wb-shiver 0.5s linear infinite; --shiver: 1px; }
+.wb-meter-2 { border-color: #c2185b; animation: wb-shiver 0.3s linear infinite; --shiver: 2px; }
+.wb-meter-3 { border-color: #e1063a; animation: wb-shiver 0.16s linear infinite; --shiver: 3px; box-shadow: 0 0 18px rgba(225, 6, 58, .6); }
+.wb-meter.is-small { padding: 4px 10px 6px; }
+.wb-meter.is-small .wb-meter-total { font-size: 34px; }
+.wb-meter.is-small .wb-meter-label { font-size: 16px; }
+@keyframes wb-grow { from { transform: scale(1.6); } to { transform: none; } }
+@keyframes wb-shiver {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(var(--shiver), calc(var(--shiver) * -1)); }
+  50% { transform: translate(calc(var(--shiver) * -1), 0); }
+  75% { transform: translate(0, var(--shiver)); }
+}
+
+/* Punchline guess: 3 choices, 10 seconds. */
+.wb-quiz { padding: 8px 10px 10px; border-radius: 16px; background: #0c0e12; border: 2px solid #5bc8f5; }
+.wb-quiz-q { margin: 0 0 6px; font-size: 19px; font-weight: 800; line-height: 1.25; }
+.wb-quiz-time {
+  float: right;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e1063a;
+  color: #ffffff;
+  font-size: 18px;
+}
+.wb-quiz-choices { display: flex; flex-direction: column; gap: 6px; clear: both; }
+.wg-root .wb-choice {
+  min-height: 46px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 3px solid #16121c;
+  background: #f4efe4;
+  color: #16121c;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #16121c;
+}
+.wg-root .wb-choice:hover:not(:disabled) { background: #ffffff; outline: 3px solid #5bc8f5; }
+.wb-quiz-picked { margin: 0; font-size: 17px; font-weight: 700; }
+.wb-bust {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #0b2a3a;
+  border: 3px solid #5bc8f5;
+  animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wb-bust strong { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 44px; font-weight: 400; line-height: 1; letter-spacing: .03em; color: #bfe9ff; }
+.wb-bust span { font-size: 19px; font-weight: 800; }
+.wb-revealnote { margin: 0; padding: 8px 12px; border-radius: 12px; background: #0c0e12; border: 2px solid #5bc8f5; font-size: 18px; font-weight: 800; }
+.wb-revealnote.is-right { border-color: #1aaa55; background: #0b2a17; }
+.wb-joke-a.is-wait { color: #f4efe4; font-weight: 600; font-style: italic; }
+
+/* Grinch picker. A compact list that always fits. */
+.wb-grinch-pick { padding: 8px 10px 10px; border-radius: 16px; background: #10240a; border: 3px solid #5fb92e; }
+.wb-choice-title { margin: 0 0 8px; font-size: 24px; font-weight: 800; }
+.wb-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wg-root .wb-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  border: 3px solid #16121c;
+  background: #f4efe4;
+  color: #16121c;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #16121c;
+}
+.wg-root .wb-target:hover:not(:disabled) { outline: 3px solid #5fb92e; }
+.wb-target-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.wb-target-gifts { flex: 0 0 auto; padding: 0 8px; border-radius: 999px; background: #e1063a; color: #ffffff; font-size: 15px; }
+.wg-root .wb-btn-grinch { background: #3f8a1c; }
+
+/* Winner lines. */
+.wb-winbox { display: flex; flex-direction: column; gap: 8px; }
+.wb-stats { list-style: none; margin: 0; padding: 10px 12px; border-radius: 14px; background: #0c0e12; border: 2px solid #1aaa55; font-size: 19px; line-height: 1.35; }
+.wb-hostnote { margin: 0; font-size: 17px; line-height: 1.3; }
+.wb-quizline { padding: 6px 10px; border-radius: 10px; border: 2px solid #5bc8f5; font-weight: 700; }
+.wb-kind-bust { border-color: #5bc8f5; }
+.wb-kind-steal, .wb-kind-grinch, .wb-kind-grinch-miss { border-color: #5fb92e; }
+
+/* Board extras. */
+.wb-sq-grinch { text-anchor: middle; font-size: 22px; fill: #ffffff; letter-spacing: .08em; }
+.wb-used { animation: wb-used 0.5s ease-in-out 4 alternate; }
+@keyframes wb-used { from { opacity: .95; } to { opacity: .35; } }
+.wb-bounce { animation: wb-bounce .9s cubic-bezier(.3, 1.6, .5, 1) .6s 2 both; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes wb-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-34px) scale(1.12, .92); }
+  60% { transform: translateY(0) scale(.92, 1.1); }
+}
+
+/* Host pop-ups: big enough to read over a Webex share. Click to close. */
+.wb-stage { position: relative; }
+.wb-popups {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+  z-index: 5;
+}
+.wg-root .wb-popup {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 88%;
+  padding: 22px 34px;
+  border-radius: 28px;
+  border: 6px solid #ffffff;
+  background: #16121c;
+  color: #ffffff;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 0 0 6px #16121c, 0 18px 50px rgba(0, 0, 0, .7);
+  animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wb-popup-title { font-size: 46px; font-weight: 900; line-height: 1.12; }
+.wb-popup-line { font-size: 28px; font-weight: 700; line-height: 1.25; }
+.wb-popup-q { font-size: 28px; font-weight: 700; line-height: 1.25; opacity: .95; }
+.wg-root .wb-popup-bust { background: #0b2a3a; border-color: #5bc8f5; }
+.wg-root .wb-popup-steal { background: #10240a; border-color: #5fb92e; }
+.wg-root .wb-popup-win { background: #0e6e37; border-color: #ffffff; animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1), wb-cheer 1.2s ease-in-out .45s 3; }
+.wg-root .wb-popup-bump { background: #2a1450; border-color: #8a3ffc; }
+.wg-root .wb-popup-quiz { background: #0c0e12; border-color: #f4efe4; padding: 14px 26px; }
+.wg-root .wb-popup-quiz .wb-popup-title { font-size: 40px; }
+.wg-root .wb-popup-quiz .wb-popup-line { font-size: 26px; color: #bfe9ff; }
+.wg-root .wb-popup-reveal { background: #0c0e12; border-color: #5bc8f5; }
+.wg-root .wb-popup-reveal .wb-popup-title { color: #bfe9ff; }
+@keyframes wb-popin { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wb-cheer { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg) scale(1.04); } 75% { transform: rotate(2deg) scale(1.04); } }
+
 @media (max-width: 1100px) {
   .wb-host { grid-template-columns: 1fr; }
   .wb-board { max-height: none; }
@@ -290,6 +464,16 @@
   .wb-host .wb-last-big .wb-joke-q, .wb-host .wb-last-big .wb-joke-a { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wb-roll.is-live, .wb-token-glow, .wb-last { animation: none; }
+  .wb-roll.is-live, .wb-token-glow, .wb-last, .wb-meter, .wb-meter-total, .wb-bounce, .wb-used, .wb-popup { animation: none !important; }
   .wb-token { transition: none; }
+}
+
+/* With the Now playing bar above it, the whole host board still fits a 1366 x 768 screen. */
+@media (min-width: 1101px) {
+  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 204px); }
+  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 196px); }
+}
+@media (max-height: 820px) and (min-width: 1101px) {
+  .wb-rules { font-size: 15px; line-height: 1.25; }
+  .wb-rules li + li { margin-top: 2px; }
 }

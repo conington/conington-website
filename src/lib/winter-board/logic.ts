@@ -1,8 +1,14 @@
-import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, SPACES, START, type Joke, type Route } from "./board";
+import { FINISH, GIFTS_TO_FINISH, JOKES, LOOP_BACK, previousOf, SPACES, START, type Route } from "./board";
 import { assignTree, isKnownTree, treeById } from "./trees";
 
 export const MAX_NAME_LENGTH = 20;
 export const MAX_PLAYERS = 16;
+/** How long the Grinch waits for a pick before it grabs from the player with the most gifts. */
+export const GRINCH_PICK_MS = 30_000;
+/** How long everyone has to pick a punchline. */
+export const QUIZ_MS = 10_000;
+/** How far a bumped tree goes back. */
+export const BUMP_BACK = 3;
 
 export class BoardError extends Error {
   readonly status: number;
@@ -24,52 +30,130 @@ export type BoardPlayer = {
   joinedAt: number;
 };
 
-export type EventKind = "joke" | "gift" | "ladder" | "slide" | "fork" | "loop" | "win" | "move" | "skip";
+export type EventKind =
+  | "roll"
+  | "bust"
+  | "joke"
+  | "gift"
+  | "ladder"
+  | "slide"
+  | "fork"
+  | "loop"
+  | "win"
+  | "move"
+  | "skip"
+  | "grinch"
+  | "grinch-miss"
+  | "steal";
+
+export type PieceRef = { id: string; name: string; tree: string };
 
 export type BoardEvent = {
   seq: number;
+  /** Server time of the event, so screens can show a pop-up for a few seconds. */
+  at: number;
   playerId: string;
   name: string;
   tree: string;
+  /** The die for this event, if one was rolled. */
   roll: number | null;
+  /** Squares moved on Stop, or the total lost to a 1. */
+  total: number | null;
   kind: EventKind;
-  /** Short plain line, for example "Rolled a 4. Found a gift!" */
+  /** Short plain line, for example "Moved 7. Snow Fox found a gift!" */
   text: string;
-  joke: Joke | null;
+  /** While a punchline guess is open, `a` is blank on every screen. */
+  joke: { q: string; a: string } | null;
   byHost: boolean;
+  /** A ladder or slide this move rode, for the bounce on the big screen. */
+  via: "ladder" | "slide" | null;
+  /** Trees bumped back by this move. */
+  bumped: PieceRef[];
+  /** Who lost a gift to the Grinch. */
+  victim: PieceRef | null;
 };
 
-export type Pending = { playerId: string; steps: number; roll: number | null };
+export type Pending = { playerId: string; steps: number; total: number | null };
+export type GrinchPick = { playerId: string; since: number };
+
+export type Quiz = {
+  /** The seq of the joke event that started it. */
+  id: number;
+  joke: number;
+  /** order[i] is which line shows as choice i: 0 is the real punchline, 1 and 2 are fakes. */
+  order: number[];
+  endsAt: number;
+  answers: Record<string, number>;
+};
+
+export type Reveal = { id: number; q: string; a: string; winners: (PieceRef & { moved: boolean })[]; at: number };
+
+export type BoardStats = {
+  biggestBust: (PieceRef & { total: number }) | null;
+  steals: Record<string, PieceRef & { count: number }>;
+};
 
 export type BoardState = {
   v: 1;
   revision: number;
+  /** Goes up on every turn action. Clicks send the step they saw, so a double click or a race is refused. */
+  step: number;
   phase: "playing" | "won";
   players: BoardPlayer[];
   /** Index into players of whoever rolls next. */
   turn: number;
   /** A player waiting at a fork to pick a path. */
   pending: Pending | null;
+  /** A player on a Grinch square picking who to steal from. */
+  grinch: GrinchPick | null;
+  /** Push your luck: the running total for `turnOwner` this turn. */
+  turnTotal: number;
+  turnRolls: number[];
+  turnOwner: string | null;
   last: BoardEvent | null;
   winnerId: string | null;
   jokeCursor: number;
+  missCursor: number;
   seq: number;
+  quiz: Quiz | null;
+  reveal: Reveal | null;
+  stats: BoardStats;
 };
+
+const freshStats = (): BoardStats => ({ biggestBust: null, steals: {} });
 
 export function freshBoard(): BoardState {
   return {
     v: 1,
     revision: 0,
+    step: 0,
     phase: "playing",
     players: [],
     turn: 0,
     pending: null,
+    grinch: null,
+    turnTotal: 0,
+    turnRolls: [],
+    turnOwner: null,
     last: null,
     winnerId: null,
     jokeCursor: 0,
+    missCursor: 0,
     seq: 0,
+    quiz: null,
+    reveal: null,
+    stats: freshStats(),
   };
 }
+
+/** Lines for a Grinch with nobody to rob. They rotate. */
+export const GRINCH_MISSES: readonly string[] = [
+  "The Grinch checked every stocking. Empty. Even his heart grew a size out of pity.",
+  "The Grinch went to steal a gift, but the shelves were bare. He left a one-star review.",
+  "Nobody has a gift yet, so the Grinch stole a joke instead. This one.",
+  "The Grinch found nothing to take. He says he is not grumpy, just gift-intolerant.",
+  "No gifts to grab. The Grinch went home to sulk in his very small cave.",
+];
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 
@@ -93,6 +177,8 @@ function findPlayer(state: BoardState, playerId: string): BoardPlayer {
   return player;
 }
 
+const ref = (p: { id: string; name: string; tree: string }): PieceRef => ({ id: p.id, name: p.name, tree: p.tree });
+
 export function joinBoard(
   state: BoardState,
   input: { playerId: string; name: unknown; tree: unknown },
@@ -112,19 +198,37 @@ export function joinBoard(
   return bump(state, { players: [...state.players, player] });
 }
 
-type Mover = { state: BoardState; player: BoardPlayer; roll: number | null; byHost: boolean };
+export type ActOptions = { byHost?: boolean; random?: () => number; now?: number; step?: unknown };
 
-function event(m: Mover, kind: EventKind, text: string, joke: Joke | null = null): BoardEvent {
+type Mover = {
+  state: BoardState;
+  player: BoardPlayer;
+  /** Text in front of what happened, for example "Moved 7. " */
+  lead: string;
+  roll: number | null;
+  total: number | null;
+  byHost: boolean;
+  now: number;
+  random: () => number;
+};
+
+function event(m: Mover, kind: EventKind, text: string, extra: Partial<BoardEvent> = {}): BoardEvent {
   return {
     seq: m.state.seq + 1,
+    at: m.now,
     playerId: m.player.id,
     name: m.player.name,
     tree: m.player.tree,
     roll: m.roll,
+    total: m.total,
     kind,
     text,
-    joke,
+    joke: null,
     byHost: m.byHost,
+    via: null,
+    bumped: [],
+    victim: null,
+    ...extra,
   };
 }
 
@@ -137,9 +241,7 @@ function nextTurn(state: BoardState): number {
   return (state.turn + 1) % state.players.length;
 }
 
-function rolledText(roll: number | null): string {
-  return roll == null ? "" : `Rolled a ${roll}. `;
-}
+const clearTurn = { turnTotal: 0, turnRolls: [] as number[], turnOwner: null };
 
 /** Walk `steps` squares, stopping at a fork with no path picked yet. */
 function walk(m: Mover, steps: number): BoardState {
@@ -165,72 +267,166 @@ function walk(m: Mover, steps: number): BoardState {
 function askFork(m: Mover, steps: number): BoardState {
   const state = replacePlayer(m.state, m.player);
   return bump(state, {
-    pending: { playerId: m.player.id, steps, roll: m.roll },
-    last: event(m, "fork", `${rolledText(m.roll)}${m.player.name} reached a fork. Pick a path.`),
+    pending: { playerId: m.player.id, steps, total: m.total },
+    last: event(m, "fork", `${m.lead}${m.player.name} reached a fork. Pick a path.`),
     seq: m.state.seq + 1,
   });
 }
 
-/** Apply the square the player stopped on, then pass the turn. */
+/** One square back along the path. Where two paths join, it goes back down the first one. */
+function stepBack(pos: number): number {
+  if (pos === START) return START;
+  return previousOf(pos)[0] ?? START;
+}
+
+/** Everyone else on `pos` goes back 3 squares. Their new square does nothing, so bumps never chain. */
+function bumpOthers(players: BoardPlayer[], moverId: string, pos: number): { players: BoardPlayer[]; bumped: PieceRef[] } {
+  const kind = SPACES[pos].kind;
+  if (kind === "start" || kind === "finish") return { players, bumped: [] };
+  const bumped: PieceRef[] = [];
+  const next = players.map((entry) => {
+    if (entry.id === moverId || entry.pos !== pos) return entry;
+    let back = entry.pos;
+    for (let i = 0; i < BUMP_BACK; i += 1) back = stepBack(back);
+    bumped.push(ref(entry));
+    return { ...entry, pos: back, route: null };
+  });
+  return { players: next, bumped };
+}
+
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Players the Grinch can rob: anyone else holding a gift. */
+export function grinchTargets(state: BoardState, thiefId: string): BoardPlayer[] {
+  return state.players.filter((entry) => entry.id !== thiefId && entry.gifts > 0);
+}
+
+function shuffled(random: () => number): number[] {
+  const order = [0, 1, 2];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/** Apply the square the player stopped on, then pass the turn (unless the Grinch is picking or someone won). */
 function land(m: Mover): BoardState {
   let player = { ...m.player };
   const space = SPACES[player.pos];
-  let last: BoardEvent;
-  let jokeCursor = m.state.jokeCursor;
-  let phase: BoardState["phase"] = m.state.phase;
-  let winnerId = m.state.winnerId;
-  const roll = rolledText(m.roll);
+  const lead = m.lead;
 
   if (space.kind === "finish") {
     if (player.gifts >= GIFTS_TO_FINISH) {
-      phase = "won";
-      winnerId = player.id;
-      last = event(m, "win", `${roll}${player.name} made it to the North Pole with ${player.gifts} gifts and wins!`);
-    } else {
-      const need = GIFTS_TO_FINISH - player.gifts;
-      player = { ...player, pos: LOOP_BACK, route: null };
       const after = replacePlayer(m.state, player);
-      const looped = bump(after, {
-        pending: { playerId: player.id, steps: 0, roll: m.roll },
-        last: event(
-          { ...m, player },
-          "loop",
-          `${roll}${player.name} reached the North Pole but needs ${need} more ${need === 1 ? "gift" : "gifts"}. Loop back and pick a path.`,
-        ),
+      return bump(after, {
+        phase: "won",
+        winnerId: player.id,
+        pending: null,
+        grinch: null,
+        ...clearTurn,
+        last: event(m, "win", `${lead}${player.name} made it to the North Pole with ${player.gifts} gifts and wins!`),
         seq: m.state.seq + 1,
       });
-      return looped;
     }
-  } else if (space.kind === "ladder" && space.to != null) {
-    player = { ...player, pos: space.to };
-    last = event(m, "ladder", `${roll}Candy-cane ladder! ${player.name} climbs up.`);
-  } else if (space.kind === "slide" && space.to != null) {
-    player = { ...player, pos: space.to };
-    last = event(m, "slide", `${roll}Icy slide! ${player.name} slides back down.`);
-  } else if (space.kind === "gift") {
-    player = { ...player, gifts: player.gifts + 1 };
-    const count = Math.min(player.gifts, GIFTS_TO_FINISH);
-    last = event(m, "gift", `${roll}${player.name} found a gift! That is ${count} of ${GIFTS_TO_FINISH}.`);
-  } else if (space.kind === "joke") {
-    const joke = JOKES[jokeCursor % JOKES.length];
-    jokeCursor += 1;
-    last = event(m, "joke", `${roll}${player.name} landed on a joke square.`, joke);
-  } else if (space.kind === "fork" && player.route) {
-    const path = player.route === "icy" ? "the icy shortcut" : "the cozy path";
-    last = event(m, "move", `${roll}${player.name} will take ${path}.`);
-  } else {
-    last = event(m, "move", `${roll}${player.name} moves along.`);
+    const need = GIFTS_TO_FINISH - player.gifts;
+    player = { ...player, pos: LOOP_BACK, route: null };
+    const after = replacePlayer(m.state, player);
+    return bump(after, {
+      pending: { playerId: player.id, steps: 0, total: m.total },
+      last: event(
+        { ...m, player },
+        "loop",
+        `${lead}${player.name} reached the North Pole but needs ${need} more ${need === 1 ? "gift" : "gifts"}. Loop back and pick a path.`,
+      ),
+      seq: m.state.seq + 1,
+    });
   }
 
-  const after = replacePlayer(m.state, player);
+  let via: BoardEvent["via"] = null;
+  let text = lead;
+  if ((space.kind === "ladder" || space.kind === "slide") && space.to != null) {
+    via = space.kind;
+    player = { ...player, pos: space.to };
+    text += space.kind === "ladder" ? `Candy-cane ladder! ${player.name} climbs up. ` : `Icy slide! ${player.name} slides back down. `;
+  }
+
+  // Bumps happen where the tree comes to rest, after any ladder or slide.
+  const bumpedResult = bumpOthers(replacePlayer(m.state, player).players, player.id, player.pos);
+  let state: BoardState = { ...m.state, players: bumpedResult.players };
+  const bumped = bumpedResult.bumped;
+  const bumpText = bumped.length ? ` ${player.name} bumped ${listNames(bumped.map((b) => b.name))} back ${BUMP_BACK}!` : "";
+  const rest = SPACES[player.pos];
+  let kind: EventKind = via ?? "move";
+  let joke: BoardEvent["joke"] = null;
+  let jokeCursor = state.jokeCursor;
+  let missCursor = state.missCursor;
+  let quiz = state.quiz;
+  let reveal = state.reveal;
+
+  if (rest.kind === "grinch") {
+    const targets = grinchTargets(state, player.id);
+    if (targets.length > 0) {
+      state = replacePlayer(state, player);
+      return bump(state, {
+        pending: null,
+        grinch: { playerId: player.id, since: m.now },
+        ...clearTurn,
+        last: event(m, "grinch", `${text}Grinch!${bumpText} ${player.name} picks someone to steal a gift from.`.replace(/\s+/g, " ").trim(), {
+          via,
+          bumped,
+        }),
+        seq: m.state.seq + 1,
+      });
+    }
+    kind = "grinch-miss";
+    text += `Grinch!${bumpText} ${GRINCH_MISSES[missCursor % GRINCH_MISSES.length]}`;
+    missCursor += 1;
+  } else if (via) {
+    text = `${text.trim()}${bumpText}`;
+  } else if (rest.kind === "gift") {
+    player = { ...player, gifts: player.gifts + 1 };
+    const count = Math.min(player.gifts, GIFTS_TO_FINISH);
+    kind = "gift";
+    text += `${player.name} found a gift! That is ${count} of ${GIFTS_TO_FINISH}.${bumpText}`;
+  } else if (rest.kind === "joke") {
+    const index = jokeCursor % JOKES.length;
+    const picked = JOKES[index];
+    jokeCursor += 1;
+    kind = "joke";
+    joke = { q: picked.q, a: picked.a };
+    text += `${player.name} landed on a joke. Pick the punchline!${bumpText}`;
+    // A new joke closes any guess still open, so two never overlap.
+    const closed = settleQuiz({ ...state, players: state.players }, m.now);
+    state = { ...state, players: closed.players };
+    reveal = closed.reveal;
+    // The punchline guess runs beside the turns. Nobody waits for it.
+    quiz = { id: m.state.seq + 1, joke: index, order: shuffled(m.random), endsAt: m.now + QUIZ_MS, answers: {} };
+    // The bonus move may have moved this player's own tree, so read it again.
+    const fresh = state.players.find((entry) => entry.id === player.id);
+    if (fresh) player = { ...player, pos: fresh.pos };
+  } else if (rest.kind === "fork" && player.route) {
+    const path = player.route === "icy" ? "the icy shortcut" : "the cozy path";
+    text += `${player.name} will take ${path}.${bumpText}`;
+  } else {
+    text += `${player.name} moves along.${bumpText}`;
+  }
+
+  const after = replacePlayer(state, player);
   return bump(after, {
-    phase,
-    winnerId,
     pending: null,
-    last,
+    grinch: null,
+    ...clearTurn,
+    last: event(m, kind, text.trim(), { joke, via, bumped }),
     jokeCursor,
+    missCursor,
+    quiz,
+    reveal,
     seq: m.state.seq + 1,
-    turn: phase === "won" ? after.turn : nextTurn(after),
+    turn: nextTurn(after),
   });
 }
 
@@ -238,43 +434,262 @@ export function rollDie(random: () => number = Math.random): number {
   return Math.min(6, Math.max(1, Math.floor(random() * 6) + 1));
 }
 
-export function roll(
-  state: BoardState,
-  playerId: string,
-  options: { byHost?: boolean; random?: () => number } = {},
-): BoardState {
+/** Refuse a click made on an old screen: a double click, or two people clicking at once. */
+function checkStep(state: BoardState, expected: unknown) {
+  if (expected === undefined || expected === null) return;
+  if (typeof expected !== "number" || expected !== state.step) {
+    throw new BoardError("The board just changed. Look again, then click.", 409);
+  }
+}
+
+function turnAction(state: BoardState, expected: unknown, run: () => BoardState): BoardState {
+  checkStep(state, expected);
+  const next = run();
+  return { ...next, step: state.step + 1 };
+}
+
+function assertTurn(state: BoardState, playerId: string): BoardPlayer {
   if (state.phase === "won") throw new BoardError("This game is over. The host can start a new one.", 409);
   const player = findPlayer(state, playerId);
   if (state.pending) throw new BoardError("Waiting for a path to be picked at the fork.", 409);
+  if (state.grinch) throw new BoardError("Waiting for the Grinch to pick.", 409);
   const current = currentPlayer(state);
   if (!current || current.id !== player.id) throw new BoardError("It's not your turn yet.", 409);
-  const value = rollDie(options.random);
-  return walk({ state, player, roll: value, byHost: Boolean(options.byHost) }, value);
+  return player;
 }
 
-export function chooseRoute(state: BoardState, playerId: string, route: unknown, byHost = false): BoardState {
-  if (route !== "icy" && route !== "cozy") throw new BoardError("Pick the icy shortcut or the cozy path.");
-  const pending = state.pending;
-  if (!pending || pending.playerId !== playerId) throw new BoardError("There is no fork to pick right now.", 409);
-  const picked: Route = route === "icy" ? "icy" : "cozy";
-  const player: BoardPlayer = { ...findPlayer(state, playerId), route: picked };
-  const cleared = { ...state, pending: null };
-  return walk({ state: cleared, player, roll: pending.roll, byHost }, pending.steps);
+/** Running total for the current player (0 if the stored total belongs to someone who already left). */
+export function turnTotalFor(state: BoardState, playerId: string | null): number {
+  return playerId && state.turnOwner === playerId ? state.turnTotal : 0;
 }
 
-export function skipTurn(state: BoardState): BoardState {
-  const current = currentPlayer(state);
-  if (!current || state.phase === "won") throw new BoardError("There is no turn to skip.", 409);
-  const m: Mover = { state, player: current, roll: null, byHost: true };
+/** Push your luck: roll once. A 1 loses the whole turn total and ends the turn. Nothing moves yet. */
+export function roll(state: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+  return turnAction(state, options.step, () => {
+    const player = assertTurn(state, playerId);
+    const now = options.now ?? Date.now();
+    const value = rollDie(options.random);
+    const total = turnTotalFor(state, player.id);
+    const m: Mover = {
+      state,
+      player,
+      lead: "",
+      roll: value,
+      total: null,
+      byHost: Boolean(options.byHost),
+      now,
+      random: options.random ?? Math.random,
+    };
+    if (value === 1) {
+      const best = state.stats.biggestBust;
+      const stats =
+        total > 0 && (!best || total > best.total) ? { ...state.stats, biggestBust: { ...ref(player), total } } : state.stats;
+      const text =
+        total > 0 ? `Rolled a 1. Snowed in! ${player.name} loses ${total} and stays put.` : `Rolled a 1. Snowed in! ${player.name} stays put.`;
+      return bump(state, {
+        ...clearTurn,
+        stats,
+        turn: nextTurn(state),
+        last: event({ ...m, total }, "bust", text),
+        seq: state.seq + 1,
+      });
+    }
+    const sum = total + value;
+    return bump(state, {
+      turnTotal: sum,
+      turnRolls: [...(state.turnOwner === player.id ? state.turnRolls : []), value],
+      turnOwner: player.id,
+      last: event({ ...m, total: sum }, "roll", `Rolled a ${value}. ${player.name} has ${sum} so far. Roll again or stop?`),
+      seq: state.seq + 1,
+    });
+  });
+}
+
+/** Push your luck: bank the total and move that many squares. */
+export function stop(state: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+  return turnAction(state, options.step, () => {
+    const player = assertTurn(state, playerId);
+    const total = turnTotalFor(state, player.id);
+    if (total <= 0) throw new BoardError("Roll first.", 409);
+    const cleared = { ...state, ...clearTurn };
+    return walk(
+      {
+        state: cleared,
+        player,
+        lead: `Moved ${total}. `,
+        roll: null,
+        total,
+        byHost: Boolean(options.byHost),
+        now: options.now ?? Date.now(),
+        random: options.random ?? Math.random,
+      },
+      total,
+    );
+  });
+}
+
+export function chooseRoute(state: BoardState, playerId: string, route: unknown, options: ActOptions = {}): BoardState {
+  return turnAction(state, options.step, () => {
+    if (route !== "icy" && route !== "cozy") throw new BoardError("Pick the icy shortcut or the cozy path.");
+    const pending = state.pending;
+    if (!pending || pending.playerId !== playerId) throw new BoardError("There is no fork to pick right now.", 409);
+    const picked: Route = route === "icy" ? "icy" : "cozy";
+    const player: BoardPlayer = { ...findPlayer(state, playerId), route: picked };
+    const cleared = { ...state, pending: null };
+    return walk(
+      {
+        state: cleared,
+        player,
+        lead: pending.total ? `Moved ${pending.total}. ` : "",
+        roll: null,
+        total: pending.total,
+        byHost: Boolean(options.byHost),
+        now: options.now ?? Date.now(),
+        random: options.random ?? Math.random,
+      },
+      pending.steps,
+    );
+  });
+}
+
+function doSteal(state: BoardState, victimId: string, now: number, how: "player" | "host" | "auto"): BoardState {
+  const pick = state.grinch;
+  if (!pick) throw new BoardError("The Grinch is not picking right now.", 409);
+  const thief = findPlayer(state, pick.playerId);
+  const victim = state.players.find((entry) => entry.id === victimId);
+  if (!victim) throw new BoardError("That player left. Pick someone else.", 409);
+  if (victim.id === thief.id) throw new BoardError("The Grinch can't steal from itself.");
+  if (victim.gifts < 1) throw new BoardError("Pick someone who has a gift.", 409);
+  const before = thief.gifts;
+  const players = state.players.map((entry) => {
+    if (entry.id === thief.id) return { ...entry, gifts: entry.gifts + 1 };
+    if (entry.id === victim.id) return { ...entry, gifts: entry.gifts - 1 };
+    return entry;
+  });
+  const prior = state.stats.steals[thief.id]?.count ?? 0;
+  const stats: BoardStats = {
+    ...state.stats,
+    steals: { ...state.stats.steals, [thief.id]: { ...ref(thief), count: prior + 1 } },
+  };
+  let text = `${how === "auto" ? "Time's up! " : ""}${thief.name}'s Grinch stole a gift from ${victim.name}!`;
+  if (before < GIFTS_TO_FINISH && before + 1 >= GIFTS_TO_FINISH) text += ` ${thief.name} has ${GIFTS_TO_FINISH} gifts. Off to the North Pole!`;
+  const m: Mover = { state, player: thief, lead: "", roll: null, total: null, byHost: how !== "player", now, random: Math.random };
+  return bump(
+    { ...state, players },
+    {
+      grinch: null,
+      stats,
+      turn: nextTurn(state),
+      last: event(m, "steal", text, { victim: ref(victim) }),
+      seq: state.seq + 1,
+    },
+  );
+}
+
+export function steal(state: BoardState, thiefId: string, victimId: unknown, options: ActOptions = {}): BoardState {
+  return turnAction(state, options.step, () => {
+    if (!state.grinch || state.grinch.playerId !== thiefId) throw new BoardError("The Grinch is not picking right now.", 409);
+    if (typeof victimId !== "string") throw new BoardError("Pick someone to steal from.");
+    return doSteal(state, victimId, options.now ?? Date.now(), options.byHost ? "host" : "player");
+  });
+}
+
+/** When the pick times out: take from whoever has the most gifts, nearest in turn order on a tie. */
+function autoVictim(state: BoardState, thiefId: string): BoardPlayer | null {
+  const targets = grinchTargets(state, thiefId);
+  if (targets.length === 0) return null;
+  const order = (id: string) => {
+    const i = state.players.findIndex((entry) => entry.id === id);
+    const t = state.players.findIndex((entry) => entry.id === thiefId);
+    return (i - t + state.players.length) % state.players.length;
+  };
+  return [...targets].sort((a, b) => b.gifts - a.gifts || order(a.id) - order(b.id))[0];
+}
+
+/** The Grinch has nobody left to rob (they left or lost their gifts): tell a miss line and pass the turn. */
+function grinchMiss(state: BoardState, now: number, lead: string): BoardState {
+  const pick = state.grinch;
+  const thief = pick ? state.players.find((entry) => entry.id === pick.playerId) : null;
+  if (!thief) return { ...state, grinch: null };
+  const m: Mover = { state, player: thief, lead, roll: null, total: null, byHost: true, now, random: Math.random };
   return bump(state, {
-    pending: null,
+    grinch: null,
     turn: nextTurn(state),
-    last: event(m, "skip", `${current.name}'s turn was skipped.`),
+    missCursor: state.missCursor + 1,
+    last: event(m, "grinch-miss", `${lead}${GRINCH_MISSES[state.missCursor % GRINCH_MISSES.length]}`),
     seq: state.seq + 1,
   });
 }
 
-export function removePlayer(state: BoardState, playerId: string): BoardState {
+/** Close the punchline guess: everyone right moves 1 square, ignoring what that square does. */
+export function settleQuiz(state: BoardState, now: number): BoardState {
+  const quiz = state.quiz;
+  if (!quiz) return state;
+  const joke = JOKES[quiz.joke % JOKES.length];
+  const right = quiz.order.indexOf(0);
+  const winners: Reveal["winners"] = [];
+  const players = state.players.map((entry) => {
+    if (quiz.answers[entry.id] !== right) return entry;
+    const here = SPACES[entry.pos];
+    // No bonus step out of a fork (you still have to pick) or into the North Pole (that needs a real move).
+    const target = here.kind === "fork" || here.next.length === 0 ? null : here.next[0];
+    const moves = target != null && target !== FINISH;
+    winners.push({ ...ref(entry), moved: moves });
+    return moves && target != null ? { ...entry, pos: target } : entry;
+  });
+  return bump(state, {
+    players,
+    quiz: null,
+    reveal: { id: quiz.id, q: joke.q, a: joke.a, winners, at: now },
+  });
+}
+
+export function answerQuiz(state: BoardState, playerId: string, choice: unknown, now: number): BoardState {
+  const quiz = state.quiz;
+  if (!quiz || now >= quiz.endsAt) throw new BoardError("Too late. The answer is on the big screen.", 409);
+  findPlayer(state, playerId);
+  if (typeof choice !== "number" || !Number.isInteger(choice) || choice < 0 || choice > 2) {
+    throw new BoardError("Pick one of the three punchlines.");
+  }
+  if (quiz.answers[playerId] !== undefined) throw new BoardError("You already picked.", 409);
+  const next = bump(state, { quiz: { ...quiz, answers: { ...quiz.answers, [playerId]: choice } } });
+  const everyone = next.players.every((entry) => next.quiz?.answers[entry.id] !== undefined);
+  return everyone ? settleQuiz(next, now) : next;
+}
+
+/** Timers run on the server: a punchline guess closes after 10 seconds, a Grinch pick after 30. */
+export function needsTick(state: BoardState, now: number): boolean {
+  return Boolean((state.quiz && now >= state.quiz.endsAt) || (state.grinch && now >= state.grinch.since + GRINCH_PICK_MS));
+}
+
+export function tick(state: BoardState, now: number): BoardState {
+  let next = state;
+  if (next.quiz && now >= next.quiz.endsAt) next = settleQuiz(next, now);
+  if (next.grinch && now >= next.grinch.since + GRINCH_PICK_MS) {
+    const victim = autoVictim(next, next.grinch.playerId);
+    next = victim ? doSteal(next, victim.id, now, "auto") : grinchMiss(next, now, "");
+    next = { ...next, step: next.step + 1 };
+  }
+  return next;
+}
+
+export function skipTurn(state: BoardState, options: ActOptions = {}): BoardState {
+  return turnAction(state, options.step, () => {
+    const current = currentPlayer(state);
+    if (!current || state.phase === "won") throw new BoardError("There is no turn to skip.", 409);
+    const m: Mover = { state, player: current, lead: "", roll: null, total: null, byHost: true, now: options.now ?? Date.now(), random: Math.random };
+    return bump(state, {
+      pending: null,
+      grinch: null,
+      ...clearTurn,
+      turn: nextTurn(state),
+      last: event(m, "skip", `${current.name}'s turn was skipped.`),
+      seq: state.seq + 1,
+    });
+  });
+}
+
+export function removePlayer(state: BoardState, playerId: string, now = Date.now()): BoardState {
   const index = state.players.findIndex((entry) => entry.id === playerId);
   if (index < 0) throw new BoardError("That player already left.", 404);
   const players = state.players.filter((entry) => entry.id !== playerId);
@@ -282,50 +697,75 @@ export function removePlayer(state: BoardState, playerId: string): BoardState {
   if (index < turn) turn -= 1;
   if (players.length === 0) turn = 0;
   else turn %= players.length;
-  return bump(state, {
+  const answers = state.quiz ? { ...state.quiz.answers } : null;
+  if (answers) delete answers[playerId];
+  let next = bump(state, {
     players,
     turn,
+    step: state.step + 1,
     pending: state.pending?.playerId === playerId ? null : state.pending,
+    grinch: state.grinch?.playerId === playerId ? null : state.grinch,
+    ...(state.turnOwner === playerId ? clearTurn : {}),
+    quiz: state.quiz && answers ? { ...state.quiz, answers } : state.quiz,
     winnerId: state.winnerId === playerId ? null : state.winnerId,
     phase: state.winnerId === playerId ? "playing" : state.phase,
   });
+  // The Grinch's last possible victim left: nobody to rob, so the turn moves on.
+  if (next.grinch && grinchTargets(next, next.grinch.playerId).length === 0) {
+    next = grinchMiss(next, now, "Nobody left to rob. ");
+  }
+  return next;
 }
 
 /** Same players, everyone back to the start. */
 export function restart(state: BoardState): BoardState {
   return bump(state, {
     phase: "playing",
+    step: state.step + 1,
     players: state.players.map((entry) => ({ ...entry, pos: START, gifts: 0, route: null })),
     turn: 0,
     pending: null,
+    grinch: null,
+    ...clearTurn,
     last: null,
     winnerId: null,
+    quiz: null,
+    reveal: null,
+    stats: freshStats(),
   });
 }
 
 /** Empty board, nobody on it. */
 export function clearBoard(state: BoardState): BoardState {
-  return { ...freshBoard(), revision: state.revision + 1, seq: state.seq };
+  return { ...freshBoard(), revision: state.revision + 1, step: state.step + 1, seq: state.seq };
 }
 
-export type HostAction =
+export type HostAction = (
   | { action: "roll" }
+  | { action: "stop" }
   | { action: "choose"; route: Route }
+  | { action: "steal"; victimId: string }
   | { action: "skip" }
   | { action: "remove"; playerId: string }
   | { action: "restart" }
-  | { action: "clear" };
+  | { action: "clear" }
+) & { step?: number };
 
 export function parseHostAction(body: Record<string, unknown>): HostAction {
+  const step = typeof body.step === "number" ? { step: body.step } : {};
   switch (body.action) {
     case "roll":
+    case "stop":
     case "skip":
     case "restart":
     case "clear":
-      return { action: body.action };
+      return { action: body.action, ...step };
     case "choose":
       if (body.route !== "icy" && body.route !== "cozy") throw new BoardError("Pick the icy shortcut or the cozy path.");
-      return { action: "choose", route: body.route };
+      return { action: "choose", route: body.route, ...step };
+    case "steal":
+      if (typeof body.victimId !== "string") throw new BoardError("Pick someone to steal from.");
+      return { action: "steal", victimId: body.victimId, ...step };
     case "remove":
       if (typeof body.playerId !== "string") throw new BoardError("Pick a player to remove.");
       return { action: "remove", playerId: body.playerId };
@@ -334,21 +774,27 @@ export function parseHostAction(body: Record<string, unknown>): HostAction {
   }
 }
 
-export function applyHost(state: BoardState, action: HostAction, random?: () => number): BoardState {
+export function applyHost(state: BoardState, action: HostAction, options: { random?: () => number; now?: number } = {}): BoardState {
+  const opts: ActOptions = { byHost: true, random: options.random, now: options.now, step: action.step };
   switch (action.action) {
-    case "roll": {
+    case "roll":
+    case "stop": {
       const current = currentPlayer(state);
       if (!current) throw new BoardError("Nobody is on the board yet.", 409);
-      return roll(state, current.id, { byHost: true, random });
+      return action.action === "roll" ? roll(state, current.id, opts) : stop(state, current.id, opts);
     }
     case "choose": {
       if (!state.pending) throw new BoardError("There is no fork to pick right now.", 409);
-      return chooseRoute(state, state.pending.playerId, action.route, true);
+      return chooseRoute(state, state.pending.playerId, action.route, opts);
+    }
+    case "steal": {
+      if (!state.grinch) throw new BoardError("The Grinch is not picking right now.", 409);
+      return steal(state, state.grinch.playerId, action.victimId, opts);
     }
     case "skip":
-      return skipTurn(state);
+      return skipTurn(state, opts);
     case "remove":
-      return removePlayer(state, action.playerId);
+      return removePlayer(state, action.playerId, options.now);
     case "restart":
       return restart(state);
     case "clear":
@@ -380,25 +826,64 @@ export function isBoardState(value: unknown): value is BoardState {
   );
 }
 
-/** What every screen sees. Player ids are included so the host can act on a row. */
+/** Read a stored board, filling in fields an older save did not have. */
+export function loadBoard(raw: unknown): BoardState {
+  if (raw == null || !isBoardState(raw)) return freshBoard();
+  const base = freshBoard();
+  const stored = raw as Partial<BoardState>;
+  return {
+    ...base,
+    ...stored,
+    step: typeof stored.step === "number" ? stored.step : 0,
+    turnRolls: Array.isArray(stored.turnRolls) ? stored.turnRolls : [],
+    stats: stored.stats && typeof stored.stats === "object" ? { ...freshStats(), ...stored.stats } : freshStats(),
+    // An old fork wait used `roll`; keep it working.
+    pending: stored.pending ? { playerId: stored.pending.playerId, steps: stored.pending.steps, total: stored.pending.total ?? null } : null,
+  } as BoardState;
+}
+
+export type BoardStatsView = {
+  biggestBust: (PieceRef & { total: number }) | null;
+  grinchiest: (PieceRef & { count: number }) | null;
+};
+
+/** What every screen sees. Player ids are included so the host can act on a row. Quiz answers stay hidden. */
 export type BoardView = {
   revision: number;
+  step: number;
+  /** Server clock, so countdowns and pop-ups line up on every screen. */
+  now: number;
   phase: BoardState["phase"];
   players: (Omit<BoardPlayer, "route" | "joinedAt"> & { treeLabel: string })[];
   turnId: string | null;
   turnName: string | null;
+  turnTotal: number;
+  turnRolls: number[];
   pending: Pending | null;
+  grinch: { playerId: string; deadline: number; targets: (PieceRef & { gifts: number })[] } | null;
+  quiz: { id: number; q: string; choices: string[]; endsAt: number; answered: string[]; mine: number | null } | null;
+  reveal: Reveal | null;
   last: BoardEvent | null;
   winnerId: string | null;
+  stats: BoardStatsView;
   takenTrees: string[];
   you: string | null;
 };
 
-export function boardView(state: BoardState, youId: string | null): BoardView {
+export function boardView(state: BoardState, youId: string | null, now = Date.now()): BoardView {
   const current = currentPlayer(state);
   const you = youId && state.players.some((entry) => entry.id === youId) ? youId : null;
+  const quiz = state.quiz;
+  const joke = quiz ? JOKES[quiz.joke % JOKES.length] : null;
+  const lines = joke ? [joke.a, joke.fakes[0], joke.fakes[1]] : [];
+  let last = state.last;
+  if (quiz && last?.joke) last = { ...last, joke: { q: last.joke.q, a: "" } };
+  const steals = Object.values(state.stats.steals ?? {});
+  const grinchiest = steals.length ? [...steals].sort((a, b) => b.count - a.count)[0] : null;
   return {
     revision: state.revision,
+    step: state.step,
+    now,
     phase: state.phase,
     players: state.players.map((entry) => ({
       id: entry.id,
@@ -410,9 +895,31 @@ export function boardView(state: BoardState, youId: string | null): BoardView {
     })),
     turnId: state.phase === "won" ? null : (current?.id ?? null),
     turnName: state.phase === "won" ? null : (current?.name ?? null),
+    turnTotal: turnTotalFor(state, current?.id ?? null),
+    turnRolls: current && state.turnOwner === current.id ? state.turnRolls : [],
     pending: state.pending,
-    last: state.last,
+    grinch: state.grinch
+      ? {
+          playerId: state.grinch.playerId,
+          deadline: state.grinch.since + GRINCH_PICK_MS,
+          targets: grinchTargets(state, state.grinch.playerId).map((entry) => ({ ...ref(entry), gifts: entry.gifts })),
+        }
+      : null,
+    quiz:
+      quiz && joke
+        ? {
+            id: quiz.id,
+            q: joke.q,
+            choices: quiz.order.map((i) => lines[i]),
+            endsAt: quiz.endsAt,
+            answered: Object.keys(quiz.answers),
+            mine: you && quiz.answers[you] !== undefined ? quiz.answers[you] : null,
+          }
+        : null,
+    reveal: state.reveal,
+    last,
     winnerId: state.winnerId,
+    stats: { biggestBust: state.stats.biggestBust, grinchiest },
     takenTrees: state.players.map((entry) => entry.tree),
     you,
   };

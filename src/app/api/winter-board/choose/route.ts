@@ -1,4 +1,4 @@
-import { BoardError, boardView, chooseRoute } from "@/lib/winter-board/logic";
+import { BoardError, boardView, chooseRoute, tick } from "@/lib/winter-board/logic";
 import { mutateBoard } from "@/lib/winter-board/store";
 import { handle, playerIdFrom, readRecord } from "../route-kit";
 
@@ -11,7 +11,8 @@ export async function POST(request: Request) {
     const body = await readRecord(request);
     const playerId = playerIdFrom(body.playerId);
     if (!playerId) throw new BoardError("Join the game first.");
-    const state = await mutateBoard((current) => chooseRoute(current, playerId, body.route));
-    return boardView(state, playerId);
+    const now = Date.now();
+    const state = await mutateBoard((current) => chooseRoute(tick(current, now), playerId, body.route, { now, step: body.step }));
+    return boardView(state, playerId, now);
   });
 }

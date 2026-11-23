@@ -11,6 +11,6 @@ export async function POST(request: Request) {
     const body = await readRecord(request);
     const playerId = playerIdFrom(body.playerId) ?? crypto.randomUUID();
     const state = await mutateBoard((current) => joinBoard(current, { playerId, name: body.name, tree: body.tree }, Date.now()));
-    return { playerId, view: boardView(state, playerId) };
+    return { playerId, view: boardView(state, playerId, Date.now()) };
   });
 }

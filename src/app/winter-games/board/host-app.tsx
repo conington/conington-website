@@ -7,6 +7,7 @@ import type { BoardView } from "@/lib/winter-board/logic";
 import { BoardSvg } from "./board-svg";
 import { postJson, useHydrated } from "./client";
 import { LastEvent } from "./last-event";
+import { RiskMeter, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -23,9 +24,92 @@ function useJoinLink(): string {
 }
 
 type HostBody =
-  | { action: "roll" | "skip" | "restart" | "clear" }
+  | { action: "roll" | "stop" | "skip" | "restart" | "clear" }
   | { action: "choose"; route: "icy" | "cozy" }
+  | { action: "steal"; victimId: string }
   | { action: "remove"; playerId: string };
+
+/** How long a big pop-up stays up on the shared screen. */
+const POPUP_MS = 5000;
+const REVEAL_MS = 7000;
+
+type Popup = { key: string; tone: "bust" | "steal" | "win" | "bump" | "reveal" | "quiz"; title: string; lines: string[] };
+
+/** Big pop-ups for the shared screen, worked out from the latest event and the server clock. */
+function popupsFor(view: BoardView): Popup[] {
+  const out: Popup[] = [];
+  const last = view.last;
+  if (last && view.now - last.at < POPUP_MS) {
+    if (last.kind === "bust") {
+      out.push({
+        key: `e${last.seq}`,
+        tone: "bust",
+        title: last.total ? `Snowed in with ${last.total}!` : "Snowed in!",
+        lines: [`${last.name} rolled a 1${last.total ? ` and loses ${last.total}` : ""}.`],
+      });
+    } else if (last.kind === "steal" && last.victim) {
+      out.push({ key: `e${last.seq}`, tone: "steal", title: `${last.name}'s Grinch stole a gift from ${last.victim.name}!`, lines: [] });
+    } else if (last.kind === "win") {
+      out.push({ key: `e${last.seq}`, tone: "win", title: `${last.name} made it to the North Pole!`, lines: ["Hooray! Merry Christmas!"] });
+    }
+    if (last.bumped.length > 0) {
+      out.push({
+        key: `b${last.seq}`,
+        tone: "bump",
+        title: `${last.name} bumped ${last.bumped.map((b) => b.name).join(" and ")} back 3!`,
+        lines: [],
+      });
+    }
+  }
+  const quiz = view.quiz;
+  if (quiz && view.now < quiz.endsAt) {
+    const left = Math.max(0, Math.ceil((quiz.endsAt - view.now) / 1000));
+    out.push({
+      key: `q${quiz.id}`,
+      tone: "quiz",
+      title: quiz.q,
+      lines: [`Pick the punchline on your screen. ${left}s left, ${quiz.answered.length} of ${view.players.length} picked.`],
+    });
+  }
+  const reveal = view.reveal;
+  if (reveal && view.now - reveal.at < REVEAL_MS) {
+    const names = reveal.winners.map((w) => w.name);
+    out.push({
+      key: `r${reveal.id}`,
+      tone: "reveal",
+      title: reveal.a,
+      lines: [reveal.q, names.length ? `Got it: ${names.join(", ")}. Up 1 square!` : "Nobody got it!"],
+    });
+  }
+  return out;
+}
+
+function Popups({ view }: { view: BoardView }) {
+  const [closed, setClosed] = useState<string[]>([]);
+  const shown = popupsFor(view).filter((popup) => !closed.includes(popup.key));
+  if (shown.length === 0) return null;
+  return (
+    <div className="wb-popups" aria-live="assertive">
+      {shown.map((popup) => (
+        <button
+          key={popup.key}
+          type="button"
+          className={`wb-popup wb-popup-${popup.tone}`}
+          onClick={() => setClosed((list) => [...list.slice(-20), popup.key])}
+          title="Click to close"
+        >
+          {popup.tone === "reveal" ? <span className="wb-popup-q">{popup.lines[0]}</span> : null}
+          <span className="wb-popup-title">{popup.title}</span>
+          {(popup.tone === "reveal" ? popup.lines.slice(1) : popup.lines).map((line) => (
+            <span key={line} className="wb-popup-line">
+              {line}
+            </span>
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function BoardHostApp() {
   const hydrated = useHydrated();
@@ -38,7 +122,7 @@ export function BoardHostApp() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    void postJson<BoardView>("/api/winter-board/host", body)
+    void postJson<BoardView>("/api/winter-board/host", { ...body, step: view?.step })
       .then((next) => {
         apply(next);
         setConfirm(null);
@@ -49,12 +133,15 @@ export function BoardHostApp() {
 
   const current = view?.players.find((p) => p.id === view.turnId) ?? null;
   const forkPlayer = view?.pending ? view.players.find((p) => p.id === view.pending?.playerId) : null;
+  const grinchPlayer = view?.grinch ? view.players.find((p) => p.id === view.grinch?.playerId) : null;
+  const quiz = view?.quiz && view.now < view.quiz.endsAt ? view.quiz : null;
   const winner = view?.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
 
   return (
     <main className="wb-host">
       <section className="wb-stage" aria-label="Board">
         {view ? <BoardSvg view={view} /> : <p className="wb-wait">Loading the board…</p>}
+        {view ? <Popups view={view} /> : null}
       </section>
       <aside className="wb-side">
         <h1 className="wb-title">Race to the North Pole</h1>
@@ -75,9 +162,31 @@ export function BoardHostApp() {
           <>
             <div className="wb-now">
               {winner ? (
-                <p className="wb-now-line">
-                  <TreePiece treeId={winner.tree} size={44} /> {winner.name} wins!
-                </p>
+                <>
+                  <p className="wb-now-line">
+                    <TreePiece treeId={winner.tree} size={44} /> {winner.name} wins!
+                  </p>
+                  <WinStats view={view} />
+                </>
+              ) : grinchPlayer && view.grinch ? (
+                <>
+                  <p className="wb-now-line">
+                    <TreePiece treeId={grinchPlayer.tree} size={44} /> {grinchPlayer.name}&apos;s Grinch is picking
+                  </p>
+                  <p className="wb-hostnote">
+                    Pick for them, or wait {Math.max(0, Math.ceil((view.grinch.deadline - view.now) / 1000))}s and the Grinch grabs from whoever has the most.
+                  </p>
+                  <div className="wb-row">
+                    {view.grinch.targets.map((t) => (
+                      <button key={t.id} className="wb-btn wb-btn-grinch" type="button" disabled={busy} onClick={() => act({ action: "steal", victimId: t.id })}>
+                        Steal from {t.name}
+                      </button>
+                    ))}
+                    <button className="wb-btn wb-btn-quiet" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
+                      Skip turn
+                    </button>
+                  </div>
+                </>
               ) : forkPlayer ? (
                 <>
                   <p className="wb-now-line">
@@ -97,10 +206,16 @@ export function BoardHostApp() {
                   <p className="wb-now-line">
                     <TreePiece treeId={current.tree} size={44} /> {current.name}&apos;s turn
                   </p>
+                  {view.turnTotal > 0 ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Turn total" small /> : null}
                   <div className="wb-row">
                     <button className="wb-btn" type="button" disabled={busy} onClick={() => act({ action: "roll" })}>
-                      Roll for {current.name}
+                      {view.turnTotal > 0 ? `Roll again for ${current.name}` : `Roll for ${current.name}`}
                     </button>
+                    {view.turnTotal > 0 ? (
+                      <button className="wb-btn wb-btn-cozy" type="button" disabled={busy} onClick={() => act({ action: "stop" })}>
+                        Stop, move {view.turnTotal}
+                      </button>
+                    ) : null}
                     <button className="wb-btn wb-btn-quiet" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
                       Skip turn
                     </button>
@@ -110,6 +225,11 @@ export function BoardHostApp() {
                 <p className="wb-now-line">Waiting for players to join…</p>
               )}
             </div>
+            {quiz ? (
+              <p className="wb-hostnote wb-quizline">
+                Punchline guess: {quiz.answered.length} of {view.players.length} picked, {Math.max(0, Math.ceil((quiz.endsAt - view.now) / 1000))}s left
+              </p>
+            ) : null}
             <LastEvent last={view.last} size="big" />
             <ul className="wb-roster" aria-label="Players">
               {view.players.map((player) => (

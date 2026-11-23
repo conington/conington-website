@@ -1,4 +1,4 @@
-import { applyHost, boardView, parseHostAction } from "@/lib/winter-board/logic";
+import { applyHost, boardView, parseHostAction, tick } from "@/lib/winter-board/logic";
 import { mutateBoard } from "@/lib/winter-board/store";
 import { handle, readRecord } from "../route-kit";
 
@@ -10,7 +10,8 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   return handle(async () => {
     const action = parseHostAction(await readRecord(request));
-    const state = await mutateBoard((current) => applyHost(current, action));
-    return boardView(state, null);
+    const now = Date.now();
+    const state = await mutateBoard((current) => applyHost(tick(current, now), action, { now }));
+    return boardView(state, null, now);
   });
 }

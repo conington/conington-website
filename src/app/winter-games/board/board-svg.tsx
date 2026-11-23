@@ -28,7 +28,7 @@ function CandyPath({ keys, icy = false }: { keys: readonly string[]; icy?: boole
   );
 }
 
-function Ladder({ from, to }: { from: Space; to: Space }) {
+function Ladder({ from, to, used = false }: { from: Space; to: Space; used?: boolean }) {
   // A candy cane laid from the ladder square up to where it lands, hook at the top.
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -44,7 +44,7 @@ function Ladder({ from, to }: { from: Space; to: Space }) {
   const ny = ux;
   const hook = `M${sx},${sy} L${ex},${ey} Q${ex + ux * 30 + nx * 4},${ey + uy * 30 + ny * 4} ${ex + nx * 30},${ey + ny * 30}`;
   return (
-    <g fill="none" strokeLinecap="round" opacity={0.95}>
+    <g fill="none" strokeLinecap="round" opacity={0.95} className={used ? "wb-used" : undefined}>
       <path d={hook} stroke={INK} strokeWidth={26} />
       <path d={hook} stroke="#ffffff" strokeWidth={18} />
       <path d={hook} stroke="#e1063a" strokeWidth={18} strokeDasharray="12 12" strokeLinecap="butt" />
@@ -52,7 +52,7 @@ function Ladder({ from, to }: { from: Space; to: Space }) {
   );
 }
 
-function Slide({ from, to }: { from: Space; to: Space }) {
+function Slide({ from, to, used = false }: { from: Space; to: Space; used?: boolean }) {
   const mx = (from.x + to.x) / 2;
   const my = (from.y + to.y) / 2;
   const dx = to.x - from.x;
@@ -63,7 +63,7 @@ function Slide({ from, to }: { from: Space; to: Space }) {
   const cy = my + dx * bend;
   const d = `M${from.x},${from.y} Q${cx},${cy} ${to.x},${to.y}`;
   return (
-    <g fill="none" strokeLinecap="round">
+    <g fill="none" strokeLinecap="round" className={used ? "wb-used" : undefined}>
       <path d={d} stroke={INK} strokeWidth={30} opacity={0.9} />
       <path d={d} stroke="#bfe9ff" strokeWidth={22} />
       <path d={d} stroke="#5bc8f5" strokeWidth={6} strokeDasharray="2 14" />
@@ -141,6 +141,23 @@ function SpaceMark({ space }: { space: Space }) {
           <path d="M14 24 L26 22 L22 10" fill="none" stroke={INK} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
         </>
       );
+    case "grinch":
+      // A die-cut sticker: white rim, Grinch-green face, a sly grin, and the word GRINCH.
+      return (
+        <g transform="rotate(-8)">
+          <circle cx={3} cy={5} r={52} fill={INK} opacity={0.55} />
+          <circle {...base} r={52} fill="#ffffff" />
+          <circle cx={0} cy={0} r={43} fill="#5fb92e" stroke="#2c6e12" strokeWidth={3} />
+          <path d="M-26 -20 L-8 -12 M26 -20 L8 -12" stroke={INK} strokeWidth={5} strokeLinecap="round" />
+          <ellipse cx={-14} cy={-5} rx={6} ry={5} fill="#e1063a" stroke={INK} strokeWidth={2} />
+          <ellipse cx={14} cy={-5} rx={6} ry={5} fill="#e1063a" stroke={INK} strokeWidth={2} />
+          <path d="M-20 8 Q2 22 24 4" fill="none" stroke={INK} strokeWidth={4.5} strokeLinecap="round" />
+          <rect x={-40} y={20} width={80} height={24} rx={8} fill={INK} />
+          <text className="wb-sq-grinch" y={39}>
+            GRINCH
+          </text>
+        </g>
+      );
     case "fork":
       return (
         <>
@@ -153,7 +170,7 @@ function SpaceMark({ space }: { space: Space }) {
   }
 }
 
-type Placed = { id: string; name: string; tree: string; x: number; y: number; current: boolean };
+type Placed = { id: string; name: string; tree: string; x: number; y: number; current: boolean; bounce: string | null };
 
 /** Fan several pieces on the same square so every piece and name stays readable. */
 function placeTokens(view: BoardView): Placed[] {
@@ -176,7 +193,12 @@ function placeTokens(view: BoardView): Placed[] {
       const rows = Math.ceil(n / perRow);
       const x = space.x + (col - (inRow - 1) / 2) * 96 + (row % 2) * 22;
       const y = space.y - 34 + (row - (rows - 1) / 2) * 78;
-      placed.push({ id: player.id, name: player.name, tree: player.tree, x, y, current: player.id === view.turnId });
+      const last = view.last;
+      const fresh = last && view.now - last.at < 4000;
+      let bounce: string | null = null;
+      if (fresh && last.playerId === player.id && last.via) bounce = `${last.via}-${last.seq}`;
+      if (fresh && last.bumped.some((b) => b.id === player.id)) bounce = `bump-${last.seq}`;
+      placed.push({ id: player.id, name: player.name, tree: player.tree, x, y, current: player.id === view.turnId, bounce });
     });
   }
   return placed;
@@ -193,8 +215,10 @@ function Token({ token }: { token: Placed }) {
   return (
     <g className={`wb-token${token.current ? " is-current" : ""}`} style={{ transform: `translate(${token.x}px, ${token.y}px)` }}>
       {token.current ? <ellipse cx={0} cy={50} rx={62} ry={18} className="wb-token-glow" /> : null}
-      <g transform="translate(-55 -70) scale(1.1)">
-        <TreeArt tree={treeById(token.tree)} />
+      <g key={token.bounce ?? "still"} className={token.bounce ? "wb-bounce" : undefined}>
+        <g transform="translate(-55 -70) scale(1.1)">
+          <TreeArt tree={treeById(token.tree)} />
+        </g>
       </g>
       <rect x={-width / 2} y={46} width={width} height={40} rx={20} fill={INK} stroke={token.current ? "#ffffff" : "#8c8794"} strokeWidth={3} />
       <text className={`wb-token-name${long ? " is-long" : ""}`} y={long ? 73 : 75}>
@@ -208,6 +232,10 @@ export function BoardSvg({ view }: { view: BoardView }) {
   const byKey = new Map(SPACES.map((space) => [space.key, space]));
   const forkA = byKey.get("r1-8");
   const forkB = byKey.get("r2-8");
+  // Light up the ladder or slide the last move rode, for a few seconds.
+  const last = view.last;
+  const rider = last && last.via && view.now - last.at < 4000 ? view.players.find((p) => p.id === last.playerId) : null;
+  const usedKey = rider ? SPACES.find((s) => s.kind === last?.via && s.to === rider.pos)?.key : null;
   return (
     <svg className="wb-board" viewBox="0 0 1600 1000" role="img" aria-label="Christmas board with a candy-cane path to the North Pole">
       <CandyPath keys={ROW_KEYS.cozyA} />
@@ -218,10 +246,10 @@ export function BoardSvg({ view }: { view: BoardView }) {
       <CandyPath keys={ROW_KEYS.row2} />
       <CandyPath keys={ROW_KEYS.row3} />
       {SPACES.filter((s) => s.kind === "slide" && s.to != null).map((s) => (
-        <Slide key={s.key} from={s} to={SPACES[s.to ?? 0]} />
+        <Slide key={s.key} from={s} to={SPACES[s.to ?? 0]} used={s.key === usedKey} />
       ))}
       {SPACES.filter((s) => s.kind === "ladder" && s.to != null).map((s) => (
-        <Ladder key={s.key} from={s} to={SPACES[s.to ?? 0]} />
+        <Ladder key={s.key} from={s} to={SPACES[s.to ?? 0]} used={s.key === usedKey} />
       ))}
       {SPACES.map((space) => (
         <g key={space.key} transform={`translate(${space.x} ${space.y})`}>

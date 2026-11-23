@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { BoardView } from "@/lib/winter-board/logic";
 import { MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
@@ -9,6 +9,7 @@ import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
 import { LastEvent } from "./last-event";
+import { RiskMeter, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -168,6 +169,8 @@ function isTyping(target: EventTarget | null): boolean {
   return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
 }
 
+const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
+
 function TurnPanel({
   view,
   playerId,
@@ -181,17 +184,33 @@ function TurnPanel({
 }) {
   const me = view.players.find((p) => p.id === playerId);
   const [pending, setPending] = useState(false);
-  const myTurn = view.phase === "playing" && view.turnId === playerId && !view.pending;
+  const free = view.phase === "playing" && !view.pending && !view.grinch;
+  const myTurn = free && view.turnId === playerId;
   const myFork = view.pending?.playerId === playerId;
+  const myGrinch = view.grinch?.playerId === playerId;
+  const quiz = view.quiz && view.now < view.quiz.endsAt ? view.quiz : null;
+  const quizOpen = quiz != null && quiz.mine == null;
+  const pushing = myTurn && view.turnTotal > 0;
+  // At most the Roll button plus 3 choices: with a guess open, Roll again and Stop wait until you pick.
+  const turnHidden = quizOpen && pushing;
+
+  const send = useCallback(
+    (url: string, body: Record<string, unknown>, fallback: string) => {
+      if (pending) return;
+      setPending(true);
+      onError(null);
+      void postJson<BoardView>(url, { playerId, step: view.step, ...body })
+        .then(onView)
+        .catch((err: unknown) => onError(errorText(err, fallback)))
+        .finally(() => setPending(false));
+    },
+    [pending, playerId, view.step, onView, onError],
+  );
+
   const doRoll = useCallback(() => {
-    if (!myTurn || pending) return;
-    setPending(true);
-    onError(null);
-    void postJson<BoardView>("/api/winter-board/roll", { playerId })
-      .then(onView)
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That roll didn't go through."))
-      .finally(() => setPending(false));
-  }, [myTurn, pending, playerId, onView, onError]);
+    if (!myTurn || turnHidden) return;
+    send("/api/winter-board/roll", {}, "That roll didn't go through.");
+  }, [myTurn, turnHidden, send]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -205,26 +224,104 @@ function TurnPanel({
     return () => window.removeEventListener("keydown", onKey);
   }, [doRoll]);
 
-  function choose(route: "icy" | "cozy") {
-    if (pending) return;
-    setPending(true);
-    onError(null);
-    void postJson<BoardView>("/api/winter-board/choose", { playerId, route })
-      .then(onView)
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That pick didn't go through."))
-      .finally(() => setPending(false));
-  }
-
   if (!me) return null;
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
   const waitingFor = view.pending
     ? view.players.find((p) => p.id === view.pending?.playerId)?.name
-    : view.turnName;
+    : view.grinch
+      ? view.players.find((p) => p.id === view.grinch?.playerId)?.name
+      : view.turnName;
+  const revealFresh = view.reveal && view.now - view.reveal.at < 8000 ? view.reveal : null;
+  const iWon = revealFresh?.winners.find((w) => w.id === playerId);
+  const bust = view.last?.kind === "bust" && view.last.playerId === playerId && view.now - view.last.at < 6000 ? view.last : null;
+
+  let action: ReactNode;
+  let help = "";
+  if (winner) {
+    action = (
+      <div className="wb-winbox" role="status">
+        <p className="wb-banner">{winner.id === playerId ? "You win!" : `${winner.name} wins!`}</p>
+        <WinStats view={view} />
+      </div>
+    );
+  } else if (myGrinch && view.grinch) {
+    action = (
+      <div className="wb-grinch-pick" role="group" aria-label="Pick who the Grinch robs">
+        <p className="wb-choice-title">Grinch! Steal a gift from:</p>
+        <div className="wb-targets">
+          {view.grinch.targets.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="wb-target"
+              disabled={pending}
+              onClick={() => send("/api/winter-board/steal", { victimId: t.id }, "That steal didn't go through.")}
+            >
+              <TreePiece treeId={t.tree} size={34} />
+              <span className="wb-target-name">{t.name}</span>
+              <span className="wb-target-gifts">{t.gifts}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+    help = `Click a name. In ${Math.max(0, Math.ceil((view.grinch.deadline - view.now) / 1000))}s the Grinch picks for you.`;
+  } else if (myFork) {
+    action = (
+      <div className="wb-fork" role="group" aria-label="Pick a path">
+        <p className="wb-fork-title">Pick a path</p>
+        <button className="wb-btn wb-btn-icy" type="button" disabled={pending} onClick={() => send("/api/winter-board/choose", { route: "icy" }, "That pick didn't go through.")}>
+          Icy shortcut
+          <span>Short, but slippery</span>
+        </button>
+        <button className="wb-btn wb-btn-cozy" type="button" disabled={pending} onClick={() => send("/api/winter-board/choose", { route: "cozy" }, "That pick didn't go through.")}>
+          Cozy path
+          <span>Long, with more gifts</span>
+        </button>
+      </div>
+    );
+  } else if (turnHidden) {
+    action = <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Your total" />;
+    help = "Pick a punchline first, then roll again or stop.";
+  } else if (pushing) {
+    action = (
+      <>
+        <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Your total" />
+        <div className="wb-push" role="group" aria-label="Roll again or stop">
+          <button className="wb-roll is-live wb-roll-again" type="button" disabled={pending} onClick={doRoll}>
+            Roll again
+          </button>
+          <button className="wb-btn wb-btn-stop" type="button" disabled={pending} onClick={() => send("/api/winter-board/stop", {}, "That stop didn't go through.")}>
+            Stop
+            <span>Move {view.turnTotal}</span>
+          </button>
+        </div>
+      </>
+    );
+    help = "A 1 snows you in and you lose it all.";
+  } else {
+    const other = !myTurn && view.turnTotal > 0 && view.turnId !== playerId;
+    action = (
+      <>
+        <button
+          className={`wb-roll${myTurn ? " is-live" : ""}${quizOpen ? " is-short" : ""}`}
+          type="button"
+          disabled={!myTurn || pending}
+          onClick={doRoll}
+          aria-describedby="wb-roll-help"
+        >
+          {myTurn ? (pending ? "Rolling…" : "Your turn! Roll") : `Waiting for ${waitingFor ?? "players"}`}
+        </button>
+        {other ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label={`${view.turnName ?? "They"} has`} small /> : null}
+      </>
+    );
+    help = myTurn ? "Click Roll, or press Space or Enter. Roll as often as you like." : quizOpen ? "" : "Watch the shared screen.";
+  }
 
   return (
     <section className="wb-turn">
       <header className="wb-me">
-        <TreePiece treeId={me.tree} size={92} title={`Your piece: ${me.treeLabel} tree`} />
+        <TreePiece treeId={me.tree} size={quizOpen ? 56 : 76} title={`Your piece: ${me.treeLabel} tree`} />
         <div>
           <p className="wb-me-name">{me.name}</p>
           <p className="wb-me-gifts">
@@ -233,38 +330,76 @@ function TurnPanel({
         </div>
       </header>
 
-      {winner ? (
-        <p className="wb-banner" role="status">
-          {winner.id === playerId ? "You win!" : `${winner.name} wins!`}
+      {quiz && !winner ? (
+        <Punchline
+          quiz={quiz}
+          now={view.now}
+          disabled={pending}
+          onPick={(choice) => {
+            if (pending) return;
+            setPending(true);
+            onError(null);
+            void postJson<BoardView>("/api/winter-board/answer", { playerId, choice })
+              .then(onView)
+              .catch((err: unknown) => onError(errorText(err, "That pick didn't go through.")))
+              .finally(() => setPending(false));
+          }}
+        />
+      ) : revealFresh && !winner ? (
+        <p className={`wb-revealnote${iWon ? " is-right" : ""}`} role="status">
+          {iWon ? (iWon.moved ? "You got the punchline! Up 1 square." : "You got the punchline!") : `Punchline: ${revealFresh.a}`}
         </p>
-      ) : myFork ? (
-        <div className="wb-fork" role="group" aria-label="Pick a path">
-          <p className="wb-fork-title">Pick a path</p>
-          <button className="wb-btn wb-btn-icy" type="button" disabled={pending} onClick={() => choose("icy")} autoFocus>
-            Icy shortcut
-            <span>Short, but slippery</span>
-          </button>
-          <button className="wb-btn wb-btn-cozy" type="button" disabled={pending} onClick={() => choose("cozy")}>
-            Cozy path
-            <span>Long, with more gifts</span>
-          </button>
+      ) : null}
+
+      {bust && !quizOpen && !winner ? (
+        <p className="wb-bust" role="status">
+          <strong>Snowed in!</strong>
+          <span>{bust.total ? `You rolled a 1 and lost ${bust.total}.` : "You rolled a 1. No move this turn."}</span>
+        </p>
+      ) : null}
+      {action}
+      {help ? (
+        <p id="wb-roll-help" className="wb-help">
+          {help}
+        </p>
+      ) : null}
+
+      <LastEvent last={view.last} size="small" hideJoke={quiz != null} />
+    </section>
+  );
+}
+
+function Punchline({
+  quiz,
+  now,
+  disabled,
+  onPick,
+}: {
+  quiz: NonNullable<BoardView["quiz"]>;
+  now: number;
+  disabled: boolean;
+  onPick: (choice: number) => void;
+}) {
+  const left = Math.max(0, Math.ceil((quiz.endsAt - now) / 1000));
+  return (
+    <div className="wb-quiz" role="group" aria-label="Pick the punchline">
+      <p className="wb-quiz-q">
+        <span className="wb-quiz-time" aria-label={`${left} seconds left`}>
+          {left}s
+        </span>
+        {quiz.q}
+      </p>
+      {quiz.mine == null ? (
+        <div className="wb-quiz-choices">
+          {quiz.choices.map((line, i) => (
+            <button key={line} type="button" className="wb-choice" disabled={disabled} onClick={() => onPick(i)}>
+              {line}
+            </button>
+          ))}
         </div>
       ) : (
-        <button
-          className={`wb-roll${myTurn ? " is-live" : ""}`}
-          type="button"
-          disabled={!myTurn || pending}
-          onClick={doRoll}
-          aria-describedby="wb-roll-help"
-        >
-          {myTurn ? (pending ? "Rolling…" : "Your turn!") : `Waiting for ${waitingFor ?? "players"}`}
-        </button>
+        <p className="wb-quiz-picked">You picked: {quiz.choices[quiz.mine]} Watch the big screen.</p>
       )}
-      <p id="wb-roll-help" className="wb-help">
-        {myTurn ? "Click the button, or press Space or Enter, to roll." : myFork ? "" : "Watch the shared screen."}
-      </p>
-
-      <LastEvent last={view.last} size="small" />
-    </section>
+    </div>
   );
 }

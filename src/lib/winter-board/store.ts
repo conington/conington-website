@@ -3,7 +3,7 @@ import { Redis } from "@upstash/redis";
 import { winterKey } from "@/lib/winter-games/keys";
 import { memoryStoreAllowed, readRedisCredentials } from "@/lib/winter-trivia/store";
 
-import { BoardError, freshBoard, isBoardState, type BoardState } from "./logic";
+import { BoardError, freshBoard, loadBoard, type BoardState } from "./logic";
 
 /** One sitting. Refreshed on every write, so an old game ages out. */
 const STATE_TTL_SECONDS = 60 * 60 * 24 * 2;
@@ -68,7 +68,7 @@ export async function readBoard(): Promise<BoardState> {
   if (assertConfigured() === "memory") return structuredClone(memoryBucket().state);
   try {
     const raw = await getRedis().get<unknown>(dataKey());
-    return raw != null && isBoardState(raw) ? raw : freshBoard();
+    return loadBoard(raw);
   } catch (error) {
     if (error instanceof BoardError) throw error;
     console.error("winter-board read failed");
@@ -102,7 +102,7 @@ export async function mutateBoard(fn: (state: BoardState) => BoardState): Promis
     }
     if (!acquired) throw new BoardError("The board is busy. Try again in a second.", 503);
     const raw = await redis.get<unknown>(dataKey());
-    const next = fn(raw != null && isBoardState(raw) ? raw : freshBoard());
+    const next = fn(loadBoard(raw));
     await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
     return next;
   } catch (error) {

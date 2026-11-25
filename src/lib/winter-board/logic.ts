@@ -223,7 +223,7 @@ function passTurn(state: BoardState): { turn: number; turns: number } {
 export const GRINCH_MISSES: readonly string[] = [
   "The Grinch checked every stocking. Empty. Even his heart grew a size out of pity.",
   "The Grinch went to steal a gift, but the shelves were bare. He left a one-star review.",
-  "Nobody has a gift yet, so the Grinch stole a joke instead. This one.",
+  "Nobody has a gift yet, so the Grinch stole a joke instead.",
   "The Grinch found nothing to take. He says he is not grumpy, just gift-intolerant.",
   "No gifts to grab. The Grinch went home to sulk in his very small cave.",
 ];

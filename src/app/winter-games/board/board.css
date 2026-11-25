@@ -610,17 +610,26 @@
 .wb-elf-hunt { position: absolute; top: 8%; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 20px; background: #16121c; color: #ffffff; border: 3px solid #e1063a; border-radius: 999px; font-weight: 900; font-size: 30px; }
 .wb-elf-resultwrap { position: absolute; top: 10%; left: 7%; right: 7%; display: flex; justify-content: center; }
 .wg-root .wb-elf-result { margin: 0; display: block; text-align: center; }
-.wb-elf.is-compact { position: relative; inset: auto; min-height: 150px; margin: 6px 0 10px; border-radius: 16px; background: #10240a; border: 3px solid #5fb92e; justify-content: flex-start; }
-.wb-elf.is-compact .wb-elf-pop { left: 6px; }
-.wb-elf.is-compact .wb-elf-bubble { font-size: 18px; padding: 6px 10px; border-width: 3px; left: 92%; bottom: 60%; }
-.wb-elf.is-compact .wb-elf-hunt { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; font-size: 18px; }
-.wb-elf.is-compact .wb-elf-resultwrap { top: auto; bottom: 8px; left: 112px; right: 8px; justify-content: flex-end; }
+.wb-elf-resultwrap.is-low { top: 40%; left: 24%; right: 3%; }
+.wb-elf.is-compact { position: relative; inset: auto; margin: 6px 0 10px; padding: 10px 10px 12px; border-radius: 16px; background: #10240a; border: 3px solid #5fb92e; align-items: stretch; justify-content: flex-start; }
+.wb-elf.is-compact .wb-elf-pop { position: relative; left: auto; bottom: auto; align-self: flex-start; }
+.wb-elf.is-compact .wb-elf-bubble { font-size: 18px; padding: 6px 10px; border-width: 3px; left: 92%; bottom: 52%; }
+.wb-elf.is-compact .wb-elf-hunt { position: static; transform: none; align-self: center; margin-top: 8px; font-size: 18px; }
+.wb-elf.is-compact .wb-elf-resultwrap { position: static; margin-top: 8px; }
 .wg-root .wb-elf.is-compact .wb-elf-result { padding: 8px 12px; }
 .wg-root .wb-elf.is-compact .wb-elf-result .wb-popup-title { font-size: 20px; }
-.wb-elf-dim { fill: rgba(8, 6, 14, .62); }
-.wb-elf-spot { fill: rgba(255, 255, 255, .28); stroke: #ffffff; stroke-width: 4; }
+/* The host overlay scales with the board, so phones and small laptops see the whole elf. */
+.wb-elf:not(.is-compact) { container-type: size; }
+.wb-elf:not(.is-compact) .wb-elf-art { width: min(170px, 24cqw); height: auto; }
+.wb-elf:not(.is-compact) .wb-elf-bubble { font-size: min(30px, 4.2cqw); padding: .33em .6em; border-width: min(4px, .6cqw); }
+.wg-root .wb-elf:not(.is-compact) .wb-elf-result { padding: min(18px, 2.4cqw) min(30px, 3.8cqw); }
+.wg-root .wb-elf:not(.is-compact) .wb-elf-result .wb-popup-title { font-size: min(46px, 6.2cqw); }
+.wb-elf-spotmove { transition: transform .25s ease-out; }
+.wb-elf-dim { fill: rgba(8, 6, 14, .7); }
+.wb-elf-spot { fill: rgba(255, 255, 255, .42); stroke: #ffffff; stroke-width: 7; }
 @keyframes wb-elf-up { from { transform: translateY(110%); } to { transform: translateY(0); } }
 @keyframes wb-elf-wobble { 0%, 100% { rotate: 0deg; } 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
 @media (prefers-reduced-motion: reduce) {
   .wb-elf-pop, .wg-root .wb-elf-result { animation: none !important; }
+  .wb-elf-spotmove { transition: none; }
 }

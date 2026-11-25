@@ -251,7 +251,6 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null): {
 function Token({ token }: { token: Placed }) {
   return (
     <g className={`wb-token${token.current ? " is-current" : ""}`} style={{ transform: `translate(${token.x}px, ${token.y}px)` }}>
-      {token.spot ? <ellipse cx={0} cy={6} rx={70} ry={78} className="wb-elf-spot" /> : null}
       {token.current ? <ellipse cx={0} cy={44} rx={56} ry={16} className="wb-token-glow" /> : null}
       <g key={token.bounce ?? "still"} className={token.bounce ? "wb-bounce" : undefined}>
         <g transform={`scale(${token.scale}) translate(-55 -70) scale(1.1)`}>
@@ -283,6 +282,7 @@ export function BoardSvg({ view, bigTags = false, elf = null }: { view: BoardVie
   const forkA = byKey.get(FORK_A_KEY);
   const forkB = byKey.get(FORK_B_KEY);
   const { trees, labels } = placeTokens(view, bigTags, elf);
+  const spotTree = trees.find((token) => token.spot) ?? null;
   // Light up the ladder or slide the last move rode, for a few seconds.
   const last = view.last;
   const rider = last && last.via && view.now - last.at < 4000 ? view.players.find((p) => p.id === last.playerId) : null;
@@ -322,7 +322,12 @@ export function BoardSvg({ view, bigTags = false, elf = null }: { view: BoardVie
         </g>
       ) : null}
       {elf ? <rect className="wb-elf-dim" x={0} y={0} width={VIEW_W} height={VIEW_H} /> : null}
-      {trees.map((token) => (
+      {spotTree ? (
+        <g className="wb-elf-spotmove" style={{ transform: `translate(${spotTree.x}px, ${spotTree.y}px)` }}>
+          <ellipse cx={0} cy={6} rx={72} ry={80} className="wb-elf-spot" />
+        </g>
+      ) : null}
+      {[...trees.filter((token) => !token.spot), ...trees.filter((token) => token.spot)].map((token) => (
         <Token key={token.id} token={token} />
       ))}
       {labels.map((label) => (

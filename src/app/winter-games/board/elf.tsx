@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ELF_SHUFFLE_MS, type BoardView, type ElfStrike } from "@/lib/winter-board/logic";
+import { SPACES, VIEW_H } from "@/lib/winter-board/board";
 
 export type ElfPhase = {
   elf: ElfStrike;
@@ -73,18 +74,18 @@ export function ElfOverlay({ phase, compact = false }: { phase: ElfPhase | null;
   return (
     <div className={`wb-elf${compact ? " is-compact" : ""}`} role="status" aria-live="assertive">
       <div className="wb-elf-pop">
-        <p className="wb-elf-bubble">Hee hee! Mischief time!</p>
+        {compact || !landed ? <p className="wb-elf-bubble">Hee hee! Mischief time!</p> : null}
         <ElfArt size={compact ? 92 : 170} />
       </div>
       {landed ? (
-        <div className="wb-elf-resultwrap">
+        <div className={`wb-elf-resultwrap${!compact && (SPACES[elf.to]?.y ?? VIEW_H) < VIEW_H / 2 ? " is-low" : ""}`}>
           <p className="wb-popup wb-popup-steal wb-elf-result">
             <span className="wb-popup-title">{elf.text}</span>
           </p>
         </div>
-      ) : (
+      ) : compact ? (
         <p className="wb-elf-hunt">Who will it be?</p>
-      )}
+      ) : null}
     </div>
   );
 }

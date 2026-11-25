@@ -179,11 +179,6 @@ export function BoardHostApp() {
         <ElfOverlay phase={elf} />
       </section>
       <aside className={`wb-side${view && (view.last || view.clock.endsAt != null) ? " is-live" : ""}`}>
-        <ol className="wb-rules">
-          {RULES.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-        </ol>
         {error ? (
           <p className="wb-error" role="alert">
             {error}
@@ -318,6 +313,11 @@ export function BoardHostApp() {
           </>
         ) : null}
       </aside>
+      <ol className="wb-rules wb-rules-strip" aria-label="How to play">
+        {RULES.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ol>
     </main>
   );
 }

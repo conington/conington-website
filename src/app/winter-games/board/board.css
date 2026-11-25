@@ -633,3 +633,30 @@
   .wb-elf-pop, .wg-root .wb-elf-result { animation: none !important; }
   .wb-elf-spotmove { transition: none; }
 }
+
+/* The rules sit in one strip under the board and side panel, so all 4 always show on a 1366 x 768 host screen.
+   The Now playing bar shrinks to one row on the board host page to make room. */
+.wb-rules-strip { grid-column: 1 / -1; }
+@media (min-width: 1101px) {
+  .wg-stage:has(.wb-host) .wg-nowplaying { display: flex; align-items: center; gap: 12px; padding: 4px 10px; margin: 2px 0 6px; }
+  .wg-stage:has(.wb-host) .wg-nowplaying-label { margin: 0; font-size: 14px; white-space: nowrap; }
+  .wg-stage:has(.wb-host) .wg-nowplaying-btns { flex: 1; gap: 6px; }
+  .wg-root .wg-stage:has(.wb-host) button.wg-nowplaying-btn { min-height: 32px; padding: 2px 8px; font-size: 14px; white-space: nowrap; }
+  .wb-rules.wb-rules-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 14px;
+    padding: 4px 12px;
+    border-radius: 12px;
+    background: rgba(8, 10, 14, .85);
+    border: 2px solid rgba(244, 239, 228, .25);
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .wb-rules.wb-rules-strip { list-style: none; counter-reset: wb-rule; }
+  .wb-rules.wb-rules-strip li, .wb-rules.wb-rules-strip li + li { margin: 0; padding-left: 20px; position: relative; counter-increment: wb-rule; }
+  .wb-rules.wb-rules-strip li::before { content: counter(wb-rule) "."; position: absolute; left: 0; top: 0; font-weight: 800; color: #9fe3bb; }
+  .wb-host { padding-bottom: 4px; }
+  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 272px); }
+  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 272px); gap: 8px; }
+}

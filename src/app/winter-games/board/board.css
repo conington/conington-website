@@ -613,7 +613,7 @@
 .wb-elf-resultwrap.is-low { top: 40%; left: 24%; right: 3%; }
 .wb-elf.is-compact { position: relative; inset: auto; margin: 6px 0 10px; padding: 10px 10px 12px; border-radius: 16px; background: #10240a; border: 3px solid #5fb92e; align-items: stretch; justify-content: flex-start; }
 .wb-elf.is-compact .wb-elf-pop { position: relative; left: auto; bottom: auto; align-self: flex-start; }
-.wb-elf.is-compact .wb-elf-bubble { font-size: 18px; padding: 6px 10px; border-width: 3px; left: 92%; bottom: 52%; }
+.wb-elf.is-compact .wb-elf-bubble { font-size: 18px; padding: 6px 10px; border-width: 3px; left: 92%; bottom: 52%; box-sizing: border-box; width: max-content; max-width: calc(100vw - 160px); white-space: normal; }
 .wb-elf.is-compact .wb-elf-hunt { position: static; transform: none; align-self: center; margin-top: 8px; font-size: 18px; }
 .wb-elf.is-compact .wb-elf-resultwrap { position: static; margin-top: 8px; }
 .wg-root .wb-elf.is-compact .wb-elf-result { padding: 8px 12px; }

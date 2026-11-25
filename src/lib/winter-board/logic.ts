@@ -15,6 +15,14 @@ export const TURN_MS = 20_000;
 export const QUIZ_EVERY = 3;
 /** The game clock. The host can change it before the first roll. */
 export const DEFAULT_CLOCK_MINUTES = 30;
+/** The mischievous elf: everything freezes this long while it picks a tree and moves it. */
+export const ELF_MS = 5_000;
+/** The spotlight shuffle inside the elf's 5 seconds, before the result shows. */
+export const ELF_SHUFFLE_MS = 2_000;
+export const ELF_MAX_PER_GAME = 3;
+/** The elf strikes between turns, every 4 to 6 turns at random. */
+export const ELF_MIN_GAP = 4;
+export const ELF_MAX_GAP = 6;
 export const MIN_CLOCK_MINUTES = 5;
 export const MAX_CLOCK_MINUTES = 90;
 
@@ -53,7 +61,8 @@ export type EventKind =
   | "grinch"
   | "grinch-miss"
   | "steal"
-  | "final";
+  | "final"
+  | "elf";
 
 export type PieceRef = { id: string; name: string; tree: string };
 
@@ -96,6 +105,21 @@ export type Quiz = {
 };
 
 export type Reveal = { id: number; q: string; a: string; winners: (PieceRef & { moved: boolean })[]; at: number };
+
+/** A mischievous elf strike. The move is already applied; screens play it out until `endsAt`. */
+export type ElfStrike = {
+  id: number;
+  at: number;
+  endsAt: number;
+  target: PieceRef;
+  from: number;
+  to: number;
+  /** Squares moved: positive is forward, negative is back. */
+  delta: number;
+  /** Player ids the spotlight visits during the shuffle, ending on the target. */
+  shuffle: string[];
+  text: string;
+};
 
 export type BoardStats = {
   biggestBust: (PieceRef & { total: number }) | null;
@@ -146,6 +170,11 @@ export type BoardState = {
   /** How the game ended: someone reached the North Pole, or the clock ran out and gifts decided it. */
   endReason: "pole" | "gifts" | null;
   endNote: string | null;
+  /** While set, the elf is up to mischief: no turn actions, and the turn timer and game clock are paused. */
+  elf: ElfStrike | null;
+  elfCount: number;
+  /** Turns until the elf strikes again. Null until the first turn passes. */
+  elfCountdown: number | null;
 };
 
 const freshStats = (): BoardStats => ({ biggestBust: null, steals: {} });
@@ -180,6 +209,9 @@ export function freshBoard(): BoardState {
     endReason: null,
     endNote: null,
     turnSince: null,
+    elf: null,
+    elfCount: 0,
+    elfCountdown: null,
   };
 }
 
@@ -506,13 +538,135 @@ function checkStep(state: BoardState, expected: unknown) {
   }
 }
 
-function turnAction(state: BoardState, expected: unknown, run: () => BoardState, now = Date.now()): BoardState {
+function turnAction(
+  state: BoardState,
+  expected: unknown,
+  run: () => BoardState,
+  now = Date.now(),
+  random: () => number = Math.random,
+): BoardState {
+  if (state.elf) throw new BoardError("The elf is up to mischief. Hang on a second!", 409);
   checkStep(state, expected);
   const next = run();
   // Every turn action restarts the 20 seconds, once the game clock is running.
   const timed = next.clockStart != null ? { ...next, turnSince: now } : next;
-  return settleFinal(state, { ...timed, step: state.step + 1 }, now);
+  return maybeElf(state, settleFinal(state, { ...timed, step: state.step + 1 }, now), now, random);
 }
+
+function elfGap(random: () => number): number {
+  return ELF_MIN_GAP + Math.min(ELF_MAX_GAP - ELF_MIN_GAP, Math.floor(random() * (ELF_MAX_GAP - ELF_MIN_GAP + 1)));
+}
+
+/** One square forward for the elf. It never enters the North Pole; at a fork it takes the picked path, or the cozy one. */
+function elfStepForward(pos: number, route: Route | null): number {
+  const here = SPACES[pos];
+  if (!here.next.length) return pos;
+  const nextIndex = here.kind === "fork" ? here.next[route === "icy" ? 0 : here.next.length - 1] : here.next[0];
+  return nextIndex === FINISH ? pos : nextIndex;
+}
+
+function elfWalk(pos: number, route: Route | null, size: number, forward: boolean): number[] {
+  const path: number[] = [];
+  let at = pos;
+  for (let i = 0; i < size; i += 1) {
+    const next = forward ? elfStepForward(at, route) : stepBack(at);
+    if (next === at) break;
+    at = next;
+    path.push(at);
+  }
+  return path;
+}
+
+/**
+ * Between turns only: after a turn passes, count down and maybe let the elf strike. It moves one
+ * random player 1 to 3 squares forward or back. The square it lands on does nothing.
+ */
+function maybeElf(before: BoardState, after: BoardState, now: number, random: () => number): BoardState {
+  const passed = (after.turns ?? 0) - (before.turns ?? 0);
+  if (passed <= 0) return after;
+  if (
+    after.phase !== "playing" ||
+    after.pending ||
+    after.grinch ||
+    after.finalLeft ||
+    after.elf ||
+    after.clockStart == null ||
+    after.players.length < 2 ||
+    (after.elfCount ?? 0) >= ELF_MAX_PER_GAME
+  ) {
+    return after;
+  }
+  const countdown = (after.elfCountdown ?? elfGap(random)) - passed;
+  if (countdown > 0) return { ...after, elfCountdown: countdown };
+
+  const players = after.players;
+  const target = players[Math.min(players.length - 1, Math.floor(random() * players.length))];
+  const size = 1 + Math.min(2, Math.floor(random() * 3));
+  let forward = target.pos === START ? true : random() < 0.5;
+  let path = elfWalk(target.pos, target.route, size, forward);
+  if (path.length === 0) {
+    // Stuck at the start or at the North Pole gate: the elf shoves the other way.
+    forward = !forward;
+    path = elfWalk(target.pos, target.route, size, forward);
+  }
+  const to = path.length ? path[path.length - 1] : target.pos;
+  const moved = path.length;
+  const text =
+    moved === 0
+      ? `The elf tried to yeet ${target.name}, but tripped over its own shoes!`
+      : `The elf yeeted ${target.name} ${forward ? "forward" : "back"} ${moved}!`;
+  // The spotlight visits a few other trees, then lands on the target.
+  const others = players.filter((entry) => entry.id !== target.id).map((entry) => entry.id);
+  const shuffle: string[] = [];
+  for (let i = 0; i < Math.min(others.length, 6); i += 1) shuffle.push(others[Math.floor(random() * others.length)]);
+  shuffle.push(target.id);
+  const strike: ElfStrike = {
+    id: after.seq + 1,
+    at: now,
+    endsAt: now + ELF_MS,
+    target: ref(target),
+    from: target.pos,
+    to,
+    delta: forward ? moved : -moved,
+    shuffle,
+    text,
+  };
+  // The landing square does nothing: no gift, Grinch, joke, slide or bump.
+  const moverPlayer: BoardPlayer = { ...target, pos: to, route: to === target.pos ? target.route : null };
+  return {
+    ...replacePlayer(after, moverPlayer),
+    revision: after.revision + 1,
+    elf: strike,
+    elfCount: (after.elfCount ?? 0) + 1,
+    elfCountdown: elfGap(random),
+  };
+}
+
+/** The elf is done: the game clock and the turn timer pick up where they froze, so no time is lost. */
+function settleElf(state: BoardState, now: number): BoardState {
+  const elf = state.elf;
+  if (!elf) return state;
+  const paused = Math.max(0, Math.min(now, elf.endsAt) - elf.at);
+  const player = state.players.find((entry) => entry.id === elf.target.id);
+  const m: Mover = {
+    state,
+    player: player ?? { id: elf.target.id, name: elf.target.name, tree: elf.target.tree, pos: elf.to, gifts: 0, route: null, joinedAt: 0 },
+    lead: "",
+    roll: null,
+    total: null,
+    byHost: false,
+    now: elf.at + ELF_SHUFFLE_MS,
+    random: Math.random,
+  };
+  return bump(state, {
+    elf: null,
+    clockStart: state.clockStart != null ? state.clockStart + paused : null,
+    turnSince: state.turnSince != null ? state.turnSince + paused : null,
+    last: event(m, "elf", elf.text),
+    seq: state.seq + 1,
+  });
+}
+
 
 /** Squares left to the North Pole by the shortest way, for the time's-up tiebreak. */
 function stepsLeft(player: BoardPlayer): number {
@@ -586,6 +740,7 @@ function assertTurn(state: BoardState, playerId: string): BoardPlayer {
   const player = findPlayer(state, playerId);
   if (state.pending) throw new BoardError("Waiting for a path to be picked at the fork.", 409);
   if (state.grinch) throw new BoardError("Waiting for the Grinch to pick.", 409);
+  if (state.elf) throw new BoardError("The elf is up to mischief. Hang on a second!", 409);
   const current = currentPlayer(state);
   if (!current || current.id !== player.id) throw new BoardError("It's not your turn yet.", 409);
   return player;
@@ -637,7 +792,7 @@ export function roll(input: BoardState, playerId: string, options: ActOptions = 
       last: event({ ...m, total: sum }, "roll", `Rolled a ${value}. ${player.name} has ${sum} so far. Roll again or stop?`),
       seq: state.seq + 1,
     });
-  }, now);
+  }, now, options.random);
 }
 
 /** Push your luck: bank the total and move that many squares. */
@@ -660,7 +815,7 @@ export function stop(state: BoardState, playerId: string, options: ActOptions = 
       },
       total,
     );
-  }, options.now ?? Date.now());
+  }, options.now ?? Date.now(), options.random);
 }
 
 export function chooseRoute(state: BoardState, playerId: string, route: unknown, options: ActOptions = {}): BoardState {
@@ -684,7 +839,7 @@ export function chooseRoute(state: BoardState, playerId: string, route: unknown,
       },
       pending.steps,
     );
-  }, options.now ?? Date.now());
+  }, options.now ?? Date.now(), options.random);
 }
 
 function doSteal(state: BoardState, victimId: string, now: number, how: "player" | "host" | "auto"): BoardState {
@@ -726,7 +881,7 @@ export function steal(state: BoardState, thiefId: string, victimId: unknown, opt
     if (!state.grinch || state.grinch.playerId !== thiefId) throw new BoardError("The Grinch is not picking right now.", 409);
     if (typeof victimId !== "string") throw new BoardError("Pick someone to steal from.");
     return doSteal(state, victimId, options.now ?? Date.now(), options.byHost ? "host" : "player");
-  }, options.now ?? Date.now());
+  }, options.now ?? Date.now(), options.random);
 }
 
 /** When the pick times out: take from whoever has the most gifts, nearest in turn order on a tie. */
@@ -795,7 +950,7 @@ export function answerQuiz(state: BoardState, playerId: string, choice: unknown,
 /** Timers run on the server: a turn after 20 seconds, a punchline guess after 10, a Grinch pick after 30, and the game clock. */
 /** When the current player runs out of time, or null when no turn timer is running. */
 export function turnDeadline(state: BoardState): number | null {
-  if (state.phase !== "playing" || state.grinch || state.turnSince == null || state.clockStart == null) return null;
+  if (state.phase !== "playing" || state.grinch || state.elf || state.turnSince == null || state.clockStart == null) return null;
   if (state.players.length === 0) return null;
   return state.turnSince + TURN_MS;
 }
@@ -822,15 +977,21 @@ export function needsTick(state: BoardState, now: number): boolean {
   const deadline = turnDeadline(state);
   return Boolean(
     (deadline != null && now >= deadline) ||
+    (state.elf && now >= state.elf.endsAt) ||
     (state.quiz && now >= state.quiz.endsAt) ||
       (state.grinch && now >= state.grinch.since + GRINCH_PICK_MS) ||
-      (state.phase === "playing" && !state.finalLeft && ends != null && now >= ends && state.players.length > 0),
+      (state.phase === "playing" && !state.elf && !state.finalLeft && ends != null && now >= ends && state.players.length > 0),
   );
 }
 
 export function tick(state: BoardState, now: number): BoardState {
   let next = state;
   if (next.quiz && now >= next.quiz.endsAt) next = settleQuiz(next, now);
+  if (next.elf) {
+    // While the elf plays out, nothing else on the clock moves.
+    if (now < next.elf.endsAt) return next;
+    return settleElf(next, now);
+  }
   const ends = clockEndsAt(next);
   if (next.phase === "playing" && !next.finalLeft && ends != null && now >= ends && next.players.length > 0) {
     next = startFinal(next, now);
@@ -839,7 +1000,8 @@ export function tick(state: BoardState, now: number): BoardState {
     const before = next;
     const victim = autoVictim(next, next.grinch.playerId);
     next = victim ? doSteal(next, victim.id, now, "auto") : grinchMiss(next, now, "");
-    next = settleFinal(before, { ...next, step: next.step + 1, turnSince: now }, now);
+    next = maybeElf(before, settleFinal(before, { ...next, step: next.step + 1, turnSince: now }, now), now, Math.random);
+    if (next.elf) return next;
   }
   // At most one timed-out action per look, so each one shows on the screens.
   const deadline = turnDeadline(next);
@@ -860,7 +1022,7 @@ export function skipTurn(state: BoardState, options: ActOptions = {}): BoardStat
       last: event(m, "skip", `${current.name}'s turn was skipped.`),
       seq: state.seq + 1,
     });
-  }, options.now ?? Date.now());
+  }, options.now ?? Date.now(), options.random);
 }
 
 export function removePlayer(state: BoardState, playerId: string, now = Date.now()): BoardState {
@@ -915,6 +1077,9 @@ export function restart(state: BoardState): BoardState {
     finalAt: null,
     endReason: null,
     endNote: null,
+    elf: null,
+    elfCount: 0,
+    elfCountdown: null,
   });
 }
 
@@ -1068,6 +1233,8 @@ export type BoardView = {
   endNote: string | null;
   takenTrees: string[];
   you: string | null;
+  /** The mischievous elf, while it plays out. Clocks above are frozen until it ends. */
+  elf: ElfStrike | null;
 };
 
 export function boardView(state: BoardState, youId: string | null, now = Date.now()): BoardView {
@@ -1076,6 +1243,9 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
   const quiz = state.quiz;
   const joke = quiz ? JOKES[quiz.joke % JOKES.length] : null;
   const lines = joke ? [joke.a, joke.fakes[0], joke.fakes[1]] : [];
+  // While the elf plays out, countdowns hold still: show what was left when it struck.
+  const elf = state.elf && now < state.elf.endsAt ? state.elf : null;
+  const frozenEnd = (end: number | null): number | null => (end == null || !elf ? end : now + Math.max(0, end - elf.at));
   let last = state.last;
   if (quiz && last?.joke) last = { ...last, joke: { q: last.joke.q, a: "" } };
   const steals = Object.values(state.stats.steals ?? {});
@@ -1120,8 +1290,8 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     last,
     winnerId: state.winnerId,
     stats: { biggestBust: state.stats.biggestBust, grinchiest },
-    clock: { minutes: state.clockMinutes, startedAt: state.clockStart, endsAt: clockEndsAt(state) },
-    turnDeadline: turnDeadline(state),
+    clock: { minutes: state.clockMinutes, startedAt: state.clockStart, endsAt: frozenEnd(clockEndsAt(state)) },
+    turnDeadline: elf ? frozenEnd(state.turnSince != null ? state.turnSince + TURN_MS : null) : turnDeadline(state),
     finalLeft: state.finalLeft
       ? state.finalLeft.map((id) => state.players.find((entry) => entry.id === id)?.name ?? "").filter(Boolean)
       : null,
@@ -1130,5 +1300,6 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     endNote: state.endNote,
     takenTrees: state.players.map((entry) => entry.tree),
     you,
+    elf,
   };
 }

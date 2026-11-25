@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { BoardError, currentPlayer, freshBoard, joinBoard, needsTick, roll, TURN_MS, type BoardState } from "./logic";
+import { BoardError, currentPlayer, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, roll, TURN_MS, type BoardState } from "./logic";
 import { pollBoard, type BoardStore } from "./poll";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
@@ -53,7 +53,7 @@ function fakeStore(initial: BoardState, tries: number) {
 }
 
 async function testThirteenPollsAtTheDeadline() {
-  let state = freshBoard();
+  let state: BoardState = { ...freshBoard(), elfCount: ELF_MAX_PER_GAME };
   state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
   state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
   state = joinBoard(state, { playerId: P3, name: "Elf Nine", tree: "snowy" }, 3);
@@ -111,7 +111,34 @@ async function testThirteenPollsAtTheDeadline() {
   assert.equal(mutations, 0);
 }
 
-testThirteenPollsAtTheDeadline().then(
+async function testElfEndsOnce() {
+  let state = freshBoard();
+  state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
+  state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
+  state = { ...state, elfCount: 0, elfCountdown: 1 };
+  // Snow Fox is snowed in; the turn passes and the elf strikes.
+  state = roll(state, P1, { random: () => 0.01, now: T0 });
+  assert.ok(state.elf);
+  const end = state.elf.endsAt;
+  assert.equal(end, T0 + ELF_MS);
+  for (const tries of [25, 2]) {
+    const fake = fakeStore(state, tries);
+    const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, end)));
+    assert.equal(results.filter((r) => r.status === "rejected").length, 0, `tries ${tries}: no poll throws`);
+    const saved = fake.saved();
+    assert.equal(fake.stats().writes, 1, `tries ${tries}: the elf settles once`);
+    assert.equal(saved.elf, null);
+    assert.equal(saved.last?.kind, "elf");
+    assert.equal(saved.clockStart, (state.clockStart ?? 0) + ELF_MS, "the clock shifted once, not 13 times");
+    assert.equal(saved.turnSince, (state.turnSince ?? 0) + ELF_MS);
+    assert.equal(needsTick(saved, end), false);
+    console.log(`elf end, 13 polls, ${tries} lock tries: ${fake.stats().writes} write, ${fake.stats().busy} found the lock busy, 0 errors`);
+  }
+}
+
+testThirteenPollsAtTheDeadline()
+  .then(testElfEndsOnce)
+  .then(
   () => console.log("winter-board poll tests passed"),
   (error) => {
     console.error(error);

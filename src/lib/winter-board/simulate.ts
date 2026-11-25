@@ -8,6 +8,7 @@
  */
 import { SPACES } from "./board";
 import {
+  ELF_MS,
   applyHost,
   answerQuiz,
   currentPlayer,
@@ -39,7 +40,7 @@ function rng(seed: number) {
   };
 }
 
-export type GameResult = { minutes: number; turns: number; byClock: boolean; finalRoundMinutes: number; leaderTurns: number };
+export type GameResult = { minutes: number; turns: number; byClock: boolean; finalRoundMinutes: number; leaderTurns: number; elves: number };
 
 /**
  * `pace` scales the SECONDS table. `turnSeconds`, when set, replaces it: every turn takes that long,
@@ -60,7 +61,13 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
   const step = turnSeconds == null ? pace * 1000 : 0;
   const turnsTaken = new Map<string, number>();
   const t0 = now;
+  let lastElf: number | null = null;
   for (let guard = 0; guard < 100000 && state.phase === "playing"; guard += 1) {
+    // The mischievous elf freezes everything for 5 seconds between turns.
+    if (state.elf && state.elf.id !== lastElf) {
+      lastElf = state.elf.id;
+      now += ELF_MS;
+    }
     state = tick(state, now);
     if (state.finalLeft && finalStart == null) finalStart = now;
     if (state.phase !== "playing") break;
@@ -109,6 +116,7 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
     byClock: state.endReason === "gifts",
     finalRoundMinutes: finalStart == null ? 0 : (now - finalStart) / 60000,
     leaderTurns: turnsTaken.get(state.winnerId ?? "") ?? 0,
+    elves: state.elfCount ?? 0,
   };
 }
 
@@ -139,13 +147,13 @@ export function report(games = 400, pace = 1) {
 export function turnReport(games = 400, turnSeconds = 15) {
   const rows: string[] = [];
   rows.push(`${turnSeconds} s a turn, ${games} games each, 30-minute clock with the final round.`);
-  rows.push("players | median min | p90 min | median leader turns | ended by clock | final round median min");
+  rows.push("players | median min | p90 min | median leader turns | ended by clock | final round median min | elves per game (median)");
   for (const n of [12, 10, 8, 6]) {
     const timed = Array.from({ length: games }, (_, i) => playGame(n, 5000 + i, DEFAULT_CLOCK_MINUTES, 1, turnSeconds));
     const mins = timed.map((g) => g.minutes);
     const finals = timed.filter((g) => g.finalRoundMinutes > 0).map((g) => g.finalRoundMinutes);
     rows.push(
-      `${String(n).padStart(7)} | ${pct(mins, 50).toFixed(1)} | ${pct(mins, 90).toFixed(1)} | ${pct(timed.map((g) => g.leaderTurns), 50)} | ${Math.round((timed.filter((g) => g.byClock).length / games) * 100)}% | ${finals.length ? pct(finals, 50).toFixed(1) : "-"}`,
+      `${String(n).padStart(7)} | ${pct(mins, 50).toFixed(1)} | ${pct(mins, 90).toFixed(1)} | ${pct(timed.map((g) => g.leaderTurns), 50)} | ${Math.round((timed.filter((g) => g.byClock).length / games) * 100)}% | ${finals.length ? pct(finals, 50).toFixed(1) : "-"} | ${pct(timed.map((g) => g.elves), 50)}`,
     );
   }
   return rows.join("\n");

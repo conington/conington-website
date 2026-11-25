@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { GIFTS_TO_FINISH, RULES } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import { BoardSvg } from "./board-svg";
+import { ElfOverlay, useElfPhase } from "./elf";
 import { postJson, useHydrated } from "./client";
 import { HostEvent } from "./last-event";
 import { BigClock, FinalLine, RiskMeter, TurnTimer, WinStats } from "./meters";
@@ -141,6 +142,8 @@ export function BoardHostApp() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const joinLink = useJoinLink();
   const narrow = useNarrow();
+  const elf = useElfPhase(view);
+  const elfOn = Boolean(view?.elf);
 
   function act(body: HostBody) {
     if (busy) return;
@@ -171,8 +174,9 @@ export function BoardHostApp() {
         {view ? <BigClock view={view} busy={busy} onMinutes={(minutes) => act({ action: "clock", minutes })} /> : null}
       </header>
       <section className="wb-stage" aria-label="Board">
-        {view ? <BoardSvg view={view} bigTags={narrow} /> : <p className="wb-wait">Loading the board…</p>}
-        {view ? <Popups view={view} /> : null}
+        {view ? <BoardSvg view={view} bigTags={narrow} elf={elf} /> : <p className="wb-wait">Loading the board…</p>}
+        {view && !elf ? <Popups view={view} /> : null}
+        <ElfOverlay phase={elf} />
       </section>
       <aside className={`wb-side${view && (view.last || view.clock.endsAt != null) ? " is-live" : ""}`}>
         <ol className="wb-rules">
@@ -206,11 +210,11 @@ export function BoardHostApp() {
                   </p>
                   <div className="wb-steal-grid">
                     {view.grinch.targets.map((t) => (
-                      <button key={t.id} className="wb-mini wb-mini-grinch" type="button" disabled={busy} onClick={() => act({ action: "steal", victimId: t.id })}>
+                      <button key={t.id} className="wb-mini wb-mini-grinch" type="button" disabled={busy || elfOn} onClick={() => act({ action: "steal", victimId: t.id })}>
                         Steal from {t.name}
                       </button>
                     ))}
-                    <button className="wb-mini" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
+                    <button className="wb-mini" type="button" disabled={busy || elfOn} onClick={() => act({ action: "skip" })}>
                       Skip turn
                     </button>
                   </div>
@@ -222,10 +226,10 @@ export function BoardHostApp() {
                   </p>
                   <TurnTimer view={view} />
                   <div className="wb-row">
-                    <button className="wb-btn wb-btn-icy" type="button" disabled={busy} onClick={() => act({ action: "choose", route: "icy" })}>
+                    <button className="wb-btn wb-btn-icy" type="button" disabled={busy || elfOn} onClick={() => act({ action: "choose", route: "icy" })}>
                       Pick icy for them
                     </button>
-                    <button className="wb-btn wb-btn-cozy" type="button" disabled={busy} onClick={() => act({ action: "choose", route: "cozy" })}>
+                    <button className="wb-btn wb-btn-cozy" type="button" disabled={busy || elfOn} onClick={() => act({ action: "choose", route: "cozy" })}>
                       Pick cozy for them
                     </button>
                   </div>
@@ -238,15 +242,15 @@ export function BoardHostApp() {
                   <TurnTimer view={view} />
                   {view.turnTotal > 0 ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Turn total" small /> : null}
                   <div className="wb-row">
-                    <button className="wb-btn" type="button" disabled={busy} onClick={() => act({ action: "roll" })}>
+                    <button className="wb-btn" type="button" disabled={busy || elfOn} onClick={() => act({ action: "roll" })}>
                       {view.turnTotal > 0 ? `Roll again for ${current.name}` : `Roll for ${current.name}`}
                     </button>
                     {view.turnTotal > 0 ? (
-                      <button className="wb-btn wb-btn-cozy" type="button" disabled={busy} onClick={() => act({ action: "stop" })}>
+                      <button className="wb-btn wb-btn-cozy" type="button" disabled={busy || elfOn} onClick={() => act({ action: "stop" })}>
                         Stop, move {view.turnTotal}
                       </button>
                     ) : null}
-                    <button className="wb-btn wb-btn-quiet" type="button" disabled={busy} onClick={() => act({ action: "skip" })}>
+                    <button className="wb-btn wb-btn-quiet" type="button" disabled={busy || elfOn} onClick={() => act({ action: "skip" })}>
                       Skip turn
                     </button>
                   </div>

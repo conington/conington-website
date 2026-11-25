@@ -10,6 +10,10 @@ import {
   chooseRoute,
   currentPlayer,
   DEFAULT_CLOCK_MINUTES,
+  ELF_MAX_GAP,
+  ELF_MAX_PER_GAME,
+  ELF_MIN_GAP,
+  ELF_MS,
   freshBoard,
   GRINCH_MISSES,
   GRINCH_PICK_MS,
@@ -65,8 +69,11 @@ const key = (k: string) => {
   return space.index;
 };
 
+/** The older rule tests run with the elf already used up, so it never interrupts them. */
+const calm = (state: BoardState): BoardState => ({ ...state, elfCount: ELF_MAX_PER_GAME });
+
 function withPlayers(): BoardState {
-  let state = freshBoard();
+  let state = calm(freshBoard());
   state = joinBoard(state, { playerId: P1, name: "  Snow   Fox ", tree: "pine" }, 1);
   state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "pine" }, 2);
   state = joinBoard(state, { playerId: P3, name: "Elf Nine", tree: "plum" }, 3);
@@ -738,6 +745,99 @@ function testFullGameEnds() {
   }
 }
 
+/** Random numbers in order, then 0.01 forever. */
+function seq(...values: number[]): () => number {
+  let i = 0;
+  return () => (i < values.length ? values[i++] : 0.01);
+}
+
+/** The elf is due on the very next turn change. */
+const elfNext = (state: BoardState): BoardState => ({ ...state, elfCount: 0, elfCountdown: 1 });
+
+function testElf() {
+  const ladder = SPACES.find((space) => space.kind === "ladder" && previousOf(space.index).length === 1);
+  assert.ok(ladder, "a ladder with one square before it");
+  const before = previousOf(ladder.index)[0];
+  let state = elfNext(place(withPlayers(), P1, before, 1));
+
+  // Never mid-turn: rolling without stopping doesn't bring the elf.
+  const mid = rolls(state, P1, [3, 4]);
+  assert.equal(mid.elf, null, "no elf in the middle of a turn");
+  assert.equal(mid.elfCountdown, 1);
+
+  // Snow Fox is snowed in, the turn passes, and the elf strikes between turns.
+  state = roll(state, P1, { random: seq(0.01, 0.01, 0.01, 0.2), now: T0 });
+  assert.equal(currentPlayer(state)?.id, P2);
+  assert.ok(state.elf, "the elf strikes between turns");
+  const elf = state.elf;
+  assert.equal(elf.target.id, P1);
+  assert.equal(elf.from, before);
+  assert.equal(elf.to, ladder.index);
+  assert.equal(elf.delta, 1);
+  assert.equal(elf.text, "The elf yeeted Snow Fox forward 1!");
+  assert.equal(elf.endsAt, T0 + ELF_MS);
+  assert.equal(elf.shuffle[elf.shuffle.length - 1], P1, "the spotlight lands on the target");
+  assert.equal(player(state, P1).pos, ladder.index, "the candy cane does nothing when the elf drops you on it");
+  assert.equal(player(state, P1).gifts, 1);
+  assert.equal(state.elfCount, 1);
+  assert.ok(state.elfCountdown != null && state.elfCountdown >= ELF_MIN_GAP && state.elfCountdown <= ELF_MAX_GAP);
+
+  // Everything freezes: no actions, no turn timer, and the clocks stand still.
+  assert.throws(() => roll(state, P2, { random: die(3), now: T0 + 1000 }), (err: unknown) => err instanceof BoardError && err.status === 409);
+  assert.equal(turnDeadline(state), null);
+  const v0 = boardView(state, null, T0);
+  const v3 = boardView(state, null, T0 + 3000);
+  assert.ok(v3.elf, "the view shows the elf");
+  assert.equal((v3.clock.endsAt ?? 0) - (T0 + 3000), (v0.clock.endsAt ?? 0) - T0, "the game clock is paused");
+  assert.equal((v3.turnDeadline ?? 0) - (T0 + 3000), (v0.turnDeadline ?? 0) - T0, "the turn timer is paused");
+  assert.equal(needsTick(state, T0 + ELF_MS - 1), false);
+  assert.equal(tick(state, T0 + ELF_MS - 1), state, "nothing changes until the elf is done");
+
+  // After 5 seconds the elf leaves: the clocks shift so no time was lost, and Ice Owl plays on.
+  assert.equal(needsTick(state, T0 + ELF_MS), true);
+  const settled = tick(state, T0 + ELF_MS);
+  assert.equal(settled.elf, null);
+  assert.equal(settled.last?.kind, "elf");
+  assert.equal(settled.last?.text, elf.text);
+  assert.equal(settled.clockStart, (state.clockStart ?? 0) + ELF_MS);
+  assert.equal(settled.turnSince, (state.turnSince ?? 0) + ELF_MS);
+  assert.equal(boardView(settled, null, T0 + ELF_MS).clock.endsAt, v0.clock.endsAt! + ELF_MS);
+  assert.equal(boardView(settled, null, T0 + ELF_MS).turnDeadline, v0.turnDeadline! + ELF_MS);
+  const after = roll(settled, P2, { random: die(3), now: T0 + ELF_MS + 10 });
+  assert.equal(after.turnTotal, 3);
+
+  // Back moves, and the elf never goes below the start or into the North Pole, from any square.
+  for (const space of SPACES) {
+    if (space.index === FINISH) continue;
+    for (const size of [0.01, 0.4, 0.9]) {
+      for (const dir of [0.2, 0.8]) {
+        const board = elfNext(place(withPlayers(), P1, space.index, 2));
+        const next = roll(board, P1, { random: seq(0.01, 0.01, size, dir), now: T0 });
+        const strike = next.elf;
+        assert.ok(strike, `elf from ${space.key}`);
+        assert.notEqual(strike.to, FINISH, `never into the North Pole from ${space.key}`);
+        assert.ok(strike.to >= START && strike.to < SPACES.length);
+        assert.ok(Math.abs(strike.delta) <= 3);
+        assert.equal(player(next, P1).pos, strike.to);
+        assert.equal(player(next, P1).gifts, 2);
+        if (space.index === START) assert.ok(strike.delta >= 0, "the start only goes forward");
+      }
+    }
+  }
+  const back = roll(elfNext(place(withPlayers(), P1, ladder.index, 0)), P1, { random: seq(0.01, 0.01, 0.9, 0.8), now: T0 });
+  assert.equal(back.elf?.delta, -3);
+  assert.equal(back.elf?.text, "The elf yeeted Snow Fox back 3!");
+
+  // At most 3 a game, every 4 to 6 turns, in real games.
+  let elves = 0;
+  for (let g = 0; g < 200; g += 1) {
+    const game = playGame(12, 1000 + g, 30);
+    assert.ok(game.elves <= ELF_MAX_PER_GAME, "at most 3 elves a game");
+    elves += game.elves;
+  }
+  assert.ok(elves > 0, "the elf shows up in real games");
+}
+
 testBoardShape();
 testJokes();
 testJokeDeck();
@@ -757,4 +857,5 @@ testClockAndFinalRound();
 testTurnTimer();
 testSimulation();
 testFullGameEnds();
+testElf();
 console.log("winter board tests passed");

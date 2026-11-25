@@ -1,5 +1,6 @@
 import { FORK_A_KEY, FORK_B_KEY, ROW_KEYS, routeLine, SPACES, VIEW_H, VIEW_W, type Space } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
+import type { ElfPhase } from "./elf";
 import { TreeArt } from "./tree-piece";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -171,7 +172,7 @@ function SpaceMark({ space }: { space: Space }) {
   }
 }
 
-type Placed = { id: string; tree: string; x: number; y: number; scale: number; current: boolean; bounce: string | null };
+type Placed = { id: string; tree: string; x: number; y: number; scale: number; current: boolean; bounce: string | null; spot?: boolean };
 type Label = { key: string; x: number; y: number; width: number; size: number; lines: { text: string; current: boolean }[] };
 
 const LINE_H = 30;
@@ -195,10 +196,12 @@ function overlaps(a: { x: number; y: number; width: number; height: number }, b:
  * (up to 3 names, then "+N more"), so names never print on top of each other.
  * A tag that would cover a neighbor's tag moves above its trees instead.
  */
-function placeTokens(view: BoardView, bigTags: boolean): { trees: Placed[]; labels: Label[] } {
+function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null): { trees: Placed[]; labels: Label[] } {
   const size = bigTags ? BIG_TAGS : 1;
   const groups = new Map<number, BoardView["players"]>();
-  for (const player of view.players) {
+  for (const entry of view.players) {
+    // During the elf's shuffle its target still stands where it was; it slides once the spotlight lands.
+    const player = elf && !elf.landed && entry.id === elf.elf.target.id ? { ...entry, pos: elf.elf.from } : entry;
     const list = groups.get(player.pos) ?? [];
     if (player.id === view.turnId) list.unshift(player);
     else list.push(player);
@@ -223,7 +226,7 @@ function placeTokens(view: BoardView, bigTags: boolean): { trees: Placed[]; labe
       let bounce: string | null = null;
       if (fresh && last.playerId === player.id && last.via) bounce = `${last.via}-${last.seq}`;
       if (fresh && last.bumped.some((b) => b.id === player.id)) bounce = `bump-${last.seq}`;
-      trees.push({ id: player.id, tree: player.tree, x, y, scale, current: player.id === view.turnId, bounce });
+      trees.push({ id: player.id, tree: player.tree, x, y, scale, current: !elf && player.id === view.turnId, bounce, spot: elf?.spotlightId === player.id });
     }
     const names = list.map((player) => ({ text: shortName(player.name), current: player.id === view.turnId }));
     // Big tags keep to one line: the first name and how many more share the square.
@@ -248,6 +251,7 @@ function placeTokens(view: BoardView, bigTags: boolean): { trees: Placed[]; labe
 function Token({ token }: { token: Placed }) {
   return (
     <g className={`wb-token${token.current ? " is-current" : ""}`} style={{ transform: `translate(${token.x}px, ${token.y}px)` }}>
+      {token.spot ? <ellipse cx={0} cy={6} rx={70} ry={78} className="wb-elf-spot" /> : null}
       {token.current ? <ellipse cx={0} cy={44} rx={56} ry={16} className="wb-token-glow" /> : null}
       <g key={token.bounce ?? "still"} className={token.bounce ? "wb-bounce" : undefined}>
         <g transform={`scale(${token.scale}) translate(-55 -70) scale(1.1)`}>
@@ -274,11 +278,11 @@ function NameTag({ label }: { label: Label }) {
   );
 }
 
-export function BoardSvg({ view, bigTags = false }: { view: BoardView; bigTags?: boolean }) {
+export function BoardSvg({ view, bigTags = false, elf = null }: { view: BoardView; bigTags?: boolean; elf?: ElfPhase | null }) {
   const byKey = new Map(SPACES.map((space) => [space.key, space]));
   const forkA = byKey.get(FORK_A_KEY);
   const forkB = byKey.get(FORK_B_KEY);
-  const { trees, labels } = placeTokens(view, bigTags);
+  const { trees, labels } = placeTokens(view, bigTags, elf);
   // Light up the ladder or slide the last move rode, for a few seconds.
   const last = view.last;
   const rider = last && last.via && view.now - last.at < 4000 ? view.players.find((p) => p.id === last.playerId) : null;
@@ -317,6 +321,7 @@ export function BoardSvg({ view, bigTags = false }: { view: BoardView; bigTags?:
           <text x={10} y={440} textAnchor="start">COZY PATH</text>
         </g>
       ) : null}
+      {elf ? <rect className="wb-elf-dim" x={0} y={0} width={VIEW_W} height={VIEW_H} /> : null}
       {trees.map((token) => (
         <Token key={token.id} token={token} />
       ))}

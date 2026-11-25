@@ -8,6 +8,7 @@ import { GIFTS_TO_FINISH } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
+import { ElfOverlay, useElfPhase } from "./elf";
 import { LastEvent } from "./last-event";
 import { RiskMeter, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
@@ -184,7 +185,8 @@ function TurnPanel({
 }) {
   const me = view.players.find((p) => p.id === playerId);
   const [pending, setPending] = useState(false);
-  const free = view.phase === "playing" && !view.pending && !view.grinch;
+  const elf = useElfPhase(view);
+  const free = view.phase === "playing" && !view.pending && !view.grinch && !view.elf;
   const myTurn = free && view.turnId === playerId;
   const myFork = view.pending?.playerId === playerId;
   const myGrinch = view.grinch?.playerId === playerId;
@@ -336,6 +338,8 @@ function TurnPanel({
           </p>
         </div>
       </header>
+
+      <ElfOverlay phase={elf} compact />
 
       {quiz && !winner ? (
         <Punchline

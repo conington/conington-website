@@ -242,7 +242,11 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null): {
     const spots = [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height, space.y + 20 + 2 * height]
       .map((y) => ({ x: Math.min(VIEW_W - width / 2 - 4, Math.max(width / 2 + 4, space.x)), y, width, height }))
       .filter((spot) => spot.y >= 0 && spot.y + spot.height <= VIEW_H);
-    const box = spots.find((spot) => !boxes.some((b) => overlaps(b, spot))) ?? spots[0];
+    // If every spot is taken, slide the tag sideways before letting it cover another.
+    const nudged = [0.6, -0.6, 1.1, -1.1].flatMap((k) =>
+      spots.map((spot) => ({ ...spot, x: Math.min(VIEW_W - width / 2 - 4, Math.max(width / 2 + 4, space.x + k * width)) })),
+    );
+    const box = [...spots, ...nudged].find((spot) => !boxes.some((b) => overlaps(b, spot))) ?? spots[0];
     boxes.push(box);
     labels.push({ key: `at-${pos}`, x: box.x, y: box.y, width, size, lines });
   }

@@ -41,7 +41,7 @@ export function TurnTimer({ view, mine = false }: { view: BoardView; mine?: bool
       <span className="wb-turntimer-bar" aria-hidden="true">
         <span style={{ width: `${fill}%` }} />
       </span>
-      {mine ? <span className="wb-turntimer-note">then the game stops for you</span> : null}
+      {mine ? <span className="wb-turntimer-note">then the board rolls for you</span> : null}
     </div>
   );
 }

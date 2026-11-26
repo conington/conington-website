@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import type { BoardView } from "@/lib/winter-board/logic";
 import { MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
-import { GIFTS_TO_FINISH } from "@/lib/winter-board/board";
+import { GIFTS_TO_FINISH, SPACES, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
@@ -40,7 +40,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
   }, [me?.tree]);
 
   return (
-    <main className="wb-player">
+    <main className={`wb-player${view && me && playerId ? " is-game" : ""}`}>
       {!hydrated || (!view && !error) || joining ? <p className="wb-wait">{joining ? "Joining the board…" : "Loading the board…"}</p> : null}
       {error ? (
         <p className="wb-error" role="alert">
@@ -48,18 +48,43 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
         </p>
       ) : null}
       {view && !me && !joining ? <JoinForm view={view} onJoined={joined} onError={setError} /> : null}
-      {view && me && playerId ? <PlayerBoard view={view} /> : null}
-      {view && me && playerId ? <TurnPanel view={view} playerId={playerId} onView={apply} onError={setError} /> : null}
+      {view && me && playerId ? (
+        <div className="wb-pgame">
+          <PlayerBoard view={view} meId={playerId} />
+          <TurnPanel view={view} playerId={playerId} onView={apply} onError={setError} />
+        </div>
+      ) : null}
     </main>
   );
 }
 
-/** The same live board as the big screen, read-only, so players can see where everyone is. */
-function PlayerBoard({ view }: { view: BoardView }) {
+/**
+ * The same live board as the big screen, read-only, so players can see where everyone is.
+ * Their own tree wears a pink "You are here" ring. On a small window a tap zooms in on it,
+ * and a second tap zooms back out.
+ */
+function PlayerBoard({ view, meId }: { view: BoardView; meId: string }) {
   const elf = useElfPhase(view);
+  const [zoom, setZoom] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const myPos = view.players.find((p) => p.id === meId)?.pos ?? 0;
+  useEffect(() => {
+    const el = frame.current;
+    if (!zoom || !el) return;
+    // Center the zoomed board on the player's own tree once, then let them pan.
+    const space = SPACES[myPos];
+    el.scrollLeft = (space.x / VIEW_W) * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = (space.y / VIEW_H) * el.scrollHeight - el.clientHeight / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom]);
   return (
-    <section className="wb-pboard" aria-label="The board">
-      <BoardSvg view={view} bigTags elf={elf} />
+    <section className={`wb-pboard${zoom ? " is-zoomed" : ""}`} aria-label="The board">
+      <div className="wb-pboard-frame" ref={frame} onClick={() => setZoom((z) => !z)}>
+        <BoardSvg view={view} bigTags elf={elf} meId={meId} />
+      </div>
+      <button type="button" className="wb-pboard-zoom" aria-pressed={zoom} onClick={() => setZoom((z) => !z)}>
+        {zoom ? "Zoom out" : "Tap to zoom"}
+      </button>
     </section>
   );
 }

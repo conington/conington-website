@@ -214,6 +214,8 @@ type Label = { key: string; x: number; y: number; width: number; size: number; m
 const LINE_H = 30;
 /** On a narrow screen the board is drawn small, so name tags are drawn about twice as big. */
 const BIG_TAGS = 1.9;
+/** On a player's own screen, everyone else's tag is drawn smaller and tucked above their trees, so the path stays clear. */
+const OTHER_TAGS = 1.1;
 
 function shortName(name: string): string {
   return name.length > 12 ? `${name.slice(0, 11)}…` : name;
@@ -275,10 +277,16 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null, me
       : n <= 3
         ? names
         : [...names.slice(0, 2), { text: `+${n - 2} more`, current: false }];
-    const width = labelWidth(lines, size);
-    const height = (lines.length * LINE_H + 12) * size;
+    const tucked = meId != null && !mine;
+    const tagSize = tucked ? OTHER_TAGS : size;
+    const width = labelWidth(lines, tagSize);
+    const height = (lines.length * LINE_H + 12) * tagSize;
     // Under the trees first, then above them, then one more row further out.
-    const spots = [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height, space.y + 20 + 2 * height]
+    // Other players' tags on a player's screen go above the trees first, off the path.
+    const order = tucked
+      ? [space.y - 108 - height, space.y - 112 - 2 * height, space.y + 12, space.y + 16 + height]
+      : [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height, space.y + 20 + 2 * height];
+    const spots = order
       .map((y) => ({ x: Math.min(VIEW_W - width / 2 - 4, Math.max(width / 2 + 4, space.x)), y, width, height }))
       .filter((spot) => spot.y >= 0 && spot.y + spot.height <= VIEW_H);
     // If every spot is taken, slide the tag sideways before letting it cover another.
@@ -287,7 +295,7 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null, me
     );
     const box = [...spots, ...nudged].find((spot) => !boxes.some((b) => overlaps(b, spot))) ?? spots[0];
     boxes.push(box);
-    labels.push({ key: `at-${pos}`, x: box.x, y: box.y, width, size, mine, lines });
+    labels.push({ key: `at-${pos}`, x: box.x, y: box.y, width, size: tagSize, mine, lines });
   }
   return { trees, labels };
 }

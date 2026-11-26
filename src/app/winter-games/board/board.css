@@ -660,7 +660,7 @@
   .wb-player.is-game { width: min(1500px, calc(100% - 32px)); }
   .wb-pgame { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(330px, 1fr); gap: 18px; align-items: start; }
   .wb-pgame .wb-pboard { margin: 0; }
-  .wb-pboard-zoom { display: none; }
+  .wg-root .wb-pboard-zoom { display: none; }
   .wb-pboard-frame { cursor: default; pointer-events: none; }
 }
 

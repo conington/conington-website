@@ -80,7 +80,7 @@ async function testThirteenPollsAtTheDeadline() {
     assert.equal(saved.turns, state.turns + 1, "one turn passed, not 13");
     assert.notEqual(saved.players.find((p) => p.id === P2)?.pos, 0);
     assert.equal(currentPlayer(saved)?.id, P3);
-    assert.match(saved.last?.text ?? "", /^Out of time, so we rolled for Ice Owl\. Rolled a [1-6]\./);
+    assert.match(saved.last?.text ?? "", /^Out of time, so the board rolled for Ice Owl\. Rolled a [1-6]\./);
     assert.equal(needsTick(saved, deadline), false);
     // Every poll got a usable state: either the settled one or the one it read before.
     for (const r of results) {

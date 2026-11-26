@@ -216,6 +216,12 @@ const LINE_H = 30;
 const BIG_TAGS = 1.9;
 /** On a player's own screen, everyone else's tag is drawn smaller and tucked above their trees, so the path stays clear. */
 const OTHER_TAGS = 1.1;
+/** A player's own "YOU ARE HERE" tag: small too, a touch bigger than the others so it's easy to spot. */
+const MINE_TAGS = 1.3;
+/** Trees (and the pink ring) stay this far inside the board's left and right edges, so the end squares never clip them. */
+const EDGE_PAD = 84;
+/** Trees on the top row sit a little lower so the star and the pink ring stay inside the board. */
+const TOP_PAD = 92;
 
 function shortName(name: string): string {
   return name.length > 12 ? `${name.slice(0, 11)}…` : name;
@@ -259,8 +265,8 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null, me
     for (let i = n - 1; i >= 0; i -= 1) {
       const player = list[i];
       const slot = Math.min(i, shown - 1);
-      const x = space.x + (n === 1 ? 0 : (slot - (shown - 1) / 2) * 34);
-      const y = space.y - 34 + (n === 1 ? 0 : (slot % 2) * 6);
+      const x = Math.min(VIEW_W - EDGE_PAD, Math.max(EDGE_PAD, space.x + (n === 1 ? 0 : (slot - (shown - 1) / 2) * 34)));
+      const y = Math.max(TOP_PAD, space.y - 34 + (n === 1 ? 0 : (slot % 2) * 6));
       let bounce: string | null = null;
       if (fresh && last.playerId === player.id && last.via) bounce = `${last.via}-${last.seq}`;
       if (fresh && last.bumped.some((b) => b.id === player.id)) bounce = `bump-${last.seq}`;
@@ -277,13 +283,12 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null, me
       : n <= 3
         ? names
         : [...names.slice(0, 2), { text: `+${n - 2} more`, current: false }];
-    const tucked = meId != null && !mine;
-    const tagSize = tucked ? OTHER_TAGS : size;
+    const tagSize = meId != null ? (mine ? MINE_TAGS : OTHER_TAGS) : size;
     const width = labelWidth(lines, tagSize);
     const height = (lines.length * LINE_H + 12) * tagSize;
     // Under the trees first, then above them, then one more row further out.
     // Other players' tags on a player's screen go above the trees first, off the path.
-    const order = tucked
+    const order = meId != null
       ? [space.y - 108 - height, space.y - 112 - 2 * height, space.y + 12, space.y + 16 + height]
       : [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height, space.y + 20 + 2 * height];
     const spots = order
@@ -306,8 +311,9 @@ function Token({ token }: { token: Placed }) {
       {token.current ? <ellipse cx={0} cy={44} rx={56} ry={16} className="wb-token-glow" /> : null}
       {token.mine ? (
         <g className="wb-you-ring">
-          <ellipse cx={0} cy={6} rx={70} ry={84} fill="none" stroke="#ffffff" strokeWidth={16} />
-          <ellipse cx={0} cy={6} rx={70} ry={84} fill="none" stroke="#ff6fb5" strokeWidth={10} />
+          <ellipse cx={0} cy={6} rx={74} ry={Math.min(88, token.y - 8)} fill="none" stroke="#ff6fb5" strokeWidth={26} opacity={0.35} />
+          <ellipse cx={0} cy={6} rx={70} ry={Math.min(84, token.y - 12)} fill="none" stroke="#ffffff" strokeWidth={16} />
+          <ellipse cx={0} cy={6} rx={70} ry={Math.min(84, token.y - 12)} fill="none" stroke="#ff6fb5" strokeWidth={10} />
         </g>
       ) : null}
       <g key={token.bounce ?? "still"} className={token.bounce ? "wb-bounce" : undefined}>

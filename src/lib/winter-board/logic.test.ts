@@ -641,7 +641,7 @@ function testTurnTimer() {
   // Out of time: the server rolls for the idle player, and the turn moves on.
   const auto = tick(state, T0 + TURN_MS);
   assert.notEqual(player(auto, P2).pos, START);
-  assert.match(auto.last?.text ?? "", /^Out of time, so we rolled for Ice Owl\. Rolled a [1-6]\./);
+  assert.match(auto.last?.text ?? "", /^Out of time, so the board rolled for Ice Owl\. Rolled a [1-6]\./);
   assert.equal(auto.last?.byHost, true);
   assert.equal(currentPlayer(auto)?.id, P3);
   assert.equal(auto.step, state.step + 1, "old clicks are refused after a timeout");

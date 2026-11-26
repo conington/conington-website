@@ -44,7 +44,7 @@ export function LastEvent({
         {last.roll != null ? <Die value={last.roll} size={size === "big" ? 76 : 52} /> : null}
         <p className="wb-last-text">
           {last.text}
-          {last.byHost && last.roll != null ? <span className="wb-last-by"> (host rolled)</span> : null}
+          {last.byHost && last.roll != null ? <span className="wb-last-by"> (board rolled)</span> : null}
         </p>
       </div>
       {last.joke && !hideJoke ? (

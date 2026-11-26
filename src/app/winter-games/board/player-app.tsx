@@ -60,8 +60,8 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
 
 /**
  * The same live board as the big screen, read-only, so players can see where everyone is.
- * Their own tree wears a pink "You are here" ring. On a small window a tap zooms in on it,
- * and a second tap zooms back out.
+ * Their own tree wears a pink "You are here" ring. On a small window a click zooms in on it,
+ * and a second click zooms back out.
  */
 function PlayerBoard({ view, meId }: { view: BoardView; meId: string }) {
   const elf = useElfPhase(view);
@@ -83,7 +83,7 @@ function PlayerBoard({ view, meId }: { view: BoardView; meId: string }) {
         <BoardSvg view={view} bigTags elf={elf} meId={meId} />
       </div>
       <button type="button" className="wb-pboard-zoom" aria-pressed={zoom} onClick={() => setZoom((z) => !z)}>
-        {zoom ? "Zoom out" : "Tap to zoom"}
+        {zoom ? "Zoom out" : "Click to zoom"}
       </button>
     </section>
   );

@@ -12,8 +12,18 @@ import { BigClock, FinalLine, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
-/** Players always join on the live site, so the big screen shows its address even on a preview. */
-const JOIN_LINK = "conington.org/winter-games/play";
+/** The join address comes from the page's own host: conington.org on the live site, the preview's address on a preview. */
+function readJoinLink(): string {
+  return `${window.location.host}/winter-games/play`;
+}
+
+function useJoinLink(): string {
+  return useSyncExternalStore(
+    () => () => {},
+    readJoinLink,
+    () => "conington.org/winter-games/play",
+  );
+}
 
 /** Narrow screens stack the board above the side panel and draw it small. */
 const NARROW = "(max-width: 700px)";
@@ -124,7 +134,7 @@ export function BoardHostApp() {
   const { view, error, setError, apply } = useBoard(null, hydrated);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
-  const joinLink = JOIN_LINK;
+  const joinLink = useJoinLink();
   const narrow = useNarrow();
   const elf = useElfPhase(view);
   const elfOn = Boolean(view?.elf);

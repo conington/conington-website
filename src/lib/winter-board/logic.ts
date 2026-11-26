@@ -916,7 +916,7 @@ function autoTurn(state: BoardState, now: number): BoardState {
     return skipTurn(state, options);
   }
   const next = roll(state, current.id, options);
-  return next.last ? { ...next, last: { ...next.last, text: `Out of time, so we rolled for ${current.name}. ${next.last.text}` } } : next;
+  return next.last ? { ...next, last: { ...next.last, text: `Out of time, so the board rolled for ${current.name}. ${next.last.text}` } } : next;
 }
 
 export function needsTick(state: BoardState, now: number): boolean {

@@ -57,9 +57,10 @@ async function testThirteenPollsAtTheDeadline() {
   state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
   state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
   state = joinBoard(state, { playerId: P3, name: "Elf Nine", tree: "snowy" }, 3);
-  // Snow Fox rolls a 4 and then does nothing for 20 seconds.
-  state = roll(state, P1, { random: () => 0.6, now: T0 });
-  assert.equal(state.turnTotal, 4);
+  // Snow Fox rolls a 1. Then Ice Owl does nothing for 20 seconds.
+  state = roll(state, P1, { random: () => 0.01, now: T0 });
+  assert.equal(state.players.find((p) => p.id === P1)?.pos, 1);
+  assert.equal(currentPlayer(state)?.id, P2);
   const deadline = T0 + TURN_MS;
   assert.ok(needsTick(state, deadline));
 
@@ -73,13 +74,13 @@ async function testThirteenPollsAtTheDeadline() {
       [],
       `tries ${tries}: no poll throws`,
     );
-    // The timeout was applied exactly once: one write, Snow Fox banked 4, and Ice Owl is up.
+    // The timeout was applied exactly once: one write, the server rolled for Ice Owl, and Elf Nine is up.
     const saved = fake.saved();
     assert.equal(fake.stats().writes, 1, `tries ${tries}: one write`);
     assert.equal(saved.turns, state.turns + 1, "one turn passed, not 13");
-    assert.equal(saved.players.find((p) => p.id === P1)?.pos, 4);
-    assert.equal(currentPlayer(saved)?.id, P2);
-    assert.match(saved.last?.text ?? "", /^Out of time, so Snow Fox stops\. Moved 4\./);
+    assert.notEqual(saved.players.find((p) => p.id === P2)?.pos, 0);
+    assert.equal(currentPlayer(saved)?.id, P3);
+    assert.match(saved.last?.text ?? "", /^Out of time, so we rolled for Ice Owl\. Rolled a [1-6]\./);
     assert.equal(needsTick(saved, deadline), false);
     // Every poll got a usable state: either the settled one or the one it read before.
     for (const r of results) {

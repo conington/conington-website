@@ -16,19 +16,16 @@ import {
   freshBoard,
   joinBoard,
   roll,
-  stop,
   tick,
   type BoardState,
 } from "./logic";
 
 /** Seconds per thing, for people clicking in a browser while watching a shared screen. */
 export const SECONDS = {
-  roll: 3, // click Roll, see the die, decide
-  stop: 4, // click Stop, watch the tree move, read the square
+  roll: 5, // click Roll, see the die, watch the tree move, read the square
   fork: 4,
   grinch: 6,
   joke: 3, // reading the joke before the next player rolls
-  bust: 3, // the Snowed in pop-up
   handover: 2, // the next player notices it is their turn
 };
 
@@ -54,8 +51,6 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
   }
   if (clockMinutes != null) state = applyHost(state, { action: "clock", minutes: clockMinutes });
   else state = { ...state, clockMinutes: 100000 };
-  // Each player pushes to their own comfort level, 6 to 12.
-  const nerve = new Map(state.players.map((p) => [p.id, 6 + Math.floor(random() * 7)]));
   let now = 1_000_000;
   let finalStart: number | null = null;
   const step = turnSeconds == null ? pace * 1000 : 0;
@@ -96,15 +91,10 @@ export function playGame(players: number, seed: number, clockMinutes: number | n
     if (!current) break;
     const turnsBefore = state.turns;
     const who = current.id;
-    if (state.turnTotal >= (nerve.get(current.id) ?? 8)) {
-      state = stop(state, current.id, { now, random });
-      now += step * SECONDS.stop;
-      if (state.last?.kind === "joke") now += step * SECONDS.joke;
-    } else {
-      state = roll(state, current.id, { now, random });
-      now += step * SECONDS.roll;
-      if (state.last?.kind === "bust") now += step * SECONDS.bust;
-    }
+    // One roll per turn: the tree moves right away.
+    state = roll(state, current.id, { now, random });
+    now += step * SECONDS.roll;
+    if (state.last?.kind === "joke") now += step * SECONDS.joke;
     if (state.turns > turnsBefore) {
       now += turnSeconds == null ? step * SECONDS.handover : turnSeconds * 1000;
       turnsTaken.set(who, (turnsTaken.get(who) ?? 0) + 1);

@@ -6,8 +6,8 @@
  * Grinch squares let you steal a gift from another player.
  *
  * Every square is listed in the rows below, one word per square, so a rule
- * tweak is a one-line change here. Three rows of 15 plus the forks: 63 squares,
- * 50 on the shortest walk. Coordinates are in a 2000 x 1000 drawing.
+ * tweak is a one-line change here. Three rows of 11 plus the forks: 51 squares,
+ * 38 on the shortest walk (shortened so 12 players finish inside 30 minutes). Coordinates are in a 2000 x 1000 drawing.
  */
 
 export type SpaceKind = "start" | "joke" | "gift" | "ladder" | "slide" | "fork" | "finish" | "grinch";
@@ -64,7 +64,7 @@ export const JOKES: readonly Joke[] = [
 type Row = { key: string; kind: SpaceKind; to?: string }[];
 
 /** Squares in each of the three long rows, fork or finish included. */
-export const ROW_LEN = 15;
+export const ROW_LEN = 11;
 const LAST = ROW_LEN - 1;
 export const FORK_A_KEY = `r1-${LAST}`;
 export const FORK_B_KEY = `r2-${LAST}`;
@@ -81,17 +81,17 @@ function row(prefix: string, kinds: string): Row {
 }
 
 // Row 1 runs left to right along the top.
-const ROW1 = row("r1", "start joke gift joke joke gift slide>r1-1 joke grinch joke gift ladder>r2-3 joke joke fork");
+const ROW1 = row("r1", "start joke gift gift ladder>r1-7 joke grinch joke ladder>r2-3 gift fork");
 // Fork A, right side. Icy is 3 squares straight down. Cozy is 6 squares around.
-const ICY_A = row("ia", "slide>r1-8 joke joke");
+const ICY_A = row("ia", "slide>r1-7 joke joke");
 const COZY_A = row("ca", "gift grinch gift joke joke joke");
 // Row 2 runs right to left through the middle.
-const ROW2 = row("r2", "joke gift slide>r1-12 joke joke gift grinch joke joke ladder>r3-5 gift joke slide>r2-7 joke fork");
+const ROW2 = row("r2", "joke gift gift joke gift grinch joke ladder>r3-3 gift joke fork");
 // Fork B, left side.
-const ICY_B = row("ib", "slide>r2-11 joke joke");
+const ICY_B = row("ib", "slide>r2-5 joke joke");
 const COZY_B = row("cb", "gift joke gift grinch gift joke");
 // Row 3 runs left to right along the bottom to the North Pole.
-const ROW3 = row("r3", "joke gift joke slide>r2-11 joke grinch joke gift joke gift joke grinch joke slide>r3-10 finish");
+const ROW3 = row("r3", "joke gift joke grinch joke gift gift joke joke gift finish");
 
 /** Arriving at the North Pole without enough gifts sends you back here. */
 export const LOOP_BACK_KEY = FORK_B_KEY;
@@ -102,7 +102,8 @@ const TOP = 110;
 const MID = 500;
 const BOTTOM = 890;
 const LEFT = 272;
-const STEP = 104;
+// Wider steps keep the shorter rows spanning the same drawing.
+const STEP = 146;
 const RIGHT = LEFT + STEP * LAST;
 const ARC_RX = 222;
 const ARC_RY = 195;
@@ -195,7 +196,7 @@ export const STEPS_TO_FINISH: readonly number[] = (() => {
 
 /** Short plain rules for the board screen. Four lines at most. */
 export const RULES: readonly string[] = [
-  "You have 20 seconds a turn: roll as often as you like, then click Stop to move your total. A 1 snows you in: no move.",
+  "One roll a turn: click Roll and your tree moves that many squares. You have 20 seconds, or the board rolls for you.",
   "Candy canes boost you up. Icy slides send you down. At a fork, pick icy (short) or cozy (long). Watch out for the mischievous elf!",
   "Land on a Grinch to steal a gift. Land on another player's tree to bump it back 3. Every 3rd joke, guess the punchline to move 1.",
   "Get 3 gifts to enter the North Pole and win, or loop back. When time runs out, everyone gets one last turn, then the player with the most gifts wins.",

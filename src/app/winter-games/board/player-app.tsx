@@ -11,7 +11,7 @@ import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
 import { BoardSvg } from "./board-svg";
 import { ElfOverlay, useElfPhase } from "./elf";
 import { LastEvent } from "./last-event";
-import { RiskMeter, TurnTimer, WinStats } from "./meters";
+import { TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -204,9 +204,8 @@ function TurnPanel({
   const myGrinch = view.grinch?.playerId === playerId;
   const quiz = view.quiz && view.now < view.quiz.endsAt ? view.quiz : null;
   const quizOpen = quiz != null && quiz.mine == null;
-  const pushing = myTurn && view.turnTotal > 0;
-  // At most the Roll button plus 3 choices: with a guess open, Roll again and Stop wait until you pick.
-  const turnHidden = quizOpen && pushing;
+  // One roll per turn: once you roll, the tree moves and the turn passes.
+  const canRoll = myTurn && !view.rolled;
 
   const step = view.step;
   function send(url: string, body: Record<string, unknown>, fallback: string) {
@@ -220,7 +219,7 @@ function TurnPanel({
   }
 
   function doRoll() {
-    if (!myTurn || turnHidden) return;
+    if (!canRoll) return;
     send("/api/winter-board/roll", {}, "That roll didn't go through.");
   }
   const rollRef = useRef(doRoll);
@@ -249,7 +248,6 @@ function TurnPanel({
       : view.turnName;
   const revealFresh = view.reveal && view.now - view.reveal.at < 8000 ? view.reveal : null;
   const iWon = revealFresh?.winners.find((w) => w.id === playerId);
-  const bust = view.last?.kind === "bust" && view.last.playerId === playerId && view.now - view.last.at < 6000 ? view.last : null;
 
   let action: ReactNode;
   let help = "";
@@ -296,42 +294,19 @@ function TurnPanel({
         </button>
       </div>
     );
-  } else if (turnHidden) {
-    action = <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Your total" />;
-    help = "Pick a punchline first, then roll again or stop.";
-  } else if (pushing) {
-    action = (
-      <>
-        <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Your total" />
-        <div className="wb-push" role="group" aria-label="Roll again or stop">
-          <button className="wb-roll is-live wb-roll-again" type="button" disabled={pending} onClick={doRoll}>
-            Roll again
-          </button>
-          <button className="wb-btn wb-btn-stop" type="button" disabled={pending} onClick={() => send("/api/winter-board/stop", {}, "That stop didn't go through.")}>
-            Stop
-            <span>Move {view.turnTotal}</span>
-          </button>
-        </div>
-      </>
-    );
-    help = "A 1 snows you in and you lose it all.";
   } else {
-    const other = !myTurn && view.turnTotal > 0 && view.turnId !== playerId;
     action = (
-      <>
-        <button
-          className={`wb-roll${myTurn ? " is-live" : ""}${quizOpen ? " is-short" : ""}`}
-          type="button"
-          disabled={!myTurn || pending}
-          onClick={doRoll}
-          aria-describedby="wb-roll-help"
-        >
-          {myTurn ? (pending ? "Rolling…" : "Your turn! Roll") : `Waiting for ${waitingFor ?? "players"}`}
-        </button>
-        {other ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label={`${view.turnName ?? "They"} has`} small /> : null}
-      </>
+      <button
+        className={`wb-roll${canRoll ? " is-live" : ""}${quizOpen ? " is-short" : ""}`}
+        type="button"
+        disabled={!canRoll || pending}
+        onClick={doRoll}
+        aria-describedby="wb-roll-help"
+      >
+        {canRoll ? (pending ? "Rolling…" : "Your turn! Roll") : `Waiting for ${waitingFor ?? "players"}`}
+      </button>
     );
-    help = myTurn ? "Click Roll, or press Space or Enter. Roll as often as you like." : quizOpen ? "" : "Watch the board above.";
+    help = canRoll ? "One roll per turn. Click Roll, or press Space or Enter. Your tree moves right away." : quizOpen ? "" : "Watch the board above.";
   }
 
   if (view.finalLeft && !winner) {
@@ -374,12 +349,6 @@ function TurnPanel({
         </p>
       ) : null}
 
-      {bust && !quizOpen && !winner ? (
-        <p className="wb-bust" role="status">
-          <strong>Snowed in!</strong>
-          <span>{bust.total ? `You rolled a 1 and lost ${bust.total}.` : "You rolled a 1. No move this turn."}</span>
-        </p>
-      ) : null}
       {(myTurn || myFork) && !winner ? <TurnTimer view={view} mine /> : null}
       {action}
       {help ? (

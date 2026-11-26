@@ -48,7 +48,6 @@ export type BoardPlayer = {
 
 export type EventKind =
   | "roll"
-  | "bust"
   | "joke"
   | "gift"
   | "ladder"
@@ -75,7 +74,7 @@ export type BoardEvent = {
   tree: string;
   /** The die for this event, if one was rolled. */
   roll: number | null;
-  /** Squares moved on Stop, or the total lost to a 1. */
+  /** Squares moved this turn (the roll), if any. */
   total: number | null;
   kind: EventKind;
   /** Short plain line, for example "Moved 7. Snow Fox found a gift!" */
@@ -122,7 +121,6 @@ export type ElfStrike = {
 };
 
 export type BoardStats = {
-  biggestBust: (PieceRef & { total: number }) | null;
   steals: Record<string, PieceRef & { count: number }>;
 };
 
@@ -139,10 +137,8 @@ export type BoardState = {
   pending: Pending | null;
   /** A player on a Grinch square picking who to steal from. */
   grinch: GrinchPick | null;
-  /** Push your luck: the running total for `turnOwner` this turn. */
-  turnTotal: number;
-  turnRolls: number[];
-  turnOwner: string | null;
+  /** Who already rolled this turn. One roll per turn: a second roll is refused. */
+  rolledBy: string | null;
   last: BoardEvent | null;
   winnerId: string | null;
   /** Counts joke landings this game; every 3rd one is a punchline guess. */
@@ -177,7 +173,7 @@ export type BoardState = {
   elfCountdown: number | null;
 };
 
-const freshStats = (): BoardStats => ({ biggestBust: null, steals: {} });
+const freshStats = (): BoardStats => ({ steals: {} });
 
 export function freshBoard(): BoardState {
   return {
@@ -189,9 +185,7 @@ export function freshBoard(): BoardState {
     turn: 0,
     pending: null,
     grinch: null,
-    turnTotal: 0,
-    turnRolls: [],
-    turnOwner: null,
+    rolledBy: null,
     last: null,
     winnerId: null,
     jokeCursor: 0,
@@ -314,7 +308,7 @@ function nextTurn(state: BoardState): number {
   return (state.turn + 1) % state.players.length;
 }
 
-const clearTurn = { turnTotal: 0, turnRolls: [] as number[], turnOwner: null };
+const clearTurn = { rolledBy: null as string | null };
 
 /** Walk `steps` squares, stopping at a fork with no path picked yet. */
 function walk(m: Mover, steps: number): BoardState {
@@ -746,76 +740,29 @@ function assertTurn(state: BoardState, playerId: string): BoardPlayer {
   return player;
 }
 
-/** Running total for the current player (0 if the stored total belongs to someone who already left). */
-export function turnTotalFor(state: BoardState, playerId: string | null): number {
-  return playerId && state.turnOwner === playerId ? state.turnTotal : 0;
-}
-
-/** Push your luck: roll once. A 1 loses the whole turn total and ends the turn. Nothing moves yet. */
+/** One roll per turn: roll the die and move that many squares right away. */
 export function roll(input: BoardState, playerId: string, options: ActOptions = {}): BoardState {
   const now = options.now ?? Date.now();
   // The clock starts on the first roll of the game.
   const state = input.clockStart == null && input.phase === "playing" ? { ...input, clockStart: now } : input;
   return turnAction(state, options.step, () => {
     const player = assertTurn(state, playerId);
+    if (state.rolledBy === player.id) throw new BoardError("You already rolled this turn.", 409);
     const value = rollDie(options.random);
-    const total = turnTotalFor(state, player.id);
-    const m: Mover = {
-      state,
-      player,
-      lead: "",
-      roll: value,
-      total: null,
-      byHost: Boolean(options.byHost),
-      now,
-      random: options.random ?? Math.random,
-    };
-    if (value === 1) {
-      const best = state.stats.biggestBust;
-      const stats =
-        total > 0 && (!best || total > best.total) ? { ...state.stats, biggestBust: { ...ref(player), total } } : state.stats;
-      const text =
-        total > 0 ? `Rolled a 1. Snowed in! ${player.name} loses ${total} and stays put.` : `Rolled a 1. Snowed in! ${player.name} stays put.`;
-      return bump(state, {
-        ...clearTurn,
-        stats,
-        ...passTurn(state),
-        last: event({ ...m, total }, "bust", text),
-        seq: state.seq + 1,
-      });
-    }
-    const sum = total + value;
-    return bump(state, {
-      turnTotal: sum,
-      turnRolls: [...(state.turnOwner === player.id ? state.turnRolls : []), value],
-      turnOwner: player.id,
-      last: event({ ...m, total: sum }, "roll", `Rolled a ${value}. ${player.name} has ${sum} so far. Roll again or stop?`),
-      seq: state.seq + 1,
-    });
-  }, now, options.random);
-}
-
-/** Push your luck: bank the total and move that many squares. */
-export function stop(state: BoardState, playerId: string, options: ActOptions = {}): BoardState {
-  return turnAction(state, options.step, () => {
-    const player = assertTurn(state, playerId);
-    const total = turnTotalFor(state, player.id);
-    if (total <= 0) throw new BoardError("Roll first.", 409);
-    const cleared = { ...state, ...clearTurn };
     return walk(
       {
-        state: cleared,
+        state: { ...state, rolledBy: player.id },
         player,
-        lead: `Moved ${total}. `,
-        roll: null,
-        total,
+        lead: `Rolled a ${value}. `,
+        roll: value,
+        total: value,
         byHost: Boolean(options.byHost),
-        now: options.now ?? Date.now(),
+        now,
         random: options.random ?? Math.random,
       },
-      total,
+      value,
     );
-  }, options.now ?? Date.now(), options.random);
+  }, now, options.random);
 }
 
 export function chooseRoute(state: BoardState, playerId: string, route: unknown, options: ActOptions = {}): BoardState {
@@ -955,21 +902,21 @@ export function turnDeadline(state: BoardState): number | null {
   return state.turnSince + TURN_MS;
 }
 
-/** Out of time: a fork takes the cozy path, a total is banked with Stop, no rolls at all is a skip. */
+/** Out of time: a fork takes the cozy path, otherwise the server rolls for the player so the game keeps moving. */
 function autoTurn(state: BoardState, now: number): BoardState {
   const current = currentPlayer(state);
   if (!current) return state;
   const options: ActOptions = { byHost: true, now, random: Math.random };
-  let next: BoardState;
   if (state.pending) {
-    next = chooseRoute(state, state.pending.playerId, "cozy", options);
-  } else if (turnTotalFor(state, current.id) > 0) {
-    next = stop(state, current.id, options);
-  } else {
-    next = skipTurn(state, options);
-    return next.last ? { ...next, last: { ...next.last, text: `${current.name} ran out of time. No move this turn.` } } : next;
+    const next = chooseRoute(state, state.pending.playerId, "cozy", options);
+    return next.last ? { ...next, last: { ...next.last, text: `Out of time, so ${current.name} takes the cozy path. ${next.last.text}` } } : next;
   }
-  return next.last ? { ...next, last: { ...next.last, text: `Out of time, so ${current.name} stops. ${next.last.text}` } } : next;
+  if (state.rolledBy === current.id) {
+    // Already rolled and nothing is waiting: just pass the turn.
+    return skipTurn(state, options);
+  }
+  const next = roll(state, current.id, options);
+  return next.last ? { ...next, last: { ...next.last, text: `Out of time, so we rolled for ${current.name}. ${next.last.text}` } } : next;
 }
 
 export function needsTick(state: BoardState, now: number): boolean {
@@ -1041,7 +988,7 @@ export function removePlayer(state: BoardState, playerId: string, now = Date.now
     step: state.step + 1,
     pending: state.pending?.playerId === playerId ? null : state.pending,
     grinch: state.grinch?.playerId === playerId ? null : state.grinch,
-    ...(state.turnOwner === playerId ? clearTurn : {}),
+    ...(state.rolledBy === playerId ? clearTurn : {}),
     quiz: state.quiz && answers ? { ...state.quiz, answers } : state.quiz,
     winnerId: state.winnerId === playerId ? null : state.winnerId,
     phase: state.winnerId === playerId ? "playing" : state.phase,
@@ -1090,7 +1037,6 @@ export function clearBoard(state: BoardState): BoardState {
 
 export type HostAction = (
   | { action: "roll" }
-  | { action: "stop" }
   | { action: "choose"; route: Route }
   | { action: "steal"; victimId: string }
   | { action: "skip" }
@@ -1104,7 +1050,6 @@ export function parseHostAction(body: Record<string, unknown>): HostAction {
   const step = typeof body.step === "number" ? { step: body.step } : {};
   switch (body.action) {
     case "roll":
-    case "stop":
     case "skip":
     case "restart":
     case "clear":
@@ -1129,11 +1074,10 @@ export function parseHostAction(body: Record<string, unknown>): HostAction {
 export function applyHost(state: BoardState, action: HostAction, options: { random?: () => number; now?: number } = {}): BoardState {
   const opts: ActOptions = { byHost: true, random: options.random, now: options.now, step: action.step };
   switch (action.action) {
-    case "roll":
-    case "stop": {
+    case "roll": {
       const current = currentPlayer(state);
       if (!current) throw new BoardError("Nobody is on the board yet.", 409);
-      return action.action === "roll" ? roll(state, current.id, opts) : stop(state, current.id, opts);
+      return roll(state, current.id, opts);
     }
     case "choose": {
       if (!state.pending) throw new BoardError("There is no fork to pick right now.", 409);
@@ -1189,7 +1133,7 @@ export function loadBoard(raw: unknown): BoardState {
     ...base,
     ...stored,
     step: typeof stored.step === "number" ? stored.step : 0,
-    turnRolls: Array.isArray(stored.turnRolls) ? stored.turnRolls : [],
+    rolledBy: typeof stored.rolledBy === "string" ? stored.rolledBy : null,
     jokeDeck: Array.isArray(stored.jokeDeck) ? stored.jokeDeck.filter((i) => Number.isInteger(i) && i >= 0 && i < JOKES.length) : [],
     turns: typeof stored.turns === "number" ? stored.turns : 0,
     clockMinutes: typeof stored.clockMinutes === "number" ? stored.clockMinutes : DEFAULT_CLOCK_MINUTES,
@@ -1200,7 +1144,6 @@ export function loadBoard(raw: unknown): BoardState {
 }
 
 export type BoardStatsView = {
-  biggestBust: (PieceRef & { total: number }) | null;
   grinchiest: (PieceRef & { count: number }) | null;
 };
 
@@ -1214,8 +1157,8 @@ export type BoardView = {
   players: (Omit<BoardPlayer, "route" | "joinedAt"> & { treeLabel: string })[];
   turnId: string | null;
   turnName: string | null;
-  turnTotal: number;
-  turnRolls: number[];
+  /** True once the current player has rolled this turn. */
+  rolled: boolean;
   pending: Pending | null;
   grinch: { playerId: string; deadline: number; targets: (PieceRef & { gifts: number })[] } | null;
   quiz: { id: number; q: string; choices: string[]; endsAt: number; answered: string[]; mine: number | null } | null;
@@ -1265,8 +1208,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     })),
     turnId: state.phase === "won" ? null : (current?.id ?? null),
     turnName: state.phase === "won" ? null : (current?.name ?? null),
-    turnTotal: turnTotalFor(state, current?.id ?? null),
-    turnRolls: current && state.turnOwner === current.id ? state.turnRolls : [],
+    rolled: Boolean(current && state.rolledBy === current.id),
     pending: state.pending,
     grinch: state.grinch
       ? {
@@ -1289,7 +1231,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
     reveal: state.reveal,
     last,
     winnerId: state.winnerId,
-    stats: { biggestBust: state.stats.biggestBust, grinchiest },
+    stats: { grinchiest },
     clock: { minutes: state.clockMinutes, startedAt: state.clockStart, endsAt: frozenEnd(clockEndsAt(state)) },
     turnDeadline: elf ? frozenEnd(state.turnSince != null ? state.turnSince + TURN_MS : null) : turnDeadline(state),
     finalLeft: state.finalLeft

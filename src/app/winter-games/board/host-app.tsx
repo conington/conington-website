@@ -8,7 +8,7 @@ import { BoardSvg } from "./board-svg";
 import { ElfOverlay, useElfPhase } from "./elf";
 import { postJson, useHydrated } from "./client";
 import { HostEvent } from "./last-event";
-import { BigClock, FinalLine, RiskMeter, TurnTimer, WinStats } from "./meters";
+import { BigClock, FinalLine, TurnTimer, WinStats } from "./meters";
 import { TreePiece } from "./tree-piece";
 import { useBoard } from "./use-board";
 
@@ -40,7 +40,7 @@ function useNarrow(): boolean {
 }
 
 type HostBody =
-  | { action: "roll" | "stop" | "skip" | "restart" | "clear" }
+  | { action: "roll" | "skip" | "restart" | "clear" }
   | { action: "choose"; route: "icy" | "cozy" }
   | { action: "steal"; victimId: string }
   | { action: "clock"; minutes: number }
@@ -50,7 +50,7 @@ type HostBody =
 const POPUP_MS = 5000;
 const REVEAL_MS = 7000;
 
-type Popup = { key: string; tone: "bust" | "steal" | "win" | "bump" | "reveal" | "quiz" | "final"; title: string; lines: string[] };
+type Popup = { key: string; tone: "steal" | "win" | "bump" | "reveal" | "quiz" | "final"; title: string; lines: string[] };
 
 /** Big pop-ups for the shared screen, worked out from the latest event and the server clock. */
 function popupsFor(view: BoardView): Popup[] {
@@ -60,14 +60,7 @@ function popupsFor(view: BoardView): Popup[] {
     out.push({ key: `f${view.finalAt}`, tone: "final", title: "Final round!", lines: ["Time's up. Everyone gets one last turn."] });
   }
   if (last && view.now - last.at < POPUP_MS) {
-    if (last.kind === "bust") {
-      out.push({
-        key: `e${last.seq}`,
-        tone: "bust",
-        title: last.total ? `Snowed in with ${last.total}!` : "Snowed in!",
-        lines: [`${last.name} rolled a 1${last.total ? ` and loses ${last.total}` : ""}.`],
-      });
-    } else if (last.kind === "steal" && last.victim) {
+    if (last.kind === "steal" && last.victim) {
       out.push({ key: `e${last.seq}`, tone: "steal", title: `${last.name}'s Grinch stole a gift from ${last.victim.name}!`, lines: [] });
     } else if (last.kind === "win") {
       out.push(
@@ -235,16 +228,10 @@ export function BoardHostApp() {
                     <TreePiece treeId={current.tree} size={44} /> {current.name}&apos;s turn
                   </p>
                   <TurnTimer view={view} />
-                  {view.turnTotal > 0 ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label="Turn total" small /> : null}
                   <div className="wb-row">
-                    <button className="wb-btn" type="button" disabled={busy || elfOn} onClick={() => act({ action: "roll" })}>
-                      {view.turnTotal > 0 ? `Roll again for ${current.name}` : `Roll for ${current.name}`}
+                    <button className="wb-btn" type="button" disabled={busy || elfOn || view.rolled} onClick={() => act({ action: "roll" })}>
+                      Roll for {current.name}
                     </button>
-                    {view.turnTotal > 0 ? (
-                      <button className="wb-btn wb-btn-cozy" type="button" disabled={busy || elfOn} onClick={() => act({ action: "stop" })}>
-                        Stop, move {view.turnTotal}
-                      </button>
-                    ) : null}
                     <button className="wb-btn wb-btn-quiet" type="button" disabled={busy || elfOn} onClick={() => act({ action: "skip" })}>
                       Skip turn
                     </button>

@@ -331,7 +331,7 @@ function TurnPanel({
         {other ? <RiskMeter total={view.turnTotal} rolls={view.turnRolls} label={`${view.turnName ?? "They"} has`} small /> : null}
       </>
     );
-    help = myTurn ? "Click Roll, or press Space or Enter. Roll as often as you like." : quizOpen ? "" : "Watch the shared screen.";
+    help = myTurn ? "Click Roll, or press Space or Enter. Roll as often as you like." : quizOpen ? "" : "Watch the board above.";
   }
 
   if (view.finalLeft && !winner) {

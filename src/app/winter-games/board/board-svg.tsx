@@ -185,7 +185,7 @@ function shortName(name: string): string {
 }
 
 function labelWidth(lines: { text: string }[], size: number): number {
-  return Math.max(64 * size, ...lines.map((line) => (line.text.length * 15 + 28) * size));
+  return Math.max(64 * size, ...lines.map((line) => (line.text.length * 17 + 28) * size));
 }
 
 function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
@@ -239,7 +239,7 @@ function placeTokens(view: BoardView, bigTags: boolean, elf: ElfPhase | null): {
     const width = labelWidth(lines, size);
     const height = (lines.length * LINE_H + 12) * size;
     // Under the trees first, then above them, then one more row further out.
-    const spots = [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height]
+    const spots = [space.y + 12, space.y - 112 - height, space.y + 16 + height, space.y - 116 - 2 * height, space.y + 20 + 2 * height]
       .map((y) => ({ x: Math.min(VIEW_W - width / 2 - 4, Math.max(width / 2 + 4, space.x)), y, width, height }))
       .filter((spot) => spot.y >= 0 && spot.y + spot.height <= VIEW_H);
     const box = spots.find((spot) => !boxes.some((b) => overlaps(b, spot))) ?? spots[0];

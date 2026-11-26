@@ -8,6 +8,7 @@ import { GIFTS_TO_FINISH } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
+import { BoardSvg } from "./board-svg";
 import { ElfOverlay, useElfPhase } from "./elf";
 import { LastEvent } from "./last-event";
 import { RiskMeter, TurnTimer, WinStats } from "./meters";
@@ -47,8 +48,19 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
         </p>
       ) : null}
       {view && !me && !joining ? <JoinForm view={view} onJoined={joined} onError={setError} /> : null}
+      {view && me && playerId ? <PlayerBoard view={view} /> : null}
       {view && me && playerId ? <TurnPanel view={view} playerId={playerId} onView={apply} onError={setError} /> : null}
     </main>
+  );
+}
+
+/** The same live board as the big screen, read-only, so players can see where everyone is. */
+function PlayerBoard({ view }: { view: BoardView }) {
+  const elf = useElfPhase(view);
+  return (
+    <section className="wb-pboard" aria-label="The board">
+      <BoardSvg view={view} bigTags elf={elf} />
+    </section>
   );
 }
 

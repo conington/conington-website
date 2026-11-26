@@ -660,3 +660,24 @@
   .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 272px); }
   .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 272px); gap: 8px; }
 }
+
+/* North Pole scenery behind the board. */
+.wb-flake { fill: #ffffff; opacity: .85; animation: wb-snowfall linear infinite; }
+@keyframes wb-snowfall {
+  from { transform: translate(0, calc(var(--fy) * -1px - 40px)); }
+  50% { transform: translate(14px, calc(500px - var(--fy) * 1px)); }
+  to { transform: translate(0, calc(1040px - var(--fy) * 1px)); }
+}
+.wb-snow { clip-path: inset(0 round 28px); }
+.wb-bulb { animation: wb-twinkle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px currentColor); }
+.wb-bulb-1 { animation-delay: -.8s; }
+.wb-bulb-2 { animation-delay: -1.6s; }
+@keyframes wb-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.wb-board text.wb-land-sign { font-size: 24px; fill: #16121c; text-anchor: middle; letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) {
+  .wb-flake, .wb-bulb { animation: none !important; }
+}
+
+/* Players see the same live board, read-only, above their own controls. */
+.wb-pboard { margin: 2px 0 10px; border-radius: 14px; overflow: hidden; border: 3px solid #f4efe4; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); position: relative; }
+.wb-pboard .wb-board { max-height: none; }

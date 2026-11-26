@@ -1,6 +1,7 @@
 import { FORK_A_KEY, FORK_B_KEY, ROW_KEYS, routeLine, SPACES, VIEW_H, VIEW_W, type Space } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import type { ElfPhase } from "./elf";
+import { Scenery, SOFT_SHADOW } from "./scenery";
 import { TreeArt } from "./tree-piece";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -288,7 +289,9 @@ export function BoardSvg({ view, bigTags = false, elf = null }: { view: BoardVie
   const rider = last && last.via && view.now - last.at < 4000 ? view.players.find((p) => p.id === last.playerId) : null;
   const usedKey = rider ? SPACES.find((s) => s.kind === last?.via && s.to === rider.pos)?.key : null;
   return (
-    <svg className="wb-board" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="Christmas board with a candy-cane path to the North Pole">
+    <svg className="wb-board" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label="North Pole wonderland board with a candy-cane path to the North Pole">
+      <Scenery />
+      <g filter={SOFT_SHADOW}>
       <CandyPath keys={ROW_KEYS.cozyA} />
       <CandyPath keys={ROW_KEYS.cozyB} />
       <CandyPath keys={ROW_KEYS.icyA} icy />
@@ -296,6 +299,7 @@ export function BoardSvg({ view, bigTags = false, elf = null }: { view: BoardVie
       <CandyPath keys={ROW_KEYS.row1} />
       <CandyPath keys={ROW_KEYS.row2} />
       <CandyPath keys={ROW_KEYS.row3} />
+      </g>
       {SPACES.filter((s) => s.kind === "slide" && s.to != null).map((s) => (
         <Slide key={s.key} from={s} to={SPACES[s.to ?? 0]} used={s.key === usedKey} />
       ))}

@@ -230,6 +230,9 @@
 .wb-joinline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .wb-joinline strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 19px; }
 .wb-nowrap { white-space: nowrap; }
+/* Short hosts like conington.org stay whole; only a long preview address may wrap. */
+.wb-joinhost { overflow-wrap: anywhere; }
+.wb-joinline strong { min-width: 0; }
 .wg-root .wb-copy-btn { padding: 4px 12px; border-radius: 10px; border: 3px solid #0a1f4a; background: #f2ede2; color: #0a1f4a; font-weight: 800; font-size: 15px; cursor: pointer; }
 .wb-stage { position: relative; min-width: 0; }
 .wb-track-host { max-height: calc(100dvh - 306px); }

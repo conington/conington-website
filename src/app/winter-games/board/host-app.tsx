@@ -63,7 +63,7 @@ export function BoardHostApp() {
         <p className="wb-joinline">
           <span>Join at </span>
           <strong>
-            <span className="wb-nowrap">{joinLink.split("/")[0]}</span>
+            <span className="wb-joinhost">{joinLink.split("/")[0]}</span>
             <wbr />
             <span className="wb-nowrap">/{joinLink.split("/").slice(1).join("/")}</span>
           </strong>

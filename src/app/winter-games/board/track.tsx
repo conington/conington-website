@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { HAZARDS, LANE_COUNT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, roadPath, squareToPx, TRACK_LENGTH, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
+import { HAZARDS, LANE_COUNT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, ROAD_PX, roadPath, squareToPx, TRACK_LENGTH, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
 import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -199,19 +199,158 @@ export function SleighArt({ treeId, size = 50 }: { treeId: string; size?: number
   );
 }
 
-function Scenery() {
-  // Dim pines and snow banks in the gaps between the road's rows, so the road stays the brightest thing.
-  const pines: { x: number; y: number; s: number }[] = [];
-  for (let row = 0; row < 4; row += 1) {
-    const y = 770 - row * 155 - 78;
-    for (let i = 0; i < 9; i += 1) pines.push({ x: 230 + i * 140 + (row % 2) * 60, y, s: 0.6 + ((i * 7 + row * 3) % 5) * 0.08 });
-  }
+/** Host picture: the road plus a strip of North Pole scenery on each side (the board itself stays the same size). */
+const SIDE_L = 200;
+const SIDE_R = 210;
+
+function Pine({ x, y, s = 1, lit = false }: { x: number; y: number; s?: number; lit?: boolean }) {
   return (
-    <g className="wb-scenery" aria-hidden="true">
-      {pines.map((t, i) => (
-        <g key={i} transform={`translate(${t.x} ${t.y}) scale(${t.s})`}>
-          <path d="M0 -26 L14 0 L6 0 L18 18 L-18 18 L-6 0 L-14 0 Z" fill="#1f5f86" />
-          <path d="M0 -26 L7 -13 L-7 -13 Z" fill="#cfe4f7" />
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <rect x="-4" y="30" width="8" height="10" fill="#4a2c1d" />
+      <path d="M0 -40 L18 -12 L9 -12 L26 12 L14 12 L32 32 L-32 32 L-14 12 L-26 12 L-9 -12 L-18 -12 Z" fill="#17694a" stroke="#0a3d2b" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M0 -40 L9 -26 L-9 -26 Z M-18 -12 L-9 -12 L-4 -7 L4 -9 L9 -12 L18 -12 L12 -6 L-12 -6 Z M-26 12 L-14 12 L-6 17 L6 15 L14 12 L26 12 L19 18 L-19 18 Z" fill="#eef6ff" />
+      {lit ? (
+        <g className="wb-tree-lights">
+          <circle cx="-8" cy="-4" r="3" fill="#ff3b5c" />
+          <circle cx="9" cy="2" r="3" fill="#4aa8ff" />
+          <circle cx="-14" cy="24" r="3" fill="#ffffff" />
+          <circle cx="4" cy="22" r="3" fill="#36e08a" />
+          <circle cx="18" cy="26" r="3" fill="#ff3b5c" />
+        </g>
+      ) : null}
+    </g>
+  );
+}
+
+function Gingerbread({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <rect x="-30" y="-6" width="60" height="42" fill="#9a5a32" stroke="#4a2814" strokeWidth="3" />
+      <path d="M-38 -4 L0 -38 L38 -4 Z" fill="#7a4424" stroke="#4a2814" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M-38 -4 L0 -38 L38 -4" fill="none" stroke="#ffffff" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M-30 -2 q5 7 10 0 q5 7 10 0 q5 7 10 0 q5 7 10 0 q5 7 10 0 q5 7 10 0" fill="none" stroke="#ffffff" strokeWidth="3" />
+      <rect x="-8" y="12" width="16" height="24" rx="8" fill="#e0103a" stroke="#ffffff" strokeWidth="2" />
+      <rect x="-24" y="8" width="11" height="11" fill="#bfe8ff" stroke="#ffffff" strokeWidth="2" />
+      <rect x="13" y="8" width="11" height="11" fill="#bfe8ff" stroke="#ffffff" strokeWidth="2" />
+      <circle cx="-14" cy="-14" r="3.5" fill="#e0103a" />
+      <circle cx="0" cy="-22" r="3.5" fill="#36e08a" />
+      <circle cx="14" cy="-14" r="3.5" fill="#4aa8ff" />
+    </g>
+  );
+}
+
+function CandyCane({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  const d = "M0 40 L0 -22 A12 12 0 0 1 24 -22";
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d={d} fill="none" stroke="#ffffff" strokeWidth="9" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#e0103a" strokeWidth="9" strokeDasharray="7 7" />
+    </g>
+  );
+}
+
+function Reindeer({ x, y, s = 1, flip = false, rudolph = false }: { x: number; y: number; s?: number; flip?: boolean; rudolph?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
+      <path d="M-26 -4 C-26 -16 14 -18 18 -6 L22 -20 L34 -24 L38 -16 L28 -12 L24 4 C20 10 -20 12 -26 -4 Z" fill="#8a5a3a" stroke="#3d2414" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M-20 4 L-22 24 M-10 6 L-9 24 M8 6 L7 24 M16 4 L18 24" stroke="#3d2414" strokeWidth="5" strokeLinecap="round" />
+      <path d="M28 -22 L24 -38 M24 -38 L18 -44 M24 -38 L30 -46 M32 -22 L36 -36 M36 -36 L32 -44 M36 -36 L44 -40" stroke="#d9c3a5" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M-14 -10 C-4 -14 8 -14 14 -8" stroke="#e0103a" strokeWidth="4" fill="none" />
+      <circle cx="40" cy="-17" r={rudolph ? 5 : 3} fill={rudolph ? "#ff2e4d" : "#3d2414"} className={rudolph ? "wb-nose" : undefined} />
+    </g>
+  );
+}
+
+function Workshop({ x, y }: { x: number; y: number }) {
+  const bulbs = ["#ff3b5c", "#36e08a", "#4aa8ff", "#ffffff"];
+  return (
+    <g transform={`translate(${x} ${y}) scale(1.1)`} className="wb-workshop">
+      <ellipse cx="0" cy="96" rx="130" ry="22" fill="#cfe7ff" opacity=".35" />
+      <rect x="62" y="-74" width="22" height="40" fill="#7a2030" stroke="#2a0a12" strokeWidth="3" />
+      <rect x="58" y="-80" width="30" height="10" fill="#ffffff" />
+      <circle cx="74" cy="-96" r="9" fill="#dce9f7" opacity=".7" className="wb-smoke" />
+      <circle cx="86" cy="-116" r="12" fill="#dce9f7" opacity=".5" className="wb-smoke wb-smoke-2" />
+      <rect x="-96" y="-10" width="192" height="104" fill="#a3172f" stroke="#2a0a12" strokeWidth="4" />
+      <path d="M-116 -6 L0 -86 L116 -6 Z" fill="#1d5c45" stroke="#0a2a1f" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M-116 -6 L0 -86 L116 -6 L104 2 L0 -70 L-104 2 Z" fill="#ffffff" />
+      {Array.from({ length: 13 }, (_, i) => {
+        const t = i / 12;
+        const bx = -112 + t * 224;
+        const by = -4 - (1 - Math.abs(t - 0.5) * 2) * 80 + 6;
+        return <circle key={i} cx={bx} cy={by} r="6" fill={bulbs[i % 4]} className={`wb-bulb wb-bulb-${i % 4}`} />;
+      })}
+      {[-66, 66].map((wx) => (
+        <g key={wx}>
+          <rect x={wx - 22} y="16" width="44" height="34" fill="#cdeeff" stroke="#ffffff" strokeWidth="4" className="wb-window" />
+          <path d={`M${wx} 16 V50 M${wx - 22} 33 H${wx + 22}`} stroke="#a3172f" strokeWidth="3" />
+        </g>
+      ))}
+      <rect x="-24" y="30" width="48" height="64" rx="22" fill="#1d5c45" stroke="#ffffff" strokeWidth="4" />
+      <circle cx="0" cy="18" r="13" fill="none" stroke="#36e08a" strokeWidth="6" />
+      <circle cx="0" cy="7" r="3.5" fill="#e0103a" />
+      <rect x="-92" y="-40" width="184" height="28" rx="6" fill="#0a1f4a" stroke="#ffffff" strokeWidth="3" />
+      <text x="0" y="-18" className="wb-workshop-word">SANTA&apos;S WORKSHOP</text>
+    </g>
+  );
+}
+
+function Scenery({ wide }: { wide: boolean }) {
+  // Low pines in the thin band above the top row, dim so names placed above a sleigh still read.
+  const top = [260, 420, 600, 760, 930, 1080].map((x, i) => ({ x, s: 0.5 + (i % 3) * 0.06 }));
+  return (
+    <g aria-hidden="true">
+      <g className="wb-scenery">
+        {top.map((t, i) => (
+          <Pine key={i} x={t.x} y={32} s={t.s} />
+        ))}
+      </g>
+      {wide ? (
+        <g className="wb-scenery-side">
+          {/* Left: the gingerbread village. */}
+          <Pine x={-140} y={70} s={1.5} lit />
+          <Gingerbread x={-100} y={215} s={1.6} />
+          <Reindeer x={-110} y={360} s={1.7} />
+          <CandyCane x={-60} y={455} s={1.3} />
+          <Pine x={-140} y={500} s={1.4} lit />
+          <Gingerbread x={-90} y={655} s={1.4} />
+          <CandyCane x={-175} y={760} s={1.3} />
+          <Pine x={-60} y={800} s={1.1} />
+          {/* Right: Santa's workshop at the finish, then the reindeer paddock. */}
+          <Workshop x={1680} y={122} />
+          <Reindeer x={1690} y={350} s={1.7} flip rudolph />
+          <CandyCane x={1625} y={575} s={1.1} />
+          <Pine x={1730} y={500} s={1.4} lit />
+          <Gingerbread x={1680} y={655} s={1.4} />
+          <Pine x={1770} y={790} s={1.2} lit />
+          <CandyCane x={1600} y={770} s={1.3} />
+        </g>
+      ) : null}
+    </g>
+  );
+}
+
+/** String lights along both edges of the road: four colours, twinkling in turn. */
+function RoadLights() {
+  const d = useMemo(() => {
+    const side = (off: number) => {
+      const pts: string[] = [];
+      for (let px = 0; px <= ROAD_PX; px += 6) {
+        const p = pointAtPx(px);
+        const a = (p.angle * Math.PI) / 180;
+        pts.push(`${(p.x - Math.sin(a) * off).toFixed(1)} ${(p.y + Math.cos(a) * off).toFixed(1)}`);
+      }
+      return `M${pts.join(" L")}`;
+    };
+    const off = ROAD_W / 2 + 2;
+    return `${side(off)} ${side(-off)}`;
+  }, []);
+  const gap = 38;
+  return (
+    <g className="wb-lights" aria-hidden="true">
+      {["#ff3b5c", "#36e08a", "#4aa8ff", "#ffffff"].map((c, i) => (
+        <g key={c} className={`wb-bulb wb-bulb-${i}`}>
+          <path d={d} fill="none" stroke={c} strokeOpacity=".35" strokeWidth="28" strokeLinecap="round" strokeDasharray={`0 ${gap * 4}`} strokeDashoffset={-i * gap} />
+          <path d={d} fill="none" stroke={c} strokeWidth="13" strokeLinecap="round" strokeDasharray={`0 ${gap * 4}`} strokeDashoffset={-i * gap} />
         </g>
       ))}
     </g>
@@ -292,7 +431,7 @@ export function TrackSvg({
   const byId = new Map(placed.map((p) => [p.id, p]));
   const mine = meId ? byId.get(meId) : undefined;
   const turned = !!(focus && mine);
-  let viewBox = `0 0 ${VIEW_W} ${VIEW_H}`;
+  let viewBox = focus ? `0 0 ${VIEW_W} ${VIEW_H}` : `${-SIDE_L} 0 ${VIEW_W + SIDE_L + SIDE_R} ${VIEW_H}`;
   let turn: string | undefined;
   if (turned && mine) {
     // A tall, narrow window: the road runs straight up and fills it edge to edge.
@@ -309,16 +448,28 @@ export function TrackSvg({
   return (
     <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
       <g transform={turn}>
-      <Scenery />
+      <Scenery wide={!focus} />
       <path d={road} className="wb-road-edge" fill="none" strokeWidth={ROAD_W + 10} strokeLinejoin="round" />
       <path d={road} className="wb-road" fill="none" strokeWidth={ROAD_W} strokeLinejoin="round" />
       {/* Two dashed lane lines: a wide dashed stroke with the road painted back over its middle. */}
       <path d={road} className="wb-road-mid" fill="none" strokeWidth={LANE_GAP + 4} strokeDasharray="18 22" />
       <path d={road} className="wb-road" fill="none" strokeWidth={LANE_GAP - 4} strokeLinejoin="round" />
+      <RoadLights />
       <Across square={0}>
         {(x, y) => (
           <g>
             <rect x={x - 4} y={y - ROAD_W / 2} width="8" height={ROAD_W} fill="#e0103a" />
+            {/* The starting arch seen from above: candy-striped posts at both edges and a lit garland across. */}
+            <path d={`M${x + 14} ${y - ROAD_W / 2 - 6} Q${x + 30} ${y} ${x + 14} ${y + ROAD_W / 2 + 6}`} fill="none" stroke="#1d7a52" strokeWidth="7" opacity=".85" />
+            {[-0.38, -0.13, 0.13, 0.38].map((t, i) => (
+              <circle key={i} cx={x + 14 + 15 * (1 - (2 * t) ** 2)} cy={y + t * (ROAD_W + 12)} r="5" fill={["#ff3b5c", "#ffffff", "#4aa8ff", "#36e08a"][i]} className={`wb-bulb wb-bulb-${i}`} />
+            ))}
+            {[-1, 1].map((sd) => (
+              <g key={sd}>
+                <circle cx={x + 14} cy={y + sd * (ROAD_W / 2 + 5)} r="9" fill="#ffffff" stroke="#e0103a" strokeWidth="6" strokeDasharray="6 5" />
+                <circle cx={x + 14} cy={y + sd * (ROAD_W / 2 + 5)} r="3.5" fill="#e0103a" />
+              </g>
+            ))}
             {!turned ? (
               <text className="wb-track-word" x={x} y={y + ROAD_W / 2 + 34}>
                 START

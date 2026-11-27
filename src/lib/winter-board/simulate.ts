@@ -2,13 +2,14 @@
  * Plays many 12-player Sleigh Kart races with simulated people and reports how long they take.
  * Run: npx tsx src/lib/winter-board/simulate.ts [games]
  *
- * Assumptions: each player answers in 3 to 11 seconds (3% go idle and HOLD), the round goes
- * early once everyone has picked, and every round adds the slide plus the 2 second reveal.
- * Players drive like people do: mostly speed up, ease off before hazards some of the time,
- * and use their item soon after grabbing it.
+ * Assumptions: each player answers in 3 to 11 seconds (3% go idle and HOLD); once everyone has
+ * picked the round waits 3 more seconds for steering; every round adds the slide plus the 2 second
+ * reveal. Players drive like people do: mostly speed up, steer out of a hazard's lane some of the
+ * time (or ease off), throw a snowball at the sleigh just ahead soon after grabbing one (the target
+ * ducks half the time), and everyone votes when the elf shows up (8 seconds each time).
  */
 import { hazardAt, HAZARDS, TRACK_LENGTH } from "./board";
-import { freshBoard, joinBoard, pick, startRace, tick, armItem, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
+import { armItem, duck, freshBoard, joinBoard, pick, startRace, steer, throwSnowball, tick, voteElf, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -21,13 +22,19 @@ function mulberry32(seed: number) {
   };
 }
 
-function hazardSoon(pos: number, speed: number): boolean {
-  for (let sq = pos + 1; sq <= pos + speed + 1; sq += 1) if (hazardAt(sq)) return true;
+function hazardSoon(pos: number, speed: number, lane: number): boolean {
+  for (let sq = pos + 1; sq <= pos + speed + 1; sq += 1) if (hazardAt(sq, lane)) return true;
   return false;
 }
 
-function choose(pos: number, speed: number, caution: number, random: () => number): Choice {
-  if (speed + 1 >= SPIN_SPEED && hazardSoon(pos, speed + 1) && random() < caution) return speed >= SPIN_SPEED ? "down" : "hold";
+/** The nearest lane (one step at a time) with no hazard coming, if any. */
+function safeLane(pos: number, speed: number, lane: number): number | null {
+  for (const l of [lane - 1, lane + 1, lane - 2, lane + 2]) if (l >= 0 && l <= 2 && !hazardSoon(pos, speed, l)) return l;
+  return null;
+}
+
+function choose(pos: number, speed: number, lane: number, caution: number, random: () => number): Choice {
+  if (speed + 1 >= SPIN_SPEED && hazardSoon(pos, speed + 1, lane) && random() < caution) return speed >= SPIN_SPEED ? "down" : "hold";
   if (speed >= 5) return "hold";
   return random() < 0.75 ? "up" : "hold";
 }
@@ -42,6 +49,15 @@ export function playGame(players: number, seed: number) {
   let rounds = 0;
   let spins = 0;
   let elves = 0;
+  let throws = 0;
+  let hits = 0;
+  const safe = (fn: () => BoardState) => {
+    try {
+      state = fn();
+    } catch {
+      // A late tap: the game refused it, same as on a real phone.
+    }
+  };
   while (state.phase !== "won" && rounds < 1000) {
     if (state.phase === "pick") {
       rounds += 1;
@@ -53,16 +69,32 @@ export function playGame(players: number, seed: number) {
       for (const a of answers) {
         if (a.at > starts + ROUND_MS || state.phase !== "pick" || state.round !== round) break;
         now = a.at;
+        state = tick(state, now, random);
+        if (state.phase !== "pick" || state.round !== round) break;
         const me = state.players.find((p) => p.id === a.p.id)!;
-        if (me.item && random() < 0.7) state = armItem(state, me.id, true, round, { now, random });
-        state = pick(state, me.id, choose(me.pos, me.speed, caution[a.i], random), round, { now, random });
+        // Steer out of a hazard's lane, if there's a clear one (people miss it sometimes).
+        if (hazardSoon(me.pos, me.speed + 1, me.lane) && random() < caution[a.i] + 0.1) {
+          const to = safeLane(me.pos, me.speed + 1, me.lane);
+          if (to != null) safe(() => steer(state, me.id, { lane: to }, round, { now, random }));
+        }
+        if (me.item === "snowball" && random() < 0.7) {
+          const ahead = state.players.filter((p) => p.id !== me.id && p.pos >= me.pos).sort((x, y) => x.pos - y.pos)[0] ?? state.players.find((p) => p.id !== me.id);
+          if (ahead) {
+            safe(() => throwSnowball(state, me.id, ahead.id, round, { now, random }));
+            throws += 1;
+            const shot = state.throws[state.throws.length - 1];
+            if (shot && random() < 0.5) safe(() => duck(state, ahead.id, { now: now + 500 + random() * 1400, random }));
+            else hits += 1;
+          }
+        } else if (me.item && me.item !== "snowball" && random() < 0.7) safe(() => armItem(state, me.id, true, round, { now, random }));
+        const fresh = state.players.find((p) => p.id === me.id)!;
+        safe(() => pick(state, me.id, choose(fresh.pos, fresh.speed, fresh.lane, caution[a.i], random), round, { now, random }));
       }
       if (state.phase === "pick") {
         now = Math.max(now, state.roundEndsAt!);
         state = tick(state, now, random);
       }
-      if (state.result?.kind === "spin") spins += state.result.moves.filter((m) => m.spun).length;
-      else if (state.result) spins += state.result.moves.filter((m) => m.spun).length;
+      if (state.result) spins += state.result.moves.filter((m) => m.spun).length;
     }
     if (state.phase === "show") {
       now = state.showUntil!;
@@ -70,11 +102,22 @@ export function playGame(players: number, seed: number) {
     }
     if (state.phase === "elf") {
       elves += 1;
-      now = state.elf!.endsAt;
+      const elf = state.elf!;
+      for (const p of state.players) {
+        if (random() < 0.85) {
+          const target = elf.eligible[Math.floor(random() * elf.eligible.length)];
+          safe(() => voteElf(state, p.id, target, { now: elf.at + 1000 + random() * 3500, random }));
+        }
+      }
+      now = elf.voteEndsAt;
       state = tick(state, now, random);
+      if (state.phase === "elf") {
+        now = state.elf!.endsAt;
+        state = tick(state, now, random);
+      }
     }
   }
-  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, reason: state.endReason };
+  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, throws, hits, reason: state.endReason };
 }
 
 function pct(sorted: number[], p: number) {
@@ -92,7 +135,8 @@ if (process.argv[1]?.endsWith("simulate.ts")) {
     `Sleigh Kart simulation: ${games} games, 12 players, track ${TRACK_LENGTH} squares, ${HAZARDS.length} hazards`,
     `Minutes: min ${mins[0].toFixed(1)}, p10 ${pct(mins, 10).toFixed(1)}, median ${pct(mins, 50).toFixed(1)}, p90 ${pct(mins, 90).toFixed(1)}, max ${mins[mins.length - 1].toFixed(1)}`,
     `Rounds: median ${pct(rounds, 50)}, p90 ${pct(rounds, 90)}`,
-    `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)}; elf strikes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)}; elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Snowballs thrown per game: ${avg(results.map((r) => r.throws)).toFixed(1)}; hits: ${avg(results.map((r) => r.hits)).toFixed(1)}`,
     `Ended by the 30 minute clock: ${capped} of ${games}`,
   ];
   console.log(lines.join("\n"));

@@ -2,19 +2,39 @@
 
 import { useMemo } from "react";
 
-import { HAZARDS, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, roadPath, squareToPx, TRACK_LENGTH, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
+import { HAZARDS, LANE_COUNT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, roadPath, squareToPx, TRACK_LENGTH, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
 import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
-const LANES = 4;
-const LANE_GAP = 30;
+const LANES = LANE_COUNT;
+const LANE_GAP = 40;
 const SLEIGH_LEN = 50;
 const ROAD_W = 132;
 
-export type Placed = { id: string; name: string; tree: string; x: number; y: number; flip: boolean; spun: boolean; labelX: number; labelY: number; label: string };
+export type Placed = {
+  id: string;
+  name: string;
+  tree: string;
+  lane: number;
+  x: number;
+  y: number;
+  angle: number;
+  flip: boolean;
+  spun: boolean;
+  labelX: number;
+  labelY: number;
+  label: string;
+};
 
 function shortName(name: string): string {
   return name.length > 10 ? `${name.slice(0, 9)}…` : name;
+}
+
+/** Moves a point across the road into a lane. Lane 0 is the driver's left. */
+function inLane(x: number, y: number, angle: number, lane: number): { x: number; y: number } {
+  const rad = (angle * Math.PI) / 180;
+  const off = (lane - (LANES - 1) / 2) * LANE_GAP;
+  return { x: x - Math.sin(rad) * off, y: y + Math.cos(rad) * off };
 }
 
 /** Where each sleigh is drawn this frame: sliding during the move, then parked. */
@@ -32,45 +52,36 @@ export function animatedSquares(view: BoardView, now: number): Map<string, { pos
 }
 
 /**
- * Spreads sleighs over 4 lanes so names never pile up. The leader goes first; each sleigh takes
- * the lane that lets it sit closest to its real spot, queueing just behind anyone already there.
+ * Draws each sleigh in its own lane. The leader goes first; anyone on the same spot in the same
+ * lane queues just behind, so sleighs and names never pile up.
  */
-export function layoutSleighs(view: BoardView, squares: Map<string, { pos: number; spun: boolean }>): Placed[] {
+export function layoutSleighs(view: BoardView, squares: Map<string, { pos: number; spun: boolean }>, withLabels = true): Placed[] {
   const order = [...view.players].sort((a, b) => (squares.get(b.id)?.pos ?? 0) - (squares.get(a.id)?.pos ?? 0) || a.name.localeCompare(b.name));
   const laneBack: number[] = Array.from({ length: LANES }, () => Infinity);
   const placed: Placed[] = [];
   for (const p of order) {
     const sq = squares.get(p.id) ?? { pos: p.pos, spun: false };
-    const want = squareToPx(sq.pos);
+    const lane = Math.max(0, Math.min(LANES - 1, p.lane ?? 1));
     const label = shortName(p.name);
-    const labelLen = 18 + label.length * 11;
-    let lane = 0;
-    let best = -Infinity;
-    for (let l = 0; l < LANES; l += 1) {
-      const px = Math.min(want, laneBack[l] - 6);
-      if (px > best + 0.5) {
-        best = px;
-        lane = l;
-      }
-    }
-    laneBack[lane] = best - SLEIGH_LEN - labelLen;
-    const at = pointAtPx(best);
-    const rad = (at.angle * Math.PI) / 180;
-    const off = (lane - (LANES - 1) / 2) * LANE_GAP;
-    const nx = -Math.sin(rad) * off;
-    const ny = Math.cos(rad) * off;
-    const behind = pointAtPx(best - SLEIGH_LEN / 2 - labelLen / 2 - 4);
-    const brad = (behind.angle * Math.PI) / 180;
+    const labelLen = withLabels ? 18 + label.length * 11 : 0;
+    const px = Math.min(squareToPx(sq.pos), laneBack[lane] - 6);
+    laneBack[lane] = px - SLEIGH_LEN - labelLen;
+    const at = pointAtPx(px);
+    const pt = inLane(at.x, at.y, at.angle, lane);
+    const behind = pointAtPx(px - SLEIGH_LEN / 2 - labelLen / 2 - 4);
+    const lp = inLane(behind.x, behind.y, behind.angle, lane);
     placed.push({
       id: p.id,
       name: p.name,
       tree: p.tree,
-      x: at.x + nx,
-      y: at.y + ny,
-      flip: Math.cos(rad) < -0.01,
+      lane,
+      x: pt.x,
+      y: pt.y,
+      angle: at.angle,
+      flip: Math.cos((at.angle * Math.PI) / 180) < -0.01,
       spun: sq.spun,
-      labelX: behind.x - Math.sin(brad) * off,
-      labelY: behind.y + Math.cos(brad) * off,
+      labelX: lp.x,
+      labelY: lp.y,
       label,
     });
   }
@@ -114,15 +125,15 @@ function Hazard({ kind, x, y }: { kind: "ice" | "drift"; x: number; y: number })
   if (kind === "ice") {
     return (
       <g transform={`translate(${x} ${y})`} className="wb-ice">
-        <ellipse rx="22" ry="54" fill="#8fd8f5" stroke="#2f8fc4" strokeWidth="3" />
-        <path d="M-8 -30 L4 -10 L-6 8 L6 30 M4 -10 L14 -4" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+        <ellipse rx="18" ry="15" fill="#8fd8f5" stroke="#2f8fc4" strokeWidth="3" />
+        <path d="M-9 -4 L-1 2 L-5 9 M-1 2 L9 -3" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
       </g>
     );
   }
   return (
     <g transform={`translate(${x} ${y})`} className="wb-drift">
-      <path d="M-26 50 C-30 10 -18 -40 0 -54 C18 -40 30 10 26 50 Z" fill="#ffffff" stroke="#7aa6d6" strokeWidth="3" />
-      <path d="M-12 20 C-6 0 6 0 12 20" fill="none" stroke="#a9c8ee" strokeWidth="3" strokeLinecap="round" />
+      <path d="M-19 12 C-20 -4 -10 -16 0 -16 C10 -16 20 -4 19 12 Z" fill="#ffffff" stroke="#7aa6d6" strokeWidth="3" />
+      <path d="M-8 4 C-4 -4 4 -4 8 4" fill="none" stroke="#a9c8ee" strokeWidth="3" strokeLinecap="round" />
     </g>
   );
 }
@@ -130,10 +141,10 @@ function Hazard({ kind, x, y }: { kind: "ice" | "drift"; x: number; y: number })
 function Present({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="wb-present">
-      <rect x="-15" y="-13" width="30" height="26" rx="3" fill="#e0103a" stroke="#0a1f4a" strokeWidth="2.5" />
-      <rect x="-3" y="-13" width="6" height="26" fill="#1f8a4c" />
-      <rect x="-15" y="-3" width="30" height="6" fill="#1f8a4c" />
-      <path d="M0 -13 C-10 -24 -14 -14 0 -13 C10 -24 14 -14 0 -13" fill="#1f8a4c" stroke="#0a1f4a" strokeWidth="2" />
+      <rect x="-12" y="-10" width="24" height="21" rx="3" fill="#e0103a" stroke="#0a1f4a" strokeWidth="2.5" />
+      <rect x="-2.5" y="-10" width="5" height="21" fill="#1f8a4c" />
+      <rect x="-12" y="-2" width="24" height="5" fill="#1f8a4c" />
+      <path d="M0 -10 C-9 -20 -12 -11 0 -10 C9 -20 12 -11 0 -10" fill="#1f8a4c" stroke="#0a1f4a" strokeWidth="2" />
     </g>
   );
 }
@@ -154,70 +165,85 @@ function Across({ square, children }: { square: number; children: (x: number, y:
 }
 
 /**
- * The whole race on one picture. `focus` zooms the picture onto a point (the player's own sleigh)
- * so phones see their stretch of road big.
+ * The whole race on one picture. `focus` zooms onto the player's own sleigh and turns the road so
+ * they always drive up the screen: left and right on the phone are left and right lanes.
  */
 export function TrackSvg({
   view,
   now,
   meId,
-  focusWidth,
+  focus,
   spotlightId,
+  targets,
+  onTarget,
   className = "",
 }: {
   view: BoardView;
   now: number;
   meId?: string | null;
-  focusWidth?: number;
+  focus?: boolean;
   spotlightId?: string | null;
+  /** Sleighs that can be tapped right now (aiming a snowball, voting for the elf). */
+  targets?: readonly string[];
+  onTarget?: (id: string) => void;
   className?: string;
 }) {
   const road = useMemo(() => roadPath(), []);
   const squares = animatedSquares(view, now);
-  const placed = layoutSleighs(view, squares);
-  const mine = meId ? placed.find((p) => p.id === meId) : undefined;
+  const placed = layoutSleighs(view, squares, !focus);
+  const byId = new Map(placed.map((p) => [p.id, p]));
+  const mine = meId ? byId.get(meId) : undefined;
+  const turned = !!(focus && mine);
   let viewBox = `0 0 ${VIEW_W} ${VIEW_H}`;
-  if (focusWidth && mine) {
-    const w = focusWidth;
-    const h = w * 0.6;
-    const x = Math.max(0, Math.min(VIEW_W - w, mine.x - w / 2));
-    const y = Math.max(0, Math.min(VIEW_H - h, mine.y - h / 2));
-    viewBox = `${x.toFixed(1)} ${y.toFixed(1)} ${w} ${h.toFixed(1)}`;
+  let turn: string | undefined;
+  if (turned && mine) {
+    const w = 420;
+    const h = 320;
+    // Me in the lower part of the picture, so most of the view is the road ahead.
+    viewBox = `${(mine.x - w / 2).toFixed(1)} ${(mine.y - h * 0.72).toFixed(1)} ${w} ${h}`;
+    turn = `rotate(${(-mine.angle - 90).toFixed(2)} ${mine.x.toFixed(1)} ${mine.y.toFixed(1)})`;
   }
+  const tappable = new Set(targets ?? []);
   // Mine last, so the YOU ring is never hidden behind another sleigh.
   const drawOrder = [...placed].sort((a, b) => Number(a.id === meId) - Number(b.id === meId));
+  const flying = view.throws.filter((t) => !t.settled && now < t.until);
   return (
     <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
+      <g transform={turn}>
       <Scenery />
       <path d={road} className="wb-road-edge" fill="none" strokeWidth={ROAD_W + 10} strokeLinejoin="round" />
       <path d={road} className="wb-road" fill="none" strokeWidth={ROAD_W} strokeLinejoin="round" />
-      <path d={road} className="wb-road-mid" fill="none" strokeWidth="3" strokeDasharray="18 22" />
+      {/* Two dashed lane lines: a wide dashed stroke with the road painted back over its middle. */}
+      <path d={road} className="wb-road-mid" fill="none" strokeWidth={LANE_GAP + 4} strokeDasharray="18 22" />
+      <path d={road} className="wb-road" fill="none" strokeWidth={LANE_GAP - 4} strokeLinejoin="round" />
       <Across square={0}>
         {(x, y) => (
           <g>
             <rect x={x - 4} y={y - ROAD_W / 2} width="8" height={ROAD_W} fill="#e0103a" />
-            <text className="wb-track-word" x={x} y={y + ROAD_W / 2 + 34}>
-              START
-            </text>
+            {!turned ? (
+              <text className="wb-track-word" x={x} y={y + ROAD_W / 2 + 34}>
+                START
+              </text>
+            ) : null}
           </g>
         )}
       </Across>
-      {HAZARDS.map((h) => {
+      {HAZARDS.flatMap((h) => {
         const p = pointAt(h.at);
-        const vertical = Math.abs(Math.cos((p.angle * Math.PI) / 180)) > 0.7;
-        return (
-          <g key={h.at} transform={vertical ? undefined : `rotate(90 ${p.x} ${p.y})`}>
-            <Hazard kind={h.kind} x={p.x} y={p.y} />
-          </g>
-        );
+        return h.lanes.map((lane) => {
+          const q = inLane(p.x, p.y, p.angle, lane);
+          return <Hazard key={`${h.at}-${lane}`} kind={h.kind} x={q.x} y={q.y} />;
+        });
       })}
-      {PRESENTS.map((at) => {
-        const p = pointAt(at);
-        return <Present key={at} x={p.x} y={p.y - 46} />;
+      {PRESENTS.map((pr) => {
+        const p = pointAt(pr.at);
+        const q = inLane(p.x, p.y, p.angle, pr.lane);
+        return <Present key={`p${pr.at}`} x={q.x} y={q.y} />;
       })}
-      {view.coal.map((at) => {
-        const p = pointAt(at);
-        return <Coal key={`c${at}`} x={p.x} y={p.y + 44} />;
+      {view.coal.map((c) => {
+        const p = pointAt(c.at);
+        const q = inLane(p.x, p.y, p.angle, c.lane);
+        return <Coal key={`c${c.at}-${c.lane}`} x={q.x} y={q.y} />;
       })}
       <Across square={TRACK_LENGTH}>
         {(x, y) => (
@@ -230,19 +256,25 @@ export function TrackSvg({
               <path key={i} d={`M${x + 8} ${y - ROAD_W / 2 - 100 + i * 28} l16 -12 v10 l-16 12 Z`} fill="#e0103a" />
             ))}
             <circle cx={x + 16} cy={y - ROAD_W / 2 - 118} r="10" fill="#ffffff" stroke="#0a1f4a" strokeWidth="3" />
-            <text className="wb-track-word wb-pole-word" x={x - 70} y={y - ROAD_W / 2 - 30}>
-              NORTH POLE
-            </text>
+            {!turned ? (
+              <text className="wb-track-word wb-pole-word" x={x - 70} y={y - ROAD_W / 2 - 30}>
+                NORTH POLE
+              </text>
+            ) : null}
           </g>
         )}
       </Across>
       {drawOrder.map((p) => {
         const isMe = p.id === meId;
         const lit = spotlightId === p.id;
+        const canTap = tappable.has(p.id) && !!onTarget;
         return (
-          <g key={p.id} className={`wb-racer${isMe ? " is-me" : ""}${lit ? " is-lit" : ""}`}>
-            {/* On a player's own screen only their name shows, so the mini track stays clear. */}
-            {!meId || isMe || lit ? (
+          <g
+            key={p.id}
+            className={`wb-racer${isMe ? " is-me" : ""}${lit ? " is-lit" : ""}${canTap ? " is-target" : ""}`}
+            onClick={canTap ? () => onTarget?.(p.id) : undefined}
+          >
+            {!turned ? (
               <g className="wb-tag" transform={`translate(${p.labelX} ${p.labelY})`}>
                 <rect x={-(9 + p.label.length * 5.5)} y="-12" width={18 + p.label.length * 11} height="24" rx="12" className="wb-tag-bg" />
                 <text className="wb-tag-text" y="7">
@@ -251,22 +283,38 @@ export function TrackSvg({
               </g>
             ) : null}
             <g transform={`translate(${p.x} ${p.y})`}>
-              {lit ? <circle r="34" className="wb-spot" /> : null}
-              {isMe ? <circle r="30" className="wb-you-ring" /> : null}
+              {canTap ? <circle r="26" className="wb-target-ring" /> : null}
+              {lit ? <circle r="30" className="wb-spot" /> : null}
+              {isMe ? <circle r="24" className="wb-you-ring" /> : null}
               <g className={p.spun ? "wb-spin" : undefined}>
-                <g transform={p.flip ? "scale(-1 1)" : undefined}>
-                  <SleighArt treeId={p.tree} />
+                <g transform={turned && mine ? `rotate(${(mine.angle + 90).toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
+                  <SleighArt treeId={p.tree} size={turned ? 40 : 50} />
                 </g>
               </g>
-              {isMe ? (
-                <text className="wb-you" y="-36">
-                  YOU
-                </text>
-              ) : null}
             </g>
+            {isMe && !turned ? (
+              <text className="wb-you" x={p.x} y={p.y - 32}>
+                YOU
+              </text>
+            ) : null}
           </g>
         );
       })}
+      {flying.map((t) => {
+        const from = byId.get(t.from.id);
+        const to = byId.get(t.to.id);
+        if (!from || !to) return null;
+        const k = Math.min(1, Math.max(0, (now - t.at) / (t.until - t.at)));
+        const x = from.x + (to.x - from.x) * k;
+        const y = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 60;
+        return (
+          <g key={`t${t.id}`} className="wb-throw">
+            <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} className="wb-throw-path" />
+            <circle cx={x} cy={y} r="11" className="wb-snowball" />
+          </g>
+        );
+      })}
+      </g>
     </svg>
   );
 }

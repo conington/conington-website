@@ -1,24 +1,35 @@
 "use client";
 
-import { ELF_SHUFFLE_MS, type BoardView, type ElfStrike } from "@/lib/winter-board/logic";
+import { type BoardView, type ElfStrike } from "@/lib/winter-board/logic";
 
 export type ElfPhase = {
   elf: ElfStrike;
-  /** Which sleigh the spotlight is on right now. */
-  spotlightId: string;
-  /** The shuffle is over: the sleigh slides and the result shows. */
+  /** Still voting: everyone picks a sleigh for the elf to shove. */
+  voting: boolean;
+  /** Seconds left to vote. */
+  secondsLeft: number;
+  /** Votes per sleigh so far. */
+  counts: Map<string, number>;
+  /** Which sleigh the spotlight is on: the leader of the vote, then the shoved sleigh. */
+  spotlightId: string | null;
+  /** The vote is over: the sleigh slides and the result shows. */
   landed: boolean;
 };
 
-/** Plays the elf out on this screen from the server's strike time and a local clock estimate. */
+/** Plays the elf out on this screen from the server's times and a local clock estimate. */
 export function elfPhase(view: BoardView | null, now: number): ElfPhase | null {
   const elf = view?.elf ?? null;
-  if (!elf || now >= elf.endsAt) return null;
-  const elapsed = Math.max(0, now - elf.at);
-  const landed = elapsed >= ELF_SHUFFLE_MS;
-  const hops = elf.shuffle.length;
-  const index = landed ? hops - 1 : Math.min(hops - 1, Math.floor((elapsed / ELF_SHUFFLE_MS) * hops));
-  return { elf, spotlightId: elf.shuffle[index] ?? elf.target.id, landed };
+  if (!elf) return null;
+  const counts = new Map<string, number>();
+  for (const id of Object.values(elf.votes)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  if (elf.target) {
+    if (now >= elf.endsAt) return null;
+    return { elf, voting: false, secondsLeft: 0, counts, spotlightId: elf.target.id, landed: true };
+  }
+  let lead: string | null = null;
+  for (const [id, n] of counts) if (!lead || n > (counts.get(lead) ?? 0)) lead = id;
+  const secondsLeft = Math.max(0, Math.ceil((elf.voteEndsAt - now) / 1000));
+  return { elf, voting: true, secondsLeft, counts, spotlightId: lead, landed: false };
 }
 
 /** A cheeky elf: red and green, pointy hat with a white bobble. */

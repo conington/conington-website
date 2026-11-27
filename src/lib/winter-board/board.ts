@@ -6,23 +6,29 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 205;
+export const TRACK_LENGTH = 250;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 
 export type HazardKind = "ice" | "drift";
-export type Hazard = { at: number; kind: HazardKind };
+/** The road has 3 lanes: 0 is the driver's left, 1 the middle, 2 the right. */
+export const LANE_COUNT = 3;
+export type Lane = 0 | 1 | 2;
+export type Hazard = { at: number; kind: HazardKind; lanes: readonly Lane[] };
+export type Present = { at: number; lane: Lane };
 
 /** Gaps between hazards. Varied so the road has a rhythm to read, not a fixed beat. */
-const HAZARD_GAPS = [9, 7, 11, 8, 10, 6, 12, 8, 9, 7, 10, 11];
-const FIRST_HAZARD = 10;
+const HAZARD_GAPS = [7, 6, 8, 5, 7, 6, 9, 5, 7, 6, 8, 7];
+const FIRST_HAZARD = 8;
+/** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always exactly one or two safe lanes. */
+const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [1], [0, 2], [2], [0, 1], [1], [1, 2], [0]];
 
 function buildHazards(): Hazard[] {
   const out: Hazard[] = [];
   let at = FIRST_HAZARD;
   let i = 0;
   while (at < TRACK_LENGTH - 4) {
-    out.push({ at, kind: i % 2 === 0 ? "ice" : "drift" });
+    out.push({ at, kind: i % 2 === 0 ? "ice" : "drift", lanes: HAZARD_LANES[i % HAZARD_LANES.length] });
     at += HAZARD_GAPS[i % HAZARD_GAPS.length];
     i += 1;
   }
@@ -31,46 +37,53 @@ function buildHazards(): Hazard[] {
 
 export const HAZARDS: readonly Hazard[] = buildHazards();
 
-/** A present sits halfway along every other gap between hazards. */
-function buildPresents(): number[] {
-  const out: number[] = [5];
+/** A present sits halfway along every other gap between hazards, in a lane that is clear at the next hazard. */
+function buildPresents(): Present[] {
+  const out: Present[] = [{ at: 4, lane: 1 }];
+  const cycle: Lane[] = [0, 2, 1];
   for (let i = 0; i + 1 < HAZARDS.length; i += 2) {
-    const mid = Math.round((HAZARDS[i].at + HAZARDS[i + 1].at) / 2);
-    out.push(mid);
+    const at = Math.round((HAZARDS[i].at + HAZARDS[i + 1].at) / 2);
+    out.push({ at, lane: cycle[(i / 2) % cycle.length] });
   }
-  return out.filter((at) => at > 0 && at < TRACK_LENGTH);
+  return out.filter((p) => p.at > 0 && p.at < TRACK_LENGTH);
 }
 
-export const PRESENTS: readonly number[] = buildPresents();
+export const PRESENTS: readonly Present[] = buildPresents();
 
-const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h.kind]));
-const PRESENT_AT = new Set(PRESENTS);
+const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
+const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));
 
-export function hazardAt(square: number): HazardKind | null {
-  return HAZARD_AT.get(square) ?? null;
+/** The hazard on this square in this lane, if any. Leave out the lane to ask about any lane. */
+export function hazardAt(square: number, lane?: number): HazardKind | null {
+  const h = HAZARD_AT.get(square);
+  if (!h) return null;
+  if (lane !== undefined && !h.lanes.includes(lane as Lane)) return null;
+  return h.kind;
 }
 
-export function isPresent(square: number): boolean {
-  return PRESENT_AT.has(square);
+export function isPresent(square: number, lane?: number): boolean {
+  const p = PRESENT_AT.get(square);
+  return !!p && (lane === undefined || p.lane === lane);
 }
 
-/** Checks the track is fair: nothing on the start or the Pole, no square doing two things, hazards spread out. */
+/** Checks the track is fair: nothing on the start or the Pole, no square doing two things, hazards spread out, a safe lane at every hazard. */
 export function validateTrack(): string[] {
   const problems: string[] = [];
   for (const h of HAZARDS) {
     if (h.at <= 3) problems.push(`hazard at ${h.at} is too close to the start`);
     if (h.at >= TRACK_LENGTH) problems.push(`hazard at ${h.at} is on or past the Pole`);
     if (PRESENT_AT.has(h.at)) problems.push(`square ${h.at} is both a hazard and a present`);
+    if (h.lanes.length >= LANE_COUNT) problems.push(`hazard at ${h.at} blocks every lane`);
   }
   for (let i = 1; i < HAZARDS.length; i += 1) {
-    if (HAZARDS[i].at - HAZARDS[i - 1].at < 5) problems.push(`hazards at ${HAZARDS[i - 1].at} and ${HAZARDS[i].at} are too close`);
+    if (HAZARDS[i].at - HAZARDS[i - 1].at < 4) problems.push(`hazards at ${HAZARDS[i - 1].at} and ${HAZARDS[i].at} are too close`);
   }
-  for (const p of PRESENTS) if (p <= 0 || p >= TRACK_LENGTH) problems.push(`present at ${p} is off the road`);
+  for (const p of PRESENTS) if (p.at <= 0 || p.at >= TRACK_LENGTH) problems.push(`present at ${p.at} is off the road`);
   return problems;
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Pick your speed. Fast is far, but ice spins you out. Grab presents for tricks.";
+export const RULE_LINE = "Steer around the ice, pick your speed, grab presents. Hit ice at speed 4+ and you spin out.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -87,7 +100,7 @@ const STRAIGHT = RIGHT - LEFT;
 const TURN = Math.PI * RADIUS;
 export const ROAD_PX = ROWS * STRAIGHT + (ROWS - 1) * TURN;
 /** Road before the start line, where a crowded starting grid lines up. */
-export const START_PAD = 560; // room for 12 sleighs, three deep in four lanes, with names, behind the line
+export const START_PAD = 760; // room for 12 sleighs, four deep in three lanes, with names, behind the line
 /** Squares drawn on the road in all, the Pole plus room past it. */
 const DRAWN = TRACK_LENGTH + OVERSHOOT;
 

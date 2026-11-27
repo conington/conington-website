@@ -6,7 +6,7 @@ import { RULE_LINE } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { elfPhase } from "./elf";
-import { Reveal } from "./reveal";
+import { Reveal, ThrowBanner } from "./reveal";
 import { TrackSvg } from "./track";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
@@ -72,6 +72,7 @@ export function BoardHostApp() {
       <div className="wb-stage">
         <TrackSvg view={view} now={now} spotlightId={elf?.spotlightId ?? null} className="wb-track-host" />
         <Reveal view={view} now={now} elf={elf} />
+        <ThrowBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} /> : null}
       </div>
       <p className="wb-ruleline">{RULE_LINE}</p>

@@ -57,7 +57,20 @@ const CHOICES: { choice: Choice; label: string }[] = [
   { choice: "down", label: "SLOW DOWN" },
 ];
 
-/** The player's whole screen: their stretch of road, three big buttons, their speed and their item. Nothing else. */
+type PickBody = { choice?: Choice; useItem?: boolean; steer?: -1 | 1; throwAt?: string; duck?: true; vote?: string };
+
+function Arrow({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+      <path d={dir === "left" ? "M26 6 L10 20 L26 34" : "M14 6 L30 20 L14 34"} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * The player's whole screen. One main thing at a time: their stretch of road with the lane arrows
+ * and the speed buttons. DUCK!, aiming a snowball and the elf vote take over only while they're live.
+ */
 function Cockpit({
   view,
   playerId,
@@ -74,32 +87,107 @@ function Cockpit({
   const me = view.players.find((p) => p.id === playerId)!;
   const you = view.you;
   const [pending, setPending] = useState(false);
+  const [aimingRound, setAimingRound] = useState<number | null>(null);
   const live = view.phase === "pick" && !pending;
 
-  const send = (body: { choice?: Choice; useItem?: boolean }) => {
-    setPending(true);
+  const send = (body: PickBody, quiet = false) => {
+    if (!quiet) setPending(true);
     onError(null);
     void postJson<BoardView>("/api/winter-board/pick", { playerId, round: view.round, ...body })
       .then(onView)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't go through. Try again."))
-      .finally(() => setPending(false));
+      .finally(() => {
+        if (!quiet) setPending(false);
+      });
   };
 
+  const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && now < t.until);
+  const voting = elf?.voting && view.players.length > 1 ? elf : null;
+  const aiming = aimingRound === view.round && view.phase === "pick" && you?.item === "snowball";
+  const others = view.players.filter((p) => p.id !== playerId);
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
+
+  if (incoming) {
+    return (
+      <div className="wb-cockpit is-takeover">
+        <button type="button" className="wb-duck-btn" onClick={() => send({ duck: true }, true)}>
+          DUCK!
+        </button>
+        <p className="wb-takeover-line">{incoming.from.name} threw a snowball at you!</p>
+      </div>
+    );
+  }
+
+  if (voting) {
+    const pool = view.players.filter((p) => voting.elf.eligible.includes(p.id));
+    return (
+      <div className="wb-cockpit is-takeover">
+        <p className="wb-takeover-title">ELF VOTE!</p>
+        <p className="wb-takeover-line">
+          Who should the elf shove back? <strong className="wb-countdown">{voting.secondsLeft}</strong>
+        </p>
+        <div className="wb-mini-track is-small">
+          <TrackSvg view={view} now={now} meId={playerId} focus targets={pool.map((p) => p.id)} onTarget={(id) => send({ vote: id }, true)} className="wb-track-player" />
+        </div>
+        <div className="wb-name-grid" role="group" aria-label="Vote for a sleigh">
+          {pool.map((p) => (
+            <button key={p.id} type="button" className={`wb-name-btn${you?.vote === p.id ? " is-on" : ""}`} aria-pressed={you?.vote === p.id} onClick={() => send({ vote: p.id }, true)}>
+              {p.id === playerId ? `${p.name} (you)` : p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (aiming) {
+    const throwAt = (id: string) => {
+      setAimingRound(null);
+      send({ throwAt: id });
+    };
+    return (
+      <div className="wb-cockpit is-takeover">
+        <p className="wb-takeover-title">AIM!</p>
+        <p className="wb-takeover-line">Tap a sleigh to hit it with your snowball.</p>
+        <div className="wb-mini-track is-small">
+          <TrackSvg view={view} now={now} meId={playerId} focus targets={others.map((p) => p.id)} onTarget={throwAt} className="wb-track-player" />
+        </div>
+        <div className="wb-name-grid" role="group" aria-label="Pick a sleigh to hit">
+          {others.map((p) => (
+            <button key={p.id} type="button" className="wb-name-btn" disabled={pending} onClick={() => throwAt(p.id)}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="wb-mini wb-cancel" onClick={() => setAimingRound(null)}>
+          Keep it for later
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="wb-cockpit">
       <div className="wb-mini-track">
-        <TrackSvg view={view} now={now} meId={playerId} focusWidth={620} spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
+        <TrackSvg view={view} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
         <Reveal view={view} now={now} elf={elf} compact />
       </div>
-      <p className="wb-speed" aria-live="polite">
-        Speed <strong>{me.speed}</strong>
-        <span className="wb-speed-dots" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <span key={n} className={`${n <= me.speed ? "is-on" : ""}${n >= 4 ? " is-hot" : ""}`} />
-          ))}
-        </span>
-      </p>
+      <div className="wb-steer-row">
+        <button type="button" className="wb-steer-btn" aria-label="Steer left" disabled={view.phase !== "pick" || me.lane === 0} onClick={() => send({ steer: -1 }, true)}>
+          <Arrow dir="left" />
+        </button>
+        <p className="wb-speed" aria-live="polite">
+          Speed <strong>{me.speed}</strong>
+          <span className="wb-speed-dots" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <span key={n} className={`${n <= me.speed ? "is-on" : ""}${n >= 4 ? " is-hot" : ""}`} />
+            ))}
+          </span>
+        </p>
+        <button type="button" className="wb-steer-btn" aria-label="Steer right" disabled={view.phase !== "pick" || me.lane === 2} onClick={() => send({ steer: 1 }, true)}>
+          <Arrow dir="right" />
+        </button>
+      </div>
       {view.phase === "lobby" ? <p className="wb-wait-line">You&apos;re in! The race starts soon.</p> : null}
       {view.phase === "won" ? (
         <p className="wb-wait-line">{winner?.id === playerId ? "You win! Merry Christmas!" : `${winner?.name ?? "Someone"} wins! You came ${ordinal(you?.rank ?? 0)}.`}</p>
@@ -128,8 +216,8 @@ function Cockpit({
               type="button"
               className={`wb-item-btn${you.using ? " is-on" : ""}`}
               aria-pressed={you.using}
-              disabled={!live}
-              onClick={() => send({ useItem: !you.using })}
+              disabled={!live || (you.item === "snowball" && others.length === 0)}
+              onClick={() => (you.item === "snowball" ? setAimingRound(view.round) : send({ useItem: !you.using }))}
             >
               <span className="wb-item-name">{ITEM_LABEL[you.item]}</span>
               <span className="wb-item-line">{you.using ? "Ready! It goes when the round does." : ITEM_LINE[you.item]}</span>

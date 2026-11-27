@@ -8,6 +8,7 @@ import { postJson, useHydrated } from "./client";
 import { elfPhase } from "./elf";
 import { Reveal, ThrowBanner } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
+import { Leaders, RaceBanner, StartCountdown } from "./host-overlays";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
 
@@ -77,6 +78,9 @@ export function BoardHostApp() {
       ) : null}
       <div className="wb-stage">
         <TrackSvg view={view} now={now} spotlightId={elf?.spotlightId ?? null} className="wb-track-host" />
+        <Leaders view={view} />
+        <RaceBanner view={view} now={now} />
+        <StartCountdown view={view} now={now} />
         <Reveal view={view} now={now} elf={elf} />
         <ThrowBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} /> : null}

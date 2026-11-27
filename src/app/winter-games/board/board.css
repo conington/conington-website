@@ -278,8 +278,8 @@
   .wb-joinline { margin: 0; font-size: 16px; }
   .wb-joinline strong { display: block; font-size: 17px; }
   .wb-ruleline { text-align: left; font-size: 19px; }
-  .wb-track-host { max-height: calc(100dvh - 90px); }
-  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 185px); }
+  .wb-track-host { max-height: calc(100dvh - 100px); }
+  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 195px); }
 }
 @media (min-width: 701px) and (max-width: 1099px) {
   .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 400px); }
@@ -550,4 +550,60 @@
   .wb-ruleline { padding: 5px 10px; font-size: 15px; line-height: 1.25; }
   .wb-legend { gap: 0 12px; font-size: 13px; }
   .wb-legend svg { width: 28px; height: 20px; }
+}
+
+/* ---------- Zones, aurora sky, snow spray, countdown, banners, top 3 ---------- */
+.wb-track .wb-zone-word { font-size: 26px; letter-spacing: .08em; }
+.wb-curtain { transform-box: fill-box; transform-origin: 50% 0; animation: wb-curtain 11s ease-in-out infinite alternate; mix-blend-mode: screen; }
+.wb-curtain-2 { animation-duration: 14s; animation-delay: -4s; }
+.wb-curtain-3 { animation-duration: 9s; animation-delay: -7s; }
+@keyframes wb-curtain {
+  0% { transform: translateX(-24px) scaleY(.92); opacity: .75; }
+  100% { transform: translateX(24px) scaleY(1.08); opacity: 1; }
+}
+.wb-aurora-glow { animation: wb-glow 4s ease-in-out infinite alternate; }
+@keyframes wb-glow { from { opacity: .7; } to { opacity: 1; } }
+.wb-spray ellipse { fill: #ffffff; opacity: .85; }
+.wb-spray ellipse:nth-child(2) { opacity: .65; }
+.wb-spray ellipse:nth-child(3) { opacity: .45; }
+.wb-spray ellipse:nth-child(4) { opacity: .3; }
+.wb-spray { animation: wb-spray .35s linear infinite alternate; transform-box: fill-box; }
+@keyframes wb-spray { from { translate: 0 0; } to { translate: -6px -2px; } }
+
+.wb-count { position: absolute; inset: 0; z-index: 55; display: grid; place-items: center; pointer-events: none; }
+.wb-count-word {
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(110px, 16vw, 280px); line-height: 1;
+  color: #ffffff; -webkit-text-stroke: 6px #0a1f4a; paint-order: stroke fill; text-shadow: 0 8px 0 #0a1f4a;
+  animation: wb-count-pop .9s ease-out both;
+}
+.wb-count-word.is-go { color: #36e08a; }
+@keyframes wb-count-pop { 0% { transform: scale(1.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: .2; } }
+
+.wb-banner {
+  position: absolute; top: 8px; left: 50%; z-index: 60; transform: translateX(-50%);
+  display: flex; align-items: baseline; gap: 12px; max-width: min(560px, calc(100% - 300px)); padding: 4px 20px;
+  border-radius: 12px; border: 3px solid #ffffff; pointer-events: none; white-space: nowrap;
+  animation: wb-banner-in .35s ease-out both;
+}
+.wb-banner.is-final { background: #b0102f; }
+.wb-banner.is-lead { background: #1a3d7c; border-color: #8dffc8; }
+.wb-banner-title { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.05; letter-spacing: .04em; color: #ffffff; }
+.wb-banner-line { font-size: clamp(14px, 1.2vw, 19px); font-weight: 800; color: #f2ede2; overflow: hidden; text-overflow: ellipsis; }
+@keyframes wb-banner-in { from { transform: translate(-50%, -24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+
+.wb-leaders {
+  position: absolute; top: 6px; left: 8px; z-index: 40; margin: 0; padding: 4px 10px; list-style: none;
+  border-radius: 10px; border: 2px solid #bfe3ff; background: rgba(10, 31, 74, .85);
+  font-size: clamp(12px, 1.05vw, 17px); font-weight: 800; line-height: 1.35;
+}
+.wb-leaders li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wb-leaders-rank { min-width: 2.2em; color: #bfe3ff; }
+.wb-leaders-dot { width: .8em; height: .8em; border-radius: 50%; border: 2px solid #ffffff; flex: none; }
+.wb-crown { width: 2em; height: 1.45em; flex: none; }
+@media (max-width: 700px) {
+  .wb-leaders { position: static; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 4px; }
+  .wb-banner { max-width: calc(100% - 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-curtain, .wb-aurora-glow, .wb-spray, .wb-count-word, .wb-banner { animation: none; }
 }

@@ -6,7 +6,7 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 400;
+export const TRACK_LENGTH = 425;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 
@@ -17,41 +17,7 @@ export type Lane = 0 | 1 | 2;
 export type Hazard = { at: number; kind: HazardKind; lanes: readonly Lane[] };
 export type Present = { at: number; lane: Lane };
 
-/** Gaps between hazards. Varied so the road has a rhythm to read, not a fixed beat. */
-const HAZARD_GAPS = [7, 6, 8, 5, 7, 6, 9, 5, 7, 6, 8, 7];
-const FIRST_HAZARD = 8;
-/** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always exactly one or two safe lanes. */
-const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [1], [0, 2], [2], [0, 1], [1], [1, 2], [0]];
-
-function buildHazards(): Hazard[] {
-  const out: Hazard[] = [];
-  let at = FIRST_HAZARD;
-  let i = 0;
-  while (at < TRACK_LENGTH - 4) {
-    out.push({ at, kind: i % 2 === 0 ? "ice" : "drift", lanes: HAZARD_LANES[i % HAZARD_LANES.length] });
-    at += HAZARD_GAPS[i % HAZARD_GAPS.length];
-    i += 1;
-  }
-  return out;
-}
-
-export const HAZARDS: readonly Hazard[] = buildHazards();
-
-/** A present sits halfway along every other gap between hazards, in a lane that is clear at the next hazard. */
-function buildPresents(): Present[] {
-  const out: Present[] = [{ at: 4, lane: 1 }];
-  const cycle: Lane[] = [0, 2, 1];
-  for (let i = 0; i + 1 < HAZARDS.length; i += 2) {
-    const at = Math.round((HAZARDS[i].at + HAZARDS[i + 1].at) / 2);
-    out.push({ at, lane: cycle[(i / 2) % cycle.length] });
-  }
-  return out.filter((p) => p.at > 0 && p.at < TRACK_LENGTH);
-}
-
-export const PRESENTS: readonly Present[] = buildPresents();
-
-const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
-const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));
+/* Hazards and presents are laid out after the road geometry below, since they sit by zone. */
 
 /** The hazard on this square in this lane, if any. Leave out the lane to ask about any lane. */
 export function hazardAt(square: number, lane?: number): HazardKind | null {
@@ -88,16 +54,17 @@ export const RULE_LINE = "Steer around ice and snowdrifts, pick your speed, grab
 /* ---------- Drawing the road ---------- */
 
 export const VIEW_W = 1600;
-export const VIEW_H = 860;
+export const VIEW_H = 1180;
 export const ROWS = 5;
-const LEFT = 150;
-const RIGHT = 1450;
-const TOP = 150;
-const BOTTOM = 770;
-const ROW_GAP = (BOTTOM - TOP) / (ROWS - 1);
+export const LEFT = 150;
+export const RIGHT = 1450;
+/** The top row; the sky above it holds the aurora. */
+export const TOP = 260;
+export const BOTTOM = 1100;
+export const ROW_GAP = (BOTTOM - TOP) / (ROWS - 1); // 210: room for scenery between the rows
 const RADIUS = ROW_GAP / 2;
-const STRAIGHT = RIGHT - LEFT;
-const TURN = Math.PI * RADIUS;
+export const STRAIGHT = RIGHT - LEFT;
+export const TURN = Math.PI * RADIUS;
 export const ROAD_PX = ROWS * STRAIGHT + (ROWS - 1) * TURN;
 /** Road before the start line, where a crowded starting grid lines up. */
 export const START_PAD = 1000; // room for 12 big sleighs, four deep in three lanes, with full names, behind the line
@@ -160,6 +127,103 @@ export function roadPath(): string {
   }
   return parts.join(" ");
 }
+
+/* ---------- Zones, hazards and presents ---------- */
+
+/** Pixels along the road back to a (fractional) square. */
+function pxToSquare(px: number): number {
+  return ((px - START_PAD) / (ROAD_PX - START_PAD)) * DRAWN;
+}
+
+/** The road's zones, one per row from the start (the start row is part of the village). */
+export type ZoneId = "village" | "lake" | "forest" | "aurora";
+export const ZONES: readonly { id: ZoneId; name: string }[] = [
+  { id: "village", name: "Gingerbread Village" },
+  { id: "lake", name: "Frozen Lake" },
+  { id: "forest", name: "Candy Cane Forest" },
+  { id: "aurora", name: "Aurora Run" },
+];
+/** Which zone each row of road belongs to, bottom row first. */
+export const ROW_ZONE: readonly ZoneId[] = ["village", "village", "lake", "forest", "aurora"];
+
+/** The square where a row's straight starts and ends. */
+export function rowSquares(row: number): [number, number] {
+  const start = row * (STRAIGHT + TURN);
+  return [pxToSquare(start), pxToSquare(start + STRAIGHT)];
+}
+
+/** The zone a square sits in. Bends belong to the row they lead into. */
+export function zoneAt(square: number): ZoneId {
+  for (let row = ROWS - 1; row >= 0; row -= 1) {
+    if (square >= rowSquares(row)[0] - (row > 0 ? (TURN / PX_PER_SQUARE) : 0)) return ROW_ZONE[row];
+  }
+  return ROW_ZONE[0];
+}
+
+/**
+ * Hazards come in a few big groups, one per zone, with open road between: snowdrifts in the village
+ * and the forest, an ice field on the lake, a mix on the Aurora Run. Each group sits at a fraction
+ * of its row's straight, so the layout keeps its shape if the track length is retuned.
+ */
+const HAZARD_GROUPS: readonly { row: number; from: number; kinds: readonly HazardKind[]; gap: number }[] = [
+  { row: 1, from: 0.3, kinds: ["drift", "drift", "drift", "drift"], gap: 7 },
+  { row: 2, from: 0.22, kinds: ["ice", "ice", "ice", "ice", "ice"], gap: 6 },
+  { row: 3, from: 0.3, kinds: ["drift", "drift", "drift", "drift", "drift"], gap: 7 },
+  { row: 4, from: 0.25, kinds: ["ice", "drift", "ice", "drift"], gap: 7 },
+];
+/** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always one or two safe lanes. */
+const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [0, 2], [1], [2], [0, 1], [1, 2]];
+
+function buildHazards(): Hazard[] {
+  const out: Hazard[] = [];
+  let i = 0;
+  for (const g of HAZARD_GROUPS) {
+    const [a, b] = rowSquares(g.row);
+    const first = Math.round(a + (b - a) * g.from);
+    g.kinds.forEach((kind, k) => {
+      const at = first + k * g.gap;
+      if (at > 3 && at < TRACK_LENGTH - 2) out.push({ at, kind, lanes: HAZARD_LANES[i % HAZARD_LANES.length] });
+      i += 1;
+    });
+  }
+  return out;
+}
+
+export const HAZARDS: readonly Hazard[] = buildHazards();
+
+/** Presents sit on the open road, every few squares, never within 5 squares of a hazard (the hazards are big). */
+const PRESENT_STEP = 12;
+function buildPresents(): Present[] {
+  const out: Present[] = [];
+  const cycle: Lane[] = [1, 0, 2];
+  let n = 0;
+  for (let at = 4; at < TRACK_LENGTH - 4; at += PRESENT_STEP) {
+    let spot = at;
+    while (HAZARDS.some((h) => Math.abs(h.at - spot) <= 5) && spot < TRACK_LENGTH - 4) spot += 1;
+    if (spot >= TRACK_LENGTH - 4 || (out.length && spot - out[out.length - 1].at < 9)) continue;
+    out.push({ at: spot, lane: cycle[n % cycle.length] });
+    n += 1;
+  }
+  return out;
+}
+
+export const PRESENTS: readonly Present[] = buildPresents();
+
+/** Each zone's stretch of road in pixels. A zone starts where the bend into its row begins. */
+export const ZONE_PX: readonly { id: ZoneId; from: number; to: number }[] = [
+  { id: "village", from: 0, to: 2 * STRAIGHT + TURN },
+  { id: "lake", from: 2 * STRAIGHT + TURN, to: 3 * STRAIGHT + 2 * TURN },
+  { id: "forest", from: 3 * STRAIGHT + 2 * TURN, to: 4 * STRAIGHT + 3 * TURN },
+  { id: "aurora", from: 4 * STRAIGHT + 3 * TURN, to: ROAD_PX },
+];
+
+/** Where each row's straight begins, in road pixels. */
+export function rowStartPx(row: number): number {
+  return row * (STRAIGHT + TURN);
+}
+
+const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
+const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));
 
 export const JOKES: readonly Joke[] = [
   { q: "Why do elves love office life?", a: "All their meetings are short.", fakes: ["Their desks are made of candy.", "Santa pays them in cookies."] },

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
-import { HAZARDS, LANE_COUNT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, ROAD_PX, roadPath, squareToPx, TRACK_LENGTH, VIEW_H, VIEW_W } from "@/lib/winter-board/board";
+import { BOTTOM, HAZARDS, LANE_COUNT, LEFT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
 import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -32,7 +32,11 @@ export type Placed = {
   /** Tags follow the road, flipped so they never read upside down. */
   labelRot: number;
   label: string;
+  /** Sliding this frame, so it throws up a snow spray. */
+  moving: boolean;
 };
+
+type Sq = { pos: number; spun: boolean; moving?: boolean };
 
 export function tagWidth(label: string): number {
   return TAG_PAD + label.length * TAG_CHAR;
@@ -46,14 +50,14 @@ function inLane(x: number, y: number, angle: number, lane: number): { x: number;
 }
 
 /** Where each sleigh is drawn this frame: sliding during the move, then parked. */
-export function animatedSquares(view: BoardView, now: number): Map<string, { pos: number; spun: boolean }> {
-  const out = new Map<string, { pos: number; spun: boolean }>();
+export function animatedSquares(view: BoardView, now: number): Map<string, Sq> {
+  const out = new Map<string, Sq>();
   const r = view.result;
   const t = r ? (now - r.at) / MOVE_MS : 2;
   const easing = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
   for (const p of view.players) {
     const move = r && t < 1 && view.phase !== "lobby" ? r.moves.find((m) => m.id === p.id) : undefined;
-    if (move && view.phase !== "elf") out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false });
+    if (move && view.phase !== "elf") out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false, moving: t < 0.85 && move.to - move.from > 0.5 });
     else out.set(p.id, { pos: p.pos, spun: !!(r && r.moves.find((m) => m.id === p.id)?.spun && t < 2.4) });
   }
   return out;
@@ -63,12 +67,12 @@ export function animatedSquares(view: BoardView, now: number): Map<string, { pos
  * Draws each sleigh in its own lane. The leader goes first; anyone on the same spot in the same
  * lane queues just behind, so sleighs and names never pile up.
  */
-export function layoutSleighs(view: BoardView, squares: Map<string, { pos: number; spun: boolean }>, withLabels = true): Placed[] {
+export function layoutSleighs(view: BoardView, squares: Map<string, Sq>, withLabels = true): Placed[] {
   const order = [...view.players].sort((a, b) => (squares.get(b.id)?.pos ?? 0) - (squares.get(a.id)?.pos ?? 0) || a.name.localeCompare(b.name));
   const laneBack: number[] = Array.from({ length: LANES }, () => Infinity);
   const placed: Placed[] = [];
   for (const p of order) {
-    const sq = squares.get(p.id) ?? { pos: p.pos, spun: false };
+    const sq: Sq = squares.get(p.id) ?? { pos: p.pos, spun: false };
     const lane = Math.max(0, Math.min(LANES - 1, p.lane ?? 1));
     const label = p.name;
     const labelLen = withLabels ? tagWidth(label) + 8 : 0;
@@ -96,25 +100,33 @@ export function layoutSleighs(view: BoardView, squares: Map<string, { pos: numbe
       labelY: lp.y,
       labelRot,
       label,
+      moving: !!sq.moving,
     });
   }
   if (withLabels) untangleTags(placed);
   return placed;
 }
 
+/** Hazards are drawn big, so a sleigh parks farther back from one than from a present. */
+const HAZARD_SCALE = 1.75;
+const HAZARD_REACH = SLEIGH_LEN / 2 + 22 * HAZARD_SCALE + 4;
+const PRESENT_REACH = SLEIGH_LEN / 2 + 20;
+
 /** Where ice, drifts and presents sit in each lane, in road pixels. */
-const ITEMS_BY_LANE: number[][] = Array.from({ length: LANES }, (_, lane) =>
-  [...HAZARDS.filter((h) => h.lanes.includes(lane as never)).map((h) => squareToPx(h.at)), ...PRESENTS.filter((pr) => pr.lane === lane).map((pr) => squareToPx(pr.at))].sort((a, b) => a - b),
+const ITEMS_BY_LANE: { px: number; reach: number }[][] = Array.from({ length: LANES }, (_, lane) =>
+  [
+    ...HAZARDS.filter((h) => h.lanes.includes(lane as never)).map((h) => ({ px: squareToPx(h.at), reach: HAZARD_REACH })),
+    ...PRESENTS.filter((pr) => pr.lane === lane).map((pr) => ({ px: squareToPx(pr.at), reach: PRESENT_REACH })),
+  ].sort((a, b) => a.px - b.px),
 );
 
 /** Parks a sleigh just behind anything in its lane, so it never sits on top of ice, a drift or a present. */
 function clearOfItems(px: number, lane: number): number {
-  const reach = SLEIGH_LEN / 2 + 20;
   let at = px;
-  for (let i = 0; i < 4; i += 1) {
-    const hit = ITEMS_BY_LANE[lane]?.find((o) => Math.abs(at - o) < reach);
+  for (let i = 0; i < 6; i += 1) {
+    const hit = ITEMS_BY_LANE[lane]?.find((o) => Math.abs(at - o.px) < o.reach);
     if (hit === undefined) break;
-    at = hit - reach;
+    at = hit.px - hit.reach;
   }
   return at;
 }
@@ -294,37 +306,213 @@ function Workshop({ x, y }: { x: number; y: number }) {
   );
 }
 
+/** Old scenery heights were laid out for a 155px row gap starting at 150; this keeps each piece beside the same row. */
+const sy = (y: number) => TOP + (y - 150) * (ROW_GAP / 155);
+
+function Snowman({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <circle cy="20" r="18" fill="#ffffff" stroke="#3f6fae" strokeWidth="3" />
+      <circle cy="-8" r="13" fill="#ffffff" stroke="#3f6fae" strokeWidth="3" />
+      <circle cy="-28" r="10" fill="#ffffff" stroke="#3f6fae" strokeWidth="3" />
+      <rect x="-11" y="-46" width="22" height="9" fill="#0a1f4a" />
+      <rect x="-15" y="-38" width="30" height="4" fill="#0a1f4a" />
+      <path d="M-11 -18 L11 -18" stroke="#e0103a" strokeWidth="5" strokeLinecap="round" />
+      <path d="M0 -27 L12 -25 L0 -23 Z" fill="#f0502a" />
+      <circle cx="-4" cy="-31" r="1.8" fill="#0a1f4a" />
+      <circle cx="4" cy="-31" r="1.8" fill="#0a1f4a" />
+    </g>
+  );
+}
+
 function Scenery({ wide }: { wide: boolean }) {
-  // Low pines in the thin band above the top row, dim so names placed above a sleigh still read.
-  const top = [260, 420, 600, 760, 930, 1080].map((x, i) => ({ x, s: 0.5 + (i % 3) * 0.06 }));
+  if (!wide) return null;
+  return (
+    <g aria-hidden="true" className="wb-scenery-side">
+      {/* Left: the gingerbread village. */}
+      <Pine x={-140} y={sy(90)} s={1.5} lit />
+      <Gingerbread x={-100} y={sy(215)} s={1.6} />
+      <Reindeer x={-110} y={sy(360)} s={1.7} />
+      <CandyCane x={-60} y={sy(455)} s={1.3} />
+      <Pine x={-140} y={sy(500)} s={1.4} lit />
+      <Gingerbread x={-90} y={sy(655)} s={1.4} />
+      <CandyCane x={-175} y={sy(760)} s={1.3} />
+      <Pine x={-60} y={sy(800)} s={1.1} />
+      {/* Right: Santa's workshop at the finish, then the reindeer paddock. */}
+      <Workshop x={1680} y={sy(122)} />
+      <Reindeer x={1690} y={sy(350)} s={1.7} flip rudolph />
+      <CandyCane x={1625} y={sy(575)} s={1.1} />
+      <Pine x={1730} y={sy(500)} s={1.4} lit />
+      <Gingerbread x={1680} y={sy(655)} s={1.4} />
+      <Pine x={1770} y={sy(790)} s={1.2} lit />
+      <CandyCane x={1600} y={sy(770)} s={1.3} />
+    </g>
+  );
+}
+
+/** What each zone's road looks like. No yellow anywhere. */
+const ZONE_LOOK: Record<ZoneId, { road: string; edge: string; mid: string; sign: string }> = {
+  village: { road: "#f7e6ee", edge: "#7a4424", mid: "#d2ab9c", sign: "#ffb3c7" },
+  lake: { road: "#86dbe0", edge: "#0f6f7c", mid: "#e6fdff", sign: "#8ff0f0" },
+  forest: { road: "#f5f8ff", edge: "#c8102e", mid: "#f0a6b4", sign: "#ff8fa3" },
+  aurora: { road: "#ddd9ff", edge: "#3b2f86", mid: "#aaa2ea", sign: "#8dffc8" },
+};
+
+function segPath(from: number, to: number): string {
+  const pts: string[] = [];
+  for (let px = from; px < to; px += 6) {
+    const p = pointAtPx(px);
+    pts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  const end = pointAtPx(to);
+  pts.push(`${end.x.toFixed(1)} ${end.y.toFixed(1)}`);
+  return `M${pts.join(" L")}`;
+}
+
+/** A point on the road, moved along it by `along` and across it by `across` pixels. */
+function roadOffset(px: number, along: number, across: number): { x: number; y: number } {
+  const p = pointAtPx(px);
+  const a = (p.angle * Math.PI) / 180;
+  return { x: p.x + Math.cos(a) * along - Math.sin(a) * across, y: p.y + Math.sin(a) * along + Math.cos(a) * across };
+}
+
+/** The road, painted zone by zone: gingerbread village, the frozen lake, the candy cane forest and the aurora run. */
+function ZoneRoads() {
+  const segs = useMemo(() => ZONE_PX.map((z) => ({ ...z, d: segPath(z.from, z.to) })), []);
+  const cracks = useMemo(() => {
+    const lake = ZONE_PX.find((z) => z.id === "lake")!;
+    const out: string[] = [];
+    const shape: [number, number][] = [[-30, 0], [-12, -8], [4, 5], [18, -4], [34, 3]];
+    for (let k = 0, px = lake.from + 70; px < lake.to - 50; k += 1, px += 104) {
+      const off = ((k * 37) % 92) - 46;
+      out.push(`M${shape.map(([al, ac]) => { const q = roadOffset(px, al, ac + off); return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }).join(" L")}`);
+    }
+    return out.join(" ");
+  }, []);
+  const aurora = segs.find((z) => z.id === "aurora")!;
+  const forest = segs.find((z) => z.id === "forest")!;
   return (
     <g aria-hidden="true">
-      <g className="wb-scenery">
-        {top.map((t, i) => (
-          <Pine key={i} x={t.x} y={32} s={t.s} />
-        ))}
+      <g className="wb-aurora-glow">
+        <path d={aurora.d} fill="none" stroke="#ff6ad5" strokeOpacity=".22" strokeWidth={ROAD_W + 64} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={aurora.d} fill="none" stroke="#3dffb0" strokeOpacity=".32" strokeWidth={ROAD_W + 36} strokeLinecap="round" strokeLinejoin="round" />
       </g>
-      {wide ? (
-        <g className="wb-scenery-side">
-          {/* Left: the gingerbread village. */}
-          <Pine x={-140} y={70} s={1.5} lit />
-          <Gingerbread x={-100} y={215} s={1.6} />
-          <Reindeer x={-110} y={360} s={1.7} />
-          <CandyCane x={-60} y={455} s={1.3} />
-          <Pine x={-140} y={500} s={1.4} lit />
-          <Gingerbread x={-90} y={655} s={1.4} />
-          <CandyCane x={-175} y={760} s={1.3} />
-          <Pine x={-60} y={800} s={1.1} />
-          {/* Right: Santa's workshop at the finish, then the reindeer paddock. */}
-          <Workshop x={1680} y={122} />
-          <Reindeer x={1690} y={350} s={1.7} flip rudolph />
-          <CandyCane x={1625} y={575} s={1.1} />
-          <Pine x={1730} y={500} s={1.4} lit />
-          <Gingerbread x={1680} y={655} s={1.4} />
-          <Pine x={1770} y={790} s={1.2} lit />
-          <CandyCane x={1600} y={770} s={1.3} />
-        </g>
-      ) : null}
+      {segs.map((z) => (
+        <path key={`e${z.id}`} d={z.d} fill="none" stroke={ZONE_LOOK[z.id].edge} strokeWidth={ROAD_W + (z.id === "forest" ? 18 : 10)} strokeLinejoin="round" />
+      ))}
+      {/* Candy-cane stripes along the forest edge. */}
+      <path d={forest.d} fill="none" stroke="#ffffff" strokeWidth={ROAD_W + 18} strokeDasharray="16 16" />
+      {segs.map((z) => (
+        <path key={`r${z.id}`} d={z.d} fill="none" stroke={ZONE_LOOK[z.id].road} strokeWidth={ROAD_W} strokeLinejoin="round" />
+      ))}
+      <path d={cracks} fill="none" stroke="#ffffff" strokeOpacity=".75" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Two dashed lane lines: a wide dashed stroke with the road painted back over its middle. */}
+      {segs.map((z) => (
+        <path key={`m${z.id}`} d={z.d} fill="none" stroke={ZONE_LOOK[z.id].mid} strokeWidth={LANE_GAP + 4} strokeDasharray="18 22" />
+      ))}
+      {segs.map((z) => (
+        <path key={`i${z.id}`} d={z.d} fill="none" stroke={ZONE_LOOK[z.id].road} strokeWidth={LANE_GAP - 4} strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+}
+
+/** The middle of the gap between row `g` and the row above it. */
+const gapY = (g: number) => BOTTOM - g * ROW_GAP - ROW_GAP / 2;
+
+/** Each zone's sign sits in the gap at the end of the road where the zone begins. */
+const SIGNS: { id: ZoneId; gap: number; x: number }[] = [
+  { id: "village", gap: 0, x: LEFT + 260 },
+  { id: "lake", gap: 1, x: LEFT + 170 },
+  { id: "forest", gap: 2, x: RIGHT - 170 },
+  { id: "aurora", gap: 3, x: LEFT + 170 },
+];
+
+function ZoneSigns() {
+  return (
+    <g aria-hidden="true">
+      {SIGNS.map((sg) => {
+        const name = ZONES.find((z) => z.id === sg.id)!.name.toUpperCase();
+        const w = name.length * 13.5 + 30;
+        const y = gapY(sg.gap);
+        return (
+          <g key={sg.id} className="wb-zone-sign">
+            <rect x={sg.x - w / 2} y={y - 19} width={w} height="38" rx="10" fill="#0a1f4a" stroke={ZONE_LOOK[sg.id].sign} strokeWidth="3" />
+            <text x={sg.x} y={y + 10} className="wb-zone-word" fill={ZONE_LOOK[sg.id].sign}>
+              {name}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Bigger scenery in the gaps between the rows, themed to the zones on either side. */
+function GapScenery() {
+  const items: React.ReactNode[] = [];
+  for (let g = 0; g < ROWS - 1; g += 1) {
+    const y = gapY(g);
+    const sign = SIGNS.find((sg) => sg.gap === g);
+    for (let i = 0; i < 9; i += 1) {
+      const x = LEFT + 70 + i * ((RIGHT - LEFT - 140) / 8);
+      if (sign && Math.abs(x - sign.x) < 190) continue;
+      // Leave room above the start line for the START word.
+      if (g === 0 && Math.abs(x - pointAt(0).x) < 110) continue;
+      const k = `${g}-${i}`;
+      const pick = (g * 2 + i) % 3;
+      if (g === 0) items.push(pick === 0 ? <Gingerbread key={k} x={x} y={y + 1} s={0.66} /> : pick === 1 ? <Pine key={k} x={x} y={y} s={0.62} lit /> : <CandyCane key={k} x={x} y={y - 3} s={0.66} />);
+      else if (g === 1) items.push(pick === 1 ? <Snowman key={k} x={x} y={y + 4} s={0.78} /> : <Pine key={k} x={x} y={y} s={0.62} lit={pick === 0} />);
+      else if (g === 2) items.push(pick === 1 ? <Pine key={k} x={x} y={y} s={0.62} lit /> : <CandyCane key={k} x={x} y={y - 3} s={0.7} />);
+      else items.push(pick === 0 ? <Reindeer key={k} x={x} y={y + 8} s={0.66} flip={i % 2 === 1} rudolph={i === 4} /> : pick === 1 ? <Pine key={k} x={x} y={y} s={0.62} lit /> : <Snowman key={k} x={x} y={y + 4} s={0.78} />);
+    }
+  }
+  return (
+    <g aria-hidden="true" className="wb-gap-scenery">
+      {items}
+    </g>
+  );
+}
+
+/** The northern lights across the top of the sky, above the last row. */
+function SkyAurora() {
+  const id = useId().replace(/:/g, "");
+  const x0 = -SIDE_L;
+  const x1 = VIEW_W + SIDE_R;
+  const curtain = (base: number, depth: number, amp: number, waves: number, phase: number) => {
+    const top: string[] = [];
+    const bottom: string[] = [];
+    for (let x = x0; x <= x1; x += 40) {
+      const t = ((x - x0) / (x1 - x0)) * Math.PI * 2 * waves + phase;
+      top.push(`${x} ${(base + Math.sin(t) * amp).toFixed(1)}`);
+      bottom.unshift(`${x} ${(base + depth + Math.sin(t + 0.6) * amp * 0.7).toFixed(1)}`);
+    }
+    return `M${top.join(" L")} L${bottom.join(" L")} Z`;
+  };
+  const stars = Array.from({ length: 34 }, (_, i) => ({ x: x0 + ((i * 157) % (x1 - x0)), y: 8 + ((i * 61) % 150), r: i % 4 === 0 ? 2.4 : 1.4 }));
+  const bands: { c: string; d: string; cls: string }[] = [
+    { c: "#ff6ad5", d: curtain(6, 70, 16, 1.5, 1.2), cls: "wb-curtain wb-curtain-1" },
+    { c: "#3dffb0", d: curtain(24, 120, 26, 2, 0), cls: "wb-curtain wb-curtain-2" },
+    { c: "#40d8ff", d: curtain(58, 96, 20, 2.5, 2.4), cls: "wb-curtain wb-curtain-3" },
+  ];
+  return (
+    <g aria-hidden="true" className="wb-sky">
+      <defs>
+        {bands.map((b, i) => (
+          <linearGradient key={i} id={`${id}a${i}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={b.c} stopOpacity="0" />
+            <stop offset=".55" stopColor={b.c} stopOpacity=".5" />
+            <stop offset=".9" stopColor={b.c} stopOpacity=".95" />
+            <stop offset="1" stopColor={b.c} stopOpacity=".2" />
+          </linearGradient>
+        ))}
+      </defs>
+      {stars.map((st, i) => (
+        <circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#ffffff" opacity=".8" />
+      ))}
+      {bands.map((b, i) => (
+        <path key={i} d={b.d} fill={`url(#${id}a${i})`} className={b.cls} />
+      ))}
     </g>
   );
 }
@@ -357,18 +545,19 @@ function RoadLights() {
   );
 }
 
-/** A shiny ice patch or a white snowdrift, sized to sit inside one lane. */
-export function Hazard({ kind, x, y }: { kind: "ice" | "drift"; x: number; y: number }) {
+/** A shiny ice patch or a white snowdrift. On the road they are drawn big (HAZARD_SCALE), so neighbouring lanes join into one patch. */
+export function Hazard({ kind, x, y, s = 1 }: { kind: "ice" | "drift"; x: number; y: number; s?: number }) {
+  const at = `translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`;
   if (kind === "ice") {
     return (
-      <g transform={`translate(${x} ${y})`} className="wb-ice">
+      <g transform={at} className="wb-ice">
         <path d="M-21 -3 C-22 -12 -10 -16 -2 -13 C6 -17 20 -13 21 -4 C24 4 16 14 4 13 C-6 16 -20 11 -21 -3 Z" fill="#9fe3fb" stroke="#1f7fb8" strokeWidth="3" />
         <path d="M-12 -6 L-4 -9 M-9 0 L5 -6 M2 6 L12 1" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
       </g>
     );
   }
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-drift">
+    <g transform={at} className="wb-drift">
       <path d="M-22 12 C-24 2 -16 -6 -9 -5 C-6 -14 6 -15 10 -7 C17 -9 24 0 22 12 Z" fill="#ffffff" stroke="#3f6fae" strokeWidth="3" strokeLinejoin="round" />
       <path d="M-12 6 C-8 1 -3 1 0 5 M4 4 C8 0 12 0 15 5" fill="none" stroke="#9cbbe3" strokeWidth="2.5" strokeLinecap="round" />
     </g>
@@ -425,7 +614,6 @@ export function TrackSvg({
   onTarget?: (id: string) => void;
   className?: string;
 }) {
-  const road = useMemo(() => roadPath(), []);
   const squares = animatedSquares(view, now);
   const placed = layoutSleighs(view, squares, !focus);
   const byId = new Map(placed.map((p) => [p.id, p]));
@@ -448,13 +636,12 @@ export function TrackSvg({
   return (
     <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
       <g transform={turn}>
+      {!focus ? <SkyAurora /> : null}
       <Scenery wide={!focus} />
-      <path d={road} className="wb-road-edge" fill="none" strokeWidth={ROAD_W + 10} strokeLinejoin="round" />
-      <path d={road} className="wb-road" fill="none" strokeWidth={ROAD_W} strokeLinejoin="round" />
-      {/* Two dashed lane lines: a wide dashed stroke with the road painted back over its middle. */}
-      <path d={road} className="wb-road-mid" fill="none" strokeWidth={LANE_GAP + 4} strokeDasharray="18 22" />
-      <path d={road} className="wb-road" fill="none" strokeWidth={LANE_GAP - 4} strokeLinejoin="round" />
+      <GapScenery />
+      <ZoneRoads />
       <RoadLights />
+      {!turned ? <ZoneSigns /> : null}
       <Across square={0}>
         {(x, y) => (
           <g>
@@ -471,7 +658,7 @@ export function TrackSvg({
               </g>
             ))}
             {!turned ? (
-              <text className="wb-track-word" x={x} y={y + ROAD_W / 2 + 34}>
+              <text className="wb-track-word" x={x} y={y - ROAD_W / 2 - 18}>
                 START
               </text>
             ) : null}
@@ -482,7 +669,7 @@ export function TrackSvg({
         const p = pointAt(h.at);
         return h.lanes.map((lane) => {
           const q = inLane(p.x, p.y, p.angle, lane);
-          return <Hazard key={`${h.at}-${lane}`} kind={h.kind} x={q.x} y={q.y} />;
+          return <Hazard key={`${h.at}-${lane}`} kind={h.kind} x={q.x} y={q.y} s={HAZARD_SCALE} />;
         });
       })}
       {PRESENTS.map((pr) => {
@@ -533,6 +720,14 @@ export function TrackSvg({
               </g>
             ) : null}
             <g transform={`translate(${p.x} ${p.y})`}>
+              {p.moving && !turned ? (
+                <g className="wb-spray" transform={p.flip ? "scale(-1 1)" : undefined}>
+                  <ellipse cx="-50" cy="12" rx="17" ry="9" />
+                  <ellipse cx="-72" cy="5" rx="14" ry="8" />
+                  <ellipse cx="-90" cy="14" rx="11" ry="6" />
+                  <ellipse cx="-104" cy="7" rx="7" ry="4" />
+                </g>
+              ) : null}
               {canTap ? <circle r={turned ? 26 : 40} className="wb-target-ring" /> : null}
               {lit ? <circle r={turned ? 30 : 46} className="wb-spot" /> : null}
               {isMe ? <circle r={turned ? 24 : 38} className="wb-you-ring" /> : null}

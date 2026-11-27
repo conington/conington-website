@@ -1,168 +1,99 @@
 /**
- * Game-length simulation for Race to the North Pole. Not part of the site.
- * Run: npx tsx src/lib/winter-board/simulate.ts
+ * Plays many 12-player Sleigh Kart races with simulated people and reports how long they take.
+ * Run: npx tsx src/lib/winter-board/simulate.ts [games]
  *
- * Plays many games with the real engine and a simple clock model of how long each click
- * takes on a Webex call. Reports how long games run with no clock, and with the 30-minute
- * clock plus the final round.
+ * Assumptions: each player answers in 3 to 11 seconds (3% go idle and HOLD), the round goes
+ * early once everyone has picked, and every round adds the slide plus the 2 second reveal.
+ * Players drive like people do: mostly speed up, ease off before hazards some of the time,
+ * and use their item soon after grabbing it.
  */
-import { SPACES } from "./board";
-import {
-  ELF_MS,
-  applyHost,
-  answerQuiz,
-  currentPlayer,
-  DEFAULT_CLOCK_MINUTES,
-  freshBoard,
-  joinBoard,
-  roll,
-  tick,
-  type BoardState,
-} from "./logic";
+import { hazardAt, HAZARDS, TRACK_LENGTH } from "./board";
+import { freshBoard, joinBoard, pick, startRace, tick, armItem, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
 
-/** Seconds per thing, for people clicking in a browser while watching a shared screen. */
-export const SECONDS = {
-  roll: 5, // click Roll, see the die, watch the tree move, read the square
-  fork: 4,
-  grinch: 6,
-  joke: 3, // reading the joke before the next player rolls
-  handover: 2, // the next player notices it is their turn
-};
-
-function rng(seed: number) {
-  let s = seed % 2147483647 || 1;
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
   return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-export type GameResult = { minutes: number; turns: number; byClock: boolean; finalRoundMinutes: number; leaderTurns: number; elves: number };
+function hazardSoon(pos: number, speed: number): boolean {
+  for (let sq = pos + 1; sq <= pos + speed + 1; sq += 1) if (hazardAt(sq)) return true;
+  return false;
+}
 
-/**
- * `pace` scales the SECONDS table. `turnSeconds`, when set, replaces it: every turn takes that long,
- * whatever happens in it (Site Lead's model, about 15 seconds a turn).
- */
-export function playGame(players: number, seed: number, clockMinutes: number | null, pace = 1, turnSeconds: number | null = null): GameResult {
-  const random = rng(seed);
-  let state: BoardState = freshBoard();
-  for (let i = 0; i < players; i += 1) {
-    state = joinBoard(state, { playerId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, name: `Player ${i + 1}`, tree: "pine" }, 0);
-  }
-  if (clockMinutes != null) state = applyHost(state, { action: "clock", minutes: clockMinutes });
-  else state = { ...state, clockMinutes: 100000 };
+function choose(pos: number, speed: number, caution: number, random: () => number): Choice {
+  if (speed + 1 >= SPIN_SPEED && hazardSoon(pos, speed + 1) && random() < caution) return speed >= SPIN_SPEED ? "down" : "hold";
+  if (speed >= 5) return "hold";
+  return random() < 0.75 ? "up" : "hold";
+}
+
+export function playGame(players: number, seed: number) {
+  const random = mulberry32(seed);
   let now = 1_000_000;
-  let finalStart: number | null = null;
-  const step = turnSeconds == null ? pace * 1000 : 0;
-  const turnsTaken = new Map<string, number>();
-  const t0 = now;
-  let lastElf: number | null = null;
-  for (let guard = 0; guard < 100000 && state.phase === "playing"; guard += 1) {
-    // The mischievous elf freezes everything for 5 seconds between turns.
-    if (state.elf && state.elf.id !== lastElf) {
-      lastElf = state.elf.id;
-      now += ELF_MS;
-    }
-    state = tick(state, now);
-    if (state.finalLeft && finalStart == null) finalStart = now;
-    if (state.phase !== "playing") break;
-    if (state.quiz) {
-      for (const p of state.players) {
-        if (state.quiz && state.quiz.answers[p.id] === undefined && random() < 0.8) {
-          // About two in three pick the real punchline.
-          const right = state.quiz.order.indexOf(0);
-          const pick = random() < 0.66 ? right : (right + 1 + Math.floor(random() * 2)) % 3;
-          state = answerQuiz(state, p.id, pick, now);
-        }
+  let state: BoardState = freshBoard();
+  for (let i = 0; i < players; i += 1) state = joinBoard(state, { playerId: `p${i}`, name: `Player ${i + 1}`, tree: null }, now);
+  const caution = Array.from({ length: players }, () => 0.3 + random() * 0.6);
+  state = startRace(state, now);
+  let rounds = 0;
+  let spins = 0;
+  let elves = 0;
+  while (state.phase !== "won" && rounds < 1000) {
+    if (state.phase === "pick") {
+      rounds += 1;
+      const round = state.round;
+      const starts = now;
+      const answers = state.players
+        .map((p, i) => ({ p, i, at: random() < 0.03 ? Infinity : starts + 3000 + random() * 8000 }))
+        .sort((a, b) => a.at - b.at);
+      for (const a of answers) {
+        if (a.at > starts + ROUND_MS || state.phase !== "pick" || state.round !== round) break;
+        now = a.at;
+        const me = state.players.find((p) => p.id === a.p.id)!;
+        if (me.item && random() < 0.7) state = armItem(state, me.id, true, round, { now, random });
+        state = pick(state, me.id, choose(me.pos, me.speed, caution[a.i], random), round, { now, random });
       }
+      if (state.phase === "pick") {
+        now = Math.max(now, state.roundEndsAt!);
+        state = tick(state, now, random);
+      }
+      if (state.result?.kind === "spin") spins += state.result.moves.filter((m) => m.spun).length;
+      else if (state.result) spins += state.result.moves.filter((m) => m.spun).length;
     }
-    if (state.pending) {
-      state = applyHost(state, { action: "choose", route: random() < 0.5 ? "icy" : "cozy" }, { now, random });
-      now += step * SECONDS.fork;
-      continue;
+    if (state.phase === "show") {
+      now = state.showUntil!;
+      state = tick(state, now, random);
     }
-    if (state.grinch) {
-      const targets = state.players.filter((p) => p.id !== state.grinch?.playerId && p.gifts > 0);
-      state = applyHost(state, { action: "steal", victimId: targets[0].id }, { now, random });
-      now += step * SECONDS.grinch;
-      continue;
-    }
-    const current = currentPlayer(state);
-    if (!current) break;
-    const turnsBefore = state.turns;
-    const who = current.id;
-    // One roll per turn: the tree moves right away.
-    state = roll(state, current.id, { now, random });
-    now += step * SECONDS.roll;
-    if (state.last?.kind === "joke") now += step * SECONDS.joke;
-    if (state.turns > turnsBefore) {
-      now += turnSeconds == null ? step * SECONDS.handover : turnSeconds * 1000;
-      turnsTaken.set(who, (turnsTaken.get(who) ?? 0) + 1);
+    if (state.phase === "elf") {
+      elves += 1;
+      now = state.elf!.endsAt;
+      state = tick(state, now, random);
     }
   }
-  return {
-    minutes: (now - t0) / 60000,
-    turns: state.turns,
-    byClock: state.endReason === "gifts",
-    finalRoundMinutes: finalStart == null ? 0 : (now - finalStart) / 60000,
-    leaderTurns: turnsTaken.get(state.winnerId ?? "") ?? 0,
-    elves: state.elfCount ?? 0,
-  };
+  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, reason: state.endReason };
 }
 
-function pct(values: number[], p: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
+function pct(sorted: number[], p: number) {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 }
 
-export function report(games = 400, pace = 1) {
-  const rows: string[] = [];
-  rows.push(`Squares on the shortest walk: ${shortestWalk()}. Pace x${pace} (1 = the SECONDS table).`);
-  rows.push("players | no clock: median (p25-p75) min | 30-min clock: median, p90 min | ended by clock | final round median min");
-  for (const n of [4, 6, 8, 10, 12]) {
-    const free = Array.from({ length: games }, (_, i) => playGame(n, 1000 + i, null, pace));
-    const timed = Array.from({ length: games }, (_, i) => playGame(n, 1000 + i, DEFAULT_CLOCK_MINUTES, pace));
-    const fm = free.map((g) => g.minutes);
-    const tm = timed.map((g) => g.minutes);
-    const clock = timed.filter((g) => g.byClock);
-    const finals = timed.filter((g) => g.finalRoundMinutes > 0).map((g) => g.finalRoundMinutes);
-    rows.push(
-      `${String(n).padStart(7)} | ${pct(fm, 50).toFixed(1)} (${pct(fm, 25).toFixed(1)}-${pct(fm, 75).toFixed(1)}) | ${pct(tm, 50).toFixed(1)}, ${pct(tm, 90).toFixed(1)} | ${Math.round((clock.length / games) * 100)}% | ${finals.length ? pct(finals, 50).toFixed(1) : "-"}`,
-    );
-  }
-  return rows.join("\n");
-}
-
-/** Site Lead's table: about 15 seconds a turn, 30-minute clock and final round included. */
-export function turnReport(games = 400, turnSeconds = 15) {
-  const rows: string[] = [];
-  rows.push(`${turnSeconds} s a turn, ${games} games each, 30-minute clock with the final round.`);
-  rows.push("players | median min | p90 min | median leader turns | ended by clock | final round median min | elves per game (median)");
-  for (const n of [12, 10, 8, 6]) {
-    const timed = Array.from({ length: games }, (_, i) => playGame(n, 5000 + i, DEFAULT_CLOCK_MINUTES, 1, turnSeconds));
-    const mins = timed.map((g) => g.minutes);
-    const finals = timed.filter((g) => g.finalRoundMinutes > 0).map((g) => g.finalRoundMinutes);
-    rows.push(
-      `${String(n).padStart(7)} | ${pct(mins, 50).toFixed(1)} | ${pct(mins, 90).toFixed(1)} | ${pct(timed.map((g) => g.leaderTurns), 50)} | ${Math.round((timed.filter((g) => g.byClock).length / games) * 100)}% | ${finals.length ? pct(finals, 50).toFixed(1) : "-"} | ${pct(timed.map((g) => g.elves), 50)}`,
-    );
-  }
-  return rows.join("\n");
-}
-
-function shortestWalk(): number {
-  let pos = 0;
-  let steps = 0;
-  while (SPACES[pos].next.length) {
-    pos = SPACES[pos].next[0];
-    steps += 1;
-  }
-  return steps;
-}
-
 if (process.argv[1]?.endsWith("simulate.ts")) {
-  console.log(report(400, 1));
-  console.log("");
-  console.log(report(400, 1.6));
-  console.log("");
-  console.log(turnReport(400, 15));
+  const games = Number(process.argv[2] ?? 2000);
+  const results = Array.from({ length: games }, (_, i) => playGame(12, i + 1));
+  const mins = results.map((r) => r.minutes).sort((a, b) => a - b);
+  const rounds = results.map((r) => r.rounds).sort((a, b) => a - b);
+  const capped = results.filter((r) => r.reason === "time").length;
+  const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const lines = [
+    `Sleigh Kart simulation: ${games} games, 12 players, track ${TRACK_LENGTH} squares, ${HAZARDS.length} hazards`,
+    `Minutes: min ${mins[0].toFixed(1)}, p10 ${pct(mins, 10).toFixed(1)}, median ${pct(mins, 50).toFixed(1)}, p90 ${pct(mins, 90).toFixed(1)}, max ${mins[mins.length - 1].toFixed(1)}`,
+    `Rounds: median ${pct(rounds, 50)}, p90 ${pct(rounds, 90)}`,
+    `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)}; elf strikes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Ended by the 30 minute clock: ${capped} of ${games}`,
+  ];
+  console.log(lines.join("\n"));
 }

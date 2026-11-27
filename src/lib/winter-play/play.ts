@@ -10,7 +10,7 @@ export type PlayState = { active: PlayGame; revision: number; changedAt: number 
 
 export const PLAY_LABELS: Record<PlayGame, string> = {
   waiting: "Waiting room",
-  board: "Race to the North Pole",
+  board: "Sleigh Kart",
   trivia: "Holiday Trivia",
   doodles: "Holiday Doodles",
 };

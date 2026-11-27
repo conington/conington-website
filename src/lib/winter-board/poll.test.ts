@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { BoardError, currentPlayer, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, roll, TURN_MS, type BoardState } from "./logic";
+import { applyHost, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
 import { pollBoard, type BoardStore } from "./poll";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
@@ -52,40 +52,41 @@ function fakeStore(initial: BoardState, tries: number) {
   return { store, stats: () => ({ writes, busy }), saved: () => saved };
 }
 
-async function testThirteenPollsAtTheDeadline() {
-  let state: BoardState = { ...freshBoard(), elfCount: ELF_MAX_PER_GAME };
+function threeRacers(patch: Partial<BoardState> = {}): BoardState {
+  let state: BoardState = freshBoard();
   state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
   state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
   state = joinBoard(state, { playerId: P3, name: "Elf Nine", tree: "snowy" }, 3);
-  // Snow Fox rolls a 1. Then Ice Owl does nothing for 20 seconds.
-  state = roll(state, P1, { random: () => 0.01, now: T0 });
-  assert.equal(state.players.find((p) => p.id === P1)?.pos, 1);
-  assert.equal(currentPlayer(state)?.id, P2);
-  const deadline = T0 + TURN_MS;
+  state = applyHost(state, { action: "start" }, { now: T0 });
+  return { ...state, ...patch };
+}
+
+async function testThirteenPollsAtTheDeadline() {
+  // Snow Fox speeds up. Ice Owl and Elf Nine never pick, so they HOLD when the round runs out.
+  let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
+  state = pick(state, P1, "up", 1, { now: T0 + 1000 });
+  const deadline = T0 + ROUND_MS;
   assert.ok(needsTick(state, deadline));
 
   for (const tries of [25, 2]) {
     // 25 tries is the real store. 2 tries makes most polls find the lock busy.
     const fake = fakeStore(state, tries);
     const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, deadline)));
-    // No poll fails: a busy lock answers with the state it read.
     assert.deepEqual(
       results.filter((r) => r.status === "rejected").map((r) => String((r as PromiseRejectedResult).reason)),
       [],
       `tries ${tries}: no poll throws`,
     );
-    // The timeout was applied exactly once: one write, the server rolled for Ice Owl, and Elf Nine is up.
+    // The round resolved exactly once.
     const saved = fake.saved();
     assert.equal(fake.stats().writes, 1, `tries ${tries}: one write`);
-    assert.equal(saved.turns, state.turns + 1, "one turn passed, not 13");
-    assert.notEqual(saved.players.find((p) => p.id === P2)?.pos, 0);
-    assert.equal(currentPlayer(saved)?.id, P3);
-    assert.match(saved.last?.text ?? "", /^Out of time, so the board rolled for Ice Owl\. Rolled a [1-6]\./);
+    assert.equal(saved.phase, "show");
+    assert.equal(saved.result?.round, 1);
+    assert.deepEqual(saved.players.map((p) => p.pos), [2, 1, 1], "everyone moved once, not 13 times");
     assert.equal(needsTick(saved, deadline), false);
-    // Every poll got a usable state: either the settled one or the one it read before.
     for (const r of results) {
       assert.equal(r.status, "fulfilled");
-      if (r.status === "fulfilled") assert.ok(r.value.turns === state.turns || r.value.turns === state.turns + 1);
+      if (r.status === "fulfilled") assert.ok(r.value.phase === "pick" || r.value.phase === "show");
     }
     if (tries === 2) assert.ok(fake.stats().busy > 0, "the busy path was exercised");
     console.log(`13 polls, ${tries} lock tries: ${fake.stats().writes} write, ${fake.stats().busy} found the lock busy, 0 errors`);
@@ -113,15 +114,13 @@ async function testThirteenPollsAtTheDeadline() {
 }
 
 async function testElfEndsOnce() {
-  let state = freshBoard();
-  state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
-  state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
-  state = { ...state, elfCount: 0, elfCountdown: 1 };
-  // Snow Fox is snowed in; the turn passes and the elf strikes.
-  state = roll(state, P1, { random: () => 0.01, now: T0 });
+  let state = threeRacers({ elfCount: 0, elfCountdown: 1 });
+  state = tick(state, T0 + ROUND_MS);
+  state = tick(state, T0 + ROUND_MS + SHOW_MS);
+  assert.equal(state.phase, "elf");
   assert.ok(state.elf);
   const end = state.elf.endsAt;
-  assert.equal(end, T0 + ELF_MS);
+  assert.equal(end, T0 + ROUND_MS + SHOW_MS + ELF_MS);
   for (const tries of [25, 2]) {
     const fake = fakeStore(state, tries);
     const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, end)));
@@ -129,9 +128,8 @@ async function testElfEndsOnce() {
     const saved = fake.saved();
     assert.equal(fake.stats().writes, 1, `tries ${tries}: the elf settles once`);
     assert.equal(saved.elf, null);
-    assert.equal(saved.last?.kind, "elf");
-    assert.equal(saved.clockStart, (state.clockStart ?? 0) + ELF_MS, "the clock shifted once, not 13 times");
-    assert.equal(saved.turnSince, (state.turnSince ?? 0) + ELF_MS);
+    assert.equal(saved.phase, "pick");
+    assert.equal(saved.round, state.round + 1, "one new round, not 13");
     assert.equal(needsTick(saved, end), false);
     console.log(`elf end, 13 polls, ${tries} lock tries: ${fake.stats().writes} write, ${fake.stats().busy} found the lock busy, 0 errors`);
   }
@@ -140,9 +138,9 @@ async function testElfEndsOnce() {
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
   .then(
-  () => console.log("winter-board poll tests passed"),
-  (error) => {
-    console.error(error);
-    process.exit(1);
-  },
-);
+    () => console.log("winter-board poll tests passed"),
+    (error) => {
+      console.error(error);
+      process.exit(1);
+    },
+  );

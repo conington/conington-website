@@ -1,5 +1,5 @@
-/* Race to the North Pole. Desktop first: the host board is screen-shared,
-   and the player page sits in a small browser window next to Webex. */
+/* Sleigh Kart. The host track is screen-shared; players use a phone or a small window next to the call. */
+
 
 /* Keep the string lights, but slim them down so nothing pushes the game off screen. */
 .wg-stage:has(.wb-player) .wg-accents,
@@ -51,8 +51,6 @@
 .wg-root .wb-btn:disabled { opacity: .5; cursor: not-allowed; }
 .wg-root .wb-btn:not(:disabled):active { transform: translateY(2px); box-shadow: 0 2px 0 #0a1f4a; }
 .wg-root .wb-btn-quiet { background: #1a3d7c; border-color: #bfe3ff; }
-.wg-root .wb-btn-icy { background: #2f8fc4; }
-.wg-root .wb-btn-cozy { background: #1f8a4c; }
 .wg-root .wb-mini {
   min-height: 34px;
   padding: 4px 12px;
@@ -71,7 +69,7 @@
 .wb-tree { display: block; flex: 0 0 auto; overflow: visible; }
 .wb-tree.is-dim { filter: grayscale(1) brightness(.55); opacity: .55; }
 
-/* Player page. Fits a 400 to 600px window with no scrolling. */
+/* Player page. Fits a phone, or a small window next to the video call, with no scrolling. */
 .wb-player {
   width: min(560px, calc(100% - 24px));
   margin: 0 auto;
@@ -121,550 +119,234 @@
 .wb-note { margin: 6px 0 0; font-size: 15px; }
 .wg-root .wb-btn-join { width: 100%; margin-top: 6px; font-size: 24px; min-height: 60px; background: #1f8a4c; }
 
-.wb-turn { display: flex; flex-direction: column; gap: 10px; }
-.wb-me { display: flex; align-items: center; gap: 14px; }
-.wb-me-name {
-  margin: 0;
-  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: 44px;
-  line-height: .95;
-  letter-spacing: .02em;
-  overflow-wrap: anywhere;
-}
-.wb-me-gifts { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+.wb-pick-sleigh { display: block; overflow: visible; }
+.wb-pick-sleigh.is-dim { filter: grayscale(1) brightness(.55); opacity: .55; }
 
-.wg-root .wb-roll {
-  width: 100%;
-  min-height: 132px;
-  padding: 14px;
-  border-radius: 24px;
-  border: 4px solid #bfe3ff;
-  background: #163a78;
-  color: #c9d8ee;
-  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: 36px;
-  letter-spacing: .03em;
-  line-height: 1.05;
-  cursor: not-allowed;
-  overflow-wrap: anywhere;
-}
-.wg-root .wb-roll.is-live {
-  border-color: #ffffff;
-  background: #e0103a;
-  color: #ffffff;
-  font-size: 64px;
-  cursor: pointer;
-  text-shadow: 0 2px 0 #7a0a26;
-  animation: wb-glow 1.6s ease-in-out infinite;
-}
-.wg-root .wb-roll.is-live:focus-visible { outline: 4px solid #5bc8f5; outline-offset: 4px; }
-.wg-root .wb-roll.is-live:disabled { cursor: progress; }
-@keyframes wb-glow {
-  0%, 100% { box-shadow: 0 0 0 3px #0a1f4a, 0 0 22px 6px rgba(224, 16, 58, .85); }
-  50% { box-shadow: 0 0 0 3px #0a1f4a, 0 0 34px 12px rgba(26, 170, 85, .85); }
-}
-.wb-help { margin: -2px 0 0; min-height: 1.3em; font-size: 16px; text-align: center; }
-.wb-fork { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.wb-fork-title { grid-column: 1 / -1; margin: 0; font-size: 26px; font-weight: 800; text-align: center; }
-.wg-root .wb-fork .wb-btn { min-height: 96px; font-size: 24px; }
-.wb-banner {
-  margin: 0;
-  padding: 18px;
-  border-radius: 20px;
-  background: #1f8a4c;
-  border: 4px solid #ffffff;
-  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: 54px;
-  text-align: center;
-}
+/* ---------- The track ---------- */
+.wb-track { display: block; width: 100%; height: auto; }
+.wb-track text { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; text-anchor: middle; }
+.wb-scenery { opacity: .38; }
+.wb-road-edge { stroke: #7fa6d8; }
+.wb-road { stroke: #eef6ff; }
+.wb-road-mid { stroke: #c4dcf5; }
+.wb-track-word { font-size: 34px; fill: #f2ede2; letter-spacing: .06em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
+.wb-pole-word { font-size: 40px; }
+.wb-tag-bg { fill: #0d2350; stroke: #bfe3ff; stroke-width: 1.5px; }
+.wb-track .wb-tag-text { font-family: var(--font-inter), Arial, sans-serif; font-size: 19px; font-weight: 800; fill: #f2ede2; }
+.wb-racer.is-me .wb-tag-bg { fill: #ff6fb5; stroke: #ffffff; }
+.wb-racer.is-me .wb-tag-text { fill: #0a1f4a; }
+.wb-you-ring { fill: rgba(255, 111, 181, .18); stroke: #ff6fb5; stroke-width: 5px; animation: wb-ring 1.4s ease-in-out infinite; }
+@keyframes wb-ring { 50% { stroke-width: 8px; } }
+.wb-track .wb-you { font-family: var(--font-inter), Arial, sans-serif; font-size: 20px; font-weight: 900; fill: #ffffff; paint-order: stroke; stroke: #c2185b; stroke-width: 5px; }
+.wb-spot { fill: rgba(255, 255, 255, .25); stroke: #3fd6c6; stroke-width: 5px; }
+.wb-spin { animation: wb-spin .8s cubic-bezier(.3, .9, .4, 1) 2; transform-box: fill-box; transform-origin: center; }
+@keyframes wb-spin { to { transform: rotate(360deg); } }
 
-/* The last roll and the joke. */
-.wb-last {
-  border-radius: 18px;
-  padding: 12px 14px;
-  background: rgba(13, 35, 80, .9);
-  border: 2px solid rgba(26, 170, 85, .6);
-  box-shadow: 0 0 0 1px rgba(224, 16, 58, .45);
-  animation: wb-pop .35s ease-out;
-}
-@keyframes wb-pop { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
-.wb-last-head { display: flex; align-items: center; gap: 12px; }
-.wb-last-text { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
-.wb-last-by { font-weight: 500; opacity: .85; }
-.wb-joke { margin-top: 10px; padding-top: 10px; border-top: 2px dashed rgba(242, 237, 226, .35); }
-.wb-joke-q, .wb-joke-a { margin: 0; font-size: 20px; line-height: 1.3; }
-.wb-joke-q { font-weight: 600; }
-.wb-joke-a { margin-top: 4px; font-weight: 800; color: #bfe9ff; }
-.wb-last-big .wb-last-text { font-size: 24px; }
-.wb-last-big .wb-joke-q, .wb-last-big .wb-joke-a { font-size: 28px; }
-.wb-kind-ladder { border-color: #ffffff; }
-.wb-kind-slide { border-color: #5bc8f5; }
-.wb-kind-gift, .wb-kind-win { border-color: #e0103a; }
-
-/* Host: the board, with a side panel on wide screens. */
-.wb-host {
+/* ---------- The 2 second reveal ---------- */
+.wb-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 370px);
-  gap: 16px;
-  width: calc(100% - 24px);
-  margin: 0 auto;
-  padding: 0 0 12px;
-  align-items: start;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 31, 74, .72);
+  animation: wb-fade .2s ease-out;
+  pointer-events: none;
 }
-.wb-stage { min-width: 0; }
-.wb-board { display: block; width: 100%; height: auto; max-height: calc(100dvh - 72px); }
-.wb-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(100dvh - 64px); overflow-y: auto; padding-right: 4px; }
+.wb-reveal-card {
+  max-width: min(900px, 100%);
+  padding: 22px 30px 26px;
+  border-radius: 24px;
+  border: 4px solid #ffffff;
+  background: #0d2350;
+  text-align: center;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, .35);
+  animation: wb-popin .35s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wb-reveal-title {
+  margin: 0;
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
+  font-size: clamp(56px, 11vw, 132px);
+  line-height: .95;
+  letter-spacing: .03em;
+  color: #ffffff;
+}
+.wb-reveal-line { margin: 10px 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 800; line-height: 1.25; color: #f2ede2; }
+.wb-reveal.is-spin .wb-reveal-card { border-color: #8fd8f5; background: #123a78; }
+.wb-reveal.is-snowball .wb-reveal-card { border-color: #ffffff; background: #2b5a9a; }
+.wb-reveal.is-boost .wb-reveal-card, .wb-reveal.is-final .wb-reveal-card { border-color: #ffffff; background: #b0102f; }
+.wb-reveal.is-coal .wb-reveal-card { border-color: #9aa3b5; background: #1c1b26; }
+.wb-reveal.is-win .wb-reveal-card { border-color: #ffffff; background: #1f8a4c; }
+.wb-reveal.is-elf .wb-reveal-card { border-color: #4cd07d; background: #0d2350; display: flex; flex-direction: column; align-items: center; }
+.wb-reveal.is-compact .wb-reveal-card { padding: 14px 16px 16px; }
+.wb-reveal.is-compact .wb-reveal-title { font-size: clamp(44px, 14vw, 88px); }
+.wb-reveal.is-compact .wb-reveal-line { font-size: clamp(18px, 4.6vw, 24px); }
+@keyframes wb-fade { from { opacity: 0; } }
+@keyframes wb-popin { from { transform: scale(.7); opacity: 0; } }
+
+/* ---------- Host ---------- */
+.wb-host { width: calc(100% - 24px); margin: 0 auto; padding: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.wb-hostbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
 .wb-title {
   margin: 0;
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: 44px;
+  font-size: 46px;
   font-weight: 400;
   line-height: .95;
   letter-spacing: .03em;
   text-shadow: 0 0 1px #e0103a, 0 0 16px rgba(224, 16, 58, .75);
 }
+.wb-status { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 22px; font-weight: 800; }
+.wb-status.is-won { font-size: 30px; }
+.wb-status.is-final .wb-round { padding: 2px 10px; border-radius: 10px; background: #e0103a; color: #ffffff; }
+.wb-round { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 34px; font-weight: 400; letter-spacing: .04em; }
+.wb-timer {
+  display: inline-grid;
+  place-items: center;
+  min-width: 64px;
+  height: 52px;
+  padding: 0 8px;
+  border-radius: 14px;
+  border: 3px solid #bfe3ff;
+  background: #0d2350;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 34px;
+}
+.wb-timer.is-low { border-color: #e0103a; background: #5a1030; }
+.wb-picked { font-size: 19px; font-weight: 700; opacity: .92; }
 .wb-joinline {
-  margin: 0;
-  padding: 8px 12px;
+  margin: 0 0 0 auto;
+  padding: 6px 12px;
   border-radius: 12px;
   background: rgba(13, 35, 80, .88);
   border: 2px dashed rgba(242, 237, 226, .5);
   font-size: 18px;
-  overflow-wrap: anywhere;
 }
-.wb-joinline strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 20px; }
-.wb-rules { margin: 0; padding-left: 24px; font-size: 17px; line-height: 1.3; }
-.wb-rules li + li { margin-top: 4px; }
-.wb-now { display: flex; flex-direction: column; gap: 10px; }
-.wb-now-line { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; }
-.wb-roster { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.wb-roster li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: rgba(242, 237, 226, .06);
-  font-size: 17px;
-}
-.wb-roster li.is-current { background: rgba(224, 16, 58, .25); outline: 2px solid #e0103a; }
-.wb-roster-name { flex: 1 1 auto; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-roster-gifts { flex: 0 0 auto; font-size: 15px; opacity: .9; }
-.wb-endrow { margin-top: 4px; }
-
-/* Board drawing text. */
-.wb-board text { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; }
-.wb-sq-word, .wb-sq-pole, .wb-sq-ha, .wb-token-name { text-anchor: middle; }
-.wb-sq-word { font-size: 30px; fill: #ffffff; letter-spacing: .04em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 4px; }
-.wb-sq-pole { font-size: 34px; fill: #ffffff; letter-spacing: .05em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
-.wb-sq-ha { font-size: 26px; fill: #1f8a4c; letter-spacing: .06em; }
-.wb-forklabels text { font-size: 30px; fill: #f2ede2; letter-spacing: .05em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
-.wb-token { transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
-.wb-token-name { font-family: var(--font-inter), Arial, sans-serif !important; font-size: 28px; font-weight: 800; fill: #f2ede2; }
-.wb-token-name.is-mine { fill: #0a1f4a; font-weight: 900; }
-.wb-token-name.is-current { fill: #ffffff; text-decoration: underline; text-decoration-thickness: 3px; }
-.wb-nametag .wb-token-name { font-size: 26px; }
-.wb-token-glow { fill: rgba(224, 16, 58, .55); filter: blur(4px); animation: wb-token-glow 1.4s ease-in-out infinite; }
-@keyframes wb-token-glow { 0%, 100% { fill: rgba(224, 16, 58, .65); } 50% { fill: rgba(26, 170, 85, .7); } }
-
-
-/* Push your luck. */
-.wg-root .wb-roll.is-short { min-height: 84px; font-size: 44px; }
-
-@keyframes wb-grow { from { transform: scale(1.6); } to { transform: none; } }
-@keyframes wb-shiver {
-  0%, 100% { transform: translate(0, 0); }
-  25% { transform: translate(var(--shiver), calc(var(--shiver) * -1)); }
-  50% { transform: translate(calc(var(--shiver) * -1), 0); }
-  75% { transform: translate(0, var(--shiver)); }
-}
-
-/* Punchline guess: 3 choices, 10 seconds. */
-.wb-quiz { padding: 8px 10px 10px; border-radius: 16px; background: rgba(13, 35, 80, .88); border: 2px solid #5bc8f5; }
-.wb-quiz-q { margin: 0 0 6px; font-size: 19px; font-weight: 800; line-height: 1.25; }
-.wb-quiz-time {
-  float: right;
-  margin-left: 8px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #e0103a;
-  color: #ffffff;
-  font-size: 18px;
-}
-.wb-quiz-choices { display: flex; flex-direction: column; gap: 6px; clear: both; }
-.wg-root .wb-choice {
-  min-height: 46px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  border: 3px solid #0a1f4a;
-  background: #f2ede2;
-  color: #0a1f4a;
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #0a1f4a;
-}
-.wg-root .wb-choice:hover:not(:disabled) { background: #ffffff; outline: 3px solid #5bc8f5; }
-.wb-quiz-picked { margin: 0; font-size: 17px; font-weight: 700; }
-.wb-revealnote { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(13, 35, 80, .88); border: 2px solid #5bc8f5; font-size: 18px; font-weight: 800; }
-.wb-revealnote.is-right { border-color: #1aaa55; background: rgba(13, 35, 80, .92); }
-.wb-joke-a.is-wait { color: #f2ede2; font-weight: 600; font-style: italic; }
-
-/* Grinch picker. A compact list that always fits. */
-.wb-grinch-pick { padding: 8px 10px 10px; border-radius: 16px; background: rgba(13, 35, 80, .92); border: 3px solid #5fb92e; }
-.wb-choice-title { margin: 0 0 8px; font-size: 24px; font-weight: 800; }
-.wb-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.wg-root .wb-target {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  border: 3px solid #0a1f4a;
-  background: #f2ede2;
-  color: #0a1f4a;
-  font-size: 18px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #0a1f4a;
-}
-.wg-root .wb-target:hover:not(:disabled) { outline: 3px solid #5fb92e; }
-.wb-target-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.wb-target-gifts { flex: 0 0 auto; padding: 0 8px; border-radius: 999px; background: #e0103a; color: #ffffff; font-size: 15px; }
-.wg-root .wb-btn-grinch { background: #3f8a1c; }
-
-/* Winner lines. */
-.wb-winbox { display: flex; flex-direction: column; gap: 8px; }
-.wb-stats { list-style: none; margin: 0; padding: 10px 12px; border-radius: 14px; background: rgba(13, 35, 80, .88); border: 2px solid #1aaa55; font-size: 19px; line-height: 1.35; }
-.wb-hostnote { margin: 0; font-size: 17px; line-height: 1.3; }
-.wb-quizline { padding: 6px 10px; border-radius: 10px; border: 2px solid #5bc8f5; font-weight: 700; }
-.wb-kind-steal, .wb-kind-grinch, .wb-kind-grinch-miss { border-color: #5fb92e; }
-
-/* Board extras. */
-.wb-sq-grinch { text-anchor: middle; font-size: 22px; fill: #ffffff; letter-spacing: .08em; }
-.wb-used { animation: wb-used 0.5s ease-in-out 4 alternate; }
-@keyframes wb-used { from { opacity: .95; } to { opacity: .35; } }
-.wb-bounce { animation: wb-bounce .9s cubic-bezier(.3, 1.6, .5, 1) .6s 2 both; transform-box: fill-box; transform-origin: 50% 100%; }
-@keyframes wb-bounce {
-  0%, 100% { transform: translateY(0) scale(1); }
-  30% { transform: translateY(-34px) scale(1.12, .92); }
-  60% { transform: translateY(0) scale(.92, 1.1); }
-}
-
-/* Host pop-ups: big enough to read over a Webex share. Click to close. */
-.wb-stage { position: relative; }
-.wb-popups {
+.wb-joinline strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 19px; overflow-wrap: anywhere; }
+.wb-stage { position: relative; min-width: 0; }
+.wb-track-host { max-height: calc(100dvh - 270px); }
+.wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 345px); }
+.wb-ruleline { margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; font-size: 20px; font-weight: 800; text-align: center; }
+.wb-lobby {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  pointer-events: none;
-  z-index: 5;
-}
-.wg-root .wb-popup {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: 88%;
-  padding: 22px 34px;
-  border-radius: 28px;
-  border: 6px solid #ffffff;
-  background: #0a1f4a;
-  color: #ffffff;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 16px 20px 18px;
+  border-radius: 20px;
+  border: 3px solid #bfe3ff;
+  background: rgba(13, 35, 80, .94);
   text-align: center;
-  cursor: pointer;
-  box-shadow: 0 0 0 6px #0a1f4a, 0 18px 50px rgba(5, 15, 40, .7);
-  animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1);
 }
-.wb-popup-title { font-size: 46px; font-weight: 900; line-height: 1.12; }
-.wb-popup-line { font-size: 28px; font-weight: 700; line-height: 1.25; }
-.wb-popup-q { font-size: 28px; font-weight: 700; line-height: 1.25; opacity: .95; }
-.wg-root .wb-popup-steal { background: rgba(13, 35, 80, .92); border-color: #5fb92e; }
-.wg-root .wb-popup-win { background: #1f8a4c; border-color: #ffffff; animation: wb-popin .45s cubic-bezier(.3, 1.6, .5, 1), wb-cheer 1.2s ease-in-out .45s 3; }
-.wg-root .wb-popup-bump { background: #2e2f86; border-color: #8a3ffc; }
-.wg-root .wb-popup-final { background: #5a1030; border-color: #e0103a; }
-.wg-root .wb-popup-final .wb-popup-title { font-size: 64px; letter-spacing: .02em; }
-.wb-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 18px; font-weight: 700; }
-.wb-clock strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 24px; }
-.wb-clock-note { font-size: 14px; font-weight: 600; opacity: .85; }
-.wb-clock.is-final { padding: 6px 10px; border-radius: 12px; background: #5a1030; border: 2px solid #e0103a; }
-.wb-clock.is-final strong { font-family: inherit; font-size: 20px; }
-.wg-root .wb-popup-quiz { background: rgba(13, 35, 80, .88); border-color: #f2ede2; padding: 14px 26px; }
-.wg-root .wb-popup-quiz .wb-popup-title { font-size: 40px; }
-.wg-root .wb-popup-quiz .wb-popup-line { font-size: 26px; color: #bfe9ff; }
-.wg-root .wb-popup-reveal { background: rgba(13, 35, 80, .88); border-color: #5bc8f5; }
-.wg-root .wb-popup-reveal .wb-popup-title { color: #bfe9ff; }
-@keyframes wb-popin { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes wb-cheer { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg) scale(1.04); } 75% { transform: rotate(2deg) scale(1.04); } }
+.wb-lobby-title { margin: 0 0 10px; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 40px; line-height: 1; letter-spacing: .03em; }
+.wb-lobby-line { margin: 0 0 12px; font-size: 19px; }
+.wb-lobby-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; }
+.wb-lobby-names li { padding: 4px 12px; border-radius: 999px; background: #1a3d7c; border: 2px solid #bfe3ff; font-size: 18px; font-weight: 800; }
+.wg-root .wb-btn-go { background: #1f8a4c; font-size: 26px; min-height: 64px; padding: 10px 28px; }
+.wb-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.wg-root .wb-mini-go { background: #1f8a4c; border-color: #ffffff; }
+.wb-more { font-size: 16px; }
+.wb-more summary { cursor: pointer; font-weight: 700; padding: 4px 8px; opacity: .85; }
+.wb-more-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(13, 35, 80, .9); }
+.wb-hostlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+.wb-hostlist li { display: flex; align-items: center; gap: 8px; }
+.wb-hostlist-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 
-@media (max-width: 1100px) {
-  .wb-host { grid-template-columns: 1fr; }
-  .wb-board { max-height: none; }
-  .wb-side { max-height: none; overflow: visible; }
+/* Laptops and TVs: the controls sit in a left column so the track gets the full height (bigger names on a screen share). */
+@media (min-width: 1100px) {
+  .wb-host { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 16px; row-gap: 10px; align-items: start; }
+  .wb-host > * { grid-column: 1; }
+  .wb-host > .wb-stage { grid-column: 2; grid-row: 1 / span 6; }
+  .wb-hostbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .wb-status { flex-wrap: wrap; gap: 8px 12px; }
+  .wb-joinline { margin: 0; font-size: 16px; }
+  .wb-joinline strong { display: block; font-size: 17px; }
+  .wb-ruleline { text-align: left; font-size: 19px; }
+  .wb-track-host { max-height: calc(100dvh - 90px); }
+  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 185px); }
 }
-@media (max-height: 820px) and (min-width: 1101px) {
+@media (min-width: 701px) and (max-width: 1099px) {
+  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 400px); }
+}
+
+@media (max-width: 700px) {
   .wb-title { font-size: 36px; }
-  .wb-rules { font-size: 16px; }
-  .wb-joinline { font-size: 16px; padding: 6px 10px; }
-  .wb-joinline strong { font-size: 18px; }
-  .wb-now-line { font-size: 26px; }
-  .wg-root .wb-btn { min-height: 48px; padding: 8px 14px; font-size: 18px; }
-}
-@media (max-width: 520px) {
-  .wb-me-name { font-size: 38px; }
-  .wg-root .wb-roll.is-live { font-size: 54px; }
-  .wb-pick-grid { gap: 4px; }
-}
-@media (max-height: 640px) {
-  .wg-root .wb-roll { min-height: 100px; }
-  .wb-joke-q, .wb-joke-a { font-size: 18px; }
-  .wb-host .wb-last-big .wb-last-text { font-size: 24px; }
-  .wb-host .wb-last-big .wb-joke-q, .wb-host .wb-last-big .wb-joke-a { font-size: 28px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wb-roll.is-live, .wb-token-glow, .wb-last, .wb-bounce, .wb-used, .wb-popup { animation: none !important; }
-  .wb-token { transition: none; }
+  .wb-hostbar { gap: 4px 12px; }
+  .wb-joinline { margin: 0; font-size: 15px; }
+  .wb-joinline strong { font-size: 15px; }
+  .wb-round { font-size: 28px; }
+  .wb-timer { min-width: 52px; height: 44px; font-size: 28px; }
+  .wb-picked { font-size: 16px; }
+  .wb-ruleline { font-size: 16px; }
+  .wb-track-host { max-height: none; }
 }
 
-/* With the Now playing bar above it, the whole host board still fits a 1366 x 768 screen. */
-@media (min-width: 1101px) {
-  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 204px); }
-  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 196px); }
-}
-@media (max-height: 820px) and (min-width: 1101px) {
-  .wb-rules { font-size: 15px; line-height: 1.25; }
-  .wb-rules li + li { margin-top: 2px; }
-}
-
-/* Host top bar: the title and the big game clock. */
-.wb-host { row-gap: 6px; }
-.wb-topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
-.wb-topbar .wb-joinline { flex: 0 1 auto; max-width: 46%; margin-left: auto; padding: 4px 10px; font-size: 16px; line-height: 1.25; }
-.wb-topbar .wb-joinline strong { font-size: 17px; }
-.wb-topbar .wb-title { font-size: 38px; }
-.wb-bigclock {
-  margin: 0;
-  padding: 0 18px;
-  min-width: 4.2em;
-  border-radius: 14px;
-  border: 3px solid #f2ede2;
-  background: rgba(13, 35, 80, .88);
+/* ---------- Player ---------- */
+.wb-player.is-game { width: min(560px, calc(100% - 16px)); }
+.wb-cockpit { display: flex; flex-direction: column; gap: 10px; }
+.wb-mini-track { position: relative; border-radius: 18px; overflow: hidden; border: 3px solid #bfe3ff; background: #0f2c66; }
+.wb-track-player { aspect-ratio: 5 / 3; max-height: 38dvh; }
+.wb-speed { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font-size: 24px; font-weight: 800; }
+.wb-speed strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 38px; line-height: 1; }
+.wb-speed-dots { display: inline-flex; gap: 6px; }
+.wb-speed-dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #bfe3ff; background: transparent; }
+.wb-speed-dots span.is-on { background: #8fd8f5; }
+.wb-speed-dots span.is-on.is-hot { background: #e0103a; border-color: #ffffff; }
+.wb-choices { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.wg-root .wb-choice-btn {
+  min-height: 74px;
+  border-radius: 18px;
+  border: 4px solid #0a1f4a;
+  box-shadow: 0 5px 0 #0a1f4a;
   color: #ffffff;
-  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
   font-size: 44px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.wb-bigclock.is-red { background: #e0103a; border-color: #ffffff; animation: wb-redpulse 1.2s ease-in-out infinite; }
-.wb-bigclock.is-done { font-size: 28px; padding: 6px 14px; }
-@keyframes wb-redpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 16, 58, .7); } 50% { box-shadow: 0 0 22px 6px rgba(224, 16, 58, .8); } }
-.wb-bigclock-set { display: flex; align-items: center; gap: 10px; }
-
-/* Turn countdown: 20 seconds to act. */
-.wb-turntimer { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 12px; background: rgba(13, 35, 80, .88); border: 2px solid #5bc8f5; }
-.wb-turntimer-n { flex: 0 0 auto; min-width: 2.4em; font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 22px; font-weight: 700; }
-.wb-turntimer-bar { flex: 1 1 auto; height: 10px; border-radius: 999px; background: #1a3d7c; overflow: hidden; }
-.wb-turntimer-bar span { display: block; height: 100%; background: #5bc8f5; transition: width .8s linear; }
-.wb-turntimer-note { flex: 0 0 auto; font-size: 14px; font-weight: 700; opacity: .9; }
-.wb-turntimer.is-low { border-color: #e0103a; }
-.wb-turntimer.is-low .wb-turntimer-bar span { background: #e0103a; }
-.wb-turntimer.is-low .wb-turntimer-n { color: #ffd5dc; }
-@media (min-width: 1101px) {
-  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 262px); }
-  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 258px); }
-}
-@media (max-width: 520px) { .wb-turntimer-note { display: none; } }
-@media (max-width: 700px) {
-  .wb-topbar { flex-wrap: wrap; gap: 8px; }
-  .wb-topbar .wb-title { font-size: 30px; flex: 1 1 100%; }
-  .wb-topbar .wb-joinline { max-width: none; margin-left: 0; flex: 1 1 0; }
-  .wb-bigclock { font-size: 36px; }
-}
-
-/* Once play starts, the side panel leads with the turn and the latest event; the rules move to the end. */
-.wb-side.is-live .wb-rules { order: 9; }
-.wb-side.is-live .wb-endrow { order: 10; }
-
-/* Before the first roll the clock shares its spot with the -5/+5 buttons and a small note,
-   and the whole top bar keeps the same height as during play. */
-.wb-topbar { height: 60px; min-height: 0; }
-.wb-topbar .wb-title { flex: 0 0 auto; }
-.wb-topbar .wb-joinline { flex: 0 1 auto; min-width: 0; max-height: 56px; overflow: hidden; }
-.wb-bigclock-stack { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.wb-bigclock-stack .wb-bigclock { font-size: 34px; line-height: 1.1; padding: 0 12px; }
-.wb-bigclock-stack .wb-clock-note { font-size: 12px; line-height: 1.1; white-space: nowrap; }
-@media (max-width: 700px) {
-  .wb-topbar { height: auto; }
-  .wb-topbar .wb-joinline { max-height: none; }
-}
-
-/* Host event box: 2 short lines at most, fixed height, so the player list below never moves. */
-.wb-hostevent {
-  flex: 0 0 auto;
-  border-radius: 14px;
-  padding: 6px 12px;
-  background: rgba(13, 35, 80, .9);
-  border: 2px solid rgba(26, 170, 85, .6);
-  animation: wb-pop .35s ease-out;
-}
-.wb-hostevent-text {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  height: 2.6em;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-.wb-hostevent-a { color: #bfe9ff; font-weight: 800; }
-.wb-hostevent.wb-kind-ladder { border-color: #ffffff; }
-.wb-hostevent.wb-kind-slide { border-color: #5bc8f5; }
-.wb-hostevent.wb-kind-gift, .wb-hostevent.wb-kind-win { border-color: #e0103a; }
-
-/* Compact host player list: two columns of tree, name, gifts and a small remove button. */
-.wb-roster-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; flex: 0 0 auto; }
-.wb-roster-grid li { min-height: 30px; padding: 2px 4px 2px 6px; gap: 5px; font-size: 15px; }
-.wb-roster-grid li .wb-confirm { gap: 4px; font-size: 13px; }
-.wb-roster-grid li .wb-confirm .wb-mini { min-height: 24px; padding: 0 8px; font-size: 13px; }
-.wb-roster-grid .wb-roster-gifts { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.wg-root .wb-x {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid #bfe3ff;
-  background: transparent;
-  color: var(--cream);
-  font-size: 15px;
+  letter-spacing: .05em;
   line-height: 1;
   cursor: pointer;
-  opacity: .7;
 }
-.wg-root .wb-x:hover, .wg-root .wb-x:focus-visible { opacity: 1; border-color: #e0103a; }
-.wb-steal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.wg-root .wb-steal-grid .wb-mini { min-height: 30px; padding: 2px 8px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wg-root .wb-mini-grinch { background: #2c5e14; border-color: #5fb92e; }
-
-/* The mischievous elf. Red and green only, no yellow. */
-.wb-elf { position: absolute; inset: 0; pointer-events: none; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden; }
-.wb-elf-pop { position: absolute; left: 3%; bottom: 0; display: flex; align-items: flex-end; gap: 0; animation: wb-elf-up .6s cubic-bezier(.3, 1.6, .5, 1) both, wb-elf-wobble 1.1s ease-in-out .6s infinite; transform-origin: 50% 100%; }
-.wb-elf-art { display: block; filter: drop-shadow(0 6px 0 rgba(5, 15, 40, .35)); }
-.wb-elf-bubble { position: absolute; left: 70%; bottom: 72%; white-space: nowrap; margin: 0; padding: 10px 18px; background: #ffffff; color: #0a1f4a; border: 4px solid #0a1f4a; border-radius: 22px; font-weight: 900; font-size: 30px; line-height: 1.1; transform: rotate(-3deg); }
-.wb-elf-bubble::after { content: ""; position: absolute; left: 18px; bottom: -18px; border: 10px solid transparent; border-top: 12px solid #0a1f4a; border-left-color: #0a1f4a; }
-.wb-elf-hunt { position: absolute; top: 8%; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 20px; background: #0a1f4a; color: #ffffff; border: 3px solid #e0103a; border-radius: 999px; font-weight: 900; font-size: 30px; }
-.wb-elf-resultwrap { position: absolute; top: 10%; left: 7%; right: 7%; display: flex; justify-content: center; }
-.wg-root .wb-elf-result { margin: 0; display: block; text-align: center; }
-.wb-elf-resultwrap.is-low { top: 40%; left: 24%; right: 3%; }
-.wb-elf.is-compact { position: relative; inset: auto; margin: 6px 0 10px; padding: 10px 10px 12px; border-radius: 16px; background: rgba(13, 35, 80, .92); border: 3px solid #5fb92e; align-items: stretch; justify-content: flex-start; }
-.wb-elf.is-compact .wb-elf-pop { position: relative; left: auto; bottom: auto; align-self: flex-start; }
-.wb-elf.is-compact .wb-elf-bubble { font-size: 18px; padding: 6px 10px; border-width: 3px; left: 92%; bottom: 52%; box-sizing: border-box; width: max-content; max-width: calc(100vw - 160px); white-space: normal; }
-.wb-elf.is-compact .wb-elf-hunt { position: static; transform: none; align-self: center; margin-top: 8px; font-size: 18px; }
-.wb-elf.is-compact .wb-elf-resultwrap { position: static; margin-top: 8px; }
-.wg-root .wb-elf.is-compact .wb-elf-result { padding: 8px 12px; }
-.wg-root .wb-elf.is-compact .wb-elf-result .wb-popup-title { font-size: 20px; }
-/* The host overlay scales with the board, so phones and small laptops see the whole elf. */
-.wb-elf:not(.is-compact) { container-type: size; }
-.wb-elf:not(.is-compact) .wb-elf-art { width: min(170px, 24cqw); height: auto; }
-.wb-elf:not(.is-compact) .wb-elf-bubble { font-size: min(30px, 4.2cqw); padding: .33em .6em; border-width: min(4px, .6cqw); }
-.wg-root .wb-elf:not(.is-compact) .wb-elf-result { padding: min(18px, 2.4cqw) min(30px, 3.8cqw); }
-.wg-root .wb-elf:not(.is-compact) .wb-elf-result .wb-popup-title { font-size: min(46px, 6.2cqw); }
-.wb-elf-spotmove { transition: transform .25s ease-out; }
-.wb-elf-dim { fill: rgba(10, 31, 74, .72); }
-.wb-elf-spot { fill: rgba(255, 255, 255, .42); stroke: #ffffff; stroke-width: 7; }
-@keyframes wb-elf-up { from { transform: translateY(110%); } to { transform: translateY(0); } }
-@keyframes wb-elf-wobble { 0%, 100% { rotate: 0deg; } 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
-@media (prefers-reduced-motion: reduce) {
-  .wb-elf-pop, .wg-root .wb-elf-result { animation: none !important; }
-  .wb-elf-spotmove { transition: none; }
+.wg-root .wb-choice-btn.is-up { background: #e0103a; }
+.wg-root .wb-choice-btn.is-hold { background: #2f6fc4; }
+.wg-root .wb-choice-btn.is-down { background: #1f8a4c; }
+.wg-root .wb-choice-btn.is-on { border-color: #ffffff; outline: 4px solid #ff6fb5; outline-offset: 2px; }
+.wg-root .wb-choice-btn:disabled { opacity: .45; cursor: default; }
+.wg-root .wb-choice-btn.is-on:disabled { opacity: .8; }
+.wg-root .wb-choice-btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px 0 #0a1f4a; }
+.wg-root .wb-item-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 3px solid #d9b8ff;
+  background: #4a2a8a;
+  box-shadow: 0 5px 0 #0a1f4a;
+  color: #f2ede2;
+  cursor: pointer;
 }
+.wg-root .wb-item-btn.is-on { border-color: #ffffff; background: #7a2aa0; outline: 4px solid #ff6fb5; outline-offset: 2px; }
+.wg-root .wb-item-btn:disabled { opacity: .5; cursor: default; }
+.wb-item-name { font-size: 24px; font-weight: 900; }
+.wb-item-line { font-size: 16px; font-weight: 600; }
+.wb-item-empty, .wb-wait-line { margin: 0; text-align: center; font-size: 18px; font-weight: 700; }
+.wb-wait-line { font-size: 22px; padding: 12px; border-radius: 14px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; }
 
-/* The rules sit in one strip under the board and side panel, so all 4 always show on a 1366 x 768 host screen.
-   The Now playing bar shrinks to one row on the board host page to make room. */
-.wb-rules-strip { grid-column: 1 / -1; }
-@media (min-width: 1101px) {
-  .wg-stage:has(.wb-host) .wg-nowplaying { display: flex; align-items: center; gap: 12px; padding: 4px 10px; margin: 2px 0 6px; }
-  .wg-stage:has(.wb-host) .wg-nowplaying-label { margin: 0; font-size: 14px; white-space: nowrap; }
-  .wg-stage:has(.wb-host) .wg-nowplaying-btns { flex: 1; gap: 6px; }
-  .wg-root .wg-stage:has(.wb-host) button.wg-nowplaying-btn { min-height: 32px; padding: 2px 8px; font-size: 14px; white-space: nowrap; }
-  .wb-rules.wb-rules-strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 14px;
-    padding: 4px 12px;
-    border-radius: 12px;
-    background: rgba(13, 35, 80, .88);
-    border: 2px solid rgba(242, 237, 226, .25);
-    font-size: 14px;
-    line-height: 1.25;
-  }
-  .wb-rules.wb-rules-strip { list-style: none; counter-reset: wb-rule; }
-  .wb-rules.wb-rules-strip li, .wb-rules.wb-rules-strip li + li { margin: 0; padding-left: 20px; position: relative; counter-increment: wb-rule; }
-  .wb-rules.wb-rules-strip li::before { content: counter(wb-rule) "."; position: absolute; left: 0; top: 0; font-weight: 800; color: #9fe3bb; }
-  .wb-host { padding-bottom: 4px; }
-  .wg-stage:has(.wg-nowplaying) .wb-board { max-height: calc(100dvh - 272px); }
-  .wg-stage:has(.wg-nowplaying) .wb-side { max-height: calc(100dvh - 272px); gap: 8px; }
+@media (min-width: 720px) {
+  .wb-player.is-game { width: min(1100px, calc(100% - 32px)); }
+  .wb-cockpit { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); grid-template-rows: auto auto 1fr; gap: 12px 18px; align-items: start; }
+  .wb-mini-track { grid-row: 1 / span 3; }
+  .wb-track-player { max-height: 60dvh; }
+}
+@media (max-height: 640px) {
+  .wg-root .wb-choice-btn { min-height: 58px; font-size: 36px; }
 }
 
-/* North Pole scenery behind the board. */
-.wb-flake { fill: #ffffff; opacity: .85; animation: wb-snowfall linear infinite; }
-@keyframes wb-snowfall {
-  from { transform: translate(0, calc(var(--fy) * -1px - 40px)); }
-  50% { transform: translate(14px, calc(500px - var(--fy) * 1px)); }
-  to { transform: translate(0, calc(1040px - var(--fy) * 1px)); }
-}
-.wb-snow { clip-path: inset(0 round 28px); }
-.wb-bulb { animation: wb-twinkle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px currentColor); }
-.wb-bulb-1 { animation-delay: -.8s; }
-.wb-bulb-2 { animation-delay: -1.6s; }
-@keyframes wb-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-.wb-board text.wb-land-sign { font-size: 24px; fill: #0a1f4a; text-anchor: middle; letter-spacing: .08em; }
-.wb-board text.wb-land-sign-sm { font-size: 20px; }
-@media (prefers-reduced-motion: reduce) {
-  .wb-flake, .wb-bulb { animation: none !important; }
-}
-
-/* Players see the same live board, read-only, above their own controls (beside them on a laptop). */
-.wb-pboard { position: relative; margin: 2px 0 10px; border-radius: 14px; overflow: hidden; border: 2px solid #bfe3ff; box-shadow: 0 6px 18px rgba(5, 15, 40, .45); background: #0f2c66; }
-.wb-pboard-frame { aspect-ratio: 2 / 1; overflow: hidden; cursor: zoom-in; }
-.wb-pboard .wb-board { max-height: none; }
-.wb-pboard.is-zoomed .wb-pboard-frame { overflow: auto; cursor: zoom-out; overscroll-behavior: contain; }
-.wb-pboard.is-zoomed .wb-board { width: 220%; max-width: none; }
-.wg-root .wb-pboard-zoom {
-  display: block; margin: 6px 8px 6px auto;
-  min-height: 34px; padding: 4px 12px; border-radius: 999px;
-  border: 2px solid #bfe3ff; background: rgba(13, 35, 80, .9); color: #f2ede2;
-  font-size: 15px; font-weight: 800; cursor: pointer;
-}
-/* Phones and small windows: the board runs the full width of the screen. */
-@media (max-width: 700px) {
-  .wb-player.is-game { width: 100%; padding-left: 0; padding-right: 0; }
-  .wb-player.is-game .wb-pboard { border-radius: 0; border-left: 0; border-right: 0; margin-top: 0; }
-  .wb-player.is-game .wb-turn { padding: 0 12px; }
-}
-/* Laptops: board on the left, controls on the right, so ROLL is on screen without scrolling. */
-@media (min-width: 1100px) {
-  .wb-player.is-game { width: min(1500px, calc(100% - 32px)); }
-  .wb-pgame { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(330px, 1fr); gap: 18px; align-items: start; }
-  .wb-pgame .wb-pboard { margin: 0; }
-  .wg-root .wb-pboard-zoom { display: none; }
-  .wb-pboard-frame { cursor: default; pointer-events: none; }
-}
-
-/* Race to the North Pole only: a blue winter-wonderland night that fades to snow.
+/* Sleigh Kart only: a blue winter-wonderland night that fades to snow.
    Other games (trivia, doodles, bingo, waiting room) keep their own look. */
 .wg-root:has(.wb-host), .wg-root:has(.wb-player) {
   --cream: #f2ede2;

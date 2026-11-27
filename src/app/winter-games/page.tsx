@@ -14,7 +14,7 @@ export default function WinterGamesPage() {
     <main className="wg-shell wg-landing">
       <h1 className="wg-titlecard">Winter Games</h1>
       <section className="wg-card wg-playcard">
-        <h2>Race to the North Pole, Holiday Trivia and Holiday Doodles</h2>
+        <h2>Sleigh Kart, Holiday Trivia and Holiday Doodles</h2>
         <p>One link for every game. Open it in your browser, type your name once, and the game changes by itself.</p>
         <Link className="wg-btn wg-btn-big" href="/winter-games/play">
           Play

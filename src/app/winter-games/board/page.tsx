@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Race to the North Pole",
-  description: "Join the unlisted Christmas board game.",
+  title: "Sleigh Kart",
+  description: "Join the unlisted Christmas sleigh race.",
   robots: { index: false, follow: false },
 };
 

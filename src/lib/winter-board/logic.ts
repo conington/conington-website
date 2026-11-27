@@ -29,6 +29,8 @@ export const ALL_PICKED_GRACE_MS = 3_000;
 export const DUCK_MS = 2_000;
 /** How long the big hit (or dodge) shows on the host screen after it lands. */
 export const THROW_SHOW_MS = 2_500;
+/** A round never ends until a snowball has landed and its HIT or DUCKED has had this long on the host. */
+export const THROW_HOLD_MS = 1_500;
 export const BOOST_SQUARES = 3;
 export const DEFAULT_CLOCK_MINUTES = 30;
 export const MIN_CLOCK_MINUTES = 5;
@@ -274,7 +276,7 @@ export function throwSnowball(input: BoardState, playerId: string, targetId: unk
   if (!target) throw new BoardError("That sleigh left the race.", 404);
   const shot: Throw = { id: state.seq + 1, at: now, until: now + DUCK_MS, from: ref(player), to: ref(target), ducked: false, settled: false };
   // The round never ends with a snowball still in the air.
-  const roundEndsAt = Math.max(state.roundEndsAt ?? now, shot.until + 100);
+  const roundEndsAt = Math.max(state.roundEndsAt ?? now, shot.until + THROW_HOLD_MS);
   return bump(state, {
     players: state.players.map((p) => (p.id === playerId ? { ...p, item: null } : p)),
     using: state.using.filter((id) => id !== playerId),
@@ -724,8 +726,9 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
       // Don't wait for stragglers: everyone who hasn't picked holds.
       if (state.phase !== "pick") throw new BoardError("There is no round to end right now.", 409);
       {
-        // A snowball in the air still gets its 2 seconds to land (or be ducked).
-        const last = Math.max(0, ...state.throws.filter((t) => !t.settled).map((t) => t.until));
+        // A snowball in the air still gets its 2 seconds to land (or be ducked), and its HIT or
+        // DUCKED gets a moment on the host before the round's reveal covers it.
+        const last = Math.max(0, ...state.throws.map((t) => t.until + THROW_HOLD_MS));
         if (last > now) return bump(state, { roundEndsAt: last });
       }
       return resolveRound(state, now, options.random);

@@ -13,6 +13,7 @@ import {
   tallyElf,
   throwSnowball,
   THROW_SHOW_MS,
+  THROW_HOLD_MS,
   voteElf,
   BoardError,
   ELF_MAX_PER_GAME,
@@ -235,7 +236,7 @@ const tests: Record<string, () => void> = {
     s = setPlayers(s, { a: { item: "snowball" }, b: { speed: 3 } });
     const late = s.roundEndsAt! - 500;
     s = throwSnowball(s, "a", "b", 1, { now: late });
-    assert.ok(s.roundEndsAt! > late + DUCK_MS);
+    assert.ok(s.roundEndsAt! >= late + DUCK_MS + THROW_HOLD_MS);
     // Host GO waits for it to land too.
     s = applyHost(s, { action: "go" }, { now: late + 100 });
     assert.equal(s.phase, "pick");

@@ -207,25 +207,40 @@ function Cockpit({
 
   return (
     <div className="wb-cockpit">
-      <div className="wb-mini-track">
-        <TrackSvg view={view} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
-        <Reveal view={view} now={now} elf={elf} compact />
-      </div>
-      <div className="wb-steer-row">
-        <button type="button" className="wb-steer-btn" aria-label="Steer left" disabled={view.phase !== "pick" || me.lane === 0} onClick={() => send({ steer: -1 }, true)}>
-          <Arrow dir="left" />
-        </button>
-        <p className="wb-speed" aria-live="polite">
-          Speed <strong>{me.speed}</strong>
-          <span className="wb-speed-dots" aria-hidden="true">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <span key={n} className={`${n <= me.speed ? "is-on" : ""}${n >= 4 ? " is-hot" : ""}`} />
-            ))}
-          </span>
-        </p>
-        <button type="button" className="wb-steer-btn" aria-label="Steer right" disabled={view.phase !== "pick" || me.lane === 2} onClick={() => send({ steer: 1 }, true)}>
-          <Arrow dir="right" />
-        </button>
+      <div className="wb-drive">
+        <div className="wb-mini-track">
+          <TrackSvg view={view} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
+          <Reveal view={view} now={now} elf={elf} compact />
+        </div>
+        <div className="wb-side">
+          {view.phase !== "lobby" && you ? (
+            <div className="wb-place">
+              <p className="wb-place-line">
+                Place <strong>{you.rank}</strong> of {view.players.length}
+              </p>
+              <div className="wb-progress" role="progressbar" aria-label="How far to the North Pole" aria-valuemin={0} aria-valuemax={view.track.length} aria-valuenow={Math.min(me.pos, view.track.length)}>
+                <span style={{ width: `${Math.min(100, (me.pos / view.track.length) * 100).toFixed(1)}%` }} />
+              </div>
+            </div>
+          ) : null}
+          <div className="wb-steer-row">
+            <button type="button" className="wb-steer-btn" aria-label="Steer left" disabled={view.phase !== "pick"} onClick={() => me.lane > 0 && send({ steer: -1 }, true)}>
+              <Arrow dir="left" />
+            </button>
+            <span className="wb-steer-label" aria-hidden="true">STEER</span>
+            <button type="button" className="wb-steer-btn" aria-label="Steer right" disabled={view.phase !== "pick"} onClick={() => me.lane < 2 && send({ steer: 1 }, true)}>
+              <Arrow dir="right" />
+            </button>
+          </div>
+          <p className="wb-speed" aria-live="polite">
+            Speed <strong>{me.speed}</strong>
+            <span className="wb-speed-dots" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span key={n} className={`${n <= me.speed ? "is-on" : ""}${n >= 4 ? " is-hot" : ""}`} />
+              ))}
+            </span>
+          </p>
+        </div>
       </div>
       {view.phase === "lobby" ? <p className="wb-wait-line">You&apos;re in! The race starts soon.</p> : null}
       {view.phase === "won" ? (

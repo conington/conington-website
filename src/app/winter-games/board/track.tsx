@@ -197,10 +197,11 @@ export function TrackSvg({
   let viewBox = `0 0 ${VIEW_W} ${VIEW_H}`;
   let turn: string | undefined;
   if (turned && mine) {
-    const w = 420;
-    const h = 320;
+    // A tall, narrow window: the road runs straight up and fills it edge to edge.
+    const w = ROAD_W + 20;
+    const h = Math.round(w * (5 / 3));
     // Me in the lower part of the picture, so most of the view is the road ahead.
-    viewBox = `${(mine.x - w / 2).toFixed(1)} ${(mine.y - h * 0.72).toFixed(1)} ${w} ${h}`;
+    viewBox = `${(mine.x - w / 2).toFixed(1)} ${(mine.y - h * 0.74).toFixed(1)} ${w} ${h}`;
     turn = `rotate(${(-mine.angle - 90).toFixed(2)} ${mine.x.toFixed(1)} ${mine.y.toFixed(1)})`;
   }
   const tappable = new Set(targets ?? []);
@@ -288,7 +289,7 @@ export function TrackSvg({
               {isMe ? <circle r="24" className="wb-you-ring" /> : null}
               <g className={p.spun ? "wb-spin" : undefined}>
                 <g transform={turned && mine ? `rotate(${(mine.angle + 90).toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
-                  <SleighArt treeId={p.tree} size={turned ? 40 : 50} />
+                  <SleighArt treeId={p.tree} size={turned ? 34 : 50} />
                 </g>
               </g>
             </g>

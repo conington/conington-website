@@ -288,7 +288,16 @@
 .wb-player.is-game { width: min(560px, calc(100% - 16px)); }
 .wb-cockpit { display: flex; flex-direction: column; gap: 10px; }
 .wb-mini-track { position: relative; border-radius: 18px; overflow: hidden; border: 3px solid #bfe3ff; background: #0f2c66; }
-.wb-track-player { width: 100%; aspect-ratio: 21 / 16; max-height: 36dvh; }
+/* The player's own view: a tall window onto the road, with place, steering and speed beside it. */
+.wb-drive { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.wb-drive > .wb-mini-track { width: fit-content; }
+.wb-track-player { display: block; height: 34dvh; width: auto; aspect-ratio: 3 / 5; }
+.wb-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.wb-place { display: flex; flex-direction: column; gap: 6px; }
+.wb-place-line { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
+.wb-place-line strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 30px; color: #ff6fb5; }
+.wb-progress { height: 12px; border-radius: 999px; border: 2px solid #bfe3ff; background: #0f2c66; overflow: hidden; }
+.wb-progress span { display: block; height: 100%; background: linear-gradient(90deg, #8fd8f5, #ffffff); }
 .wb-speed { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font-size: 24px; font-weight: 800; }
 .wb-speed strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 38px; line-height: 1; }
 .wb-speed-dots { display: inline-flex; gap: 6px; }
@@ -337,22 +346,24 @@
 .wb-wait-line { font-size: 22px; padding: 12px; border-radius: 14px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; }
 
 /* Steering: two big arrows either side of the speed. */
-.wb-steer-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; gap: 10px; }
+.wb-steer-row { display: grid; grid-template-columns: minmax(48px, 72px) auto minmax(48px, 72px); justify-content: center; align-items: center; gap: 6px; }
+.wb-steer-label { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 22px; letter-spacing: .06em; color: #cfe6ff; }
 .wg-root .wb-steer-btn {
   display: flex; align-items: center; justify-content: center;
   min-height: 64px; border-radius: 18px; border: 4px solid #0a1f4a; box-shadow: 0 5px 0 #0a1f4a;
   background: #f2ede2; color: #0a1f4a; cursor: pointer;
 }
-.wg-root .wb-steer-btn:disabled { opacity: .35; cursor: default; }
+.wg-root .wb-steer-btn:disabled { opacity: .6; cursor: default; }
 .wg-root .wb-steer-btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px 0 #0a1f4a; }
 
-.wb-steer-row .wb-speed { flex-wrap: wrap; gap: 4px 8px; min-width: 0; font-size: 20px; }
-.wb-steer-row .wb-speed-dots span { width: 14px; height: 14px; }
+.wb-side .wb-speed { flex-wrap: wrap; gap: 4px 8px; min-width: 0; font-size: 20px; }
+.wb-side .wb-speed-dots span { width: 14px; height: 14px; }
 /* DUCK!, AIM and the elf vote take over the whole phone while they're live. */
 .wb-cockpit.is-takeover { display: flex; flex-direction: column; gap: 12px; align-items: stretch; text-align: center; }
 .wb-takeover-title { margin: 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(48px, 14vw, 96px); line-height: .9; letter-spacing: .04em; color: #ffffff; paint-order: stroke; -webkit-text-stroke: 2px #0a1f4a; }
 .wb-takeover-line { margin: 0; font-size: 20px; font-weight: 800; }
 .wb-countdown { display: inline-block; min-width: 1.6em; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e0103a; color: #ffffff; font-family: var(--font-space-mono), ui-monospace, monospace; }
+.wb-mini-track.is-small { width: fit-content; margin: 0 auto; }
 .wb-mini-track.is-small .wb-track-player { max-height: 24dvh; }
 .wb-name-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .wg-root .wb-name-btn {
@@ -399,15 +410,17 @@
 }
 .wg-root .wb-name-btn .wb-key { margin-right: 6px; font-size: 12px; }
 .wg-root .wb-cancel .wb-key { margin-left: 6px; }
-@media (hover: none) { .wb-keys, .wg-root .wb-key { display: none; } }
+@media (hover: none), (max-width: 480px) { .wb-keys, .wg-root .wb-key { display: none; } }
 
 /* Laptop first: the track fills the left, the controls sit on the right, and nothing scrolls,
    even at 1280x720 next to a Webex window. */
 @media (min-width: 720px) {
   .wb-player.is-game { width: min(1180px, calc(100% - 32px)); }
   .wb-cockpit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); grid-template-rows: auto auto auto auto 1fr; gap: 10px 18px; align-items: start; }
+  .wb-cockpit { grid-template-columns: auto minmax(300px, 1fr); }
+  .wb-drive { display: contents; }
   .wb-mini-track { grid-row: 1 / span 5; }
-  .wb-track-player { max-height: calc(100dvh - 150px); }
+  .wb-track-player { height: calc(100dvh - 150px); max-height: 640px; }
   .wb-cockpit.is-takeover { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
   .wb-cockpit.is-takeover > .wb-takeover-title,
   .wb-cockpit.is-takeover > .wb-takeover-line,
@@ -426,7 +439,7 @@
 /* Narrow windows (a phone, or a browser squeezed beside Webex) that aren't tall. */
 @media (max-width: 719px) and (max-height: 820px) {
   .wg-root .wb-choice-btn { min-height: 56px; font-size: 34px; }
-  .wb-track-player { max-height: 30dvh; }
+  .wb-track-player { height: 30dvh; }
   .wg-root .wb-item-btn { min-height: 54px; padding: 6px 12px; }
 }
 @media (max-height: 640px) {

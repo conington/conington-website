@@ -164,6 +164,23 @@ function untangleTags(placed: Placed[]): void {
   }
 }
 
+/** The same sleigh seen from above, for the tall player view where the road runs up the screen. Points along +x. */
+export function SleighTop({ treeId, size = 40 }: { treeId: string; size?: number }) {
+  const style = treeById(treeId);
+  const s = size / 50;
+  return (
+    <g transform={`scale(${s})`}>
+      {/* Two runners, each curling up at the front */}
+      <path d="M-24 -14 L16 -14 C24 -14 26 -8 21 -6 M-24 14 L16 14 C24 14 26 8 21 6" fill="none" stroke="#0a1f4a" strokeWidth="6.5" strokeLinecap="round" />
+      <path d="M-24 -14 L16 -14 C24 -14 26 -8 21 -6 M-24 14 L16 14 C24 14 26 8 21 6" fill="none" stroke="#e8f2ff" strokeWidth="3" strokeLinecap="round" />
+      {/* Body with a rounded nose, and the high seat back at the rear */}
+      <path d="M-22 -10 L8 -10 C18 -10 20 10 8 10 L-22 10 Z" fill={style.body} stroke="#0a1f4a" strokeWidth="3" strokeLinejoin="round" />
+      <rect x="-22" y="-10" width="9" height="20" rx="3" fill={style.shade} stroke="#0a1f4a" strokeWidth="2.5" />
+      <path d="M-6 -5 L6 -5" stroke="#ffffff" strokeOpacity=".7" strokeWidth="2.5" strokeLinecap="round" />
+    </g>
+  );
+}
+
 /** A chunky sleigh in the racer's color: thick runner with a big front curl, high back, no yellow. */
 export function SleighArt({ treeId, size = 50 }: { treeId: string; size?: number }) {
   const style = treeById(treeId);
@@ -370,7 +387,7 @@ export function TrackSvg({
               {isMe ? <circle r={turned ? 24 : 38} className="wb-you-ring" /> : null}
               <g className={p.spun ? "wb-spin" : undefined}>
                 <g transform={turned ? `rotate(${p.angle.toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
-                  <SleighArt treeId={p.tree} size={turned ? 40 : HOST_SLEIGH} />
+                  {turned ? <SleighTop treeId={p.tree} size={40} /> : <SleighArt treeId={p.tree} size={HOST_SLEIGH} />}
                 </g>
               </g>
             </g>

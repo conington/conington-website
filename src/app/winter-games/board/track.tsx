@@ -352,9 +352,9 @@ function Scenery({ wide }: { wide: boolean }) {
 
 /** What each zone's road looks like. No yellow anywhere. */
 const ZONE_LOOK: Record<ZoneId, { road: string; edge: string; mid: string; sign: string }> = {
-  village: { road: "#f7e6ee", edge: "#7a4424", mid: "#d2ab9c", sign: "#ffb3c7" },
+  village: { road: "#9c6244", edge: "#4a2414", mid: "#fff1ea", sign: "#e9b49a" },
   lake: { road: "#86dbe0", edge: "#0f6f7c", mid: "#e6fdff", sign: "#8ff0f0" },
-  forest: { road: "#f5f8ff", edge: "#c8102e", mid: "#f0a6b4", sign: "#ff8fa3" },
+  forest: { road: "#ffffff", edge: "#c8102e", mid: "#7d0c1f", sign: "#ff8fa3" },
   aurora: { road: "#ddd9ff", edge: "#3b2f86", mid: "#aaa2ea", sign: "#8dffc8" },
 };
 
@@ -413,6 +413,8 @@ function ZoneRoads() {
       {segs.map((z) => (
         <path key={`i${z.id}`} d={z.d} fill="none" stroke={ZONE_LOOK[z.id].road} strokeWidth={LANE_GAP - 4} strokeLinejoin="round" />
       ))}
+      {/* Red-and-white candy-cane stripes across the forest road, so it never reads as plain white. */}
+      <path d={forest.d} fill="none" stroke="#d8213a" strokeOpacity=".9" strokeWidth={ROAD_W} strokeDasharray="22 22" />
     </g>
   );
 }

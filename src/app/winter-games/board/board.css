@@ -537,3 +537,17 @@
 @media (prefers-reduced-motion: reduce) {
   .wb-bulb, .wb-nose, .wb-smoke, .wb-host::before, .wb-player::before, .wb-host::after, .wb-player::after { animation: none; }
 }
+
+/* Short laptop screens (1280x720, 1366x768): tighten the host's left column so nothing scrolls. */
+@media (min-width: 1100px) and (max-height: 800px) {
+  .wb-host { row-gap: 6px; }
+  .wb-hostbar { gap: 4px; }
+  .wb-hostbar h1, .wb-host-title { font-size: 34px; line-height: 1; }
+  .wb-status { font-size: 19px; }
+  .wb-joinline { padding: 4px 10px; font-size: 14px; }
+  .wb-joinline strong { font-size: 14px; }
+  .wg-root .wb-copy-btn { padding: 2px 10px; font-size: 13px; }
+  .wb-ruleline { padding: 5px 10px; font-size: 15px; line-height: 1.25; }
+  .wb-legend { gap: 0 12px; font-size: 13px; }
+  .wb-legend svg { width: 28px; height: 20px; }
+}

@@ -14,7 +14,7 @@ export function Reveal({ view, now, elf, compact = false }: { view: BoardView; n
         <div className="wb-reveal-card">
           <ElfArt size={compact ? 90 : 150} />
           <p className="wb-reveal-title">{elf.landed ? "THE ELF!" : `ELF VOTE! ${elf.secondsLeft}`}</p>
-          <p className="wb-reveal-line">{elf.landed ? elf.elf.text : "Tap a sleigh on your phone. Most votes gets shoved back!"}</p>
+          <p className="wb-reveal-line">{elf.landed ? elf.elf.text : "Click a sleigh on your screen. Most votes gets shoved back!"}</p>
           {!elf.landed && !compact ? <VoteTally view={view} elf={elf} /> : null}
         </div>
       </div>

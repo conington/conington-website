@@ -237,6 +237,10 @@ const tests: Record<string, () => void> = {
     const late = s.roundEndsAt! - 500;
     s = throwSnowball(s, "a", "b", 1, { now: late });
     assert.ok(s.roundEndsAt! >= late + DUCK_MS + THROW_HOLD_MS);
+    // Everyone picking right after doesn't cut the snowball short either.
+    s = pick(s, "a", "hold", 1, { now: late + 50 });
+    s = pick(s, "b", "hold", 1, { now: late + 60 });
+    assert.ok(s.roundEndsAt! >= late + DUCK_MS + THROW_HOLD_MS);
     // Host GO waits for it to land too.
     s = applyHost(s, { action: "go" }, { now: late + 100 });
     assert.equal(s.phase, "pick");
@@ -418,13 +422,14 @@ const tests: Record<string, () => void> = {
     assert.deepEqual(x, y);
   },
 
-  "12 players finish inside 30 minutes, median 15 to 20, p90 under 25"() {
+  "12 players race about 30 minutes: median 25 to 30, p90 under 30, the clock caps it"() {
     const mins = Array.from({ length: 300 }, (_, i) => playGame(12, i + 1).minutes).sort((a, b) => a - b);
     const median = mins[150];
     const p90 = mins[270];
-    assert.ok(median >= 15 && median <= 20, `median ${median}`);
-    assert.ok(p90 < 25, `p90 ${p90}`);
-    assert.ok(mins[mins.length - 1] < 30);
+    assert.ok(median >= 25 && median <= 30, `median ${median}`);
+    assert.ok(p90 < 30, `p90 ${p90}`);
+    // The 30 minute clock is the hard cap: a game can only run past it by the last round's reveal.
+    assert.ok(mins[mins.length - 1] < 31, `max ${mins[mins.length - 1]}`);
   },
 };
 

@@ -391,17 +391,47 @@
 .wb-vote-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin: 10px 0 0; font-size: 24px; font-weight: 800; }
 .wb-vote-tally strong { font-family: var(--font-space-mono), ui-monospace, monospace; color: #ff6fb5; }
 
+/* Keyboard hints for laptop players; touch screens don't need them. */
+.wb-keys { margin: 0; text-align: center; font-size: 14px; font-weight: 600; color: #cfe6ff; }
+.wb-keys kbd, .wg-root .wb-key {
+  display: inline-block; min-width: 1.6em; padding: 0 5px; border-radius: 6px; border: 2px solid #bfe3ff; border-bottom-width: 3px;
+  background: #0a1f4a; color: #ffffff; font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center;
+}
+.wg-root .wb-name-btn .wb-key { margin-right: 6px; font-size: 12px; }
+.wg-root .wb-cancel .wb-key { margin-left: 6px; }
+@media (hover: none) { .wb-keys, .wg-root .wb-key { display: none; } }
+
+/* Laptop first: the track fills the left, the controls sit on the right, and nothing scrolls,
+   even at 1280x720 next to a Webex window. */
 @media (min-width: 720px) {
-  .wb-player.is-game { width: min(1100px, calc(100% - 32px)); }
-  .wb-cockpit { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); grid-template-rows: auto auto 1fr; gap: 12px 18px; align-items: start; }
-  .wb-mini-track { grid-row: 1 / span 4; }
-  .wb-track-player { max-height: 60dvh; }
-  .wb-cockpit.is-takeover { display: flex; }
-  .wb-name-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wb-player.is-game { width: min(1180px, calc(100% - 32px)); }
+  .wb-cockpit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); grid-template-rows: auto auto auto auto 1fr; gap: 10px 18px; align-items: start; }
+  .wb-mini-track { grid-row: 1 / span 5; }
+  .wb-track-player { max-height: calc(100dvh - 150px); }
+  .wb-cockpit.is-takeover { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .wb-cockpit.is-takeover > .wb-takeover-title,
+  .wb-cockpit.is-takeover > .wb-takeover-line,
+  .wb-cockpit.is-takeover > .wb-keys,
+  .wb-cockpit.is-takeover > .wb-duck-btn { grid-column: 1 / -1; }
+  .wb-cockpit.is-takeover > .wb-mini-track { grid-row: auto; }
+  .wb-cockpit.is-takeover > .wb-cancel { grid-column: 2; }
+  .wb-mini-track.is-small .wb-track-player { max-height: calc(100dvh - 330px); }
+  .wg-root .wb-duck-btn { min-height: calc(100dvh - 260px); }
+  .wb-keys { font-size: 15px; }
+  .wb-name-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .wb-name-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Narrow windows (a phone, or a browser squeezed beside Webex) that aren't tall. */
+@media (max-width: 719px) and (max-height: 820px) {
+  .wg-root .wb-choice-btn { min-height: 56px; font-size: 34px; }
+  .wb-track-player { max-height: 30dvh; }
+  .wg-root .wb-item-btn { min-height: 54px; padding: 6px 12px; }
 }
 @media (max-height: 640px) {
-  .wg-root .wb-choice-btn { min-height: 58px; font-size: 36px; }
-  .wg-root .wb-steer-btn { min-height: 52px; }
+  .wg-root .wb-choice-btn { min-height: 50px; font-size: 32px; }
+  .wg-root .wb-steer-btn { min-height: 48px; }
 }
 
 /* Sleigh Kart only: a blue winter-wonderland night that fades to snow.

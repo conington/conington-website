@@ -17,7 +17,7 @@ export const MAX_SPEED = 5;
 /** Passing a hazard at this speed or faster spins you out. */
 export const SPIN_SPEED = 4;
 /** How long everyone has to pick each round. */
-export const ROUND_MS = 15_000;
+export const ROUND_MS = 18_000;
 /** After a round resolves: the sleighs slide, then the reveal shows, then the next round starts. */
 export const MOVE_MS = 1_500;
 export const REVEAL_MS = 2_000;
@@ -60,7 +60,7 @@ export const ITEMS: readonly Item[] = ["snowball", "boost", "coal"];
 export const ITEM_LABEL: Record<Item, string> = { snowball: "Snowball", boost: "Candy Cane Boost", coal: "Coal" };
 /** The one short line under the item button. */
 export const ITEM_LINE: Record<Item, string> = {
-  snowball: "Tap, then pick a sleigh: -2 speed.",
+  snowball: "Click, then pick a sleigh: -2 speed.",
   boost: "Zoom 3 squares, no spin out.",
   coal: "Drops behind you. Next sleigh spins out.",
 };
@@ -245,7 +245,9 @@ export function pick(input: BoardState, playerId: string, choice: unknown, round
 
 /** Everyone has picked: end the round soon, leaving a moment to steer. */
 function withGrace(state: BoardState, now: number): BoardState {
-  const soon = now + ALL_PICKED_GRACE_MS;
+  // Never cut short a snowball in the air: it still lands and shows its HIT or DUCKED first.
+  const hold = Math.max(0, ...state.throws.map((t) => t.until + THROW_HOLD_MS));
+  const soon = Math.max(now + ALL_PICKED_GRACE_MS, hold);
   return state.roundEndsAt != null && state.roundEndsAt <= soon ? state : { ...state, roundEndsAt: soon };
 }
 

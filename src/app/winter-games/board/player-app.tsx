@@ -105,6 +105,47 @@ function Cockpit({
   const voting = elf?.voting && view.players.length > 1 ? elf : null;
   const aiming = aimingRound === view.round && view.phase === "pick" && you?.item === "snowball";
   const others = view.players.filter((p) => p.id !== playerId);
+  const pool = voting ? view.players.filter((p) => voting.elf.eligible.includes(p.id)) : [];
+  const throwAt = (id: string) => {
+    setAimingRound(null);
+    send({ throwAt: id });
+  };
+  // Keyboard shortcuts for laptop players (next to a Webex window): one key per main action.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    let done = true;
+    if (incoming) {
+      if (key === "d" || key === " ") send({ duck: true }, true);
+      else done = false;
+    } else if (voting || aiming) {
+      const slot = PICK_KEYS.indexOf(key);
+      const list = voting ? pool : others;
+      if (slot >= 0 && slot < list.length) {
+        if (voting) send({ vote: list[slot].id }, true);
+        else if (!pending) throwAt(list[slot].id);
+      } else if (aiming && key === "Escape") setAimingRound(null);
+      else done = false;
+    } else if (view.phase === "pick") {
+      if (key === "ArrowLeft" && me.lane > 0) send({ steer: -1 }, true);
+      else if (key === "ArrowRight" && me.lane < 2) send({ steer: 1 }, true);
+      else if ((key === "ArrowUp" || key === "w") && live) send({ choice: "up" });
+      else if (key === "h" && live) send({ choice: "hold" });
+      else if ((key === "ArrowDown" || key === "s") && live) send({ choice: "down" });
+      else if (key === "e" && live && you?.item) {
+        if (you.item === "snowball") {
+          if (others.length > 0) setAimingRound(view.round);
+        } else send({ useItem: !you.using });
+      } else done = false;
+    } else done = false;
+    if (done) e.preventDefault();
+  };
+  useEffect(() => {
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
 
   if (incoming) {
@@ -114,12 +155,12 @@ function Cockpit({
           DUCK!
         </button>
         <p className="wb-takeover-line">{incoming.from.name} threw a snowball at you!</p>
+        <p className="wb-keys">Click DUCK! or press <kbd>D</kbd> or <kbd>Space</kbd></p>
       </div>
     );
   }
 
   if (voting) {
-    const pool = view.players.filter((p) => voting.elf.eligible.includes(p.id));
     return (
       <div className="wb-cockpit is-takeover">
         <p className="wb-takeover-title">ELF VOTE!</p>
@@ -130,8 +171,9 @@ function Cockpit({
           <TrackSvg view={view} now={now} meId={playerId} focus targets={pool.map((p) => p.id)} onTarget={(id) => send({ vote: id }, true)} className="wb-track-player" />
         </div>
         <div className="wb-name-grid" role="group" aria-label="Vote for a sleigh">
-          {pool.map((p) => (
+          {pool.map((p, i) => (
             <button key={p.id} type="button" className={`wb-name-btn${you?.vote === p.id ? " is-on" : ""}`} aria-pressed={you?.vote === p.id} onClick={() => send({ vote: p.id }, true)}>
+              {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.id === playerId ? `${p.name} (you)` : p.name}
             </button>
           ))}
@@ -141,26 +183,23 @@ function Cockpit({
   }
 
   if (aiming) {
-    const throwAt = (id: string) => {
-      setAimingRound(null);
-      send({ throwAt: id });
-    };
     return (
       <div className="wb-cockpit is-takeover">
         <p className="wb-takeover-title">AIM!</p>
-        <p className="wb-takeover-line">Tap a sleigh to hit it with your snowball.</p>
+        <p className="wb-takeover-line">Click a sleigh or a name to hit it with your snowball.</p>
         <div className="wb-mini-track is-small">
           <TrackSvg view={view} now={now} meId={playerId} focus targets={others.map((p) => p.id)} onTarget={throwAt} className="wb-track-player" />
         </div>
         <div className="wb-name-grid" role="group" aria-label="Pick a sleigh to hit">
-          {others.map((p) => (
+          {others.map((p, i) => (
             <button key={p.id} type="button" className="wb-name-btn" disabled={pending} onClick={() => throwAt(p.id)}>
+              {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.name}
             </button>
           ))}
         </div>
         <button type="button" className="wb-mini wb-cancel" onClick={() => setAimingRound(null)}>
-          Keep it for later
+          Keep it for later <kbd className="wb-key">Esc</kbd>
         </button>
       </div>
     );
@@ -225,11 +264,23 @@ function Cockpit({
           ) : (
             <p className="wb-item-empty">Drive through a present to grab an item.</p>
           )}
+          <p className="wb-keys" aria-label="Keyboard shortcuts">
+            Keys: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> steer, <kbd>&uarr;</kbd> speed up, <kbd>H</kbd> hold, <kbd>&darr;</kbd> slow down
+            {you?.item ? (
+              <>
+                , <kbd>E</kbd> item
+              </>
+            ) : null}
+            , <kbd>D</kbd> duck
+          </p>
         </>
       ) : null}
     </div>
   );
 }
+
+/** Keys for the name buttons while aiming or voting: 1 to 9, then 0, - and =. */
+const PICK_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];

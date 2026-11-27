@@ -72,7 +72,7 @@ export function layoutSleighs(view: BoardView, squares: Map<string, { pos: numbe
     const lane = Math.max(0, Math.min(LANES - 1, p.lane ?? 1));
     const label = p.name;
     const labelLen = withLabels ? tagWidth(label) + 8 : 0;
-    const px = Math.min(squareToPx(sq.pos), laneBack[lane] - 6);
+    const px = clearOfItems(Math.min(squareToPx(sq.pos), laneBack[lane] - 6), lane);
     laneBack[lane] = px - SLEIGH_LEN - labelLen;
     const at = pointAtPx(px);
     const pt = inLane(at.x, at.y, at.angle, lane);
@@ -100,6 +100,23 @@ export function layoutSleighs(view: BoardView, squares: Map<string, { pos: numbe
   }
   if (withLabels) untangleTags(placed);
   return placed;
+}
+
+/** Where ice, drifts and presents sit in each lane, in road pixels. */
+const ITEMS_BY_LANE: number[][] = Array.from({ length: LANES }, (_, lane) =>
+  [...HAZARDS.filter((h) => h.lanes.includes(lane as never)).map((h) => squareToPx(h.at)), ...PRESENTS.filter((pr) => pr.lane === lane).map((pr) => squareToPx(pr.at))].sort((a, b) => a - b),
+);
+
+/** Parks a sleigh just behind anything in its lane, so it never sits on top of ice, a drift or a present. */
+function clearOfItems(px: number, lane: number): number {
+  const reach = SLEIGH_LEN / 2 + 20;
+  let at = px;
+  for (let i = 0; i < 4; i += 1) {
+    const hit = ITEMS_BY_LANE[lane]?.find((o) => Math.abs(at - o) < reach);
+    if (hit === undefined) break;
+    at = hit - reach;
+  }
+  return at;
 }
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -352,7 +369,7 @@ export function TrackSvg({
               {lit ? <circle r={turned ? 30 : 46} className="wb-spot" /> : null}
               {isMe ? <circle r={turned ? 24 : 38} className="wb-you-ring" /> : null}
               <g className={p.spun ? "wb-spin" : undefined}>
-                <g transform={turned && mine ? `rotate(${(mine.angle + 90).toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
+                <g transform={turned ? `rotate(${p.angle.toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
                   <SleighArt treeId={p.tree} size={turned ? 40 : HOST_SLEIGH} />
                 </g>
               </g>

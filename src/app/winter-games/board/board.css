@@ -359,11 +359,11 @@
 .wb-wait-line { font-size: 22px; padding: 12px; border-radius: 14px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; }
 
 /* Steering: two big arrows either side of the speed. */
-.wb-steer-row { display: grid; grid-template-columns: minmax(64px, 108px) auto minmax(64px, 108px); justify-content: center; align-items: center; gap: 6px; }
+.wb-steer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-content: center; align-items: center; gap: 6px; }
 .wb-steer-label { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 22px; letter-spacing: .06em; color: #cfe6ff; }
 .wg-root .wb-steer-btn {
   display: flex; align-items: center; justify-content: center;
-  min-height: 80px; border-radius: 18px; border: 4px solid #0a1f4a; box-shadow: 0 5px 0 #0a1f4a;
+  width: 100%; min-height: 72px; border-radius: 18px; border: 4px solid #0a1f4a; box-shadow: 0 5px 0 #0a1f4a;
   background: #f2ede2; color: #0a1f4a; cursor: pointer;
 }
 .wg-root .wb-steer-btn:disabled { opacity: .6; cursor: default; }
@@ -423,7 +423,7 @@
 }
 .wg-root .wb-name-btn .wb-key { margin-right: 6px; font-size: 12px; }
 .wg-root .wb-cancel .wb-key { margin-left: 6px; }
-@media (hover: none), (max-width: 480px) { .wb-keys, .wg-root .wb-key { display: none; } }
+@media (hover: none), (max-width: 1023px) { .wb-keys, .wg-root .wb-key { display: none; } }
 
 /* Laptop first: the track fills the left, the controls sit on the right, and nothing scrolls,
    even at 1280x720 next to a Webex window. */

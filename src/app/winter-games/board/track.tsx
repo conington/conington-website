@@ -7,9 +7,15 @@ import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
 const LANES = LANE_COUNT;
-const LANE_GAP = 40;
-const SLEIGH_LEN = 50;
-const ROAD_W = 132;
+const LANE_GAP = 44;
+/** Host sleighs are drawn this big (the art is 50 wide at size 50). */
+const HOST_SLEIGH = 84;
+const SLEIGH_LEN = 90;
+const ROAD_W = 140;
+/** Name tags: full names, one line, sized to the text. */
+const TAG_CHAR = 13.4;
+const TAG_PAD = 24;
+const TAG_H = 28;
 
 export type Placed = {
   id: string;
@@ -23,11 +29,13 @@ export type Placed = {
   spun: boolean;
   labelX: number;
   labelY: number;
+  /** Tags follow the road, flipped so they never read upside down. */
+  labelRot: number;
   label: string;
 };
 
-function shortName(name: string): string {
-  return name.length > 10 ? `${name.slice(0, 9)}…` : name;
+export function tagWidth(label: string): number {
+  return TAG_PAD + label.length * TAG_CHAR;
 }
 
 /** Moves a point across the road into a lane. Lane 0 is the driver's left. */
@@ -62,14 +70,18 @@ export function layoutSleighs(view: BoardView, squares: Map<string, { pos: numbe
   for (const p of order) {
     const sq = squares.get(p.id) ?? { pos: p.pos, spun: false };
     const lane = Math.max(0, Math.min(LANES - 1, p.lane ?? 1));
-    const label = shortName(p.name);
-    const labelLen = withLabels ? 18 + label.length * 11 : 0;
+    const label = p.name;
+    const labelLen = withLabels ? tagWidth(label) + 8 : 0;
     const px = Math.min(squareToPx(sq.pos), laneBack[lane] - 6);
     laneBack[lane] = px - SLEIGH_LEN - labelLen;
     const at = pointAtPx(px);
     const pt = inLane(at.x, at.y, at.angle, lane);
     const behind = pointAtPx(px - SLEIGH_LEN / 2 - labelLen / 2 - 4);
     const lp = inLane(behind.x, behind.y, behind.angle, lane);
+    const rad = (behind.angle * Math.PI) / 180;
+    // On straights the tag rides in the lane behind its sleigh; on the bends it stays upright.
+    const steep = Math.abs(Math.sin(rad)) > 0.35;
+    const labelRot = steep ? 0 : Math.cos(rad) < -0.01 ? behind.angle + 180 : behind.angle;
     placed.push({
       id: p.id,
       name: p.name,
@@ -82,22 +94,73 @@ export function layoutSleighs(view: BoardView, squares: Map<string, { pos: numbe
       spun: sq.spun,
       labelX: lp.x,
       labelY: lp.y,
+      labelRot,
       label,
     });
   }
+  if (withLabels) untangleTags(placed);
   return placed;
 }
 
-/** A small sleigh in the racer's color: curled runner, high back, no yellow anywhere. */
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+function boxAt(x: number, y: number, w: number, h: number, deg: number): Box {
+  const r = (deg * Math.PI) / 180;
+  const bw = Math.abs(w * Math.cos(r)) + Math.abs(h * Math.sin(r));
+  const bh = Math.abs(w * Math.sin(r)) + Math.abs(h * Math.cos(r));
+  return { x0: x - bw / 2, y0: y - bh / 2, x1: x + bw / 2, y1: y + bh / 2 };
+}
+
+function hits(a: Box, b: Box): boolean {
+  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+}
+
+/**
+ * Makes sure no name tag covers another tag or a sleigh. Each tag tries its spot behind the
+ * sleigh first, then just above, below, or beside it (upright), and takes the first clear one.
+ */
+function untangleTags(placed: Placed[]): void {
+  const sleighs = placed.map((p) => boxAt(p.x, p.y, SLEIGH_LEN - 6, 38, p.angle));
+  const taken: Box[] = [];
+  for (const p of placed) {
+    const w = tagWidth(p.label);
+    const side = SLEIGH_LEN / 2 + w / 2 + 4;
+    const options: { x: number; y: number; rot: number }[] = [
+      { x: p.labelX, y: p.labelY, rot: p.labelRot },
+      { x: p.x, y: p.y - 36, rot: 0 },
+      { x: p.x, y: p.y + 36, rot: 0 },
+      { x: p.x - side, y: p.y, rot: 0 },
+      { x: p.x + side, y: p.y, rot: 0 },
+      { x: p.x, y: p.y - 66, rot: 0 },
+      { x: p.x, y: p.y + 66, rot: 0 },
+    ];
+    const clear = options.find((o) => {
+      const b = boxAt(o.x, o.y, w, TAG_H, o.rot);
+      const inside = b.x0 >= 4 && b.y0 >= 4 && b.x1 <= VIEW_W - 4 && b.y1 <= VIEW_H - 4;
+      return inside && !taken.some((t) => hits(b, t)) && !sleighs.some((s) => hits(b, s));
+    });
+    const pick = clear ?? options[0];
+    p.labelX = pick.x;
+    p.labelY = pick.y;
+    p.labelRot = pick.rot;
+    taken.push(boxAt(pick.x, pick.y, w, TAG_H, pick.rot));
+  }
+}
+
+/** A chunky sleigh in the racer's color: thick runner with a big front curl, high back, no yellow. */
 export function SleighArt({ treeId, size = 50 }: { treeId: string; size?: number }) {
   const style = treeById(treeId);
   const s = size / 50;
   return (
     <g transform={`scale(${s})`}>
-      <path d="M-24 10 L18 10 C26 10 28 2 24 -1" fill="none" stroke="#e8f2ff" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M-14 10 L-12 5 M8 10 L10 5" stroke="#e8f2ff" strokeWidth="3" />
-      <path d="M-22 5 L-24 -12 C-24 -15 -20 -15 -18 -12 L-12 -4 L16 -4 C20 -4 22 0 20 5 Z" fill={style.body} stroke="#0a1f4a" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M-18 1 L14 1" stroke={style.shade} strokeWidth="3" strokeLinecap="round" />
+      {/* Runner and its curl */}
+      <path d="M-25 11 L17 11 C25 11 28 5 25 0 C23 -3 19 -1 21 3" fill="none" stroke="#0a1f4a" strokeWidth="6.5" strokeLinecap="round" />
+      <path d="M-25 11 L17 11 C25 11 28 5 25 0 C23 -3 19 -1 21 3" fill="none" stroke="#e8f2ff" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M-15 11 L-15 5 M9 11 L9 5" stroke="#0a1f4a" strokeWidth="3.5" strokeLinecap="round" />
+      {/* Body with a high back */}
+      <path d="M-23 6 L-25 -12 C-25 -15 -21 -16 -19 -13 L-15 -6 L12 -6 C19 -6 22 -1 19 6 Z" fill={style.body} stroke="#0a1f4a" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M-20 1 L15 1" stroke={style.shade} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M-21 -9 L-19 -3" stroke="#ffffff" strokeOpacity=".7" strokeWidth="2.5" strokeLinecap="round" />
     </g>
   );
 }
@@ -121,24 +184,25 @@ function Scenery() {
   );
 }
 
-function Hazard({ kind, x, y }: { kind: "ice" | "drift"; x: number; y: number }) {
+/** A shiny ice patch or a white snowdrift, sized to sit inside one lane. */
+export function Hazard({ kind, x, y }: { kind: "ice" | "drift"; x: number; y: number }) {
   if (kind === "ice") {
     return (
       <g transform={`translate(${x} ${y})`} className="wb-ice">
-        <ellipse rx="18" ry="15" fill="#8fd8f5" stroke="#2f8fc4" strokeWidth="3" />
-        <path d="M-9 -4 L-1 2 L-5 9 M-1 2 L9 -3" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M-21 -3 C-22 -12 -10 -16 -2 -13 C6 -17 20 -13 21 -4 C24 4 16 14 4 13 C-6 16 -20 11 -21 -3 Z" fill="#9fe3fb" stroke="#1f7fb8" strokeWidth="3" />
+        <path d="M-12 -6 L-4 -9 M-9 0 L5 -6 M2 6 L12 1" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
       </g>
     );
   }
   return (
     <g transform={`translate(${x} ${y})`} className="wb-drift">
-      <path d="M-19 12 C-20 -4 -10 -16 0 -16 C10 -16 20 -4 19 12 Z" fill="#ffffff" stroke="#7aa6d6" strokeWidth="3" />
-      <path d="M-8 4 C-4 -4 4 -4 8 4" fill="none" stroke="#a9c8ee" strokeWidth="3" strokeLinecap="round" />
+      <path d="M-22 12 C-24 2 -16 -6 -9 -5 C-6 -14 6 -15 10 -7 C17 -9 24 0 22 12 Z" fill="#ffffff" stroke="#3f6fae" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M-12 6 C-8 1 -3 1 0 5 M4 4 C8 0 12 0 15 5" fill="none" stroke="#9cbbe3" strokeWidth="2.5" strokeLinecap="round" />
     </g>
   );
 }
 
-function Present({ x, y }: { x: number; y: number }) {
+export function Present({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="wb-present">
       <rect x="-12" y="-10" width="24" height="21" rx="3" fill="#e0103a" stroke="#0a1f4a" strokeWidth="2.5" />
@@ -149,7 +213,7 @@ function Present({ x, y }: { x: number; y: number }) {
   );
 }
 
-function Coal({ x, y }: { x: number; y: number }) {
+export function Coal({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="wb-coal">
       <path d="M-14 6 C-16 -6 -6 -12 2 -10 C12 -12 16 -2 13 6 C10 12 -10 12 -14 6 Z" fill="#26232e" stroke="#0a0a10" strokeWidth="2.5" />
@@ -276,25 +340,25 @@ export function TrackSvg({
             onClick={canTap ? () => onTarget?.(p.id) : undefined}
           >
             {!turned ? (
-              <g className="wb-tag" transform={`translate(${p.labelX} ${p.labelY})`}>
-                <rect x={-(9 + p.label.length * 5.5)} y="-12" width={18 + p.label.length * 11} height="24" rx="12" className="wb-tag-bg" />
-                <text className="wb-tag-text" y="7">
+              <g className="wb-tag" transform={`translate(${p.labelX.toFixed(1)} ${p.labelY.toFixed(1)}) rotate(${p.labelRot.toFixed(1)})`}>
+                <rect x={-tagWidth(p.label) / 2} y={-TAG_H / 2} width={tagWidth(p.label)} height={TAG_H} rx={TAG_H / 2} className="wb-tag-bg" />
+                <text className="wb-tag-text" y="8">
                   {p.label}
                 </text>
               </g>
             ) : null}
             <g transform={`translate(${p.x} ${p.y})`}>
-              {canTap ? <circle r="26" className="wb-target-ring" /> : null}
-              {lit ? <circle r="30" className="wb-spot" /> : null}
-              {isMe ? <circle r="24" className="wb-you-ring" /> : null}
+              {canTap ? <circle r={turned ? 26 : 40} className="wb-target-ring" /> : null}
+              {lit ? <circle r={turned ? 30 : 46} className="wb-spot" /> : null}
+              {isMe ? <circle r={turned ? 24 : 38} className="wb-you-ring" /> : null}
               <g className={p.spun ? "wb-spin" : undefined}>
                 <g transform={turned && mine ? `rotate(${(mine.angle + 90).toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
-                  <SleighArt treeId={p.tree} size={turned ? 34 : 50} />
+                  <SleighArt treeId={p.tree} size={turned ? 40 : HOST_SLEIGH} />
                 </g>
               </g>
             </g>
             {isMe && !turned ? (
-              <text className="wb-you" x={p.x} y={p.y - 32}>
+              <text className="wb-you" x={p.x} y={p.y - 44}>
                 YOU
               </text>
             ) : null}

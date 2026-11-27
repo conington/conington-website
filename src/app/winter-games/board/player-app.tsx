@@ -61,7 +61,7 @@ type PickBody = { choice?: Choice; useItem?: boolean; steer?: -1 | 1; throwAt?: 
 
 function Arrow({ dir }: { dir: "left" | "right" }) {
   return (
-    <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+    <svg viewBox="0 0 40 40" width="56" height="56" aria-hidden="true">
       <path d={dir === "left" ? "M26 6 L10 20 L26 34" : "M14 6 L30 20 L14 34"} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -102,6 +102,8 @@ function Cockpit({
   };
 
   const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && now < t.until);
+  // A good duck gets its own big moment until just after the snowball sails past.
+  const dodged = incoming ? null : view.throws.find((t) => t.to.id === playerId && t.ducked && now < t.until + DODGED_MS);
   const voting = elf?.voting && view.players.length > 1 ? elf : null;
   const aiming = aimingRound === view.round && view.phase === "pick" && you?.item === "snowball";
   const others = view.players.filter((p) => p.id !== playerId);
@@ -156,6 +158,15 @@ function Cockpit({
         </button>
         <p className="wb-takeover-line">{incoming.from.name} threw a snowball at you!</p>
         <p className="wb-keys">Click DUCK! or press <kbd>D</kbd> or <kbd>Space</kbd></p>
+      </div>
+    );
+  }
+
+  if (dodged) {
+    return (
+      <div className="wb-cockpit is-takeover is-dodged" role="status" aria-live="assertive">
+        <p className="wb-dodged-title">DUCKED!</p>
+        <p className="wb-takeover-line">Missed you! {dodged.from.name}&apos;s snowball flew right over.</p>
       </div>
     );
   }
@@ -280,19 +291,16 @@ function Cockpit({
             <p className="wb-item-empty">Drive through a present to grab an item.</p>
           )}
           <p className="wb-keys" aria-label="Keyboard shortcuts">
-            Keys: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> steer, <kbd>&uarr;</kbd> speed up, <kbd>H</kbd> hold, <kbd>&darr;</kbd> slow down
-            {you?.item ? (
-              <>
-                , <kbd>E</kbd> item
-              </>
-            ) : null}
-            , <kbd>D</kbd> duck
+            <kbd>&larr;</kbd><kbd>&rarr;</kbd> steer &middot; <kbd>&uarr;</kbd><kbd>H</kbd><kbd>&darr;</kbd> speed{you?.item ? <> &middot; <kbd>E</kbd> item</> : null} &middot; <kbd>D</kbd> duck
           </p>
         </>
       ) : null}
     </div>
   );
 }
+
+/** How long the big DUCKED! stays up after the snowball would have landed. */
+const DODGED_MS = 900;
 
 /** Keys for the name buttons while aiming or voting: 1 to 9, then 0, - and =. */
 const PICK_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];

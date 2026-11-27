@@ -511,14 +511,15 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     endReason = state.finalLap ? "pole" : "time";
     kind = "win";
     title = `${leader.name} WINS!`;
-    line = state.finalLap ? "Farthest past the North Pole. Merry Christmas!" : "Time's up, and nobody went farther. Merry Christmas!";
+    line = state.finalLap ? "Farthest past the North Pole. Merry Christmas!" : `Time's up, and ${leader.name} made it the farthest. Merry Christmas!`;
   } else if (spun.length) {
     const drawn = nextJoke(state, random);
     deck = drawn.deck;
     kind = "spin";
     title = "SPIN OUT!";
     const first = spun[0];
-    line = `${listNames(spun.map((s) => s.name))} hit ${spun.length === 1 ? first.how : "trouble"}. ${drawn.joke.q} ${drawn.joke.a}`;
+    // Three lines on the card: what happened, the joke's setup, the punchline.
+    line = `${listNames(spun.map((s) => s.name))} hit ${spun.length === 1 ? first.how : "trouble"}.\n${drawn.joke.q}\n${drawn.joke.a}`;
   } else if (boosted.length) {
     kind = "boost";
     title = "BOOST!";
@@ -544,7 +545,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
       title = "FINAL LAP!";
       line = `${leader.name} reached the North Pole. One more round. Farthest wins!`;
     } else {
-      line = `${line} FINAL LAP: one more round. Farthest wins!`;
+      line = `${line}\nFINAL LAP: one more round. Farthest wins!`;
     }
   }
 
@@ -666,7 +667,7 @@ export function clockEndsAt(state: BoardState): number | null {
   return state.clockStart != null ? state.clockStart + state.clockMinutes * 60_000 : null;
 }
 
-export function removePlayer(state: BoardState, playerId: string): BoardState {
+export function removePlayer(state: BoardState, playerId: string, now = Date.now()): BoardState {
   if (!state.players.some((p) => p.id === playerId)) return state;
   const picks = { ...state.picks };
   delete picks[playerId];
@@ -675,7 +676,7 @@ export function removePlayer(state: BoardState, playerId: string): BoardState {
     picks,
     using: state.using.filter((id) => id !== playerId),
   });
-  return next.phase === "pick" && allPicked(next) ? withGrace(next, Date.now()) : next;
+  return next.phase === "pick" && allPicked(next) ? withGrace(next, now) : next;
 }
 
 /** Same players, back to the start line, waiting for the host to start. */
@@ -735,7 +736,7 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
       }
       return resolveRound(state, now, options.random);
     case "remove":
-      return removePlayer(state, action.playerId);
+      return removePlayer(state, action.playerId, now);
     case "clock":
       return setClock(state, action.minutes);
     case "restart":

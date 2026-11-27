@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { RULE_LINE } from "@/lib/winter-board/board";
 import type { BoardView } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { elfPhase } from "./elf";
 import { Reveal, ThrowBanner } from "./reveal";
-import { TrackSvg } from "./track";
+import { Coal, Hazard, Present, TrackSvg } from "./track";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
 
@@ -61,7 +61,13 @@ export function BoardHostApp() {
         <h1 className="wb-title">Sleigh Kart</h1>
         <Status view={view} now={now} winnerName={winner?.name ?? null} />
         <p className="wb-joinline">
-          Join at <strong>{joinLink}</strong>
+          <span>Join at </span>
+          <strong>
+            <span className="wb-nowrap">{joinLink.split("/")[0]}</span>
+            <wbr />
+            <span className="wb-nowrap">/{joinLink.split("/").slice(1).join("/")}</span>
+          </strong>
+          <CopyLink link={joinLink} />
         </p>
       </header>
       {error ? (
@@ -75,7 +81,15 @@ export function BoardHostApp() {
         <ThrowBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} /> : null}
       </div>
-      <p className="wb-ruleline">{RULE_LINE}</p>
+      <div className="wb-ruleline">
+        <p>{RULE_LINE}</p>
+        <ul className="wb-legend" aria-label="What's on the road">
+          <li><LegendIcon><Hazard kind="ice" x={0} y={0} /></LegendIcon>Ice</li>
+          <li><LegendIcon><Hazard kind="drift" x={0} y={0} /></LegendIcon>Snowdrift</li>
+          <li><LegendIcon><Present x={0} y={0} /></LegendIcon>Present</li>
+          <li><LegendIcon><Coal x={0} y={0} /></LegendIcon>Coal</li>
+        </ul>
+      </div>
       <HostTools view={view} busy={busy} act={act} />
     </main>
   );
@@ -190,5 +204,32 @@ function HostTools({ view, busy, act }: { view: BoardView; busy: boolean; act: (
         </div>
       </details>
     </div>
+  );
+}
+
+/** Copies the player link, so the host can paste it into the Webex chat. */
+function CopyLink({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard
+      ?.writeText(`${window.location.protocol}//${link}`)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => setCopied(false));
+  };
+  return (
+    <button type="button" className="wb-copy-btn" onClick={copy}>
+      {copied ? "Copied!" : "Copy link"}
+    </button>
+  );
+}
+
+function LegendIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="-26 -18 52 36" width="34" height="24" aria-hidden="true">
+      {children}
+    </svg>
   );
 }

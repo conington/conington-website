@@ -132,7 +132,7 @@
 .wb-track-word { font-size: 34px; fill: #f2ede2; letter-spacing: .06em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
 .wb-pole-word { font-size: 40px; }
 .wb-tag-bg { fill: #0d2350; stroke: #bfe3ff; stroke-width: 1.5px; }
-.wb-track .wb-tag-text { font-family: var(--font-inter), Arial, sans-serif; font-size: 19px; font-weight: 800; fill: #f2ede2; }
+.wb-track .wb-tag-text { font-family: var(--font-inter), Arial, sans-serif; font-size: 22px; font-weight: 800; fill: #f2ede2; }
 .wb-racer.is-me .wb-tag-bg { fill: #ff6fb5; stroke: #ffffff; }
 .wb-racer.is-me .wb-tag-text { fill: #0a1f4a; }
 .wb-you-ring { fill: rgba(255, 111, 181, .18); stroke: #ff6fb5; stroke-width: 5px; animation: wb-ring 1.4s ease-in-out infinite; }
@@ -172,10 +172,14 @@
   letter-spacing: .03em;
   color: #ffffff;
 }
-.wb-reveal-line { margin: 10px 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 800; line-height: 1.25; color: #f2ede2; }
+.wb-reveal-line { white-space: pre-line; text-wrap: balance; margin: 10px 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 800; line-height: 1.25; color: #f2ede2; }
 .wb-reveal.is-spin .wb-reveal-card { border-color: #8fd8f5; background: #123a78; }
 .wb-reveal.is-snowball .wb-reveal-card { border-color: #ffffff; background: #2b5a9a; }
 .wb-reveal.is-boost .wb-reveal-card, .wb-reveal.is-final .wb-reveal-card { border-color: #ffffff; background: #b0102f; }
+.wb-reveal.is-hit .wb-reveal-card { border-color: #ffffff; background: #b0102f; }
+.wb-reveal.is-ducked .wb-reveal-card { border-color: #ffffff; background: #1f8a4c; }
+.wb-reveal.is-hit .wb-reveal-title { font-size: clamp(48px, 8vw, 110px); }
+.wb-reveal.is-hit, .wb-reveal.is-ducked { background: rgba(10, 31, 74, .45); }
 .wb-reveal.is-coal .wb-reveal-card { border-color: #9aa3b5; background: #1c1b26; }
 .wb-reveal.is-win .wb-reveal-card { border-color: #ffffff; background: #1f8a4c; }
 .wb-reveal.is-elf .wb-reveal-card { border-color: #4cd07d; background: #0d2350; display: flex; flex-direction: column; align-items: center; }
@@ -223,10 +227,16 @@
   border: 2px dashed rgba(242, 237, 226, .5);
   font-size: 18px;
 }
-.wb-joinline strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 19px; overflow-wrap: anywhere; }
+.wb-joinline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.wb-joinline strong { font-family: var(--font-space-mono), ui-monospace, monospace; font-size: 19px; }
+.wb-nowrap { white-space: nowrap; }
+.wg-root .wb-copy-btn { padding: 4px 12px; border-radius: 10px; border: 3px solid #0a1f4a; background: #f2ede2; color: #0a1f4a; font-weight: 800; font-size: 15px; cursor: pointer; }
 .wb-stage { position: relative; min-width: 0; }
-.wb-track-host { max-height: calc(100dvh - 270px); }
-.wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 345px); }
+.wb-track-host { max-height: calc(100dvh - 306px); }
+.wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 375px); }
+.wb-ruleline p { margin: 0; }
+.wb-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 16px; font-weight: 800; color: #cfe6ff; }
+.wb-legend li { display: flex; align-items: center; gap: 4px; }
 .wb-ruleline { margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; font-size: 20px; font-weight: 800; text-align: center; }
 .wb-lobby {
   position: absolute;
@@ -346,11 +356,11 @@
 .wb-wait-line { font-size: 22px; padding: 12px; border-radius: 14px; background: rgba(13, 35, 80, .88); border: 2px solid #bfe3ff; }
 
 /* Steering: two big arrows either side of the speed. */
-.wb-steer-row { display: grid; grid-template-columns: minmax(48px, 72px) auto minmax(48px, 72px); justify-content: center; align-items: center; gap: 6px; }
+.wb-steer-row { display: grid; grid-template-columns: minmax(64px, 108px) auto minmax(64px, 108px); justify-content: center; align-items: center; gap: 6px; }
 .wb-steer-label { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 22px; letter-spacing: .06em; color: #cfe6ff; }
 .wg-root .wb-steer-btn {
   display: flex; align-items: center; justify-content: center;
-  min-height: 64px; border-radius: 18px; border: 4px solid #0a1f4a; box-shadow: 0 5px 0 #0a1f4a;
+  min-height: 80px; border-radius: 18px; border: 4px solid #0a1f4a; box-shadow: 0 5px 0 #0a1f4a;
   background: #f2ede2; color: #0a1f4a; cursor: pointer;
 }
 .wg-root .wb-steer-btn:disabled { opacity: .6; cursor: default; }
@@ -466,3 +476,10 @@
   background-repeat: repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: scroll, scroll, scroll, fixed, fixed, fixed, fixed;
 }
+
+/* A good duck on the player's screen. */
+.wb-cockpit.is-dodged { background: #1f8a4c; border-radius: 24px; border: 4px solid #ffffff; animation: wb-popin .35s cubic-bezier(.3, 1.6, .5, 1); }
+.wb-dodged-title { margin: 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(72px, 14vw, 150px); line-height: .9; color: #ffffff; text-align: center; }
+.wb-cockpit.is-dodged { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(60dvh, 460px); padding: 24px; }
+.wb-cockpit.is-dodged .wb-takeover-line { color: #ffffff; font-size: clamp(20px, 2.4vw, 30px); }
+.wb-keys kbd + kbd { margin-left: 2px; }

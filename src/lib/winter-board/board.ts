@@ -83,7 +83,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Steer around the ice, pick your speed, grab presents. Hit ice at speed 4+ and you spin out.";
+export const RULE_LINE = "Steer around ice and snowdrifts, pick your speed, grab presents. Hit one at speed 4+ and you spin out.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -100,7 +100,7 @@ const STRAIGHT = RIGHT - LEFT;
 const TURN = Math.PI * RADIUS;
 export const ROAD_PX = ROWS * STRAIGHT + (ROWS - 1) * TURN;
 /** Road before the start line, where a crowded starting grid lines up. */
-export const START_PAD = 760; // room for 12 sleighs, four deep in three lanes, with names, behind the line
+export const START_PAD = 1000; // room for 12 big sleighs, four deep in three lanes, with full names, behind the line
 /** Squares drawn on the road in all, the Pole plus room past it. */
 const DRAWN = TRACK_LENGTH + OVERSHOOT;
 

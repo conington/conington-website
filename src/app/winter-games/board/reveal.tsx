@@ -1,6 +1,6 @@
 "use client";
 
-import { MOVE_MS, REVEAL_MS, THROW_SHOW_MS, type BoardView } from "@/lib/winter-board/logic";
+import { MOVE_MS, REVEAL_MS, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
 import { ElfArt, type ElfPhase } from "./elf";
 
 /**
@@ -54,21 +54,28 @@ function VoteTally({ view, elf }: { view: BoardView; elf: ElfPhase }) {
 
 /** The big snowball moment on the host screen: who threw at whom, then HIT or DUCKED. */
 export function ThrowBanner({ view, now }: { view: BoardView; now: number }) {
-  const shown = view.throws.filter((t) => now >= t.at && now < t.until + THROW_SHOW_MS);
+  const shown = view.throws.filter((t) => now >= t.at && now < t.until + THROW_HOLD_MS);
   const t = shown[shown.length - 1];
   if (!t) return null;
-  const flying = now < t.until;
-  const hit = !flying && !t.ducked;
-  const title = flying ? "SNOWBALL!" : hit ? "SPLAT!" : "DUCKED!";
-  const line = flying
-    ? `${t.from.name} threw at ${t.to.name}!`
-    : hit
-      ? `${t.from.name} HIT ${t.to.name}! Down 2 speed.`
-      : `${t.to.name} dodged ${t.from.name}'s snowball!`;
+  if (now < t.until) {
+    // In the air: a banner across the top, so the board stays visible underneath.
+    return (
+      <div className="wb-throw-banner is-flying" role="status" aria-live="assertive">
+        <p className="wb-throw-title">SNOWBALL!</p>
+        <p className="wb-throw-line">{`${t.from.name} threw at ${t.to.name}!`}</p>
+      </div>
+    );
+  }
+  // Landed: a big pop, the same size as NEW LEADER.
+  const hit = !t.ducked;
   return (
-    <div className={`wb-throw-banner${flying ? " is-flying" : hit ? " is-hit" : " is-ducked"}`} role="status" aria-live="assertive">
-      <p className="wb-throw-title">{title}</p>
-      <p className="wb-throw-line">{line}</p>
+    <div className={`wb-reveal ${hit ? "is-hit" : "is-ducked"}`} role="status" aria-live="assertive">
+      <div className="wb-reveal-card">
+        <p className="wb-reveal-title">{hit ? `${t.to.name.toUpperCase()} GOT SNOWBALLED!` : "DUCKED!"}</p>
+        <p className="wb-reveal-line">
+          {hit ? `${t.from.name} hit ${t.to.name}! ${t.to.name} loses 2 speed.` : `${t.to.name} dodged ${t.from.name}'s snowball!`}
+        </p>
+      </div>
     </div>
   );
 }

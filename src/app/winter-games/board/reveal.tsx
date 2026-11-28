@@ -1,6 +1,6 @@
 "use client";
 
-import { isYeti, lossLine, MOVE_MS, REVEAL_MS, SNOWBALL_HIT, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
+import { isYeti, lossLine, MOVE_MS, REVEAL_MS, resultCards, showMsFor, SNOWBALL_HIT, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
 import { ElfArt, type ElfPhase } from "./elf";
 import { useLeaving } from "./leave";
 
@@ -11,10 +11,22 @@ import { useLeaving } from "./leave";
 export function Reveal({ view, now, elf, compact = false }: { view: BoardView; now: number; elf: ElfPhase | null; compact?: boolean }) {
   const r = view.result;
   const since = r ? now - r.at : 0;
-  const resultUp = !!r && (view.phase === "won" ? since >= MOVE_MS && since < MOVE_MS + REVEAL_MS : view.phase === "show" && since >= MOVE_MS && since < MOVE_MS + REVEAL_MS);
+  const pack = r ? resultCards(r) : [];
+  const winIndex = pack.findIndex((c) => c.kind === "win");
+  const won = view.phase === "won";
+  // A regular reveal lasts 2 s per card. The finish card stays up for the rest of the game so
+  // "Merry Christmas" doesn't vanish after two seconds (that's what used to happen).
+  const inReveal = !!r && pack.length > 0 && since >= MOVE_MS && (won || (view.phase === "show" && since < showMsFor(r)));
+  const elapsed = since - MOVE_MS;
+  const cardIndex = !inReveal
+    ? 0
+    : won && winIndex >= 0 && elapsed >= winIndex * REVEAL_MS
+      ? winIndex
+      : Math.min(pack.length - 1, Math.max(0, Math.floor(elapsed / REVEAL_MS)));
+  const shown = inReveal && pack[cardIndex] ? pack[cardIndex] : null;
   type Card = { kind: "elf"; elf: ElfPhase } | { kind: "result"; title: string; line: string; resultKind: string };
-  const live: Card | null = elf ? { kind: "elf", elf } : resultUp && r ? { kind: "result", title: r.title, line: r.line, resultKind: r.kind } : null;
-  const { value: card, leaving } = useLeaving(live, live ? (live.kind === "elf" ? `elf-${Number(live.elf.landed)}` : `res-${live.resultKind}-${live.title}`) : null);
+  const live: Card | null = elf ? { kind: "elf", elf } : shown ? { kind: "result", title: shown.title, line: shown.line, resultKind: shown.kind } : null;
+  const { value: card, leaving } = useLeaving(live, live ? (live.kind === "elf" ? `elf-${Number(live.elf.landed)}` : `res-${live.resultKind}-${live.title}-${cardIndex}`) : null);
   if (!card) return null;
   const out = leaving ? " is-out" : "";
   const compactCls = compact ? " is-compact" : "";

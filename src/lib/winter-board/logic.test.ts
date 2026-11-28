@@ -36,9 +36,17 @@ import {
   ROUND_MS,
   LATE_VOTE_MS,
   SHOW_MS,
+  MOVE_MS,
+  REVEAL_MS,
+  showMsFor,
+  resultCards,
   tick,
   armItem,
   allPicked,
+  lockedInTally,
+  NOTICE_MS,
+  forkAhead,
+  BOOST_SQUARES,
   clearBoard,
   IDLE_AFTER_ROUNDS,
   chooseRoute,
@@ -83,6 +91,15 @@ const hazardLane = H0.lanes[0];
 const safeLane = ([0, 1, 2] as const).find((l) => !H0.lanes.includes(l))!;
 /** Everyone has picked: the round waits a moment for steering, then goes. */
 const settle = (s: BoardState, random = fixed(0.9)) => (s.phase === "pick" ? tick(s, s.roundEndsAt!, random) : s);
+
+function allCards(s: BoardState) {
+  assert.ok(s.result, "expected a result");
+  return resultCards(s.result);
+}
+function cardKinds(s: BoardState) {
+  return allCards(s).map((c) => c.kind);
+}
+
 
 /** A stretch of road with no hazard or fork for 30 squares. */
 const openSpot = () => Array.from({ length: 300 }, (_, i) => i + 5).find((at) => !HAZARDS.some((h) => h.at > at - 3 && h.at < at + 30) && !FORKS.some((f) => f > at - 3 && f <= at + 30))!;
@@ -199,6 +216,12 @@ const tests: Record<string, () => void> = {
     let s = applyTest(race(3), "shield", { now: T0 + 100, allowed: true, targetId: "b" });
     assert.equal(player(s, "b").item, "shield");
     assert.equal(player(s, "a").item, null);
+    assert.equal(s.notice?.title, "SHIELD DROP!");
+    assert.ok(s.notice?.line.includes("Racer 2"));
+    assert.equal(s.notice?.until, T0 + 100 + NOTICE_MS);
+    const shown = boardView(s, null, T0 + 200);
+    assert.equal(shown.notice?.title, "SHIELD DROP!");
+    assert.equal(boardView(s, null, s.notice!.until + 1).notice, null);
     for (const [what, spun] of [["shortcut-win", false], ["shortcut-spin", true]] as const) {
       s = applyTest(race(3), what, { now: T0 + 100, allowed: true, targetId: "a" });
       assert.equal(player(s, "a").pos, fork - 1);
@@ -662,13 +685,13 @@ const tests: Record<string, () => void> = {
     s = pick(s, "a", "up", 1, { now: T0 + 1000 });
     s = pick(s, "b", "up", 1, { now: T0 + 1000 });
     s = pick(s, "c", "up", 1, { now: T0 + 1500 });
-    s = settle(s, fixed(0));
+    s = settle(s, fixed(0.9));
     assert.equal(player(s, "a").pos, firstHazard);
     assert.equal(player(s, "a").speed, 1);
     // Same speed, other lane: drives right past.
     assert.equal(player(s, "b").pos, firstHazard + 3);
     assert.equal(player(s, "b").speed, 5);
-    // Speed 4 drives straight over it, even in its lane.
+    // Speed 4 usually drives straight over it, even in its lane (a high roll misses the chance).
     assert.equal(player(s, "c").pos, firstHazard + 2);
     assert.equal(s.result?.kind, "spin");
     assert.equal(s.result?.title, "SPIN OUT!");
@@ -676,6 +699,22 @@ const tests: Record<string, () => void> = {
     assert.deepEqual(s.result?.moves.find((m) => m.id === "a"), { id: "a", from: firstHazard - 2, to: firstHazard, spun: true });
   },
 
+
+  "lanes: a hazard at speed 4 can spin you out when luck is bad"() {
+    const start = () => {
+      let s = race(1);
+      s = setPlayers(s, { a: { pos: firstHazard - 2, speed: 3, lane: hazardLane } });
+      return pick(s, "a", "up", 1, { now: T0 + 1000 });
+    };
+    const lucky = settle(start(), fixed(0.9));
+    assert.equal(player(lucky, "a").pos, firstHazard + 2);
+    assert.equal(player(lucky, "a").speed, 4);
+    assert.notEqual(lucky.result?.kind, "spin");
+    const unlucky = settle(start(), fixed(0));
+    assert.equal(player(unlucky, "a").pos, firstHazard);
+    assert.equal(player(unlucky, "a").speed, 1);
+    assert.equal(unlucky.result?.kind, "spin");
+  },
   "lanes: steering out of the hazard's lane before the round goes saves you"() {
     let s = race(1);
     s = setPlayers(s, { a: { pos: firstHazard - 2, speed: 4, lane: hazardLane } });
@@ -1126,6 +1165,173 @@ const tests: Record<string, () => void> = {
         assert.ok(g.stuckMax <= STUCK_LIMIT, `${n} players, game ${i}: stuck ${g.stuckMax} rounds in a row`);
       }
     }
+  },
+
+
+  "reveal cards: a yeti volley and a RAMMED in the same round both get a card, yeti first, each for 2 seconds"() {
+    const at = openSpot();
+    let s = race(2, { nextEventRound: 99 });
+    s = applyTest(s, "yeti", { now: T0 + 100, allowed: true });
+    // After the yeti lands both lose 2 speed: 5 -> 3 and 3 -> 1. Hold from at and at+2, same lane, ends on the same space.
+    s = setPlayers(s, { a: { pos: at, speed: 5, lane: 1 }, b: { pos: at + 2, speed: 3, lane: 1 } });
+    s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - 500 });
+    s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - 400 });
+    s = settle(s);
+    assert.deepEqual(cardKinds(s), ["yeti", "ram"]);
+    assert.match(s.result!.title, /YETI/);
+    assert.match(s.result!.line, /loses? 2 speed/);
+    assert.match(s.result!.more![0].title, /RAMMED/);
+    assert.match(s.result!.more![0].line, /shoved back 1 space/);
+    assert.equal(s.showUntil, s.result!.at + showMsFor(s.result!));
+    assert.equal(showMsFor(s.result!), MOVE_MS + REVEAL_MS * 2);
+    assert.ok(s.result!.moves.some((m) => m.rammed));
+    assert.equal(player(s, "a").speed, 3);
+    assert.equal(player(s, "b").speed, 1);
+  },
+
+  "reveal cards: a snowball hit and a RAMMED in the same round both get a card; no speed loss is left off"() {
+    const at = openSpot();
+    let s = race(2);
+    s = setPlayers(s, { a: { pos: at, speed: 5, lane: 1, item: "snowball" }, b: { pos: at + 2, speed: 3, lane: 1 } });
+    s = throwSnowball(s, "a", "b", 1, { now: T0 + 100 });
+    s = pick(s, "a", "hold", 1, { now: T0 + 200 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 300 });
+    s = settle(s);
+    const kinds = cardKinds(s);
+    assert.ok(kinds.includes("hit"), kinds.join(","));
+    assert.ok(kinds.includes("ram"), kinds.join(","));
+    const hit = allCards(s).find((c) => c.kind === "hit")!;
+    assert.match(hit.line, /loses? 2 speed/);
+    const ram = allCards(s).find((c) => c.kind === "ram")!;
+    assert.match(ram.line, /shoved back 1 space/);
+    assert.equal(player(s, "b").speed, 1);
+  },
+
+  "reveal cards: a spin-out and a yeti volley in the same round both get a card"() {
+    let s = race(2, { nextEventRound: 99 });
+    s = applyTest(s, "yeti", { now: T0 + 100, allowed: true });
+    s = setPlayers(s, { a: { pos: firstHazard - 2, speed: 5, lane: hazardLane }, b: { pos: firstHazard - 2, speed: 3, lane: safeLane } });
+    // A ducked sleigh keeps its speed, so a can still spin on the hazard; b is hit and loses 2 speed.
+    const ball = s.throws.find((t) => t.to.id === "a");
+    if (ball) s = duck(s, "a", { now: ball.at + 400 });
+    s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - 500 });
+    s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - 400 });
+    s = settle(s);
+    const kinds = cardKinds(s);
+    assert.ok(kinds.includes("spin"), kinds.join(","));
+    assert.ok(kinds.includes("yeti"), kinds.join(","));
+    assert.equal(kinds[0], "spin");
+    assert.equal(player(s, "a").speed, 1);
+    assert.ok(allCards(s).some((c) => /loses? 2 speed/.test(c.line)));
+    assert.equal(showMsFor(s.result!), MOVE_MS + REVEAL_MS * kinds.length);
+  },
+
+  "reveal cards: a stampede and a RAMMED in the same round both get a card"() {
+    const at = openSpot();
+    let s = race(2, { nextEventRound: 99 });
+    s = applyTest(s, "stampede", { now: T0 + 100, allowed: true });
+    const lane = s.event!.lane ?? 1;
+    s = setPlayers(s, { a: { pos: at, speed: 5, lane }, b: { pos: at + 2, speed: 3, lane } });
+    s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - 500 });
+    s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - 400 });
+    s = settle(s);
+    const cards = allCards(s);
+    assert.ok(cards.some((c) => c.title === "STAMPEDE!" && /loses? 2 speed/.test(c.line)), JSON.stringify(cards));
+    assert.ok(cards.some((c) => c.kind === "ram" && /shoved back 1 space/.test(c.line)), JSON.stringify(cards));
+    assert.equal(player(s, "a").speed, 3);
+    assert.equal(player(s, "b").speed, 1);
+  },
+
+  "reveal cards: FREEZE and SWAP still get a card when a ram also lands"() {
+    const at = openSpot();
+    // Freeze the leader (d, other lane) while a rams b in lane 1.
+    let s = race(4);
+    s = setPlayers(s, { a: { pos: at, speed: 5, lane: 1, item: "freeze" }, b: { pos: at + 2, speed: 3, lane: 1 }, c: { pos: at, speed: 1, lane: 0 }, d: { pos: at + 20, speed: 3, lane: 2 } });
+    s = armItem(s, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c", "d"]) s = pick(s, id, "hold", 1, { now: T0 + 500 });
+    s = settle(s);
+    let kinds = cardKinds(s);
+    assert.ok(kinds.includes("freeze"), kinds.join(","));
+    assert.ok(kinds.includes("ram"), kinds.join(","));
+
+    // SWAP a with c (lane 0); b rams d in lane 1. Swapped sleighs are not the rammed pair.
+    let w = race(4);
+    w = setPlayers(w, { a: { pos: at, speed: 1, lane: 0, item: "swap" }, c: { pos: at + 2, speed: 1, lane: 0 }, b: { pos: at + 16, speed: 5, lane: 1 }, d: { pos: at + 18, speed: 3, lane: 1 } });
+    w = armItem(w, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c", "d"]) w = pick(w, id, "hold", 1, { now: T0 + 500 });
+    w = settle(w);
+    kinds = cardKinds(w);
+    assert.ok(kinds.includes("swap"), kinds.join(","));
+    assert.ok(kinds.includes("ram"), kinds.join(","));
+  },
+
+
+  "locked-in count: two racers on the board stay 0 of 2 even if one is idle"() {
+    let s = race(2, { missed: { b: IDLE_AFTER_ROUNDS } });
+    const view = boardView(s, null, T0 + 100);
+    assert.equal(view.players.length, 2);
+    assert.equal(view.players.filter((p) => p.idle).length, 1);
+    assert.deepEqual(lockedInTally(view.players), { picked: 0, total: 2 });
+    // The round still does not wait for the idle sleigh.
+    s = pick(s, "a", "hold", 1, { now: T0 + 200 });
+    assert.equal(allPicked(s), true);
+    assert.deepEqual(lockedInTally(boardView(s, null, T0 + 200).players), { picked: 1, total: 2 });
+  },
+
+  "test mode: SHORTCUT win is not buried by a stampede already on the board"() {
+    let s = race(2);
+    s = applyTest(s, "stampede", { now: T0 + 100, allowed: true });
+    assert.equal(s.event?.kind, "stampede");
+    s = applyTest(s, "shortcut-win", { now: T0 + 200, allowed: true, targetId: "a" });
+    assert.equal(s.event, null);
+    assert.equal(s.testShortcut, "win");
+    const out = tick(s, s.roundEndsAt!, fixed(0));
+    const cards = resultCards(out.result!);
+    assert.ok(cards.some((c) => /SHORTCUT|SAFE ROAD|FORK/i.test(c.title) || /shortcut/i.test(c.line)), JSON.stringify(cards));
+    assert.ok(!cards.some((c) => c.title === "STAMPEDE!"), JSON.stringify(cards));
+  },
+
+  "test mode: FORK, BOOST and instant finish on demand; production ignores them"() {
+    for (const what of ["fork", "boost", "finish"] as const) {
+      const s = race(2);
+      assert.equal(applyTest(s, what, { now: T0 + 100, allowed: testModeAllowed({ VERCEL_ENV: "production" }), targetId: "a" }), s, `${what} is ignored in production`);
+    }
+    const fork = FORKS[0];
+    let s = applyTest(race(2), "fork", { now: T0 + 100, allowed: true, targetId: "a" });
+    assert.equal(player(s, "a").pos, fork - 1);
+    assert.equal(s.routes.a, undefined);
+    assert.ok(forkAhead(player(s, "a")) != null);
+    assert.equal(s.phase, "pick");
+    assert.ok((s.roundEndsAt ?? 0) >= T0 + 100 + 12_000);
+    assert.equal(boardView(s, "a", T0 + 200).you?.fork, true);
+    assert.equal(s.notice?.title, "FORK!");
+
+    s = applyTest(race(2), "boost", { now: T0 + 100, allowed: true, targetId: "a" });
+    assert.equal(player(s, "a").item, "boost");
+    assert.ok(s.using.includes("a"));
+    const boosted = tick(s, s.roundEndsAt!, fixed(0.9));
+    assert.equal(boosted.result?.kind, "boost");
+    assert.equal(boosted.result?.title, "BOOST!");
+    const move = boosted.result!.moves.find((m) => m.id === "a")!;
+    assert.equal(move.boosted, true);
+    assert.equal(move.to, move.from + player(s, "a").speed + BOOST_SQUARES);
+
+    const finished = applyTest(race(2), "finish", { now: T0 + 100, allowed: true, targetId: "a" });
+    assert.equal(finished.phase, "won");
+    assert.equal(finished.winnerId, "a");
+    const win = resultCards(finished.result!).find((c) => c.kind === "win");
+    assert.ok(win, JSON.stringify(finished.result));
+    assert.ok(/Merry Christmas/i.test(win!.line), win!.line);
+    assert.equal(boardView(finished, "b", T0 + 200).phase, "won");
+  },
+
+  "test mode: a forced SHORTCUT cannot be switched to SAFE ROAD"() {
+    let s = race(2);
+    s = applyTest(s, "shortcut-win", { now: T0 + 100, allowed: true, targetId: "a" });
+    assert.equal(s.routes.a, "short");
+    assert.equal(boardView(s, "a", T0 + 200).you?.routeLocked, true);
+    assert.throws(() => chooseRoute(s, "a", "safe", s.round, { now: T0 + 200 }), /locked/i);
+    assert.equal(chooseRoute(s, "a", "short", s.round, { now: T0 + 200 }).routes.a, "short");
   },
 
   "12 players race about 30 minutes (human-speed picks): median 25 to 28, p90 under 30, the clock rarely decides"() {

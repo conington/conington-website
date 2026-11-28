@@ -8,7 +8,7 @@ export const revalidate = 0;
 export const runtime = "nodejs";
 
 /**
- * Preview and local only: { what: "snowball" | "blizzard" | "stampede" | "candy" | "krampus" | "yeti", targetId? }.
+ * Preview and local only: { what: snowball, shield, shortcut-win, shortcut-spin, fork, boost, finish, or an event, targetId? }.
  * In production this does nothing (and says so); the board is never touched.
  */
 export async function POST(request: Request) {

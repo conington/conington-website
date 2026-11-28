@@ -49,7 +49,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 5 and you spin out.";
+export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 5 and you spin out; at 4 you might.";
 
 /* ---------- Drawing the road ---------- */
 

@@ -3,12 +3,12 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { RULE_LINE } from "@/lib/winter-board/board";
-import type { BoardView, TestWhat } from "@/lib/winter-board/logic";
+import { lockedInTally, type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { elfPhase } from "./elf";
 import { Reveal, ThrowBanner } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
-import { EventCard, eventCardUp, Leaders, RaceBanner, StartCountdown } from "./host-overlays";
+import { EventCard, eventCardUp, Leaders, RaceBanner, StartCountdown, TestNotice } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
 import { useBoard } from "./use-board";
@@ -103,6 +103,7 @@ export function BoardHostApp() {
         <Reveal view={view} now={now} elf={elf} />
         <ThrowBanner view={view} now={now} hidden={eventCardUp(view, now)} />
         <EventCard view={view} now={now} />
+        <TestNotice view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
       <div className="wb-ruleline">
@@ -124,11 +125,10 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
   if (view.phase === "lobby") {
     return <p className="wb-status">{view.players.length === 1 ? "1 racer" : `${view.players.length} racers`} at the start line</p>;
   }
-  if (view.phase === "won") return <p className="wb-status is-won">{winnerName ? `${winnerName} wins!` : "Race over!"}</p>;
+  if (view.phase === "won") return <p className="wb-status is-won">{winnerName ? `${winnerName} wins! Merry Christmas!` : "Race over! Merry Christmas!"}</p>;
   const left = view.phase === "pick" && view.roundEndsAt ? Math.max(0, Math.ceil((view.roundEndsAt - now) / 1000)) : null;
-  // Idle sleighs (no click for 2 rounds) hold, and the round doesn't wait for them.
-  const here = view.players.filter((p) => !p.idle || p.picked);
-  const picked = here.filter((p) => p.picked).length;
+  // Y is every racer still in the room (idle auto-holds stay in the count; the round still does not wait for them).
+  const { picked, total } = lockedInTally(view.players);
   return (
     <p className={`wb-status${view.finalLap ? " is-final" : ""}`}>
       <span className="wb-round">{view.finalLap ? "FINAL LAP" : `Round ${view.round}`}</span>
@@ -139,7 +139,7 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
           </span>
           <span className="wb-locked-big" aria-live="polite">
             <span className="wb-locked-num">
-              {picked} of {here.length}
+              {picked} of {total}
             </span>
             <span className="wb-locked-word">locked in</span>
           </span>
@@ -310,6 +310,9 @@ const TESTS: { what: TestWhat; label: string }[] = [
   { what: "shield", label: "Shield drop" },
   { what: "shortcut-win", label: "Shortcut: win" },
   { what: "shortcut-spin", label: "Shortcut: spin out" },
+  { what: "fork", label: "Fork" },
+  { what: "boost", label: "Boost" },
+  { what: "finish", label: "Finish card" },
 ];
 
 /** Preview-only: drop a snowball (its driver gets DUCK!) or start a surprise event, on demand. */

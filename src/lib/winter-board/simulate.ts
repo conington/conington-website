@@ -61,6 +61,7 @@ export function playGame(players: number, seed: number) {
   state = startRace(state, now);
   let rounds = 0;
   let spins = 0;
+  const playerSpins = new Map<string, number>();
   let elves = 0;
   let throws = 0;
   let hits = 0;
@@ -144,7 +145,11 @@ export function playGame(players: number, seed: number) {
         now = Math.max(now, state.roundEndsAt!);
         state = tick(state, now, random);
       }
-      if (state.result) spins += state.result.moves.filter((m) => m.spun).length;
+      if (state.result) {
+        const spun = state.result.moves.filter((m) => m.spun);
+        spins += spun.length;
+        for (const m of spun) playerSpins.set(m.id, (playerSpins.get(m.id) ?? 0) + 1);
+      }
     }
     if (state.phase === "show") {
       now = state.showUntil!;
@@ -170,12 +175,27 @@ export function playGame(players: number, seed: number) {
     }
   }
   countBumps();
-  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, throws, hits, bumps, bumpRounds, stuckMax, stuckRounds, playerRounds, progress, reason: state.endReason };
+  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, playerSpins: [...playerSpins.values()], elves, throws, hits, bumps, bumpRounds, stuckMax, stuckRounds, playerRounds, progress, reason: state.endReason };
 }
 
 function pct(sorted: number[], p: number) {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 }
+function median(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? pct(s, 50) : 0;
+}
+/** Share of samples with 0, 1, 2, or 3+ (for spin-out totals). */
+function spinDist(xs: number[]) {
+  const n = xs.length || 1;
+  const c0 = xs.filter((x) => x === 0).length;
+  const c1 = xs.filter((x) => x === 1).length;
+  const c2 = xs.filter((x) => x === 2).length;
+  const c3 = xs.filter((x) => x >= 3).length;
+  const pct = (c: number) => `${((100 * c) / n).toFixed(1)}%`;
+  return `0: ${pct(c0)}, 1: ${pct(c1)}, 2: ${pct(c2)}, 3+: ${pct(c3)}`;
+}
+
 
 if (process.argv[1]?.endsWith("simulate.ts")) {
   const games = Number(process.argv[2] ?? 2000);
@@ -191,6 +211,8 @@ if (process.argv[1]?.endsWith("simulate.ts")) {
     `Minutes: min ${mins[0].toFixed(1)}, p10 ${pct(mins, 10).toFixed(1)}, median ${pct(mins, 50).toFixed(1)}, p90 ${pct(mins, 90).toFixed(1)}, max ${mins[mins.length - 1].toFixed(1)}`,
     `Rounds: median ${pct(rounds, 50)}, p90 ${pct(rounds, 90)}`,
     `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)} (${(sum((r) => r.spins) / sum((r) => r.playerRounds) * 100).toFixed(1)}% of sleigh-rounds, one per player every ${(sum((r) => r.playerRounds) / Math.max(1, sum((r) => r.spins))).toFixed(0)} rounds); elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Spin-outs per game: ${spinDist(results.map((r) => r.spins))} (median ${median(results.map((r) => r.spins))})`,
+    `Spin-outs per player per game: ${spinDist(results.flatMap((r) => { const got = r.playerSpins; const missing = players - got.length; return got.concat(Array.from({ length: Math.max(0, missing) }, () => 0)); }))} (median ${median(results.flatMap((r) => { const got = r.playerSpins; const missing = players - got.length; return got.concat(Array.from({ length: Math.max(0, missing) }, () => 0)); }))})`,
     `Progress: ${(sum((r) => r.progress) / sum((r) => r.playerRounds)).toFixed(2)} spaces per sleigh per round; ${((sum((r) => r.stuckRounds) / sum((r) => r.playerRounds)) * 100).toFixed(1)}% of sleigh-rounds made no progress; longest stuck streak in any game: ${Math.max(...results.map((r) => r.stuckMax))} rounds`,
     `Snowballs thrown per game: ${avg(results.map((r) => r.throws)).toFixed(1)}; hits: ${avg(results.map((r) => r.hits)).toFixed(1)}`,
     `RAMMED per game: ${avg(results.map((r) => r.bumps)).toFixed(1)} sleighs shoved, in ${avg(results.map((r) => r.bumpRounds)).toFixed(1)} of ${avg(results.map((r) => r.rounds)).toFixed(0)} rounds (${((100 * avg(results.map((r) => r.bumpRounds))) / avg(results.map((r) => r.rounds))).toFixed(1)}% of rounds)`,

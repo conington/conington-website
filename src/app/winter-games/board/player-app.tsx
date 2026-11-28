@@ -247,17 +247,21 @@ function Cockpit({
     run("choice", body, () => queue({ choice }, round), () => forget("choice", round));
   };
 
+  const atLeftEdge = shownLane === 0;
+  const atRightEdge = shownLane === 2;
   const steerBy = (dir: -1 | 1) => {
     // The steer buttons show in the lobby too: a click there counts for round 1 (it used to do
     // nothing, so the first real click came seconds later, once the race had started).
     if (!inRace && view.phase !== "lobby") return;
-    bump(dir < 0 ? "left" : "right");
     const lane = clampLane(shownLane + dir);
+    // Already at the edge: that button is unavailable, so it never flashes LOCKED IN! for a move
+    // that can't happen. The other button and the speed controls stay as they are.
+    if (lane === shownLane) return;
+    bump(dir < 0 ? "left" : "right");
     setFlash(dir);
     // (One timer: an older click's timer must not clear the tag a newer click just showed.)
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(null), 700);
-    if (lane === shownLane) return;
     if (!live) {
       queue({ lane }, view.round);
       return;
@@ -269,8 +273,10 @@ function Cockpit({
     run("steer", { round, lane }, () => forget("lane", round), () => forget("lane", round));
   };
 
+  const routeLocked = !!you?.routeLocked && (shownRoute === "short" || you?.route === "short");
   const pickRoute = (route: Route) => {
     if (!inRace) return;
+    if (routeLocked && route === "safe") return;
     bump(route);
     if (!live || !atFork) {
       queue({ route }, view.round);
@@ -361,7 +367,7 @@ function Cockpit({
     } else if (inRace) {
       // (Steer and speed keys still work while a snowball is coming: only D or Space ducks.)
       if (key === "ArrowLeft" && atFork) pickRoute("short");
-      else if (key === "ArrowRight" && atFork) pickRoute("safe");
+      else if (key === "ArrowRight" && atFork && !routeLocked) pickRoute("safe");
       else if (key === "ArrowLeft") steerBy(-1);
       else if (key === "ArrowRight") steerBy(1);
       else if (key === "ArrowUp" || key === "w") pickSpeed("up");
@@ -378,6 +384,7 @@ function Cockpit({
   });
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
   const roundEvent = view.event && view.event.round === view.round && view.phase === "pick" ? view.event : null;
+  const notice = view.notice && now < view.notice.until ? view.notice : null;
 
   // DUCK! and DUCKED! sit on top of the little track. The steer, fork and speed buttons stay on screen
   // (the same elements, never re-created), so a click right before, during or after a snowball is never lost.
@@ -401,7 +408,7 @@ function Cockpit({
     return (
       <div className="wb-cockpit is-takeover">
         <p className="wb-takeover-title">ELF VOTE!</p>
-        <p className="wb-takeover-line">You are the only sleigh the elf can shove, and you can&apos;t vote for yourself. Watch the big screen.</p>
+        <p className="wb-takeover-line">Watch the big screen. The elf is picking.</p>
         <div className="wb-mini-track is-small">
           <TrackSvg view={view} now={now} meId={playerId} focus className="wb-track-player" />
         </div>
@@ -493,25 +500,29 @@ function Cockpit({
           ) : null}
           {atFork ? (
             <div className="wb-fork-row" role="group" aria-label="Fork in the road">
-              {(["short", "safe"] as const).map((route) => (
+              {(["short", "safe"] as const).map((route) => {
+                const locked = routeLocked && route === "safe";
+                return (
                 <button
                   key={route}
                   type="button"
-                  className={`wb-fork-btn is-${route}${shownRoute === route ? " is-on" : ""}${bumpClass(route)}`}
+                  className={`wb-fork-btn is-${route}${shownRoute === route ? " is-on" : ""}${locked ? " is-locked" : ""}${bumpClass(route)}`}
                   aria-pressed={shownRoute === route}
+                  aria-disabled={locked || undefined}
                   onPointerDown={(e) => pressDown(e, () => pickRoute(route))} onClick={(e) => pressClick(e, () => pickRoute(route))}
                 >
                   {route === "short" ? "SHORTCUT" : "SAFE ROAD"}
                   {shownRoute === route ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
                 </button>
-              ))}
+              ); })}
             </div>
           ) : (
           <div className="wb-steer-row">
             <button
               type="button"
-              className={`wb-steer-btn${flash === -1 ? " is-on" : ""}${bumpClass("left")}`}
-              aria-label="Steer left"
+              className={`wb-steer-btn${flash === -1 ? " is-on" : ""}${atLeftEdge ? " is-edge" : ""}${bumpClass("left")}`}
+              aria-label={atLeftEdge ? "Steer left, already at the left edge" : "Steer left"}
+              aria-disabled={atLeftEdge || undefined}
               onPointerDown={(e) => pressDown(e, () => steerBy(-1))} onClick={(e) => pressClick(e, () => steerBy(-1))}
             >
               <Arrow dir="left" />
@@ -527,8 +538,9 @@ function Cockpit({
             </span>
             <button
               type="button"
-              className={`wb-steer-btn${flash === 1 ? " is-on" : ""}${bumpClass("right")}`}
-              aria-label="Steer right"
+              className={`wb-steer-btn${flash === 1 ? " is-on" : ""}${atRightEdge ? " is-edge" : ""}${bumpClass("right")}`}
+              aria-label={atRightEdge ? "Steer right, already at the right edge" : "Steer right"}
+              aria-disabled={atRightEdge || undefined}
               onPointerDown={(e) => pressDown(e, () => steerBy(1))} onClick={(e) => pressClick(e, () => steerBy(1))}
             >
               <Arrow dir="right" />
@@ -548,16 +560,18 @@ function Cockpit({
       </div>
       {view.phase === "lobby" ? <p className="wb-wait-line">You&apos;re in! The race starts soon.</p> : null}
       {view.phase === "won" ? (
-        <p className="wb-wait-line">{winner?.id === playerId ? "You win! Merry Christmas!" : `${winner?.name ?? "Someone"} wins! You came ${ordinal(you?.rank ?? 0)}.`}</p>
+        <p className="wb-wait-line">{winner?.id === playerId ? "You win! Merry Christmas!" : `${winner?.name ?? "Someone"} wins! You came ${ordinal(you?.rank ?? 0)}. Merry Christmas!`}</p>
       ) : null}
       {inRace ? (
         <>
-          <p className={`wb-howto${atFork || roundEvent ? " is-twist" : ""}`}>
+          <p className={`wb-howto${atFork || roundEvent || notice ? " is-twist" : ""}`}>
             {atFork
               ? "FORK! SHORTCUT is faster, but you might spin out."
-              : roundEvent
-                ? `${EVENT_TITLE[roundEvent.kind]} ${eventLine(roundEvent)}`
-                : "Steer first, then pick your speed. First to the North Pole wins."}
+              : notice
+                ? `${notice.title} ${notice.line}`
+                : roundEvent
+                  ? `${EVENT_TITLE[roundEvent.kind]} ${eventLine(roundEvent)}`
+                  : "Steer first, then pick your speed. First to the North Pole wins."}
           </p>
           <div className="wb-choices" role="group" aria-label="Your speed this round">
             {CHOICES.map(({ choice, label }) => {

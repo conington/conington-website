@@ -1,6 +1,6 @@
 "use client";
 
-import { EVENT_CARD_MS, EVENT_TITLE, eventLine, ROUND_MS, SHOW_MS, type BoardView } from "@/lib/winter-board/logic";
+import { EVENT_CARD_MS, EVENT_TITLE, eventLine, ROUND_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 import { useLeaving } from "./leave";
 
@@ -38,6 +38,19 @@ export function eventCardUp(view: BoardView, now: number): boolean {
   return !!e && view.phase === "pick" && e.round === view.round && now >= e.at && now < e.at + EVENT_CARD_MS;
 }
 
+/** Test-mode drops (SHIELD, FORK, …) that must show at once, not after the round ends. */
+export function TestNotice({ view, now }: { view: BoardView; now: number }) {
+  const n = view.notice && now < view.notice.until ? view.notice : null;
+  const { value, leaving } = useLeaving(n, n ? `${n.title}-${n.until}` : null);
+  if (!value) return null;
+  return (
+    <div className={`wb-event-card is-notice${leaving ? " is-out" : ""}`} role="status" aria-live="assertive">
+      <p className="wb-event-title">{value.title}</p>
+      <p className="wb-event-line">{value.line}</p>
+    </div>
+  );
+}
+
 /** The surprise event: one full-width card for 2 seconds as the round opens, with its one-line rule. */
 export function EventCard({ view, now }: { view: BoardView; now: number }) {
   const e = eventCardUp(view, now) ? view.event : null;
@@ -65,7 +78,7 @@ export function RaceBanner({ view, now }: { view: BoardView; now: number }) {
       const r = view.result;
       // The NEW LEADER and FINAL LAP cards already say it; the ribbon covers rounds where another card shows.
       if (r && view.phase === "pick" && r.kind !== "lead" && r.kind !== "final" && r.moves.length >= 2 && view.round === r.round + 1) {
-        const since = now - (r.at + SHOW_MS);
+        const since = now - (r.at + showMsFor(r));
         if (since >= 0 && since <= 2000) {
           const before = soleLeader(r.moves, "from");
           const after = soleLeader(r.moves, "to");

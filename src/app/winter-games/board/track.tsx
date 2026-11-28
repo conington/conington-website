@@ -3,7 +3,7 @@
 import { memo, useId, useMemo } from "react";
 
 import { BOTTOM, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
-import { MOVE_MS, REVEAL_MS, type BoardView } from "@/lib/winter-board/logic";
+import { MOVE_MS, REVEAL_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
 const LANES = LANE_COUNT;
@@ -747,7 +747,7 @@ export function TrackSvg({
   // On the big screen a sleigh lights up as soon as its driver has locked in a speed.
   // During the slide and its card: who took which way at a fork, and who got frozen.
   const r = view.result;
-  const showingMoves = !!r && view.phase !== "lobby" && now >= r.at && now < r.at + MOVE_MS + REVEAL_MS;
+  const showingMoves = !!r && view.phase !== "lobby" && now >= r.at && now < r.at + (r ? showMsFor(r) : MOVE_MS + REVEAL_MS);
   const moveOf = new Map(showingMoves && r ? r.moves.map((m) => [m.id, m]) : []);
   const lockedIn = new Set(!turned && view.phase === "pick" ? view.players.filter((p) => p.picked).map((p) => p.id) : []);
   const track = (

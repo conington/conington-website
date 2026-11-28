@@ -222,10 +222,38 @@ async function testHostListKeepsGrowingWhileItsPageStaysOpen() {
   console.log(`host list: ${trials} games, 3 players joining one by one with the page open: every name arrived (slowest ${worstMs} ms), 0 stuck`);
 }
 
+
+/** Host polls alone, nobody clicks: the round timer must still end the round and open the next one, five times. */
+async function testIdleRoundsAdvanceOnHostPollsAlone() {
+  const state = threeRacers({ elfCount: ELF_MAX_PER_GAME, nextEventRound: 10_000 });
+  const fake = fakeStore(state, 8);
+  let now = T0;
+  const log: { round: number; phase: string; at: number }[] = [];
+  for (let n = 1; n <= 5; n += 1) {
+    let cur = await pollBoard(fake.store, now, { settle: true });
+    assert.equal(cur.phase, "pick", `round ${n} should be open at t=${now}, got ${cur.phase} round ${cur.round}`);
+    assert.equal(cur.round, n);
+    assert.ok(cur.roundEndsAt != null, `round ${n} needs a deadline`);
+    log.push({ round: cur.round, phase: cur.phase, at: now });
+    now = cur.roundEndsAt! + 25;
+    cur = await pollBoard(fake.store, now, { settle: true });
+    assert.equal(cur.phase, "show", `round ${n} must resolve on the host poll after the timer, even with 0 picks (got ${cur.phase})`);
+    log.push({ round: cur.round, phase: cur.phase, at: now });
+    now = (cur.showUntil ?? now) + 25;
+    cur = await pollBoard(fake.store, now, { settle: true });
+    log.push({ round: cur.round, phase: cur.phase, at: now });
+  }
+  const last = await pollBoard(fake.store, now, { settle: true });
+  assert.equal(last.round, 6, `after 5 resolved rounds the next should be 6, got ${last.round} ${last.phase}`);
+  assert.equal(last.phase, "pick");
+  console.log(`idle host polls: 5 rounds advanced with 0 clicks: ${log.map((e) => `${e.phase} r${e.round}@${e.at}`).join(" -> ")}`);
+}
+
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
   .then(testPlayersLeaveTimersToTheBigScreen)
   .then(testHostListKeepsGrowingWhileItsPageStaysOpen)
+  .then(testIdleRoundsAdvanceOnHostPollsAlone)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

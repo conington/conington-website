@@ -2,34 +2,40 @@
 
 import { isYeti, MOVE_MS, REVEAL_MS, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
 import { ElfArt, type ElfPhase } from "./elf";
+import { useLeaving } from "./leave";
 
 /**
  * The 2 second full-screen moment at the end of each round (SPIN OUT!, BOOST!, the winner),
  * and the elf's visit. One headline, one line, then it's gone.
  */
 export function Reveal({ view, now, elf, compact = false }: { view: BoardView; now: number; elf: ElfPhase | null; compact?: boolean }) {
-  if (elf) {
+  const r = view.result;
+  const since = r ? now - r.at : 0;
+  const resultUp = !!r && (view.phase === "won" ? since >= MOVE_MS && since < MOVE_MS + REVEAL_MS : view.phase === "show" && since >= MOVE_MS && since < MOVE_MS + REVEAL_MS);
+  type Card = { kind: "elf"; elf: ElfPhase } | { kind: "result"; title: string; line: string; resultKind: string };
+  const live: Card | null = elf ? { kind: "elf", elf } : resultUp && r ? { kind: "result", title: r.title, line: r.line, resultKind: r.kind } : null;
+  const { value: card, leaving } = useLeaving(live, live ? (live.kind === "elf" ? `elf-${Number(live.elf.landed)}` : `res-${live.resultKind}-${live.title}`) : null);
+  if (!card) return null;
+  const out = leaving ? " is-out" : "";
+  const compactCls = compact ? " is-compact" : "";
+  if (card.kind === "elf") {
+    const e = card.elf;
     return (
-      <div className={`wb-reveal is-elf${compact ? " is-compact" : ""}`} role="status" aria-live="assertive">
+      <div className={`wb-reveal is-elf${compactCls}${out}`} role="status" aria-live="assertive">
         <div className="wb-reveal-card">
           <ElfArt size={compact ? 90 : 150} />
-          <p className="wb-reveal-title">{elf.landed ? "THE ELF!" : `ELF VOTE! ${elf.secondsLeft}`}</p>
-          <p className="wb-reveal-line">{elf.landed ? elf.elf.text : "Click a sleigh on your screen. The sleigh with the most votes gets shoved back!"}</p>
-          {!elf.landed && !compact ? <VoteTally view={view} elf={elf} /> : null}
+          <p className="wb-reveal-title">{e.landed ? "THE ELF!" : `ELF VOTE! ${e.secondsLeft}`}</p>
+          <p className="wb-reveal-line">{e.landed ? e.elf.text : "Click a sleigh on your screen. The sleigh with the most votes gets shoved back!"}</p>
+          {!e.landed && !compact ? <VoteTally view={view} elf={e} /> : null}
         </div>
       </div>
     );
   }
-  const r = view.result;
-  if (!r) return null;
-  const since = now - r.at;
-  const showing = view.phase === "won" ? since >= MOVE_MS && since < MOVE_MS + REVEAL_MS : view.phase === "show" && since >= MOVE_MS && since < MOVE_MS + REVEAL_MS;
-  if (!showing) return null;
   return (
-    <div className={`wb-reveal is-${r.kind}${compact ? " is-compact" : ""}`} role="status" aria-live="assertive">
+    <div className={`wb-reveal is-${card.resultKind}${compactCls}${out}`} role="status" aria-live="assertive">
       <div className="wb-reveal-card">
-        <p className="wb-reveal-title">{r.title}</p>
-        <p className="wb-reveal-line">{r.line}</p>
+        <p className="wb-reveal-title">{card.title}</p>
+        <p className="wb-reveal-line">{card.line}</p>
       </div>
     </div>
   );
@@ -54,47 +60,47 @@ function VoteTally({ view, elf }: { view: BoardView; elf: ElfPhase }) {
 
 /** The big snowball moment on the host screen: who threw at whom, then HIT or DUCKED. */
 export function ThrowBanner({ view, now, hidden = false }: { view: BoardView; now: number; hidden?: boolean }) {
-  if (hidden) return null;
-  // The yeti throws at everyone at once: one banner while they fly; the round's card tells who got hit.
-  if (view.throws.some((t) => isYeti(t) && now >= t.at && now < t.until)) {
+  type Card =
+    | { kind: "banner"; title: string; line: string }
+    | { kind: "reveal"; cls: string; title: string; line: string };
+  let live: Card | null = null;
+  if (!hidden) {
+    if (view.throws.some((t) => isYeti(t) && now >= t.at && now < t.until)) {
+      live = { kind: "banner", title: "THE YETI THROWS!", line: "A snowball at every sleigh. Click DUCK!" };
+    } else {
+      const shown = view.throws.filter((t) => !isYeti(t) && now >= t.at && now < t.until + THROW_HOLD_MS);
+      const t = shown[shown.length - 1];
+      if (t && now < t.until) {
+        live = { kind: "banner", title: "SNOWBALL!", line: `${t.from.name} threw at ${t.to.name}!` };
+      } else if (t && t.shielded) {
+        live = { kind: "reveal", cls: "is-ducked", title: "SHIELD!", line: `${t.to.name}'s shield stopped ${t.from.name}'s snowball.` };
+      } else if (t) {
+        const hit = !t.ducked;
+        live = {
+          kind: "reveal",
+          cls: hit ? "is-hit" : "is-ducked",
+          title: hit ? `${t.to.name.toUpperCase()} GOT SNOWBALLED!` : "DUCKED!",
+          line: hit ? `${t.from.name} hit ${t.to.name}! ${t.to.name} loses 2 speed.` : `${t.to.name} dodged ${t.from.name}'s snowball!`,
+        };
+      }
+    }
+  }
+  const { value: card, leaving } = useLeaving(live, live ? `${live.kind}-${live.title}` : null);
+  if (!card) return null;
+  const out = leaving ? " is-out" : "";
+  if (card.kind === "banner") {
     return (
-      <div className="wb-throw-banner is-flying" role="status" aria-live="assertive">
-        <p className="wb-throw-title">THE YETI THROWS!</p>
-        <p className="wb-throw-line">A snowball at every sleigh. Click DUCK!</p>
+      <div className={`wb-throw-banner is-flying${out}`} role="status" aria-live="assertive">
+        <p className="wb-throw-title">{card.title}</p>
+        <p className="wb-throw-line">{card.line}</p>
       </div>
     );
   }
-  const shown = view.throws.filter((t) => !isYeti(t) && now >= t.at && now < t.until + THROW_HOLD_MS);
-  const t = shown[shown.length - 1];
-  if (!t) return null;
-  if (now < t.until) {
-    // In the air: a banner across the top, so the board stays visible underneath.
-    return (
-      <div className="wb-throw-banner is-flying" role="status" aria-live="assertive">
-        <p className="wb-throw-title">SNOWBALL!</p>
-        <p className="wb-throw-line">{`${t.from.name} threw at ${t.to.name}!`}</p>
-      </div>
-    );
-  }
-  // Landed: a big pop, the same size as NEW LEADER.
-  if (t.shielded) {
-    return (
-      <div className="wb-reveal is-ducked" role="status" aria-live="assertive">
-        <div className="wb-reveal-card">
-          <p className="wb-reveal-title">SHIELD!</p>
-          <p className="wb-reveal-line">{`${t.to.name}'s shield stopped ${t.from.name}'s snowball.`}</p>
-        </div>
-      </div>
-    );
-  }
-  const hit = !t.ducked;
   return (
-    <div className={`wb-reveal ${hit ? "is-hit" : "is-ducked"}`} role="status" aria-live="assertive">
+    <div className={`wb-reveal ${card.cls}${out}`} role="status" aria-live="assertive">
       <div className="wb-reveal-card">
-        <p className="wb-reveal-title">{hit ? `${t.to.name.toUpperCase()} GOT SNOWBALLED!` : "DUCKED!"}</p>
-        <p className="wb-reveal-line">
-          {hit ? `${t.from.name} hit ${t.to.name}! ${t.to.name} loses 2 speed.` : `${t.to.name} dodged ${t.from.name}'s snowball!`}
-        </p>
+        <p className="wb-reveal-title">{card.title}</p>
+        <p className="wb-reveal-line">{card.line}</p>
       </div>
     </div>
   );

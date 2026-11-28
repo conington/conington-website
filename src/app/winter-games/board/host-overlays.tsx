@@ -2,20 +2,24 @@
 
 import { EVENT_CARD_MS, EVENT_TITLE, eventLine, ROUND_MS, SHOW_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
+import { useLeaving } from "./leave";
 
 /** How long each beat of the 3, 2, 1, GO countdown shows. */
 const COUNT_STEP = 900;
 
 /** A big 3, 2, 1, GO over the track at the very start of the race, and never again. */
 export function StartCountdown({ view, now }: { view: BoardView; now: number }) {
-  if (view.phase !== "pick" || view.round !== 1 || view.roundEndsAt == null) return null;
-  const elapsed = ROUND_MS - (view.roundEndsAt - now);
-  if (elapsed < 0 || elapsed >= COUNT_STEP * 4) return null;
-  const step = Math.floor(elapsed / COUNT_STEP);
+  const active = view.phase === "pick" && view.round === 1 && view.roundEndsAt != null;
+  const elapsed = active ? ROUND_MS - (view.roundEndsAt! - now) : -1;
+  const inWindow = elapsed >= 0 && elapsed < COUNT_STEP * 4;
+  const step = inWindow ? Math.floor(elapsed / COUNT_STEP) : 3;
+  const live = active && inWindow ? step : null;
+  const { value: shown, leaving } = useLeaving(live, live == null ? null : String(live));
+  if (shown == null) return null;
   return (
-    <div className="wb-count" role="status" aria-live="assertive">
-      <span key={step} className={`wb-count-word${step === 3 ? " is-go" : ""}`}>
-        {["3", "2", "1", "GO!"][step]}
+    <div className={`wb-count${leaving ? " is-out" : ""}`} role="status" aria-live="assertive">
+      <span key={shown} className={`wb-count-word${shown === 3 ? " is-go" : ""}`}>
+        {["3", "2", "1", "GO!"][shown]}
       </span>
     </div>
   );
@@ -36,12 +40,13 @@ export function eventCardUp(view: BoardView, now: number): boolean {
 
 /** The surprise event: one full-width card for 2 seconds as the round opens, with its one-line rule. */
 export function EventCard({ view, now }: { view: BoardView; now: number }) {
-  if (!eventCardUp(view, now) || !view.event) return null;
-  const e = view.event;
+  const e = eventCardUp(view, now) ? view.event : null;
+  const { value: event, leaving } = useLeaving(e, e ? `${e.kind}-${e.round}` : null);
+  if (!event) return null;
   return (
-    <div className={`wb-event-card is-${e.kind}`} role="status" aria-live="assertive">
-      <p className="wb-event-title">{EVENT_TITLE[e.kind]}</p>
-      <p className="wb-event-line">{eventLine(e)}</p>
+    <div className={`wb-event-card is-${event.kind}${leaving ? " is-out" : ""}`} role="status" aria-live="assertive">
+      <p className="wb-event-title">{EVENT_TITLE[event.kind]}</p>
+      <p className="wb-event-line">{eventLine(event)}</p>
     </div>
   );
 }
@@ -52,29 +57,32 @@ export function EventCard({ view, now }: { view: BoardView; now: number }) {
  * is gone and shows as the next round opens (unless an event card has that moment).
  */
 export function RaceBanner({ view, now }: { view: BoardView; now: number }) {
-  if (eventCardUp(view, now)) return null;
-  if (view.phase === "pick" && view.finalLap) {
-    return (
-      <div className="wb-banner is-final" role="status">
-        <span className="wb-banner-title">FINAL LAP</span>
-        <span className="wb-banner-line">One more round. Farthest wins!</span>
-      </div>
-    );
+  let live: { cls: string; title: string; line: string } | null = null;
+  if (!eventCardUp(view, now)) {
+    if (view.phase === "pick" && view.finalLap) {
+      live = { cls: "is-final", title: "FINAL LAP", line: "One more round. Farthest wins!" };
+    } else {
+      const r = view.result;
+      // The NEW LEADER and FINAL LAP cards already say it; the ribbon covers rounds where another card shows.
+      if (r && view.phase === "pick" && r.kind !== "lead" && r.kind !== "final" && r.moves.length >= 2 && view.round === r.round + 1) {
+        const since = now - (r.at + SHOW_MS);
+        if (since >= 0 && since <= 2000) {
+          const before = soleLeader(r.moves, "from");
+          const after = soleLeader(r.moves, "to");
+          if (before && after && before !== after) {
+            const name = view.players.find((p) => p.id === after)?.name;
+            if (name) live = { cls: "is-lead", title: "LEAD CHANGE", line: `${name} takes the lead` };
+          }
+        }
+      }
+    }
   }
-  const r = view.result;
-  // The NEW LEADER and FINAL LAP cards already say it; the ribbon covers rounds where another card shows.
-  if (!r || view.phase !== "pick" || r.kind === "lead" || r.kind === "final" || r.moves.length < 2 || view.round !== r.round + 1) return null;
-  const since = now - (r.at + SHOW_MS);
-  if (since < 0 || since > 2000) return null;
-  const before = soleLeader(r.moves, "from");
-  const after = soleLeader(r.moves, "to");
-  if (!before || !after || before === after) return null;
-  const name = view.players.find((p) => p.id === after)?.name;
-  if (!name) return null;
+  const { value: banner, leaving } = useLeaving(live, live ? `${live.cls}-${live.title}` : null);
+  if (!banner) return null;
   return (
-    <div className="wb-banner is-lead" role="status">
-      <span className="wb-banner-title">LEAD CHANGE</span>
-      <span className="wb-banner-line">{name} takes the lead</span>
+    <div className={`wb-banner ${banner.cls}${leaving ? " is-out" : ""}`} role="status">
+      <span className="wb-banner-title">{banner.title}</span>
+      <span className="wb-banner-line">{banner.line}</span>
     </div>
   );
 }

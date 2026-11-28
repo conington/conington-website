@@ -428,10 +428,25 @@ const gapY = (g: number) => BOTTOM - g * ROW_GAP - ROW_GAP / 2;
 /** Each zone's sign sits in the gap at the end of the road where the zone begins. */
 const SIGNS: { id: ZoneId; gap: number; x: number }[] = [
   { id: "village", gap: 0, x: LEFT + 260 },
-  { id: "lake", gap: 1, x: LEFT + 170 },
-  { id: "forest", gap: 2, x: RIGHT - 170 },
-  { id: "aurora", gap: 3, x: LEFT + 170 },
+  // Leave room at the ends of these gaps for the horizontal SHORTCUT / ICE BRIDGE plaques.
+  { id: "lake", gap: 1, x: LEFT + 520 },
+  { id: "forest", gap: 2, x: RIGHT - 520 },
+  { id: "aurora", gap: 3, x: LEFT + 520 },
 ];
+
+/** Horizontal fork plaques in the gaps (one per shortcut), off the road. */
+const FORK_NAMES = ["ICE BRIDGE", "SHORTCUT", "SHORTCUT"] as const;
+function forkPlaque(i: number): { x: number; y: number; w: number; h: number; name: string } {
+  const a = pointAt(FORKS[i]);
+  const b = pointAt(Math.round(rowSquares(i + 2)[0]));
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const name = FORK_NAMES[i] ?? "SHORTCUT";
+  const inward = a.x > VIEW_W / 2 ? -1 : 1;
+  const w = name.length * 18 + 36;
+  const h = 46;
+  return { x: mx + inward * 118, y: my, w, h, name };
+}
 
 function ZoneSigns() {
   return (
@@ -462,6 +477,8 @@ function GapScenery() {
     for (let i = 0; i < 9; i += 1) {
       const x = LEFT + 70 + i * ((RIGHT - LEFT - 140) / 8);
       if (sign && Math.abs(x - sign.x) < 190) continue;
+      const plaque = [1, 2, 3].includes(g) ? forkPlaque(g - 1) : null;
+      if (plaque && Math.abs(x - plaque.x) < plaque.w / 2 + 36) continue;
       // Leave room above the start line for the START word.
       if (g === 0 && Math.abs(x - pointAt(0).x) < 110) continue;
       const k = `${g}-${i}`;
@@ -613,18 +630,18 @@ function Forks({ turned }: { turned: boolean }) {
       {FORKS.map((f, i) => {
         const a = pointAt(f);
         const b = pointAt(Math.round(rowSquares(i + 2)[0]));
-        const mx = (a.x + b.x) / 2;
-        // Bends on the right of the picture curve out to the right, so the label sits inside the curve.
-        const my = (a.y + b.y) / 2;
-        const right = a.x > VIEW_W / 2;
+        const plaque = forkPlaque(i);
         return (
           <g key={f}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wb-fork-edge" />
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wb-fork-road" />
             {!turned ? (
-              <text className="wb-fork-word" x={mx + (right ? 30 : -30)} y={my + 9} transform={`rotate(${right ? 90 : -90} ${mx + (right ? 30 : -30)} ${my})`}>
-                SHORTCUT
-              </text>
+              <g className="wb-fork-label" data-fork-label={plaque.name} transform={`translate(${plaque.x} ${plaque.y})`}>
+                <rect className="wb-fork-plate" x={-plaque.w / 2} y={-plaque.h / 2} width={plaque.w} height={plaque.h} rx="11" />
+                <text className="wb-fork-word" x={0} y={12}>
+                  {plaque.name}
+                </text>
+              </g>
             ) : null}
           </g>
         );

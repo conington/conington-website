@@ -144,16 +144,36 @@
 
 /* ---------- The 2 second reveal ---------- */
 .wb-reveal {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 50;
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(10, 31, 74, .72);
-  animation: wb-fade .2s ease-out;
+  background: transparent;
+  animation: none;
   pointer-events: none;
 }
+.wb-reveal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 31, 74, .88);
+  animation: wb-card-in .2s ease-out both;
+  z-index: -1;
+}
+.wb-reveal.is-out::before { animation: wb-shade-out .2s ease-in both; }
+.wb-reveal.is-out .wb-reveal-card { animation: wb-solid-shrink .2s ease-in both; }
+@keyframes wb-card-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wb-card-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes wb-shade-out { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+/* Stay solid while it shrinks, then a quick fade: no half-opacity giant title over the board. */
+@keyframes wb-solid-shrink {
+  0% { transform: scale(1); opacity: 1; }
+  75% { transform: scale(.7); opacity: 1; }
+  100% { transform: scale(.55); opacity: 0; }
+}
+
 .wb-reveal-card {
   max-width: min(900px, 100%);
   padding: 22px 30px 26px;
@@ -407,7 +427,16 @@
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4;
   width: min(92%, 760px); padding: 10px 22px 14px; border-radius: 20px; border: 5px solid #ffffff;
   background: #2b5a9a; text-align: center; box-shadow: 0 8px 0 rgba(10, 31, 74, .7);
+  animation: wb-throw-in .2s ease-out both;
 }
+.wb-throw-banner.is-out { animation: wb-throw-out .2s ease-in both; }
+@keyframes wb-throw-in { from { transform: translateX(-50%) translateY(-16px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+@keyframes wb-throw-out {
+  0% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+  55% { transform: translateX(-50%) translateY(-6px) scale(.9); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-12px) scale(.82); opacity: 0; }
+}
+
 .wb-throw-banner.is-hit { background: #b0102f; }
 .wb-throw-banner.is-ducked { background: #1f8a4c; }
 .wb-throw-title { margin: 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(44px, 6vw, 84px); line-height: .95; letter-spacing: .04em; color: #ffffff; }
@@ -570,8 +599,15 @@
   animation: wb-count-pop .9s ease-out both;
 }
 .wb-count-word.is-go { color: #36e08a; }
-@keyframes wb-count-pop { 0% { transform: scale(1.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: .2; } }
+@keyframes wb-count-pop { 0% { transform: scale(1.7); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 78% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
+.wb-count.is-out { animation: wb-card-out .2s ease-in both; }
 
+.wb-banner.is-out { animation: wb-banner-out .2s ease-in both; }
+@keyframes wb-banner-out {
+  0% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  55% { transform: translate(-50%, -8px) scale(.92); opacity: 1; }
+  100% { transform: translate(-50%, -16px) scale(.84); opacity: 0; }
+}
 .wb-banner {
   position: absolute; top: 8px; left: 50%; z-index: 60; transform: translateX(-50%);
   display: flex; align-items: baseline; gap: 12px; max-width: min(560px, calc(100% - 300px)); padding: 4px 20px;
@@ -671,6 +707,12 @@
 .wb-event-title { margin: 0; font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(54px, 9vw, 120px); line-height: .95; letter-spacing: .02em; }
 .wb-event-line { margin: 8px 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 800; color: #f2ede2; }
 @keyframes wb-event-in { from { transform: scaleY(0); opacity: 0; } }
+.wb-event-card.is-out { animation: wb-event-out .2s ease-in both; }
+@keyframes wb-event-out {
+  0% { transform: scaleY(1); opacity: 1; }
+  75% { transform: scaleY(.5); opacity: 1; }
+  100% { transform: scaleY(.35); opacity: 0; }
+}
 .wb-reveal.is-ram .wb-reveal-card { border-color: #ffffff; background: #b0102f; }
 .wb-reveal.is-freeze .wb-reveal-card, .wb-reveal.is-shield .wb-reveal-card { border-color: #bfe3ff; background: #2b5a9a; }
 .wb-reveal.is-swap .wb-reveal-card { border-color: #ff6fb5; background: #5a1f7a; }
@@ -679,7 +721,8 @@
 .wb-reveal.is-krampus .wb-reveal-card { border-color: #e0103a; background: #1c1b26; }
 .wb-fork-edge { stroke: #0a1f4a; stroke-width: 30; stroke-linecap: round; }
 .wb-fork-road { stroke: #dff3ff; stroke-width: 20; stroke-linecap: round; stroke-dasharray: 16 10; }
-.wb-fork-word { font-family: var(--font-bebas), Impact, sans-serif; font-size: 26px; fill: #dff3ff; letter-spacing: .06em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
+.wb-fork-plate { fill: #0a1f4a; stroke: #ff6fb5; stroke-width: 4; }
+.wb-fork-word { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 36px; fill: #ffffff; letter-spacing: .08em; text-anchor: middle; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
 .wb-route-tag { font-family: var(--font-inter), Arial, sans-serif; font-size: 25px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: #0a1f4a; stroke-width: 5px; fill: #ffffff; }
 .wb-route-tag.is-short { fill: #ff6fb5; }
 .wb-frozen-ring { fill: rgba(191, 227, 255, .45); stroke: #ffffff; stroke-width: 4; stroke-dasharray: 8 5; }
@@ -717,3 +760,8 @@
 .wb-test-target select { max-width: 150px; font: inherit; }
 .wb-test-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .wb-route-tag.is-rammed { fill: #ff6fb5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-reveal, .wb-reveal-card, .wb-event-card, .wb-throw-banner, .wb-banner, .wb-count, .wb-count-word { animation: none; }
+  .wb-reveal.is-out, .wb-event-card.is-out, .wb-throw-banner.is-out, .wb-banner.is-out, .wb-count.is-out { opacity: 0; }
+}

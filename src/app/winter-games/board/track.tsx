@@ -267,11 +267,11 @@ function CandyCane({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 function Reindeer({ x, y, s = 1, flip = false, rudolph = false }: { x: number; y: number; s?: number; flip?: boolean; rudolph?: boolean }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${flip ? -s : s} ${s})`}>
-      <path d="M-26 -4 C-26 -16 14 -18 18 -6 L22 -20 L34 -24 L38 -16 L28 -12 L24 4 C20 10 -20 12 -26 -4 Z" fill="#8a5a3a" stroke="#3d2414" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M-20 4 L-22 24 M-10 6 L-9 24 M8 6 L7 24 M16 4 L18 24" stroke="#3d2414" strokeWidth="5" strokeLinecap="round" />
-      <path d="M28 -22 L24 -38 M24 -38 L18 -44 M24 -38 L30 -46 M32 -22 L36 -36 M36 -36 L32 -44 M36 -36 L44 -40" stroke="#d9c3a5" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M-26 -4 C-26 -16 14 -18 18 -6 L22 -20 L34 -24 L38 -16 L28 -12 L24 4 C20 10 -20 12 -26 -4 Z" fill="#7f95bd" stroke="#16264d" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M-20 4 L-22 24 M-10 6 L-9 24 M8 6 L7 24 M16 4 L18 24" stroke="#16264d" strokeWidth="5" strokeLinecap="round" />
+      <path d="M28 -22 L24 -38 M24 -38 L18 -44 M24 -38 L30 -46 M32 -22 L36 -36 M36 -36 L32 -44 M36 -36 L44 -40" stroke="#dbe6f7" strokeWidth="3" strokeLinecap="round" fill="none" />
       <path d="M-14 -10 C-4 -14 8 -14 14 -8" stroke="#e0103a" strokeWidth="4" fill="none" />
-      <circle cx="40" cy="-17" r={rudolph ? 5 : 3} fill={rudolph ? "#ff2e4d" : "#3d2414"} />
+      <circle cx="40" cy="-17" r={rudolph ? 5 : 3} fill={rudolph ? "#ff2e4d" : "#16264d"} />
     </g>
   );
 }
@@ -355,7 +355,7 @@ function Scenery({ wide }: { wide: boolean }) {
 
 /** What each zone's road looks like. No yellow anywhere. */
 const ZONE_LOOK: Record<ZoneId, { road: string; edge: string; mid: string; sign: string }> = {
-  village: { road: "#9c6244", edge: "#4a2414", mid: "#fff1ea", sign: "#e9b49a" },
+  village: { road: "#9c6244", edge: "#4a2414", mid: "#fff1ea", sign: "#ffb3d1" },
   lake: { road: "#86dbe0", edge: "#0f6f7c", mid: "#e6fdff", sign: "#8ff0f0" },
   forest: { road: "#ffffff", edge: "#c8102e", mid: "#7d0c1f", sign: "#ff8fa3" },
   aurora: { road: "#ddd9ff", edge: "#3b2f86", mid: "#aaa2ea", sign: "#8dffc8" },

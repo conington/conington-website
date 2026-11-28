@@ -5,6 +5,7 @@ import { testModeAllowed } from "./test-mode";
 import { FORKS, hazardAt, HAZARDS, isPresent, JOKES, PRESENTS, RULE_LINE, SHORTCUT_BONUS, TRACK_LENGTH, validateTrack } from "./board";
 import {
   ALL_PICKED_GRACE_MS,
+  STUCK_LIMIT,
   applyHost,
   boardView,
   DUCK_MS,
@@ -42,6 +43,10 @@ import {
   itemFor,
   applyTest,
   applyPlayerMove,
+  BUMP_COOLDOWN_ROUNDS,
+  forkCopy,
+  yetiCopy,
+  BUMP_VICTIM_COOLDOWN_ROUNDS,
   YETI_DELAY_MS,
   type EventKind,
   type BoardState,
@@ -178,6 +183,72 @@ const tests: Record<string, () => void> = {
     assert.equal(s.event?.round, s.round);
     assert.equal(s.throws.filter(isYeti).length, 3);
     assert.throws(() => applyTest(s, "nope", { now: T0 + 2100, allowed: true }), BoardError);
+  },
+
+  "test mode: SHIELD drop and SHORTCUT win / spin out on demand; production ignores both"() {
+    const fork = FORKS[0];
+    for (const what of ["shield", "shortcut-win", "shortcut-spin"] as const) {
+      const s = race(3);
+      assert.equal(applyTest(s, what, { now: T0 + 100, allowed: testModeAllowed({ VERCEL_ENV: "production" }), targetId: "b" }), s, `${what} is ignored in production`);
+    }
+    let s = applyTest(race(3), "shield", { now: T0 + 100, allowed: true, targetId: "b" });
+    assert.equal(player(s, "b").item, "shield");
+    assert.equal(player(s, "a").item, null);
+    for (const [what, spun] of [["shortcut-win", false], ["shortcut-spin", true]] as const) {
+      s = applyTest(race(3), what, { now: T0 + 100, allowed: true, targetId: "a" });
+      assert.equal(player(s, "a").pos, fork - 1);
+      assert.equal(s.routes.a, "short");
+      assert.ok(s.roundEndsAt! <= T0 + 4100);
+      // Even the unluckiest and luckiest dice can't change it.
+      const out = tick(s, s.roundEndsAt!, fixed(spun ? 0.99 : 0));
+      const mine = out.result!.moves.find((m) => m.id === "a")!;
+      assert.equal(mine.spun, spun, what);
+      assert.equal(mine.to, spun ? fork : fork - 1 + player(s, "a").speed + SHORTCUT_BONUS, what);
+      assert.equal(out.testShortcut, null);
+    }
+  },
+
+  "yeti copy: none ducked, some ducked and all ducked each read right, singular and plural"() {
+    const noDuckLine = (c: { line: string }) => assert.ok(!/ducked in time|Everyone else|other sleigh/i.test(c.line), c.line);
+    // Nobody ducked: no "ducked in time" line at all.
+    noDuckLine(yetiCopy(["Alpha"], 1));
+    assert.equal(yetiCopy(["Alpha"], 1).title, "THE YETI GOT ALPHA!");
+    assert.equal(yetiCopy(["Alpha"], 1).line, "Alpha: minus 2 speed.");
+    noDuckLine(yetiCopy(["Alpha", "Beta"], 2));
+    assert.equal(yetiCopy(["Alpha", "Beta"], 2).title, "THE YETI GOT EVERYONE!");
+    assert.equal(yetiCopy(["Alpha", "Beta"], 2).line, "Every sleigh: minus 2 speed.");
+    noDuckLine(yetiCopy(["A", "B", "C", "D", "E"], 5));
+    // Some ducked: the one who did, or everyone else who did.
+    assert.equal(yetiCopy(["Alpha"], 2).line, "Alpha: minus 2 speed. The other sleigh ducked in time.");
+    assert.equal(yetiCopy(["Alpha"], 3).line, "Alpha: minus 2 speed. Everyone else ducked in time.");
+    assert.equal(yetiCopy(["Alpha", "Beta"], 4).title, "THE YETI GOT 2 SLEIGHS!");
+    assert.equal(yetiCopy(["Alpha", "Beta"], 4).line, "Alpha and Beta: minus 2 speed. Everyone else ducked in time.");
+    assert.equal(yetiCopy(["Alpha"], 2, true).line, "Alpha: minus 2 speed. The other sleigh dodged it.");
+    // All ducked.
+    assert.equal(yetiCopy([], 1).title, "NOBODY GOT HIT!");
+    assert.equal(yetiCopy([], 1).line, "The yeti's snowball sailed right over.");
+    assert.equal(yetiCopy([], 3).line, "Everyone ducked the yeti's snowballs.");
+    // And through a real round: nobody ducked reads without the line.
+    let s = race(3, { nextEventRound: 99 });
+    s = applyTest(s, "yeti", { now: T0 + 100, allowed: true });
+    s = setPlayers(s, { a: { pos: openSpot(), speed: 1 }, b: { pos: openSpot(), speed: 1 }, c: { pos: openSpot(), speed: 1 } });
+    s = tick(s, s.roundEndsAt!, fixed(0.9));
+    assert.equal(s.result?.kind, "yeti");
+    assert.equal(s.result?.title, "THE YETI GOT EVERYONE!");
+    assert.ok(!s.result?.line.includes("ducked in time"), s.result?.line);
+  },
+
+  "fork copy: the safe road and the shortcut each read naturally, singular and plural"() {
+    assert.deepEqual(forkCopy([], ["Alpha"]), { title: "SAFE ROAD!", line: "Alpha played it safe." });
+    assert.equal(forkCopy([], ["Alpha", "Beta"]).line, "Alpha and Beta played it safe.");
+    assert.equal(forkCopy([], ["Alpha", "Beta", "Gamma"]).line, "Alpha, Beta and Gamma played it safe.");
+    assert.equal(forkCopy([], ["A", "B", "C", "D"]).line, "A, B and 2 more all played it safe.");
+    assert.deepEqual(forkCopy(["Alpha"], []), { title: "ALPHA TOOK THE SHORTCUT!", line: "Alpha went for it!" });
+    assert.equal(forkCopy(["Alpha"], ["Beta"]).line, "Alpha went for it! Beta played it safe.");
+    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma"]).title, "2 SLEIGHS TOOK THE SHORTCUT!");
+    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma", "Delta"]).line, "Alpha and Beta both went for it! Gamma and Delta played it safe.");
+    assert.equal(forkCopy(["A", "B", "C"], []).line, "A, B and C all went for it!");
+    assert.ok(!/Safe road:|Shortcut:/.test(forkCopy(["Alpha"], ["Beta", "Gamma"]).line));
   },
 
   "events: the first surprise comes in round 3, then every 2 or 3 rounds, never the same twice in a row"() {
@@ -350,23 +421,88 @@ const tests: Record<string, () => void> = {
     s = setPlayers(s, { a: { pos: at, speed: 4, lane: 1 }, b: { pos: at + 2, speed: 2, lane: 1 } });
     s = pick(s, "a", "hold", 1, { now: T0 + 500 });
     s = pick(s, "b", "hold", 1, { now: T0 + 600 });
-    s = settle(s);
+    s = settle(s, fixed(0));
     assert.equal(player(s, "a").pos, at + 4);
     assert.equal(player(s, "b").pos, at + 3);
     assert.equal(s.result?.kind, "ram");
     assert.equal(s.result?.title, "RACER 1 RAMMED RACER 2!");
     assert.equal(s.result?.moves.find((m) => m.id === "b")?.rammed, true);
-    // A ram again next round, with a new leader too: the card goes to the lead change (no RAM
-    // card two rounds running), and the shoved sleigh is still marked rammed for the track.
-    s = tick(s, s.showUntil!, fixed(0.9));
-    const at2 = openSpot();
-    s = setPlayers(s, { a: { pos: at2, speed: 4, lane: 1 }, b: { pos: at2 + 2, speed: 2, lane: 1 } });
-    s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
-    s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 600 });
-    s = settle(s);
-    assert.equal(player(s, "b").pos, at2 + 3);
-    assert.equal(s.result?.kind, "lead");
-    assert.equal(s.result?.moves.find((m) => m.id === "b")?.rammed, true);
+  },
+
+  "bumping is a special moment: the same pair can't bump again for BUMP_COOLDOWN_ROUNDS rounds"() {
+    let s = race(2);
+    const collide = (random: () => number) => {
+      const at = openSpot();
+      s = setPlayers(s, { a: { pos: at, speed: 4, lane: 1 }, b: { pos: at + 2, speed: 2, lane: 1 } });
+      s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
+      s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 600 });
+      s = settle(s, random);
+      const bumped = s.result?.moves.find((m) => m.id === "b")?.rammed === true;
+      assert.equal(player(s, "b").pos, at + (bumped ? 3 : 4));
+      return bumped;
+    };
+    const next = () => {
+      s = tick(s, s.showUntil!, fixed(0.9));
+      // Skip any surprise event or elf so the next round is a plain pick.
+      while (s.phase !== "pick") s = tick(s, (s.showUntil ?? s.elf?.endsAt ?? s.roundEndsAt ?? 0) + 1, fixed(0.9));
+    };
+    assert.equal(collide(fixed(0)), true);
+    // The very next rounds: the same pair lines up again and again, and nothing happens (even with the luckiest roll).
+    for (let i = 1; i < BUMP_COOLDOWN_ROUNDS; i += 1) {
+      next();
+      assert.equal(collide(fixed(0)), false, `round ${s.round} is still on cooldown`);
+    }
+    // After the cooldown they can bump again.
+    next();
+    assert.equal(collide(fixed(0)), true);
+  },
+
+  "bumping: a sleigh that was just shoved can't be shoved again for a few rounds, even by someone else"() {
+    let s = race(3);
+    const collide = (topId: string, otherId: string) => {
+      const at = openSpot();
+      s = setPlayers(s, { [topId]: { pos: at, speed: 4, lane: 1 }, [otherId]: { pos: at + 2, speed: 2, lane: 1 }, ...Object.fromEntries(ids.slice(0, 3).filter((id) => id !== topId && id !== otherId).map((id) => [id, { pos: 3, speed: 1, lane: 0 }])) });
+      for (const id of ids.slice(0, 3)) s = pick(s, id, "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
+      s = settle(s, fixed(0));
+      return s.result!.moves.find((m) => m.id === otherId)!.rammed === true;
+    };
+    const next = () => {
+      s = tick(s, s.showUntil!, fixed(0.9));
+      while (s.phase !== "pick") s = tick(s, (s.showUntil ?? s.elf?.endsAt ?? s.roundEndsAt ?? 0) + 1, fixed(0.9));
+    };
+    assert.equal(collide("a", "b"), true);
+    for (let i = 1; i < BUMP_VICTIM_COOLDOWN_ROUNDS; i += 1) {
+      next();
+      assert.equal(collide("c", "b"), false, `b was just shoved (round ${s.round})`);
+    }
+    next();
+    assert.equal(collide("c", "b"), true, "after the victim cooldown a different sleigh can shove b");
+  },
+
+  "bumping: over 80 rounds of forced collisions, a pair bumps only now and then"() {
+    let s = race(2);
+    let rams = 0;
+    let rounds = 0;
+    const random = (() => {
+      let a = 7;
+      return () => {
+        a = (a * 1664525 + 1013904223) % 4294967296;
+        return a / 4294967296;
+      };
+    })();
+    while (rounds < 80 && s.phase !== "won") {
+      while (s.phase !== "pick" && s.phase !== "won") s = tick(s, (s.showUntil ?? s.elf?.endsAt ?? s.roundEndsAt ?? 0) + 1, random);
+      if (s.phase !== "pick") break;
+      const at = openSpot();
+      s = setPlayers(s, { a: { pos: at, speed: 4, lane: 1 }, b: { pos: at + 2, speed: 2, lane: 1 } });
+      s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
+      s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 600 });
+      s = settle(s, random);
+      if (s.result?.moves.some((m) => m.rammed)) rams += 1;
+      rounds += 1;
+    }
+    assert.ok(rounds >= 60);
+    assert.ok(rams >= 10 && rams <= Math.ceil(rounds / BUMP_COOLDOWN_ROUNDS), `${rams} bumps in ${rounds} rounds`);
   },
 
   "big moment: every round names someone; quiet rounds go to the biggest mover"() {
@@ -860,12 +996,45 @@ const tests: Record<string, () => void> = {
     assert.deepEqual(x, y);
   },
 
-  "12 players race about 30 minutes: median 25 to 30, p90 under 30, the clock caps it"() {
-    const mins = Array.from({ length: 300 }, (_, i) => playGame(12, i + 1).minutes).sort((a, b) => a - b);
+  "stuck streak: a sleigh already held back STUCK_LIMIT rounds in a row can't be frozen or swapped away again"() {
+    const at = openSpot();
+    let f = race(3);
+    f = setPlayers(f, { a: { pos: at, speed: 1, lane: 0, item: "freeze" }, b: { pos: at + 5, speed: 2, lane: 1 }, c: { pos: at + 9, speed: 3, lane: 2 } });
+    f = { ...f, stuck: { c: STUCK_LIMIT } };
+    f = armItem(f, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c"]) f = pick(f, id, "hold", 1, { now: T0 + 500 });
+    f = settle(f);
+    assert.ok(player(f, "c").pos > at + 9, "the leader drove on");
+    assert.equal(f.stuck?.c, 0);
+
+    let w = race(3);
+    w = setPlayers(w, { a: { pos: at, speed: 1, lane: 0, item: "swap" }, b: { pos: at + 5, speed: 1, lane: 1 }, c: { pos: at + 9, speed: 1, lane: 2 } });
+    w = { ...w, stuck: { b: STUCK_LIMIT } };
+    w = armItem(w, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c"]) w = pick(w, id, "hold", 1, { now: T0 + 500 });
+    w = settle(w);
+    assert.equal(player(w, "b").pos, at + 6, "b was not swapped back");
+    assert.equal(player(w, "a").pos, at + 10, "a traded with c instead");
+  },
+
+  "stuck streak: no sleigh makes zero progress more than 2 rounds in a row, at any group size"() {
+    for (const n of [2, 4, 6, 12]) {
+      for (let i = 0; i < 120; i += 1) {
+        const g = playGame(n, 7000 + i);
+        assert.ok(g.stuckMax <= STUCK_LIMIT, `${n} players, game ${i}: stuck ${g.stuckMax} rounds in a row`);
+      }
+    }
+  },
+
+  "12 players race about 30 minutes (human-speed picks): median 25 to 28, p90 under 30, the clock rarely decides"() {
+    const games = Array.from({ length: 300 }, (_, i) => playGame(12, i + 1));
+    const mins = games.map((g) => g.minutes).sort((a, b) => a - b);
     const median = mins[150];
     const p90 = mins[270];
-    assert.ok(median >= 25 && median <= 30, `median ${median}`);
-    assert.ok(p90 < 30, `p90 ${p90}`);
+    assert.ok(median >= 25 && median <= 28.5, `median ${median}`);
+    assert.ok(p90 <= 30, `p90 ${p90}`);
+    const byClock = games.filter((g) => g.reason === "time").length;
+    assert.ok(byClock <= 15, `${byClock} of 300 games were decided by the clock`);
     // The 30 minute clock is the hard cap: a game can only run past it by the last round's reveal.
     assert.ok(mins[mins.length - 1] < 31, `max ${mins[mins.length - 1]}`);
   },

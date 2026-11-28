@@ -307,6 +307,9 @@ const TESTS: { what: TestWhat; label: string }[] = [
   { what: "stampede", label: "Stampede" },
   { what: "candy", label: "Candy" },
   { what: "krampus", label: "Krampus" },
+  { what: "shield", label: "Shield drop" },
+  { what: "shortcut-win", label: "Shortcut: win" },
+  { what: "shortcut-spin", label: "Shortcut: spin out" },
 ];
 
 /** Preview-only: drop a snowball (its driver gets DUCK!) or start a surprise event, on demand. */
@@ -323,7 +326,7 @@ function TestPanel({ view, onError, onView }: { view: BoardView; onError: (messa
     <div className="wb-test" data-testid="wb-test">
       <p className="wb-test-title">Test mode (previews only)</p>
       <label className="wb-test-target">
-        Snowball at{" "}
+        Aim at{" "}
         <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
           <option value="">anyone</option>
           {view.players.map((p) => (

@@ -203,9 +203,11 @@
 .wb-reveal.is-coal .wb-reveal-card { border-color: #9aa3b5; background: #1c1b26; }
 .wb-reveal.is-win .wb-reveal-card { border-color: #ffffff; background: #1f8a4c; }
 .wb-reveal.is-elf .wb-reveal-card { border-color: #4cd07d; background: #0d2350; display: flex; flex-direction: column; align-items: center; }
-.wb-reveal.is-compact .wb-reveal-card { padding: 14px 16px 16px; }
-.wb-reveal.is-compact .wb-reveal-title { font-size: clamp(44px, 14vw, 88px); }
-.wb-reveal.is-compact .wb-reveal-line { font-size: clamp(18px, 4.6vw, 24px); }
+.wb-reveal.is-compact { grid-template-columns: minmax(0, 1fr); padding: 8px; }
+.wb-reveal.is-compact .wb-reveal-card { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 10px 10px 12px; border-radius: 16px; border-width: 3px; box-shadow: 0 6px 0 rgba(0, 0, 0, .35); }
+.wb-reveal.is-compact .wb-reveal-title { font-size: clamp(22px, min(6.4vw, 5dvh), 44px); line-height: 1; overflow-wrap: anywhere; text-wrap: balance; }
+.wb-reveal.is-compact .wb-reveal-line { margin-top: 6px; font-size: clamp(12px, min(3.3vw, 2.3dvh), 17px); line-height: 1.2; overflow-wrap: anywhere; }
+.wb-reveal.is-compact.is-elf .wb-reveal-card { align-items: center; }
 @keyframes wb-fade { from { opacity: 0; } }
 @keyframes wb-popin { from { transform: scale(.7); opacity: 0; } }
 
@@ -337,7 +339,7 @@
 .wb-speed-dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #bfe3ff; background: transparent; }
 .wb-speed-dots span.is-on { background: #8fd8f5; }
 .wb-speed-dots span.is-on.is-hot { background: #e0103a; border-color: #ffffff; }
-.wb-choices { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.wb-choices { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 8px; }
 .wg-root .wb-choice-btn {
   min-height: 74px;
   border-radius: 18px;
@@ -509,11 +511,22 @@
   background-attachment: scroll, scroll, scroll, fixed, fixed, fixed, fixed;
 }
 
-/* A good duck on the player's screen. */
-.wb-cockpit.is-dodged { background: #1f8a4c; border-radius: 24px; border: 4px solid #ffffff; animation: wb-popin .35s cubic-bezier(.3, 1.6, .5, 1); }
-.wb-dodged-title { margin: 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(72px, 14vw, 150px); line-height: .9; color: #ffffff; text-align: center; }
-.wb-cockpit.is-dodged { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: min(60dvh, 460px); padding: 24px; }
-.wb-cockpit.is-dodged .wb-takeover-line { color: #ffffff; font-size: clamp(20px, 2.4vw, 30px); }
+/* DUCK! and a good duck, on top of the player's little track. The control buttons stay put underneath. */
+.wb-duck-layer, .wb-dodged-layer { position: absolute; inset: 0; z-index: 6; display: flex; }
+.wg-root .wb-duck-layer .wb-duck-btn {
+  flex: 1; min-height: 0; width: 100%; padding: 8px; border-radius: 0; border: 0; box-shadow: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+}
+.wb-duck-word { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(44px, min(15dvh, 16vw), 150px); line-height: .95; letter-spacing: .04em; }
+.wb-duck-from { font-family: var(--font-inter), Arial, sans-serif; font-size: clamp(14px, 1.6dvh, 18px); text-transform: none; font-weight: 800; letter-spacing: 0; line-height: 1.15; }
+.wb-duck-keys { font-family: var(--font-inter), Arial, sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0; opacity: .9; }
+.wb-dodged-layer {
+  flex-direction: column; justify-content: center; align-items: center; gap: 8px; padding: 12px; text-align: center;
+  background: #1f8a4c; animation: wb-popin .35s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wb-dodged-title { margin: 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: clamp(40px, min(11dvh, 12vw), 120px); line-height: .9; color: #ffffff; text-align: center; }
+.wb-dodged-layer .wb-takeover-line { color: #ffffff; font-size: 18px; }
+@media (hover: none), (max-width: 1023px) { .wb-duck-keys { display: none; } }
 .wb-keys kbd + kbd { margin-left: 2px; }
 
 /* ---------- North Pole wonderland (looks only; cheap motion: opacity and transform) ---------- */
@@ -657,7 +670,10 @@
 /* Every click: the button squishes and turns pink with LOCKED IN! before the server answers. Never greyed out. */
 .wg-root .wb-choice-btn.is-on, .wg-root .wb-item-btn.is-on, .wg-root .wb-name-btn.is-on { background: #ff6fb5; color: #0a1f4a; }
 .wg-root .wb-steer-btn, .wg-root .wb-item-btn, .wg-root .wb-name-btn { position: relative; }
-.wg-root .wb-steer-btn .wb-picked-tag, .wg-root .wb-item-btn .wb-picked-tag, .wg-root .wb-name-btn .wb-picked-tag { top: -12px; right: 6px; transform: none; font-size: 11px; white-space: nowrap; }
+.wg-root .wb-item-btn .wb-picked-tag, .wg-root .wb-name-btn .wb-picked-tag { top: -14px; right: 10px; transform: none; font-size: 11px; white-space: nowrap; }
+/* Narrow buttons (steer, fork): the tag sits centered on the top edge, above the label, never over it. */
+.wg-root .wb-steer-btn .wb-picked-tag, .wg-root .wb-fork-btn .wb-picked-tag { top: -17px; left: 50%; right: auto; transform: translateX(-50%); font-size: 11px; white-space: nowrap; }
+.wb-steer-row, .wb-fork-row { margin-top: 14px; }
 .wg-root .is-bump0 { animation: wb-bump0 .26s cubic-bezier(.3, 1.6, .5, 1); }
 .wg-root .is-bump1 { animation: wb-bump1 .26s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes wb-bump0 { 0% { transform: scale(1); } 35% { transform: scale(.9, .84); } 100% { transform: scale(1); } }
@@ -700,7 +716,7 @@
   animation: wb-event-in .35s cubic-bezier(.3, 1.4, .5, 1);
 }
 .wb-event-card.is-blizzard { background: #2b5a9a; }
-.wb-event-card.is-stampede { background: #7a3b1c; }
+.wb-event-card.is-stampede { background: #1b6b3f; }
 .wb-event-card.is-candy { background: #b0102f; }
 .wb-event-card.is-krampus { background: #1c1b26; border-color: #e0103a; }
 .wb-event-card.is-yeti { background: #0e5e6b; }
@@ -735,8 +751,14 @@
 .wg-root .wb-fork-btn.is-short { background: #e0103a; color: #ffffff; }
 .wg-root .wb-fork-btn.is-safe { background: #1f8a4c; color: #ffffff; }
 .wg-root .wb-fork-btn.is-on { background: #ff6fb5; color: #0a1f4a; border-color: #ffffff; outline: 4px solid #ff6fb5; outline-offset: 2px; }
-.wg-root .wb-fork-btn .wb-picked-tag { top: -12px; right: 6px; transform: none; font-size: 11px; }
+/* The tag sits ON the top edge of the button, never over its label (it used to cover SLOW DOWN). */
+.wg-root .wb-choice-btn .wb-picked-tag { top: -20px; right: 12px; transform: none; font-size: 11px; white-space: nowrap; }
 .wb-howto.is-twist { color: #ffb3d9; font-weight: 900; }
+@media (max-width: 719px) {
+  /* Beside the little track the fork buttons are narrow: stack them so SHORTCUT and its tag always fit. */
+  .wb-fork-row { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .wg-root .wb-fork-btn { min-height: 52px; font-size: 28px; }
+}
 @media (prefers-reduced-motion: reduce) { .wb-event-card, .wb-candy-present { animation: none; } }
 
 /* Host: the "X of 12 locked in" count, big pink so it reads across a room on a screen share. */

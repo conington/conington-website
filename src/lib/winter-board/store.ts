@@ -3,7 +3,7 @@ import { Redis } from "@upstash/redis";
 import { winterKey } from "@/lib/winter-games/keys";
 import { memoryStoreAllowed, readRedisCredentials } from "@/lib/winter-trivia/store";
 
-import { BoardError, freshBoard, loadBoard, type BoardState } from "./logic";
+import { BoardError, freshBoard, isUnsaved, loadBoard, type BoardState } from "./logic";
 
 /** One sitting. Refreshed on every write, so an old game ages out. */
 const STATE_TTL_SECONDS = 60 * 60 * 24 * 2;
@@ -64,11 +64,22 @@ function assertConfigured(): BoardBackend {
   return kind;
 }
 
+/**
+ * Reads the board. If nothing usable is saved yet, the new room is saved FIRST (once: whoever gets there
+ * first wins, everyone else reads that one). Otherwise every poll would invent its own epoch from the clock,
+ * and a screen that saw a later invented epoch than the one the first join saved would ignore every update
+ * after it: the host's racer list stopped growing until the page was reloaded.
+ */
+export async function readFromRedis(redis: Redis): Promise<BoardState> {
+  const loaded = loadBoard(await redis.get<unknown>(dataKey()));
+  if (!isUnsaved(loaded)) return loaded;
+  return mutateWithScripts(redis, (current) => current);
+}
+
 export async function readBoard(): Promise<BoardState> {
   if (assertConfigured() === "memory") return structuredClone(memoryBucket().state);
   try {
-    const raw = await getRedis().get<unknown>(dataKey());
-    return loadBoard(raw);
+    return await readFromRedis(getRedis());
   } catch (error) {
     if (error instanceof BoardError) throw error;
     console.error("winter-board read failed");
@@ -106,14 +117,14 @@ const MAX_TRIES = 24;
 /** Set when the Redis server refuses the scripts, so the lock path is used instead. */
 let scriptsBroken = false;
 
-async function mutateWithScripts(redis: Redis, fn: (state: BoardState) => BoardState): Promise<BoardState> {
+export async function mutateWithScripts(redis: Redis, fn: (state: BoardState) => BoardState): Promise<BoardState> {
   for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
     const raw = await redis.eval<string[], unknown[]>(READ_WITH_TOKEN, [dataKey(), tokenKey()], []);
     const [data, token] = Array.isArray(raw) ? raw : ["", ""];
     const loaded = loadBoard(data === "" ? null : data);
     const next = fn(loaded);
     // A mutation that changed nothing (for example a timer another screen already settled) writes nothing.
-    if (next === loaded) return next;
+    if (next === loaded && !isUnsaved(loaded)) return next;
     const written = await redis.eval<string[], number>(
       WRITE_IF_UNCHANGED,
       [dataKey(), tokenKey()],
@@ -140,7 +151,7 @@ async function mutateWithLock(redis: Redis, fn: (state: BoardState) => BoardStat
     const raw = await redis.get<unknown>(dataKey());
     const loaded = loadBoard(raw);
     const next = fn(loaded);
-    if (next !== loaded) {
+    if (next !== loaded || isUnsaved(loaded)) {
       await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
       // Anyone mid-way through a scripted write must start over.
       await redis.set(tokenKey(), crypto.randomUUID(), { ex: STATE_TTL_SECONDS });

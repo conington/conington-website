@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 
-import { applyHost, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
+import type { Redis } from "@upstash/redis";
+
+import { isNewer } from "@/app/winter-games/board/client";
+import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
 import { PLAYER_SETTLE_LAG_MS, pollBoard, type BoardStore } from "./poll";
+import { mutateWithScripts, readFromRedis } from "./store";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
@@ -157,9 +161,71 @@ async function testPlayersLeaveTimersToTheBigScreen() {
   console.log("players leave timers to the big screen: 12 player polls, 0 writes; big screen 1 write; no big screen: settled after the lag");
 }
 
+/** The bits of Upstash the board uses, with a round trip on every call (so reads and writes can interleave). */
+function fakeRedis(lag: () => number) {
+  const kv = new Map<string, string>();
+  const redis = {
+    get: async (key: string) => {
+      await sleep(lag());
+      const value = kv.get(key);
+      return value == null ? null : JSON.parse(value);
+    },
+    eval: async (script: string, keys: string[], args: string[]) => {
+      await sleep(lag());
+      if (script.includes("wb-read")) return [kv.get(keys[0]) ?? "", kv.get(keys[1]) ?? ""];
+      if ((kv.get(keys[1]) ?? "") !== args[0]) return 0;
+      kv.set(keys[0], args[2]);
+      kv.set(keys[1], args[1]);
+      return 1;
+    },
+  };
+  return redis as unknown as Redis;
+}
+
+async function testHostListKeepsGrowingWhileItsPageStaysOpen() {
+  // The host page is open BEFORE anyone has joined (nothing saved yet). Players then join one by one,
+  // some right in the middle of a host poll. Every name must reach the host with no reload.
+  // (Used to fail: each poll invented its own epoch from the clock; one that landed between a join's read
+  // and its write was newer than the epoch the join saved, so the host ignored every update after it.)
+  let stuck = 0;
+  let worstMs = 0;
+  const trials = 40;
+  for (let trial = 0; trial < trials; trial += 1) {
+    let n = 0;
+    const redis = fakeRedis(() => 2 + (n++ % 3));
+    let view = boardView(await readFromRedis(redis), null);
+    let polling = true;
+    const host = (async () => {
+      while (polling) {
+        const next = boardView(await readFromRedis(redis), null);
+        if (isNewer(view, next)) view = next;
+        await sleep(3);
+      }
+    })();
+    await sleep(trial * 1.3); // a different phase against the host's poll each time
+    const names = ["Star Bright", "Frost Bear", "Holly Jay"];
+    for (const [i, name] of names.entries()) {
+      const t0 = Date.now();
+      await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: `00000000-0000-4000-8000-00000000000${i}`, name, tree: null }, Date.now()));
+      while (!view.players.some((p) => p.name === name) && Date.now() - t0 < 2000) await sleep(5);
+      worstMs = Math.max(worstMs, Date.now() - t0);
+      if (!view.players.some((p) => p.name === name)) {
+        stuck += 1;
+        break;
+      }
+    }
+    polling = false;
+    await host;
+  }
+  assert.equal(stuck, 0, `${stuck} of ${trials} hosts never saw a name that joined`);
+  assert.ok(worstMs < 2000, `slowest name took ${worstMs} ms`);
+  console.log(`host list: ${trials} games, 3 players joining one by one with the page open: every name arrived (slowest ${worstMs} ms), 0 stuck`);
+}
+
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
   .then(testPlayersLeaveTimersToTheBigScreen)
+  .then(testHostListKeepsGrowingWhileItsPageStaysOpen)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

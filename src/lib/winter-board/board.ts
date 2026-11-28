@@ -6,7 +6,7 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 500;
+export const TRACK_LENGTH = 340;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 import type { BoardView, Choice, Route } from "@/lib/winter-board/logic";
 import { EVENT_TITLE, eventLine, ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
@@ -66,6 +66,29 @@ type PickBody = { round?: number; choice?: Choice; useItem?: boolean; lane?: Lan
 type Control = "choice" | "steer" | "route" | "item" | "throw" | "duck" | "vote";
 /** What this player clicked for one round: shown at once, then confirmed by the server. */
 type Plan = { choice?: Choice; lane?: Lane; arm?: boolean; route?: Route };
+
+/**
+ * A mouse or pen press counts the moment it goes DOWN (pressDown). If the screen re-renders under a held press
+ * (a snowball arrives, DUCK! opens or closes), the browser may never send the click, and it must not be lost.
+ * Touch and the keyboard still use the click (those buttons are never re-created). The flag lives on the
+ * button itself, so the click that follows a handled press is skipped and never counts twice.
+ */
+function pressDown(e: PointerEvent<HTMLButtonElement>, act: () => void) {
+  const button = e.currentTarget;
+  if (e.pointerType !== "touch" && e.button === 0) {
+    button.dataset.down = "1";
+    act();
+  } else delete button.dataset.down;
+}
+function pressClick(e: MouseEvent<HTMLButtonElement>, act: () => void) {
+  const button = e.currentTarget;
+  // (A keyboard click has detail 0 and always counts.)
+  if (e.detail > 0 && button.dataset.down) {
+    delete button.dataset.down;
+    return;
+  }
+  act();
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const clampLane = (lane: number) => Math.max(0, Math.min(2, lane)) as Lane;
@@ -152,8 +175,8 @@ function Cockpit({
   const bump = (key: string) => setBumps((b) => ({ ...b, [key]: (b[key] ?? 0) + 1 }));
   const bumpClass = (key: string) => (bumps[key] ? ` is-bump${(bumps[key] ?? 0) % 2}` : "");
   const chains = useRef<Partial<Record<Control, Promise<unknown>>>>({});
+  const flashTimer = useRef(0);
   const deliver = useDeliver(playerId, onView, refresh);
-
   const thisRound = mine.round === view.round ? mine : null;
   const shownPick: Choice | null = queued?.choice ?? thisRound?.choice ?? you?.pick ?? null;
   const shownLane: Lane = queued?.lane ?? thisRound?.lane ?? me.lane;
@@ -234,7 +257,9 @@ function Cockpit({
     // Already at the edge: say so (EDGE!) rather than LOCKED IN! for a move that can't happen.
     setFlash(dir);
     setAtEdge(lane === shownLane);
-    window.setTimeout(() => setFlash((f) => (f === dir ? null : f)), 700);
+    // (One timer: an older click's timer must not clear the tag a newer click just showed.)
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 700);
     if (lane === shownLane) return;
     if (!live) {
       queue({ lane }, view.round);
@@ -354,28 +379,25 @@ function Cockpit({
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
   const roundEvent = view.event && view.event.round === view.round && view.phase === "pick" ? view.event : null;
 
-  if (incoming) {
-    return (
-      <div className="wb-cockpit is-takeover">
-        <button type="button" className={`wb-duck-btn${bumpClass("duck")}`} onClick={duckNow}>
-          DUCK!
-        </button>
-        <p className="wb-takeover-line">{incoming.from.name} threw a snowball at you!</p>
-        <p className="wb-keys">Click DUCK! or press <kbd>D</kbd> or <kbd>Space</kbd></p>
-      </div>
-    );
-  }
+  // DUCK! and DUCKED! sit on top of the little track. The steer, fork and speed buttons stay on screen
+  // (the same elements, never re-created), so a click right before, during or after a snowball is never lost.
+  const duckLayer = incoming ? (
+    <div className="wb-duck-layer">
+      <button type="button" className={`wb-duck-btn${bumpClass("duck")}`} onPointerDown={(e) => pressDown(e, () => duckNow())} onClick={(e) => pressClick(e, () => duckNow())}>
+        <span className="wb-duck-word">DUCK!</span>
+        <span className="wb-duck-from">{incoming.from.name} threw a snowball at you!</span>
+        <span className="wb-duck-keys">Click, or press <kbd>D</kbd> or <kbd>Space</kbd></span>
+      </button>
+    </div>
+  ) : dodged ? (
+    <div className="wb-dodged-layer" role="status" aria-live="assertive">
+      <p className="wb-dodged-title">DUCKED!</p>
+      <p className="wb-takeover-line">Missed you! {dodged.from.name}&apos;s snowball flew right over.</p>
+    </div>
+  ) : null;
 
-  if (dodged) {
-    return (
-      <div className="wb-cockpit is-takeover is-dodged" role="status" aria-live="assertive">
-        <p className="wb-dodged-title">DUCKED!</p>
-        <p className="wb-takeover-line">Missed you! {dodged.from.name}&apos;s snowball flew right over.</p>
-      </div>
-    );
-  }
-
-  if (voting) {
+  // (A snowball coming at you always beats the elf vote and the aim screen.)
+  if (voting && !duckLayer) {
     return (
       <div className="wb-cockpit is-takeover">
         <p className="wb-takeover-title">ELF VOTE!</p>
@@ -387,7 +409,7 @@ function Cockpit({
         </div>
         <div className="wb-name-grid" role="group" aria-label="Vote for a sleigh">
           {pool.map((p, i) => (
-            <button key={p.id} type="button" className={`wb-name-btn${shownVote === p.id ? " is-on" : ""}${bumpClass(`vote-${p.id}`)}`} aria-pressed={shownVote === p.id} onClick={() => vote(p.id)}>
+            <button key={p.id} type="button" className={`wb-name-btn${shownVote === p.id ? " is-on" : ""}${bumpClass(`vote-${p.id}`)}`} aria-pressed={shownVote === p.id} onPointerDown={(e) => pressDown(e, () => vote(p.id))} onClick={(e) => pressClick(e, () => vote(p.id))}>
               {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.id === playerId ? `${p.name} (you)` : p.name}
               {shownVote === p.id ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
@@ -398,7 +420,7 @@ function Cockpit({
     );
   }
 
-  if (aiming) {
+  if (aiming && !duckLayer) {
     return (
       <div className="wb-cockpit is-takeover">
         <p className="wb-takeover-title">AIM!</p>
@@ -408,7 +430,7 @@ function Cockpit({
         </div>
         <div className="wb-name-grid" role="group" aria-label="Pick a sleigh to hit">
           {others.map((p, i) => (
-            <button key={p.id} type="button" className="wb-name-btn" onClick={() => throwAt(p.id)}>
+            <button key={p.id} type="button" className="wb-name-btn" onPointerDown={(e) => pressDown(e, () => throwAt(p.id))} onClick={(e) => pressClick(e, () => throwAt(p.id))}>
               {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.name}
             </button>
@@ -427,6 +449,7 @@ function Cockpit({
         <div className="wb-mini-track">
           <TrackSvg view={shownView} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
           <Reveal view={view} now={now} elf={elf} compact />
+          {duckLayer}
         </div>
         <div className="wb-side">
           {view.phase !== "lobby" && you ? (
@@ -452,7 +475,7 @@ function Cockpit({
                   type="button"
                   className={`wb-fork-btn is-${route}${shownRoute === route ? " is-on" : ""}${bumpClass(route)}`}
                   aria-pressed={shownRoute === route}
-                  onClick={() => pickRoute(route)}
+                  onPointerDown={(e) => pressDown(e, () => pickRoute(route))} onClick={(e) => pressClick(e, () => pickRoute(route))}
                 >
                   {route === "short" ? "SHORTCUT" : "SAFE ROAD"}
                   {shownRoute === route ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
@@ -465,7 +488,7 @@ function Cockpit({
               type="button"
               className={`wb-steer-btn${flash === -1 ? " is-on" : ""}${bumpClass("left")}`}
               aria-label="Steer left"
-              onClick={() => steerBy(-1)}
+              onPointerDown={(e) => pressDown(e, () => steerBy(-1))} onClick={(e) => pressClick(e, () => steerBy(-1))}
             >
               <Arrow dir="left" />
               {flash === -1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
@@ -482,7 +505,7 @@ function Cockpit({
               type="button"
               className={`wb-steer-btn${flash === 1 ? " is-on" : ""}${bumpClass("right")}`}
               aria-label="Steer right"
-              onClick={() => steerBy(1)}
+              onPointerDown={(e) => pressDown(e, () => steerBy(1))} onClick={(e) => pressClick(e, () => steerBy(1))}
             >
               <Arrow dir="right" />
               {flash === 1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
@@ -522,7 +545,7 @@ function Cockpit({
                   type="button"
                   className={`wb-choice-btn is-${choice}${on ? " is-on" : ""}${bumpClass(choice)}`}
                   aria-pressed={on}
-                  onClick={() => pickSpeed(choice)}
+                  onPointerDown={(e) => pressDown(e, () => pickSpeed(choice))} onClick={(e) => pressClick(e, () => pickSpeed(choice))}
                 >
                   {label}
                   {on ? <span className="wb-picked-tag">{later ? "LOCKED IN! NEXT ROUND" : "LOCKED IN!"}</span> : null}
@@ -535,7 +558,7 @@ function Cockpit({
               type="button"
               className={`wb-item-btn${armed || aimQueued ? " is-on" : ""}${bumpClass("item")}`}
               aria-pressed={armed || aimQueued}
-              onClick={armItem}
+              onPointerDown={(e) => pressDown(e, () => armItem())} onClick={(e) => pressClick(e, () => armItem())}
             >
               <span className="wb-item-name">{ITEM_LABEL[you.item]}</span>
               <span className="wb-item-line">

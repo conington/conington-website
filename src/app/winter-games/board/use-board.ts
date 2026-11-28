@@ -43,25 +43,42 @@ export function useBoard(playerId: string | null, enabled = true, host = false) 
     if (!enabled) return;
     let cancelled = false;
     let timer = 0;
+    let running = false;
     const tick = async () => {
+      window.clearTimeout(timer);
+      if (running) return;
+      running = true;
       try {
         const next = await getJson<BoardView>(url);
         if (!cancelled) apply(next);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Can't reach the board.");
       } finally {
+        running = false;
         if (!cancelled) {
           const delay = pollDelay(latest.current);
-          timer = window.setTimeout(tick, document.hidden ? delay * 3 : delay);
+          // The big screen never slows down when it's covered (screen sharing, another window on top):
+          // its racer list must keep up. Players' phones back off in the background.
+          timer = window.setTimeout(tick, document.hidden && !host ? delay * 3 : delay);
         }
       }
     };
     void tick();
+    // Coming back to the tab or the network: look right away instead of waiting for the next timer.
+    const wake = () => {
+      if (!document.hidden) void tick();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    window.addEventListener("focus", wake);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("focus", wake);
     };
-  }, [url, enabled, apply]);
+  }, [url, enabled, apply, host]);
 
   return { view, error, setError, apply, refresh };
 }

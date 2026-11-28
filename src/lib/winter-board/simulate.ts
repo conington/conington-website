@@ -2,8 +2,8 @@
  * Plays many 12-player Sleigh Kart races with simulated people and reports how long they take.
  * Run: npx tsx src/lib/winter-board/simulate.ts [games]
  *
- * Assumptions: each player clicks a speed 2 to 8 seconds into the round (a realistic human spread;
- * 3% sit a round out and HOLD, which makes that round wait for its timer); the round ends as soon as
+ * Assumptions: each player clicks a speed like a person on a Webex call (usually 8 to 15 seconds into the round,
+ * some faster, a few slower; 3% sit a round out and HOLD, which makes that round wait for its timer); the round ends as soon as
  * everyone who is here has picked; every round adds the 1 second glide plus the 2 second reveal.
  * Players drive like people do: mostly speed up, steer out of a hazard's lane some of the time (or ease off), throw a snowball at the sleigh just ahead soon after grabbing one (the target
  * ducks half the time), and everyone votes when the elf shows up (8 seconds each time). At a fork about
@@ -21,6 +21,18 @@ function mulberry32(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * How long a person takes to click a speed, from the round opening (12 people on a Webex call):
+ * usually 8 to 15 seconds, some faster (3 to 8), a few slower (15 to 17.8), and 3% sit the round out.
+ */
+export function pickDelayMs(random: () => number): number {
+  const r = random();
+  if (r < 0.03) return Infinity;
+  if (r < 0.13) return 3000 + random() * 5000;
+  if (r < 0.2) return 15000 + random() * 2800;
+  return 8000 + random() * 7000;
 }
 
 function hazardSoon(pos: number, speed: number, lane: number): boolean {
@@ -52,6 +64,33 @@ export function playGame(players: number, seed: number) {
   let elves = 0;
   let throws = 0;
   let hits = 0;
+  let bumps = 0;
+  let bumpRounds = 0;
+  let countedAt = -1;
+  const streak = new Map<string, number>();
+  let stuckMax = 0;
+  let stuckRounds = 0;
+  let playerRounds = 0;
+  let progress = 0;
+  const countBumps = () => {
+    const r = state.result;
+    if (!r || r.at === countedAt) return;
+    countedAt = r.at;
+    const n = r.moves.filter((m) => m.rammed).length;
+    bumps += n;
+    if (n > 0) bumpRounds += 1;
+    // Real progress every round: how far each sleigh got, and how many rounds in a row one made none.
+    for (const m of r.moves) {
+      const net = m.to - m.from;
+      playerRounds += 1;
+      progress += net;
+      if (net <= 0) {
+        stuckRounds += 1;
+        streak.set(m.id, (streak.get(m.id) ?? 0) + 1);
+        stuckMax = Math.max(stuckMax, streak.get(m.id)!);
+      } else streak.set(m.id, 0);
+    }
+  };
   const safe = (fn: () => BoardState) => {
     try {
       state = fn();
@@ -60,12 +99,13 @@ export function playGame(players: number, seed: number) {
     }
   };
   while (state.phase !== "won" && rounds < 1000) {
+    countBumps();
     if (state.phase === "pick") {
       rounds += 1;
       const round = state.round;
       const starts = now;
       const answers = state.players
-        .map((p, i) => ({ p, i, at: random() < 0.03 ? Infinity : starts + 2000 + random() * 6000 }))
+        .map((p, i) => ({ p, i, at: starts + pickDelayMs(random) }))
         .sort((a, b) => a.at - b.at);
       for (const a of answers) {
         if (a.at > starts + ROUND_MS || state.phase !== "pick" || state.round !== round) break;
@@ -123,7 +163,8 @@ export function playGame(players: number, seed: number) {
       }
     }
   }
-  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, throws, hits, reason: state.endReason };
+  countBumps();
+  return { minutes: (now - 1_000_000) / 60_000, rounds, spins, elves, throws, hits, bumps, bumpRounds, stuckMax, stuckRounds, playerRounds, progress, reason: state.endReason };
 }
 
 function pct(sorted: number[], p: number) {
@@ -132,19 +173,23 @@ function pct(sorted: number[], p: number) {
 
 if (process.argv[1]?.endsWith("simulate.ts")) {
   const games = Number(process.argv[2] ?? 2000);
-  const results = Array.from({ length: games }, (_, i) => playGame(12, i + 1));
+  const players = Number(process.argv[3] ?? 12);
+  const results = Array.from({ length: games }, (_, i) => playGame(players, i + 1));
   const mins = results.map((r) => r.minutes).sort((a, b) => a - b);
   const rounds = results.map((r) => r.rounds).sort((a, b) => a - b);
   const capped = results.filter((r) => r.reason === "time").length;
+  const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((t, r) => t + f(r), 0);
   const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
   const lines = [
-    `Sleigh Kart simulation: ${games} games, 12 players, track ${TRACK_LENGTH} squares, ${HAZARDS.length} hazards`,
+    `Sleigh Kart simulation: ${games} games, ${players} players, track ${TRACK_LENGTH} squares, ${HAZARDS.length} hazards`,
     `Minutes: min ${mins[0].toFixed(1)}, p10 ${pct(mins, 10).toFixed(1)}, median ${pct(mins, 50).toFixed(1)}, p90 ${pct(mins, 90).toFixed(1)}, max ${mins[mins.length - 1].toFixed(1)}`,
     `Rounds: median ${pct(rounds, 50)}, p90 ${pct(rounds, 90)}`,
-    `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)}; elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)} (${(sum((r) => r.spins) / sum((r) => r.playerRounds) * 100).toFixed(1)}% of sleigh-rounds, one per player every ${(sum((r) => r.playerRounds) / Math.max(1, sum((r) => r.spins))).toFixed(0)} rounds); elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
+    `Progress: ${(sum((r) => r.progress) / sum((r) => r.playerRounds)).toFixed(2)} squares per sleigh per round; ${((sum((r) => r.stuckRounds) / sum((r) => r.playerRounds)) * 100).toFixed(1)}% of sleigh-rounds made no progress; longest stuck streak in any game: ${Math.max(...results.map((r) => r.stuckMax))} rounds`,
     `Snowballs thrown per game: ${avg(results.map((r) => r.throws)).toFixed(1)}; hits: ${avg(results.map((r) => r.hits)).toFixed(1)}`,
+    `RAMMED per game: ${avg(results.map((r) => r.bumps)).toFixed(1)} sleighs shoved, in ${avg(results.map((r) => r.bumpRounds)).toFixed(1)} of ${avg(results.map((r) => r.rounds)).toFixed(0)} rounds (${((100 * avg(results.map((r) => r.bumpRounds))) / avg(results.map((r) => r.rounds))).toFixed(1)}% of rounds)`,
     `Ended by the 30 minute clock: ${capped} of ${games}`,
-    "Bots click at human speed: 2 to 8 seconds into each round (3% sit a round out); a round ends once everyone here has picked.",
+    "Bots pick like 12 people on a Webex call: usually 8 to 15 s into the round, 10% faster (3 to 8 s), 7% slower (15 to 17.8 s), 3% sit the round out (that round waits for its 18 s timer); a round ends once everyone here has picked. No minimum round length, 2 s reveal.",
   ];
   console.log(lines.join("\n"));
 }

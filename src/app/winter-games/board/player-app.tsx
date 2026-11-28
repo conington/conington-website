@@ -166,7 +166,6 @@ function Cockpit({
   const [mine, setMine] = useState<Plan & { round: number }>({ round: -1 });
   const [queued, setQueued] = useState<(Plan & { after: number }) | null>(null);
   const [flash, setFlash] = useState<-1 | 1 | null>(null);
-  const [atEdge, setAtEdge] = useState(false);
   const [duckedId, setDuckedId] = useState<number | null>(null);
   const [myVote, setMyVote] = useState<{ elf: number; id: string } | null>(null);
   const [aimingRound, setAimingRound] = useState<number | null>(null);
@@ -254,9 +253,7 @@ function Cockpit({
     if (!inRace && view.phase !== "lobby") return;
     bump(dir < 0 ? "left" : "right");
     const lane = clampLane(shownLane + dir);
-    // Already at the edge: say so (EDGE!) rather than LOCKED IN! for a move that can't happen.
     setFlash(dir);
-    setAtEdge(lane === shownLane);
     // (One timer: an older click's timer must not clear the tag a newer click just showed.)
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(null), 700);
@@ -320,7 +317,7 @@ function Cockpit({
   const voting = elf?.voting && view.players.length > 1 ? elf : null;
   const shownVote = voting ? (myVote && myVote.elf === voting.elf.id ? myVote.id : you?.vote ?? null) : null;
   const vote = (id: string) => {
-    if (!voting) return;
+    if (!voting || id === playerId) return;
     bump(`vote-${id}`);
     setMyVote({ elf: voting.elf.id, id });
     run("vote", { vote: id });
@@ -331,7 +328,8 @@ function Cockpit({
   const here = view.players.filter((p) => !p.idle || p.picked || p.id === playerId);
   const lockedCount = view.phase === "pick" ? here.filter((p) => p.picked || (p.id === playerId && !!thisRound?.choice)).length : 0;
   const others = view.players.filter((p) => p.id !== playerId);
-  const pool = voting ? view.players.filter((p) => voting.elf.eligible.includes(p.id)) : [];
+  // Nobody votes for their own sleigh: your ballot is everyone else the elf can shove.
+  const pool = voting ? view.players.filter((p) => p.id !== playerId && voting.elf.eligible.includes(p.id)) : [];
 
   // My own sleigh where I just steered it, without waiting for the server.
   const shownView = useMemo(
@@ -358,6 +356,8 @@ function Cockpit({
       else done = false;
     } else if (view.phase === "lobby" && (key === "ArrowLeft" || key === "ArrowRight")) {
       steerBy(key === "ArrowLeft" ? -1 : 1);
+    } else if (view.phase === "elf") {
+      done = false; // (The elf screen has nothing to steer.)
     } else if (inRace) {
       // (Steer and speed keys still work while a snowball is coming: only D or Space ducks.)
       if (key === "ArrowLeft" && atFork) pickRoute("short");
@@ -397,6 +397,17 @@ function Cockpit({
   ) : null;
 
   // (A snowball coming at you always beats the elf vote and the aim screen.)
+  if (voting && pool.length === 0 && !duckLayer) {
+    return (
+      <div className="wb-cockpit is-takeover">
+        <p className="wb-takeover-title">ELF VOTE!</p>
+        <p className="wb-takeover-line">You are the only sleigh the elf can shove, and you can&apos;t vote for yourself. Watch the big screen.</p>
+        <div className="wb-mini-track is-small">
+          <TrackSvg view={view} now={now} meId={playerId} focus className="wb-track-player" />
+        </div>
+      </div>
+    );
+  }
   if (voting && !duckLayer) {
     return (
       <div className="wb-cockpit is-takeover">
@@ -411,10 +422,23 @@ function Cockpit({
           {pool.map((p, i) => (
             <button key={p.id} type="button" className={`wb-name-btn${shownVote === p.id ? " is-on" : ""}${bumpClass(`vote-${p.id}`)}`} aria-pressed={shownVote === p.id} onPointerDown={(e) => pressDown(e, () => vote(p.id))} onClick={(e) => pressClick(e, () => vote(p.id))}>
               {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
-              {p.id === playerId ? `${p.name} (you)` : p.name}
+              {p.name}
               {shownVote === p.id ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
           ))}
+        </div>
+      </div>
+    );
+  }
+
+  // The elf is shoving: nothing to steer or pick, so no steer controls or tags here.
+  if (view.phase === "elf" && !voting && !duckLayer) {
+    return (
+      <div className="wb-cockpit is-takeover">
+        <p className="wb-takeover-title">ELF!</p>
+        <p className="wb-takeover-line">Watch the big screen.</p>
+        <div className="wb-mini-track is-small">
+          <TrackSvg view={view} now={now} meId={playerId} focus className="wb-track-player" />
         </div>
       </div>
     );
@@ -491,7 +515,7 @@ function Cockpit({
               onPointerDown={(e) => pressDown(e, () => steerBy(-1))} onClick={(e) => pressClick(e, () => steerBy(-1))}
             >
               <Arrow dir="left" />
-              {flash === -1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
+              {flash === -1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
             <span className="wb-steer-label">
               STEER
@@ -508,7 +532,7 @@ function Cockpit({
               onPointerDown={(e) => pressDown(e, () => steerBy(1))} onClick={(e) => pressClick(e, () => steerBy(1))}
             >
               <Arrow dir="right" />
-              {flash === 1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
+              {flash === 1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
           </div>
           )}

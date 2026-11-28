@@ -4,7 +4,7 @@ import { assignTree } from "./trees";
 /**
  * Sleigh Kart: everyone drives at once. Each round every player secretly picks
  * SPEED UP, HOLD or SLOW DOWN. When all have picked (or the round runs out) every
- * sleigh moves by its speed together. Passing ice or a snowdrift at speed 4 or 5
+ * sleigh moves by its speed together. Passing ice or a snowdrift at speed 5
  * spins you out, but only in the hazard's lane: players steer between 3 lanes any time
  * during the round. Presents hand out one item. A snowball is aimed at one sleigh, and
  * its target gets 3 seconds to DUCK. When the elf shows up, everyone votes who it shoves.
@@ -15,7 +15,7 @@ export const MAX_PLAYERS = 16;
 export const MIN_SPEED = 1;
 export const MAX_SPEED = 5;
 /** Passing a hazard at this speed or faster spins you out. */
-export const SPIN_SPEED = 4;
+export const SPIN_SPEED = 5;
 /** How long everyone has to pick each round. */
 export const ROUND_MS = 18_000;
 /** After a round resolves: the sleighs slide, then the reveal shows, then the next round starts. */
@@ -65,8 +65,8 @@ export const ITEMS: readonly Item[] = ["snowball", "boost", "coal", "swap", "fre
 export const ITEM_LABEL: Record<Item, string> = { snowball: "Snowball", boost: "Candy Cane Boost", coal: "Coal", swap: "Swap", freeze: "Freeze the Leader", shield: "Shield" };
 /** The one short line under the item button. */
 export const ITEM_LINE: Record<Item, string> = {
-  snowball: "Click, then pick a sleigh: -2 speed.",
-  boost: "Zoom 3 squares, no spin out.",
+  snowball: "Click, then pick a sleigh. It loses 2 speed.",
+  boost: "Zoom ahead 3 spaces, no spin out.",
   coal: "Drops behind you. Next sleigh spins out.",
   swap: "Trade places with the sleigh just ahead.",
   freeze: "The leader doesn't move this round.",
@@ -158,7 +158,7 @@ export function eventLine(event: Pick<RoundEvent, "kind" | "lane">): string {
     case "candy":
       return "Extra presents on the road this round.";
     case "krampus":
-      return "The last 3 sleighs get +2 squares.";
+      return "The last 3 sleighs zoom ahead 2 spaces.";
     case "yeti":
       return "The yeti throws a snowball at everyone. Click DUCK!";
   }
@@ -284,6 +284,17 @@ export const BUMP_VICTIM_COOLDOWN_ROUNDS = 3;
 export const BUMP_GAP_ROUNDS = 3;
 /** No sleigh makes zero progress more than this many rounds in a row: after that, a freeze or a bump can't hold it back. */
 export const STUCK_LIMIT = 2;
+/** A sleigh is about 5 spaces long on the big screen, so a faster one ending within this many spaces behind (or past) a slower one has touched it. */
+export function bumpReach(players: number): number {
+  return players <= 2 ? 8 : players <= SMALL_GROUP ? 4 : players <= 5 ? 2 : 0;
+}
+export const SMALL_GROUP = 3;
+/** Nose-to-tail bumps start after the opening rounds, when everyone is still bunched at the start line. */
+export const NOSE_TO_TAIL_FROM_ROUND = 3;
+/** Rounds between any two bump rounds: 3 in a small group, longer in a big one so a bump stays a special moment. */
+export function bumpGap(players: number): number {
+  return Math.max(BUMP_GAP_ROUNDS, Math.min(8, Math.round(players * 0.55)));
+}
 
 /** The first surprise event comes in round 3, then one every 2 or 3 rounds. */
 export const FIRST_EVENT_ROUND = 3;
@@ -463,6 +474,7 @@ export function voteElf(input: BoardState, playerId: string, targetId: unknown, 
   findPlayer(state, playerId);
   const elf = state.elf;
   if (state.phase !== "elf" || !elf || elf.target || now >= elf.voteEndsAt + LATE_VOTE_MS) throw new BoardError("The vote is over.", 409);
+  if (targetId === playerId) throw new BoardError("You can't vote for your own sleigh.");
   if (typeof targetId !== "string" || !elf.eligible.includes(targetId)) throw new BoardError("Pick a sleigh the elf can shove.");
   return bump(seen(state, playerId), { elf: { ...elf, votes: { ...elf.votes, [playerId]: targetId } } });
 }
@@ -517,6 +529,17 @@ function listNames(names: string[]): string {
   return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
+/** "1 space" or "3 spaces": the one unit in every line a player reads. */
+export function spaces(n: number): string {
+  return `${n} ${n === 1 ? "space" : "spaces"}`;
+}
+
+/** The one hit line: "Frost loses 2 speed.", "Frost and Holly lose 2 speed.", "Every sleigh loses 2 speed." */
+export function lossLine(names: string[], amount: number, everyone = false): string {
+  if (everyone) return `Every sleigh loses ${amount} speed.`;
+  return `${listNames(names)} ${names.length === 1 ? "loses" : "lose"} ${amount} speed.`;
+}
+
 /**
  * The yeti's headline and line. `got` are the sleighs it hit, `total` how many it threw at.
  * Only says "ducked in time" when someone actually did, singular and plural.
@@ -527,19 +550,23 @@ export function yetiCopy(got: string[], total: number, anyShield = false): { tit
     return { title: "NOBODY GOT HIT!", line: total === 1 ? "The yeti's snowball sailed right over." : "Everyone ducked the yeti's snowballs." };
   }
   const title = got.length === 1 ? `THE YETI GOT ${got[0].toUpperCase()}!` : got.length === total ? "THE YETI GOT EVERYONE!" : `THE YETI GOT ${got.length} SLEIGHS!`;
-  const hit = got.length === total && total > 1 ? "Every sleigh: minus 2 speed." : `${listNames(got)}: minus 2 speed.`;
+  const hit = lossLine(got, SNOWBALL_HIT, got.length === total && total > 1);
   if (rest === 0) return { title, line: hit };
   const verb = anyShield ? "dodged it" : "ducked in time";
   return { title, line: `${hit} ${rest === 1 ? `The other sleigh ${verb}.` : `Everyone else ${verb}.`}` };
 }
 
-/** What the fork reveal says: short and punchy for the SHORTCUT, a natural line for the safe road. */
+/** What the fork reveal says: one line per road, "{name} took the shortcut." and "{name} took the safe road." */
 export function forkCopy(short: string[], safe: string[]): { title: string; line: string } {
-  const played = (names: string[]) => (names.length >= 4 ? `${listNames(names)} all played it safe.` : `${listNames(names)} played it safe.`);
-  if (short.length === 0) return { title: "SAFE ROAD!", line: played(safe) };
-  const title = short.length === 1 ? `${short[0].toUpperCase()} TOOK THE SHORTCUT!` : `${short.length} SLEIGHS TOOK THE SHORTCUT!`;
-  const went = short.length === 1 ? `${short[0]} went for it!` : `${listNames(short)} ${short.length === 2 ? "both" : "all"} went for it!`;
-  return { title, line: safe.length ? `${went} ${played(safe)}` : went };
+  const safeLine = safe.length ? `${listNames(safe)} took the safe road.` : "";
+  if (short.length === 0) return { title: "SAFE ROAD!", line: safeLine };
+  const shortLine = `${listNames(short)} took the shortcut.`;
+  return { title: "SHORTCUT!", line: safeLine ? `${shortLine} ${safeLine}` : shortLine };
+}
+
+/** A shortcut spin out: "{name} took the shortcut and spun out." */
+export function shortcutSpinLine(names: string[]): string {
+  return `${listNames(names)} took the shortcut and spun out.`;
 }
 
 const HAZARD_NAME: Record<HazardKind, string> = { ice: "the ice", drift: "a snowdrift" };
@@ -553,7 +580,7 @@ export function standings(players: BoardPlayer[]): BoardPlayer[] {
  * The heart of the game. Order inside a round:
  * 1. Any snowball still in the air lands. 2. Everyone's new speed from their pick.
  * 3. Coal is dropped where its owner starts, in their lane. 4. Every sleigh drives its speed at the
- * same time in its lane: the first hazard in that lane it passes at speed 4+ spins it out there
+ * same time in its lane: the first hazard in that lane it passes at speed 5 spins it out there
  * (speed back to 1); coal in its lane spins out the first sleigh to reach it, at any speed.
  * 5. Candy Cane Boosts add 3 squares, safely. 6. Presents in your lane hand an item to empty hands.
  * 7. The Pole, the final lap and the clock.
@@ -657,7 +684,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     const time = (plan.stop - plan.from) / plan.d;
     if (!best || time < (best.stop! - best.from) / best.d) coalClaims.set(k, plan);
   }
-  const spun: { name: string; how: string }[] = [];
+  const spun: { name: string; how: string; short: boolean }[] = [];
   const spunIds = new Set<string>();
   const shielded: string[] = [];
   for (const plan of plans) {
@@ -689,7 +716,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
       p.pos = plan.stop;
       p.speed = MIN_SPEED;
       spunIds.add(p.id);
-      spun.push({ name: p.name, how: plan.hit === "coal" ? "coal" : plan.hit === "shortcut" ? "trouble on the shortcut" : HAZARD_NAME[plan.hazardKind ?? "ice"] });
+      spun.push({ name: p.name, how: plan.hit === "coal" ? "coal" : plan.hit === "shortcut" ? "trouble on the shortcut" : HAZARD_NAME[plan.hazardKind ?? "ice"], short: plan.hit === "shortcut" });
       if (plan.hit === "coal") coal = coal.filter((c) => !(c.at === plan.stop && c.lane === p.lane));
     } else {
       p.pos = from + d + (routeOf.get(p.id) === "short" ? SHORTCUT_BONUS : 0);
@@ -705,6 +732,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   }
   // SWAP: trade places with the sleigh just ahead (after everyone has moved).
   const swaps: { a: string; b: string }[] = [];
+  const swappedIds = new Set<string>();
   for (const id of using) {
     const p = byId.get(id)!;
     if (p.item !== "swap") continue;
@@ -712,6 +740,8 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     if (!ahead) continue;
     [p.pos, ahead.pos] = [ahead.pos, p.pos];
     swaps.push({ a: p.name, b: ahead.name });
+    swappedIds.add(p.id);
+    swappedIds.add(ahead.id);
   }
   const freezerNames = freezers.map((id) => byId.get(id)!.name);
   for (const id of using) byId.get(id)!.item = null;
@@ -753,24 +783,50 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     spots.set(k, [...(spots.get(k) ?? []), p]);
   }
   const bumpedAt = { ...(state.bumpedAt ?? {}) };
-  const quiet = bumpedAt.last != null && state.round - bumpedAt.last < BUMP_GAP_ROUNDS;
+  const quiet = bumpedAt.last != null && state.round - bumpedAt.last < bumpGap(state.players.length);
   const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  // Who bumps whom: (1) two sleighs ending on the same space in the same lane, the faster one wins;
+  // (2) a pass-through: a faster sleigh that started behind a slower one in the same lane and ended in front of it.
+  const bumps: { top: BoardPlayer; victim: BoardPlayer }[] = [];
   for (const group of spots.values()) {
     if (group.length < 2) continue;
     group.sort((a, b) => (drive.get(b.id) ?? 0) - (drive.get(a.id) ?? 0) || (startPos.get(b.id) ?? 0) - (startPos.get(a.id) ?? 0) || a.joinedAt - b.joinedAt);
     const [top, ...rest] = group;
-    for (const p of rest) {
-      if (quiet || (state.stuck?.[p.id] ?? 0) >= STUCK_LIMIT) continue;
-      const pair = bumpedAt[pairKey(top.id, p.id)];
-      if (pair != null && state.round - pair < BUMP_COOLDOWN_ROUNDS) continue;
-      const shoved = bumpedAt[`v:${p.id}`];
-      if (shoved != null && state.round - shoved < BUMP_VICTIM_COOLDOWN_ROUNDS) continue;
-      bumpedAt[pairKey(top.id, p.id)] = state.round;
-      bumpedAt[`v:${p.id}`] = state.round;
-      p.pos = Math.max(0, p.pos - 1);
-      rammedIds.add(p.id);
-      rams.push({ by: top.name, hit: p.name });
+    for (const victim of rest) bumps.push({ top, victim });
+  }
+  // (In a group of 3 or fewer, a sleigh in the next lane over counts too: a side-swipe.)
+  const lanesTouch = (x: number, y: number) => x === y || (state.players.length <= SMALL_GROUP && Math.abs(x - y) === 1);
+  const live = [...byId.values()].filter((p) => p.pos > 0 && p.pos < TRACK_LENGTH && routeOf.get(p.id) !== "short");
+  const reach = bumpReach(state.players.length);
+  for (let i = 0; i < live.length; i += 1) {
+    for (let j = i + 1; j < live.length; j += 1) {
+      const [x, y] = [live[i], live[j]];
+      if (!lanesTouch(x.lane, y.lane) || swappedIds.has(x.id) || swappedIds.has(y.id)) continue;
+      const x0 = startPos.get(x.id) ?? 0;
+      const y0 = startPos.get(y.id) ?? 0;
+      const dx = drive.get(x.id) ?? 0;
+      const dy = drive.get(y.id) ?? 0;
+      // A pass: started behind, ended in front. The one passed gets shoved.
+      if (x0 < y0 && x.pos > y.pos && !spunIds.has(y.id) && frozenId !== y.id) bumps.push({ top: x, victim: y });
+      else if (y0 < x0 && y.pos > x.pos && !spunIds.has(x.id) && frozenId !== x.id) bumps.push({ top: y, victim: x });
+      // Nose to tail: ending within `reach` spaces. The faster one (or, at the same speed, the one behind) shoves the one in front.
+      else if (reach > 0 && state.round > NOSE_TO_TAIL_FROM_ROUND && Math.abs(x.pos - y.pos) <= reach) {
+        const [top, victim] = dx !== dy ? (dx > dy ? [x, y] : [y, x]) : x.pos <= y.pos ? [x, y] : [y, x];
+        if (!spunIds.has(victim.id) && frozenId !== victim.id) bumps.push({ top, victim });
+      }
     }
+  }
+  for (const { top, victim: p } of bumps) {
+    if (quiet || (state.stuck?.[p.id] ?? 0) >= STUCK_LIMIT) continue;
+    const pair = bumpedAt[pairKey(top.id, p.id)];
+    if (pair != null && state.round - pair < BUMP_COOLDOWN_ROUNDS) continue;
+    const shoved = bumpedAt[`v:${p.id}`];
+    if (shoved != null && state.round - shoved < BUMP_VICTIM_COOLDOWN_ROUNDS) continue;
+    bumpedAt[pairKey(top.id, p.id)] = state.round;
+    bumpedAt[`v:${p.id}`] = state.round;
+    p.pos = Math.max(0, p.pos - 1);
+    rammedIds.add(p.id);
+    rams.push({ by: top.name, hit: p.name });
   }
   if (rams.length) bumpedAt.last = state.round;
 
@@ -825,14 +881,15 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     title = "SPIN OUT!";
     const first = spun[0];
     // Three lines on the card: what happened, the joke's setup, the punchline.
-    line = `${listNames(spun.map((s) => s.name))} hit ${spun.length === 1 ? first.how : "trouble"}.\n${drawn.joke.q}\n${drawn.joke.a}`;
+    const what = spun.every((x) => x.short) ? shortcutSpinLine(spun.map((x) => x.name)) : `${listNames(spun.map((x) => x.name))} hit ${spun.length === 1 ? first.how : "trouble"}.`;
+    line = `${what}\n${drawn.joke.q}\n${drawn.joke.a}`;
   } else if (rams.length && (state.result?.kind !== "ram" || !(frozenId || swaps.length || boosted.length || yetiThrows.length || hitThisRound.length || routeOf.size || chased.length || trampled.length || shielded.length || coalDroppers.length || (oldLeader && leader.id !== oldLeader.id)))) {
     // (A ram two rounds running only takes the card when nothing else happened; the shoved
     // sleigh still gets RAMMED! over it on the track.)
     const r = rams[0];
     kind = "ram";
     title = `${r.by.toUpperCase()} RAMMED ${r.hit.toUpperCase()}!`;
-    line = rams.length === 1 ? `Same lane, same square: ${r.hit} gets shoved back 1.` : `${listNames(rams.map((x) => x.hit))} got shoved back 1.`;
+    line = `${listNames(rams.map((x) => x.hit))} ${rams.length === 1 ? "gets" : "get"} shoved back ${spaces(1)}.`;
   } else if (frozenId) {
     const frozen = byId.get(frozenId)!;
     kind = "freeze";
@@ -859,7 +916,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     const t = hitThisRound[hitThisRound.length - 1];
     kind = "hit";
     title = `${t.to.name.toUpperCase()} GOT SNOWBALLED!`;
-    line = `${t.from.name} hit ${t.to.name}. Minus 2 speed!`;
+    line = lossLine([t.to.name], SNOWBALL_HIT);
   } else if (routeOf.size) {
     const short = [...routeOf].filter(([, r]) => r === "short").map(([id]) => byId.get(id)!.name);
     const safe = [...routeOf].filter(([, r]) => r === "safe").map(([id]) => byId.get(id)!.name);
@@ -868,11 +925,11 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   } else if (chased.length) {
     kind = "krampus";
     title = "KRAMPUS CHASE!";
-    line = `${listNames(chased)} fled 2 squares ahead.`;
+    line = `${listNames(chased)} fled ahead ${spaces(KRAMPUS_SQUARES)}.`;
   } else if (trampled.length) {
     kind = "spin";
     title = "STAMPEDE!";
-    line = `The reindeer trampled ${listNames(trampled)}: minus 2 speed.`;
+    line = lossLine(trampled, STAMPEDE_HIT);
   } else if (coalDroppers.length) {
     kind = "coal";
     title = "COAL DROPPED!";
@@ -962,7 +1019,7 @@ export function tallyElf(state: BoardState, random: () => number = Math.random):
   const alive = elf.eligible.filter((id) => state.players.some((p) => p.id === id));
   const counts = new Map<string, number>();
   for (const [voter, target] of Object.entries(elf.votes)) {
-    if (state.players.some((p) => p.id === voter) && alive.includes(target)) counts.set(target, (counts.get(target) ?? 0) + 1);
+    if (voter !== target && state.players.some((p) => p.id === voter) && alive.includes(target)) counts.set(target, (counts.get(target) ?? 0) + 1);
   }
   const top = Math.max(0, ...counts.values());
   const pool = top > 0 ? alive.filter((id) => counts.get(id) === top) : alive;
@@ -989,8 +1046,8 @@ export function tallyElf(state: BoardState, random: () => number = Math.random):
 
 /** Back of the pack gets the best items; the leader mostly gets snowballs and coal. `rank` is 0 for 1st, 1 for last. */
 const ITEM_ODDS: { upTo: number; odds: [Item, number][] }[] = [
-  { upTo: 1 / 3, odds: [["snowball", 50], ["coal", 35], ["boost", 15]] },
-  { upTo: 2 / 3, odds: [["snowball", 30], ["boost", 25], ["shield", 20], ["coal", 15], ["swap", 10]] },
+  { upTo: 1 / 3, odds: [["snowball", 62], ["coal", 12], ["boost", 26]] },
+  { upTo: 2 / 3, odds: [["snowball", 34], ["boost", 26], ["shield", 20], ["coal", 6], ["swap", 14]] },
   { upTo: 1, odds: [["boost", 25], ["swap", 25], ["freeze", 20], ["shield", 20], ["snowball", 10]] },
 ];
 export function itemFor(rank: number, random: () => number): Item {

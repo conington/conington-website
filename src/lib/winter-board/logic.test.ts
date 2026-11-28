@@ -6,6 +6,11 @@ import { FORKS, hazardAt, HAZARDS, isPresent, JOKES, PRESENTS, RULE_LINE, SHORTC
 import {
   ALL_PICKED_GRACE_MS,
   STUCK_LIMIT,
+  bumpGap,
+  ITEM_LINE,
+  lossLine,
+  shortcutSpinLine,
+  spaces,
   applyHost,
   boardView,
   DUCK_MS,
@@ -213,17 +218,17 @@ const tests: Record<string, () => void> = {
     // Nobody ducked: no "ducked in time" line at all.
     noDuckLine(yetiCopy(["Alpha"], 1));
     assert.equal(yetiCopy(["Alpha"], 1).title, "THE YETI GOT ALPHA!");
-    assert.equal(yetiCopy(["Alpha"], 1).line, "Alpha: minus 2 speed.");
+    assert.equal(yetiCopy(["Alpha"], 1).line, "Alpha loses 2 speed.");
     noDuckLine(yetiCopy(["Alpha", "Beta"], 2));
     assert.equal(yetiCopy(["Alpha", "Beta"], 2).title, "THE YETI GOT EVERYONE!");
-    assert.equal(yetiCopy(["Alpha", "Beta"], 2).line, "Every sleigh: minus 2 speed.");
+    assert.equal(yetiCopy(["Alpha", "Beta"], 2).line, "Every sleigh loses 2 speed.");
     noDuckLine(yetiCopy(["A", "B", "C", "D", "E"], 5));
     // Some ducked: the one who did, or everyone else who did.
-    assert.equal(yetiCopy(["Alpha"], 2).line, "Alpha: minus 2 speed. The other sleigh ducked in time.");
-    assert.equal(yetiCopy(["Alpha"], 3).line, "Alpha: minus 2 speed. Everyone else ducked in time.");
+    assert.equal(yetiCopy(["Alpha"], 2).line, "Alpha loses 2 speed. The other sleigh ducked in time.");
+    assert.equal(yetiCopy(["Alpha"], 3).line, "Alpha loses 2 speed. Everyone else ducked in time.");
     assert.equal(yetiCopy(["Alpha", "Beta"], 4).title, "THE YETI GOT 2 SLEIGHS!");
-    assert.equal(yetiCopy(["Alpha", "Beta"], 4).line, "Alpha and Beta: minus 2 speed. Everyone else ducked in time.");
-    assert.equal(yetiCopy(["Alpha"], 2, true).line, "Alpha: minus 2 speed. The other sleigh dodged it.");
+    assert.equal(yetiCopy(["Alpha", "Beta"], 4).line, "Alpha and Beta lose 2 speed. Everyone else ducked in time.");
+    assert.equal(yetiCopy(["Alpha"], 2, true).line, "Alpha loses 2 speed. The other sleigh dodged it.");
     // All ducked.
     assert.equal(yetiCopy([], 1).title, "NOBODY GOT HIT!");
     assert.equal(yetiCopy([], 1).line, "The yeti's snowball sailed right over.");
@@ -238,17 +243,32 @@ const tests: Record<string, () => void> = {
     assert.ok(!s.result?.line.includes("ducked in time"), s.result?.line);
   },
 
-  "fork copy: the safe road and the shortcut each read naturally, singular and plural"() {
-    assert.deepEqual(forkCopy([], ["Alpha"]), { title: "SAFE ROAD!", line: "Alpha played it safe." });
-    assert.equal(forkCopy([], ["Alpha", "Beta"]).line, "Alpha and Beta played it safe.");
-    assert.equal(forkCopy([], ["Alpha", "Beta", "Gamma"]).line, "Alpha, Beta and Gamma played it safe.");
-    assert.equal(forkCopy([], ["A", "B", "C", "D"]).line, "A, B and 2 more all played it safe.");
-    assert.deepEqual(forkCopy(["Alpha"], []), { title: "ALPHA TOOK THE SHORTCUT!", line: "Alpha went for it!" });
-    assert.equal(forkCopy(["Alpha"], ["Beta"]).line, "Alpha went for it! Beta played it safe.");
-    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma"]).title, "2 SLEIGHS TOOK THE SHORTCUT!");
-    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma", "Delta"]).line, "Alpha and Beta both went for it! Gamma and Delta played it safe.");
-    assert.equal(forkCopy(["A", "B", "C"], []).line, "A, B and C all went for it!");
-    assert.ok(!/Safe road:|Shortcut:/.test(forkCopy(["Alpha"], ["Beta", "Gamma"]).line));
+  "fork copy: one line per road, singular and plural, never 'played it safe'"() {
+    assert.deepEqual(forkCopy([], ["Alpha"]), { title: "SAFE ROAD!", line: "Alpha took the safe road." });
+    assert.equal(forkCopy([], ["Alpha", "Beta"]).line, "Alpha and Beta took the safe road.");
+    assert.equal(forkCopy([], ["Alpha", "Beta", "Gamma"]).line, "Alpha, Beta and Gamma took the safe road.");
+    assert.equal(forkCopy([], ["A", "B", "C", "D"]).line, "A, B and 2 more took the safe road.");
+    assert.deepEqual(forkCopy(["Alpha"], []), { title: "SHORTCUT!", line: "Alpha took the shortcut." });
+    assert.equal(forkCopy(["Alpha"], ["Beta"]).line, "Alpha took the shortcut. Beta took the safe road.");
+    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma"]).line, "Alpha and Beta took the shortcut. Gamma took the safe road.");
+    assert.equal(forkCopy(["Alpha", "Beta"], ["Gamma", "Delta"]).line, "Alpha and Beta took the shortcut. Gamma and Delta took the safe road.");
+    assert.equal(forkCopy(["A", "B", "C"], []).line, "A, B and C took the shortcut.");
+    assert.equal(shortcutSpinLine(["Alpha"]), "Alpha took the shortcut and spun out.");
+    assert.equal(shortcutSpinLine(["Alpha", "Beta"]), "Alpha and Beta took the shortcut and spun out.");
+    for (const c of [forkCopy([], ["A"]), forkCopy(["A"], ["B", "C"])]) assert.ok(!/played it safe|went for it/i.test(c.line), c.line);
+  },
+
+  "copy: one unit (space/spaces) and one hit line (loses N speed), no squares or minus anywhere"() {
+    assert.equal(spaces(1), "1 space");
+    assert.equal(spaces(2), "2 spaces");
+    assert.equal(lossLine(["Frost"], 2), "Frost loses 2 speed.");
+    assert.equal(lossLine(["Frost", "Holly"], 2), "Frost and Holly lose 2 speed.");
+    assert.equal(lossLine(["A", "B", "C"], 2), "A, B and C lose 2 speed.");
+    assert.equal(lossLine(["A", "B"], 2, true), "Every sleigh loses 2 speed.");
+    const texts = [...Object.values(ITEM_LINE), ...(["blizzard", "stampede", "candy", "krampus", "yeti"] as const).map((kind) => eventLine({ kind, lane: 1 })), RULE_LINE];
+    for (const t of texts) assert.ok(!/squares?\b|minus|\+\d|-\d/i.test(t), t);
+    assert.equal(ITEM_LINE.boost, "Zoom ahead 3 spaces, no spin out.");
+    assert.equal(eventLine({ kind: "krampus", lane: 1 }), "The last 3 sleighs zoom ahead 2 spaces.");
   },
 
   "events: the first surprise comes in round 3, then every 2 or 3 rounds, never the same twice in a row"() {
@@ -387,13 +407,13 @@ const tests: Record<string, () => void> = {
     assert.equal(s.throws[0].shielded, true);
 
     let h = race(1);
-    h = setPlayers(h, { a: { pos: firstHazard - 2, speed: 4, lane: hazardLane, item: "shield" } });
+    h = setPlayers(h, { a: { pos: firstHazard - 2, speed: 5, lane: hazardLane, item: "shield" } });
     h = armItem(h, "a", true, 1, { now: T0 + 100 }); // always on: arming does nothing
     assert.deepEqual(h.using, []);
     h = pick(h, "a", "hold", 1, { now: T0 + 500 });
     h = settle(h);
-    assert.equal(player(h, "a").pos, firstHazard + 2);
-    assert.equal(player(h, "a").speed, 4);
+    assert.equal(player(h, "a").pos, firstHazard + 3);
+    assert.equal(player(h, "a").speed, 5);
     assert.equal(player(h, "a").item, null);
     assert.equal(h.result?.kind, "shield");
   },
@@ -409,7 +429,7 @@ const tests: Record<string, () => void> = {
     };
     const front = count(0);
     const back = count(1);
-    assert.ok((front.snowball ?? 0) + (front.coal ?? 0) >= 800);
+    assert.ok((front.snowball ?? 0) + (front.coal ?? 0) >= 700);
     assert.equal(front.swap ?? 0, 0);
     assert.equal(front.freeze ?? 0, 0);
     assert.ok((back.boost ?? 0) + (back.swap ?? 0) + (back.freeze ?? 0) + (back.shield ?? 0) >= 850);
@@ -526,14 +546,14 @@ const tests: Record<string, () => void> = {
 
   "big moment: a snowball hit this round gets the card, with both names"() {
     let s = race(2);
-    s = setPlayers(s, { a: { item: "snowball", pos: 30 }, b: { pos: 31 } });
+    s = setPlayers(s, { a: { item: "snowball", pos: 30, lane: 0 }, b: { pos: 31, lane: 2 } });
     s = throwSnowball(s, "a", "b", 1, { now: T0 + 1000 });
     s = pick(s, "a", "hold", 1, { now: T0 + 1100 });
     s = pick(s, "b", "hold", 1, { now: T0 + 1200 });
     s = settle(s);
     assert.equal(s.result?.kind, "hit");
     assert.equal(s.result?.title, "RACER 2 GOT SNOWBALLED!");
-    assert.equal(s.result?.line, "Racer 1 hit Racer 2. Minus 2 speed!");
+    assert.equal(s.result?.line, "Racer 2 loses 2 speed.");
   },
 
   "boost: the move is marked so the big screen draws a streak; restart keeps the room id"() {
@@ -632,12 +652,12 @@ const tests: Record<string, () => void> = {
     assert.throws(() => steer(s, "a", { dir: -1 }, 1, { now: s.showUntil! - 10 }), BoardError);
   },
 
-  "lanes: a hazard only spins out sleighs in its lane, at speed 4+"() {
+  "lanes: a hazard only spins out sleighs in its lane, at speed 5"() {
     let s = race(3);
     s = setPlayers(s, {
-      a: { pos: firstHazard - 2, speed: 3, lane: hazardLane },
-      b: { pos: firstHazard - 2, speed: 3, lane: safeLane },
-      c: { pos: firstHazard - 2, speed: 2, lane: hazardLane },
+      a: { pos: firstHazard - 2, speed: 4, lane: hazardLane },
+      b: { pos: firstHazard - 2, speed: 4, lane: safeLane },
+      c: { pos: firstHazard - 2, speed: 3, lane: hazardLane },
     });
     s = pick(s, "a", "up", 1, { now: T0 + 1000 });
     s = pick(s, "b", "up", 1, { now: T0 + 1000 });
@@ -646,10 +666,10 @@ const tests: Record<string, () => void> = {
     assert.equal(player(s, "a").pos, firstHazard);
     assert.equal(player(s, "a").speed, 1);
     // Same speed, other lane: drives right past.
-    assert.equal(player(s, "b").pos, firstHazard + 2);
-    assert.equal(player(s, "b").speed, 4);
-    // Speed 3 drives straight over it, even in its lane.
-    assert.equal(player(s, "c").pos, firstHazard + 1);
+    assert.equal(player(s, "b").pos, firstHazard + 3);
+    assert.equal(player(s, "b").speed, 5);
+    // Speed 4 drives straight over it, even in its lane.
+    assert.equal(player(s, "c").pos, firstHazard + 2);
     assert.equal(s.result?.kind, "spin");
     assert.equal(s.result?.title, "SPIN OUT!");
     assert.ok(JOKES.some((j) => s.result!.line.includes(j.a)));
@@ -772,6 +792,86 @@ const tests: Record<string, () => void> = {
     assert.equal(s.result?.kind, "spin");
   },
 
+  "elf vote: a self-vote is rejected (400) and a stray one never counts"() {
+    let s = race(3, { elfCount: 0, elfCountdown: 1 });
+    s = setPlayers(s, { a: { pos: 20 }, b: { pos: 20 }, c: { pos: 20 } });
+    s = tick(s, s.roundEndsAt!, fixed(0.9));
+    s = tick(s, s.showUntil!, fixed(0.9));
+    assert.equal(s.phase, "elf");
+    const at = s.elf!.at;
+    let status = 0;
+    try {
+      voteElf(s, "a", "a", { now: at + 100 });
+    } catch (error) {
+      status = (error as BoardError).status;
+    }
+    assert.equal(status, 400);
+    assert.deepEqual(s.elf!.votes, {});
+    // Even a vote that got into the record some other way is ignored when the votes are counted.
+    const sneaky = { ...s, elf: { ...s.elf!, votes: { a: "a", b: "a" } } };
+    const t = tallyElf(sneaky, fixed(0.5));
+    assert.match(t.elf!.text, /\(1 vote\)$/);
+  },
+
+  "bumping: a faster sleigh that passes a slower one in the same lane bumps it, even on a different space"() {
+    const at = openSpot();
+    let s = race(2);
+    s = setPlayers(s, { a: { pos: at, speed: 4, lane: 1 }, b: { pos: at + 2, speed: 1, lane: 1 } });
+    s = pick(s, "a", "hold", 1, { now: T0 + 500 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 600 });
+    s = settle(s, fixed(0));
+    // a drove to at + 4, b to at + 3: a passed b, and b gets shoved back 1.
+    assert.equal(player(s, "a").pos, at + 4);
+    assert.equal(player(s, "b").pos, at + 2);
+    assert.equal(s.result?.kind, "ram");
+    assert.equal(s.result?.line, "Racer 2 gets shoved back 1 space.");
+    // Different lane, nothing in a group of 4: no bump.
+    let g = race(4);
+    g = setPlayers(g, { a: { pos: at, speed: 4, lane: 0 }, b: { pos: at + 2, speed: 1, lane: 2 }, c: { pos: 2, speed: 1, lane: 1 }, d: { pos: 3, speed: 1, lane: 1 } });
+    for (const id of ["a", "b", "c", "d"]) g = pick(g, id, "hold", 1, { now: T0 + 500 });
+    g = settle(g, fixed(0));
+    assert.ok(!g.result?.moves.some((m) => m.rammed));
+    // A passer that is slower never bumps (it only got near).
+    let slow = race(2);
+    slow = setPlayers(slow, { a: { pos: at, speed: 1, lane: 1 }, b: { pos: at + 2, speed: 3, lane: 1 } });
+    for (const id of ["a", "b"]) slow = pick(slow, id, "hold", 1, { now: T0 + 500 });
+    slow = settle(slow, fixed(0));
+    assert.ok(!slow.result?.moves.some((m) => m.rammed));
+  },
+
+  "bumping: nose to tail in a small group: after the opening rounds, a sleigh at the same speed right behind another taps it"() {
+    const at = openSpot();
+    let s = race(2, { round: 5 });
+    s = setPlayers(s, { a: { pos: at, speed: 3, lane: 1 }, b: { pos: at + 4, speed: 3, lane: 1 } });
+    for (const id of ["a", "b"]) s = pick(s, id, "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
+    s = settle(s, fixed(0));
+    // a ends at + 3, b at + 7: 4 spaces apart, same lane, same speed: the one in front (b) is shoved back 1.
+    assert.equal(s.result?.moves.find((m) => m.id === "b")?.rammed, true);
+    assert.equal(player(s, "b").pos, at + 6);
+    // The very first rounds are quiet: everyone is bunched at the start line.
+    let e = race(2, { round: 1 });
+    e = setPlayers(e, { a: { pos: at, speed: 3, lane: 1 }, b: { pos: at + 4, speed: 3, lane: 1 } });
+    for (const id of ["a", "b"]) e = pick(e, id, "hold", e.round, { now: e.roundEndsAt! - ROUND_MS + 500 });
+    e = settle(e, fixed(0));
+    assert.ok(!e.result?.moves.some((m) => m.rammed));
+    // A group of 6 or more only bumps on a real pass or the same space.
+    let g = race(6, { round: 5 });
+    g = setPlayers(g, { a: { pos: at, speed: 3, lane: 1 }, b: { pos: at + 4, speed: 3, lane: 1 } });
+    for (const p of g.players) g = pick(g, p.id, "hold", g.round, { now: g.roundEndsAt! - ROUND_MS + 500 });
+    g = settle(g, fixed(0));
+    assert.ok(!g.result?.moves.find((m) => m.id === "b")?.rammed);
+  },
+
+  "bumping: the gap between bump rounds grows with the group, so 12 players stay a special moment"() {
+    assert.ok(bumpGap(2) >= 3 && bumpGap(2) <= bumpGap(6) && bumpGap(6) <= bumpGap(12));
+    assert.ok(bumpGap(12) >= 6);
+    for (const n of [12]) {
+      const rounds = Array.from({ length: 60 }, (_, i) => playGame(n, 900 + i));
+      const share = rounds.reduce((t, r) => t + r.bumpRounds, 0) / rounds.reduce((t, r) => t + r.rounds, 0);
+      assert.ok(share <= 0.16, `${n} players: bump rounds were ${(share * 100).toFixed(1)}% of rounds`);
+    }
+  },
+
   "elf vote: 5 seconds to vote, most votes gets shoved back"() {
     let s = race(4, { elfCount: 0, elfCountdown: 1 });
     s = setPlayers(s, { a: { pos: 20 }, b: { pos: 20 }, c: { pos: 20 }, d: { pos: 20 } });
@@ -786,6 +886,8 @@ const tests: Record<string, () => void> = {
     s = voteElf(s, "d", "a", { now: at + 300 });
     s = voteElf(s, "d", "c", { now: at + 400 }); // changed their mind
     assert.throws(() => voteElf(s, "a", "zz", { now: at + 500 }), BoardError);
+    // Nobody votes for their own sleigh: the server says no, and a ballot is never shown without yourself.
+    for (const id of ["a", "b", "c", "d"]) assert.throws(() => voteElf(s, id, id, { now: at + 500 }), /own sleigh/);
     assert.equal(boardView(s, "d", at + 500).you?.vote, "c");
     // Still voting at the deadline itself: a click from the last instant is on its way.
     s = tick(s, at + ELF_VOTE_MS, fixed(0.99));

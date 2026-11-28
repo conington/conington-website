@@ -117,6 +117,10 @@ export function playGame(players: number, seed: number) {
         if (hazardSoon(me.pos, me.speed + 1, me.lane) && random() < caution[a.i] + 0.1) {
           const to = safeLane(me.pos, me.speed + 1, me.lane);
           if (to != null) safe(() => steer(state, me.id, { lane: to }, round, { now, random }));
+        } else if (random() < 0.25) {
+          // Otherwise people wander: a quarter of the time they slide one lane over (a present, a friend, a hunch).
+          const to = me.lane === 0 ? 1 : me.lane === 2 ? 1 : random() < 0.5 ? 0 : 2;
+          safe(() => steer(state, me.id, { lane: to }, round, { now, random }));
         }
         if (me.item === "snowball" && random() < 0.7) {
           const ahead = state.players.filter((p) => p.id !== me.id && p.pos >= me.pos).sort((x, y) => x.pos - y.pos)[0] ?? state.players.find((p) => p.id !== me.id);
@@ -151,7 +155,9 @@ export function playGame(players: number, seed: number) {
       const elf = state.elf!;
       for (const p of state.players) {
         if (random() < 0.85) {
-          const target = elf.eligible[Math.floor(random() * elf.eligible.length)];
+          const choices = elf.eligible.filter((id) => id !== p.id);
+          if (choices.length === 0) continue;
+          const target = choices[Math.floor(random() * choices.length)];
           safe(() => voteElf(state, p.id, target, { now: elf.at + 1000 + random() * 3500, random }));
         }
       }
@@ -181,15 +187,15 @@ if (process.argv[1]?.endsWith("simulate.ts")) {
   const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((t, r) => t + f(r), 0);
   const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
   const lines = [
-    `Sleigh Kart simulation: ${games} games, ${players} players, track ${TRACK_LENGTH} squares, ${HAZARDS.length} hazards`,
+    `Sleigh Kart simulation: ${games} games, ${players} players, track ${TRACK_LENGTH} spaces, ${HAZARDS.length} hazards`,
     `Minutes: min ${mins[0].toFixed(1)}, p10 ${pct(mins, 10).toFixed(1)}, median ${pct(mins, 50).toFixed(1)}, p90 ${pct(mins, 90).toFixed(1)}, max ${mins[mins.length - 1].toFixed(1)}`,
     `Rounds: median ${pct(rounds, 50)}, p90 ${pct(rounds, 90)}`,
     `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)} (${(sum((r) => r.spins) / sum((r) => r.playerRounds) * 100).toFixed(1)}% of sleigh-rounds, one per player every ${(sum((r) => r.playerRounds) / Math.max(1, sum((r) => r.spins))).toFixed(0)} rounds); elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
-    `Progress: ${(sum((r) => r.progress) / sum((r) => r.playerRounds)).toFixed(2)} squares per sleigh per round; ${((sum((r) => r.stuckRounds) / sum((r) => r.playerRounds)) * 100).toFixed(1)}% of sleigh-rounds made no progress; longest stuck streak in any game: ${Math.max(...results.map((r) => r.stuckMax))} rounds`,
+    `Progress: ${(sum((r) => r.progress) / sum((r) => r.playerRounds)).toFixed(2)} spaces per sleigh per round; ${((sum((r) => r.stuckRounds) / sum((r) => r.playerRounds)) * 100).toFixed(1)}% of sleigh-rounds made no progress; longest stuck streak in any game: ${Math.max(...results.map((r) => r.stuckMax))} rounds`,
     `Snowballs thrown per game: ${avg(results.map((r) => r.throws)).toFixed(1)}; hits: ${avg(results.map((r) => r.hits)).toFixed(1)}`,
     `RAMMED per game: ${avg(results.map((r) => r.bumps)).toFixed(1)} sleighs shoved, in ${avg(results.map((r) => r.bumpRounds)).toFixed(1)} of ${avg(results.map((r) => r.rounds)).toFixed(0)} rounds (${((100 * avg(results.map((r) => r.bumpRounds))) / avg(results.map((r) => r.rounds))).toFixed(1)}% of rounds)`,
     `Ended by the 30 minute clock: ${capped} of ${games}`,
-    "Bots pick like 12 people on a Webex call: usually 8 to 15 s into the round, 10% faster (3 to 8 s), 7% slower (15 to 17.8 s), 3% sit the round out (that round waits for its 18 s timer); a round ends once everyone here has picked. No minimum round length, 2 s reveal.",
+    "Bots pick like 12 people on a Webex call: usually 8 to 15 s into the round, 10% faster (3 to 8 s), 7% slower (15 to 17.8 s), 3% sit the round out (that round waits for its 18 s timer); a round ends once everyone here has picked. Bots also slide one lane over 25% of the rounds they aren't dodging a hazard. No minimum round length, 2 s reveal.",
   ];
   console.log(lines.join("\n"));
 }

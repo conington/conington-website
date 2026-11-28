@@ -1,6 +1,6 @@
 "use client";
 
-import { isYeti, MOVE_MS, REVEAL_MS, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
+import { isYeti, lossLine, MOVE_MS, REVEAL_MS, SNOWBALL_HIT, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
 import { ElfArt, type ElfPhase } from "./elf";
 import { useLeaving } from "./leave";
 
@@ -80,7 +80,7 @@ export function ThrowBanner({ view, now, hidden = false }: { view: BoardView; no
           kind: "reveal",
           cls: hit ? "is-hit" : "is-ducked",
           title: hit ? `${t.to.name.toUpperCase()} GOT SNOWBALLED!` : "DUCKED!",
-          line: hit ? `${t.from.name} hit ${t.to.name}! ${t.to.name} loses 2 speed.` : `${t.to.name} dodged ${t.from.name}'s snowball!`,
+          line: hit ? lossLine([t.to.name], SNOWBALL_HIT) : `${t.to.name} dodged ${t.from.name}'s snowball!`,
         };
       }
     }

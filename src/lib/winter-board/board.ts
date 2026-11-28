@@ -6,7 +6,7 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 340;
+export const TRACK_LENGTH = 360;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 
@@ -49,7 +49,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 4+ and you spin out.";
+export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 5 and you spin out.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -166,10 +166,10 @@ export function zoneAt(square: number): ZoneId {
  * of its row's straight, so the layout keeps its shape if the track length is retuned.
  */
 const HAZARD_GROUPS: readonly { row: number; from: number; kinds: readonly HazardKind[]; gap: number }[] = [
-  { row: 1, from: 0.3, kinds: ["drift", "drift", "drift", "drift"], gap: 7 },
-  { row: 2, from: 0.22, kinds: ["ice", "ice", "ice", "ice", "ice"], gap: 6 },
-  { row: 3, from: 0.3, kinds: ["drift", "drift", "drift", "drift", "drift"], gap: 7 },
-  { row: 4, from: 0.25, kinds: ["ice", "drift", "ice", "drift"], gap: 7 },
+  { row: 1, from: 0.3, kinds: ["drift", "drift", "drift"], gap: 9 },
+  { row: 2, from: 0.22, kinds: ["ice", "ice", "ice"], gap: 9 },
+  { row: 3, from: 0.3, kinds: ["drift", "drift", "drift"], gap: 10 },
+  { row: 4, from: 0.25, kinds: ["ice", "drift", "ice"], gap: 10 },
 ];
 /** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always one or two safe lanes. */
 const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [0, 2], [1], [2], [0, 1], [1, 2]];
@@ -264,4 +264,4 @@ export const JOKES: readonly Joke[] = [
 export const FORKS: readonly number[] = [1, 2, 3].map((row) => Math.round(rowSquares(row)[1]));
 /** Squares a good SHORTCUT gains, and the chance of spinning out on it. */
 export const SHORTCUT_BONUS = 6;
-export const SHORTCUT_RISK = 0.35;
+export const SHORTCUT_RISK = 0.12;

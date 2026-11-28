@@ -673,6 +673,8 @@
 .wg-root .wb-item-btn .wb-picked-tag, .wg-root .wb-name-btn .wb-picked-tag { top: -14px; right: 10px; transform: none; font-size: 11px; white-space: nowrap; }
 /* Narrow buttons (steer, fork): the tag sits centered on the top edge, above the label, never over it. */
 .wg-root .wb-steer-btn .wb-picked-tag, .wg-root .wb-fork-btn .wb-picked-tag { top: -17px; left: 50%; right: auto; transform: translateX(-50%); font-size: 11px; white-space: nowrap; }
+/* The right-hand steer button sits at the screen edge: anchor its tag to the button's right side so it can't hang off a 414 px screen. */
+.wg-root .wb-steer-row .wb-steer-btn:last-child .wb-picked-tag { left: auto; right: 4px; transform: none; }
 .wb-steer-row, .wb-fork-row { margin-top: 14px; }
 .wg-root .is-bump0 { animation: wb-bump0 .26s cubic-bezier(.3, 1.6, .5, 1); }
 .wg-root .is-bump1 { animation: wb-bump1 .26s cubic-bezier(.3, 1.6, .5, 1); }

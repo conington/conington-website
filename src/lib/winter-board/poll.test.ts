@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { applyHost, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
-import { pollBoard, type BoardStore } from "./poll";
+import { PLAYER_SETTLE_LAG_MS, pollBoard, type BoardStore } from "./poll";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
@@ -135,8 +135,31 @@ async function testElfEndsOnce() {
   }
 }
 
+async function testPlayersLeaveTimersToTheBigScreen() {
+  let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
+  state = pick(state, P1, "up", 1, { now: T0 + 1000 });
+  const deadline = T0 + ROUND_MS;
+  const fake = fakeStore(state, 25);
+  // Twelve players poll right at the deadline: nobody takes the write.
+  await Promise.all(Array.from({ length: 12 }, () => pollBoard(fake.store, deadline, { settle: false })));
+  assert.equal(fake.stats().writes, 0, "players' polls only read");
+  // The big screen settles it.
+  const after = await pollBoard(fake.store, deadline + 10, { settle: true });
+  assert.equal(after.phase, "show");
+  assert.equal(fake.stats().writes, 1);
+  // No big screen open: a player's poll settles a deadline that is long gone, so nothing sticks.
+  const lonely = fakeStore(state, 25);
+  await pollBoard(lonely.store, deadline + 200, { settle: false });
+  assert.equal(lonely.stats().writes, 0);
+  const late = await pollBoard(lonely.store, deadline + PLAYER_SETTLE_LAG_MS, { settle: false });
+  assert.equal(late.phase, "show");
+  assert.equal(lonely.stats().writes, 1);
+  console.log("players leave timers to the big screen: 12 player polls, 0 writes; big screen 1 write; no big screen: settled after the lag");
+}
+
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
+  .then(testPlayersLeaveTimersToTheBigScreen)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

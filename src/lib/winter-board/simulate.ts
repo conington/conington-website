@@ -2,14 +2,14 @@
  * Plays many 12-player Sleigh Kart races with simulated people and reports how long they take.
  * Run: npx tsx src/lib/winter-board/simulate.ts [games]
  *
- * Assumptions: each player answers in 3 to 11 seconds (3% go idle and HOLD); once everyone has
- * picked the round waits 3 more seconds for steering; every round adds the slide plus the 2 second
- * reveal. Players drive like people do: mostly speed up, steer out of a hazard's lane some of the
- * time (or ease off), throw a snowball at the sleigh just ahead soon after grabbing one (the target
+ * Assumptions: each player clicks a speed 2 to 8 seconds into the round (a realistic human spread;
+ * 3% sit a round out and HOLD, which makes that round wait for its timer); the round ends as soon as
+ * everyone who is here has picked; every round adds the 1 second glide plus the 2 second reveal.
+ * Players drive like people do: mostly speed up, steer out of a hazard's lane some of the time (or ease off), throw a snowball at the sleigh just ahead soon after grabbing one (the target
  * ducks half the time), and everyone votes when the elf shows up (8 seconds each time).
  */
 import { hazardAt, HAZARDS, TRACK_LENGTH } from "./board";
-import { armItem, duck, freshBoard, joinBoard, pick, startRace, steer, throwSnowball, tick, voteElf, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
+import { armItem, duck, freshBoard, joinBoard, pick, startRace, steer, throwSnowball, tick, voteElf, LATE_VOTE_MS, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -55,7 +55,7 @@ export function playGame(players: number, seed: number) {
     try {
       state = fn();
     } catch {
-      // A late tap: the game refused it, same as on a real phone.
+      // A late click: the game refused it, same as on a real phone.
     }
   };
   while (state.phase !== "won" && rounds < 1000) {
@@ -64,7 +64,7 @@ export function playGame(players: number, seed: number) {
       const round = state.round;
       const starts = now;
       const answers = state.players
-        .map((p, i) => ({ p, i, at: random() < 0.03 ? Infinity : starts + 3000 + random() * 8000 }))
+        .map((p, i) => ({ p, i, at: random() < 0.03 ? Infinity : starts + 2000 + random() * 6000 }))
         .sort((a, b) => a.at - b.at);
       for (const a of answers) {
         if (a.at > starts + ROUND_MS || state.phase !== "pick" || state.round !== round) break;
@@ -109,7 +109,7 @@ export function playGame(players: number, seed: number) {
           safe(() => voteElf(state, p.id, target, { now: elf.at + 1000 + random() * 3500, random }));
         }
       }
-      now = elf.voteEndsAt;
+      now = elf.voteEndsAt + LATE_VOTE_MS;
       state = tick(state, now, random);
       if (state.phase === "elf") {
         now = state.elf!.endsAt;
@@ -138,6 +138,7 @@ if (process.argv[1]?.endsWith("simulate.ts")) {
     `Spin outs per game: ${avg(results.map((r) => r.spins)).toFixed(1)}; elf votes per game: ${avg(results.map((r) => r.elves)).toFixed(1)}`,
     `Snowballs thrown per game: ${avg(results.map((r) => r.throws)).toFixed(1)}; hits: ${avg(results.map((r) => r.hits)).toFixed(1)}`,
     `Ended by the 30 minute clock: ${capped} of ${games}`,
+    "Bots click at human speed: 2 to 8 seconds into each round (3% sit a round out); a round ends once everyone here has picked.",
   ];
   console.log(lines.join("\n"));
 }

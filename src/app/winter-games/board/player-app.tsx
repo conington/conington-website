@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardView, Choice } from "@/lib/winter-board/logic";
 import { ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
+import type { Lane } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
-import { readWinterName, readWinterTree, useWinterName, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
-import { postJson, useHydrated, usePlayerId, writePlayerId } from "./client";
+import { readWinterName, readWinterTree, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
+import { postJson, readJoinedEpoch, readPlayerId, RequestError, useHydrated, usePlayerId, writeJoinedEpoch, writePlayerId } from "./client";
 import { elfPhase } from "./elf";
+import { useLowFx } from "./low-fx";
 import { Reveal } from "./reveal";
 import { SleighArt, TrackSvg } from "./track";
 import { useBoard } from "./use-board";
@@ -15,16 +17,19 @@ import { useServerNow } from "./use-now";
 
 /**
  * `autoJoin` is set by the one player link (/winter-games/play): a browser that
- * already saved a name joins straight away with that name and its saved color.
+ * already saved a name joins straight away with that name and its saved color,
+ * once, when the page first loads.
  */
 export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}) {
   const hydrated = useHydrated();
   const playerId = usePlayerId();
-  const { view, error, setError, apply } = useBoard(playerId, hydrated);
+  const { view, error, setError, apply, refresh } = useBoard(playerId, hydrated);
+  const lowFx = useLowFx();
   const me = view?.players.find((p) => p.id === playerId) ?? null;
   const joined = useCallback(
     (id: string, next: BoardView) => {
       writePlayerId(id);
+      writeJoinedEpoch(next.epoch ?? 0);
       const piece = next.players.find((p) => p.id === id)?.tree;
       if (piece) writeWinterTree(piece);
       apply(next);
@@ -38,7 +43,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
   }, [me?.tree]);
 
   return (
-    <main className={`wb-player${view && me && playerId ? " is-game" : ""}`}>
+    <main className={`wb-player${view && me && playerId ? " is-game" : ""}${lowFx ? " wb-lowfx" : ""}`} data-lowfx={lowFx ? "1" : "0"}>
       {!hydrated || (!view && !error) || joining ? <p className="wb-wait">{joining ? "Joining the race…" : "Loading the race…"}</p> : null}
       {error ? (
         <p className="wb-error" role="alert">
@@ -46,7 +51,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
         </p>
       ) : null}
       {view && !me && !joining ? <JoinForm view={view} onJoined={joined} onError={setError} /> : null}
-      {view && me && playerId ? <Cockpit view={view} playerId={playerId} onView={apply} onError={setError} /> : null}
+      {view && me && playerId ? <Cockpit view={view} playerId={playerId} onView={apply} onError={setError} refresh={refresh} /> : null}
     </main>
   );
 }
@@ -57,7 +62,13 @@ const CHOICES: { choice: Choice; label: string }[] = [
   { choice: "down", label: "SLOW DOWN" },
 ];
 
-type PickBody = { choice?: Choice; useItem?: boolean; steer?: -1 | 1; throwAt?: string; duck?: true; vote?: string };
+type PickBody = { round?: number; choice?: Choice; useItem?: boolean; lane?: Lane; throwAt?: string; duck?: true; vote?: string };
+type Control = "choice" | "steer" | "item" | "throw" | "duck" | "vote";
+/** What this player clicked for one round: shown at once, then confirmed by the server. */
+type Plan = { choice?: Choice; lane?: Lane; arm?: boolean };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const clampLane = (lane: number) => Math.max(0, Math.min(2, lane)) as Lane;
 
 function Arrow({ dir }: { dir: "left" | "right" }) {
   return (
@@ -68,50 +79,211 @@ function Arrow({ dir }: { dir: "left" | "right" }) {
 }
 
 /**
+ * Sends one move. Busy board or a wifi blip: tries again (never drops it). "That round is over":
+ * fetches the board and sends it for the round that's open now, or answers "later" so the
+ * caller holds it for the next round.
+ */
+function useDeliver(playerId: string, onView: (view: BoardView) => void, refresh: () => Promise<BoardView>) {
+  return useCallback(
+    async (body: PickBody): Promise<"ok" | "later"> => {
+      let payload = body;
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        try {
+          onView(await postJson<BoardView>("/api/winter-board/pick", { playerId, ...payload }));
+          return "ok";
+        } catch (err) {
+          const status = err instanceof RequestError ? err.status : 0;
+          const code = err instanceof RequestError ? err.code : null;
+          if (status === 409 && code === "round" && payload.round !== undefined) {
+            const fresh = await refresh().catch(() => null);
+            if (fresh && fresh.phase === "pick" && fresh.round !== payload.round && fresh.roundEndsAt != null && fresh.roundEndsAt > fresh.now + 300) {
+              payload = { ...payload, round: fresh.round };
+              continue;
+            }
+            return "later";
+          }
+          if (status === 0 || status >= 500) {
+            await sleep(Math.min(1600, 120 * 2 ** attempt));
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw new Error("The board is busy. Click again in a second.");
+    },
+    [playerId, onView, refresh],
+  );
+}
+
+/**
  * The player's whole screen. One main thing at a time: their stretch of road with the lane arrows
  * and the speed buttons. DUCK!, aiming a snowball and the elf vote take over only while they're live.
+ * Every click shows at once. Clicks while the sleighs move are kept and sent when the next round opens.
  */
 function Cockpit({
   view,
   playerId,
   onView,
   onError,
+  refresh,
 }: {
   view: BoardView;
   playerId: string;
   onView: (view: BoardView) => void;
   onError: (message: string | null) => void;
+  refresh: () => Promise<BoardView>;
 }) {
   const now = useServerNow(view);
   const elf = elfPhase(view, now);
   const me = view.players.find((p) => p.id === playerId)!;
   const you = view.you;
-  const [pending, setPending] = useState(false);
+  // The round is open until its deadline on the server's clock, not until the next poll says so.
+  const live = view.phase === "pick" && view.roundEndsAt != null && now < view.roundEndsAt;
+  const inRace = view.phase === "pick" || view.phase === "show" || view.phase === "elf";
+  const [mine, setMine] = useState<Plan & { round: number }>({ round: -1 });
+  const [queued, setQueued] = useState<(Plan & { after: number }) | null>(null);
+  const [flash, setFlash] = useState<-1 | 1 | null>(null);
+  const [duckedId, setDuckedId] = useState<number | null>(null);
+  const [myVote, setMyVote] = useState<{ elf: number; id: string } | null>(null);
   const [aimingRound, setAimingRound] = useState<number | null>(null);
-  const live = view.phase === "pick" && !pending;
+  // Each click bumps its button (two alternating classes restart the squish every time).
+  const [bumps, setBumps] = useState<Partial<Record<string, number>>>({});
+  const bump = (key: string) => setBumps((b) => ({ ...b, [key]: (b[key] ?? 0) + 1 }));
+  const bumpClass = (key: string) => (bumps[key] ? ` is-bump${(bumps[key] ?? 0) % 2}` : "");
+  const chains = useRef<Partial<Record<Control, Promise<unknown>>>>({});
+  const deliver = useDeliver(playerId, onView, refresh);
 
-  const send = (body: PickBody, quiet = false) => {
-    if (!quiet) setPending(true);
-    onError(null);
-    void postJson<BoardView>("/api/winter-board/pick", { playerId, round: view.round, ...body })
-      .then(onView)
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't go through. Try again."))
-      .finally(() => {
-        if (!quiet) setPending(false);
-      });
+  const thisRound = mine.round === view.round ? mine : null;
+  const shownPick: Choice | null = queued?.choice ?? thisRound?.choice ?? you?.pick ?? null;
+  const shownLane: Lane = queued?.lane ?? thisRound?.lane ?? me.lane;
+  const armed = !!you?.using || !!thisRound?.arm || !!queued?.arm;
+
+  const queue = useCallback((plan: Plan, after: number) => setQueued((q) => ({ ...q, ...plan, after: q?.after ?? after })), []);
+  const forget = (key: keyof Plan, round: number) =>
+    setMine((m) => {
+      if (m.round !== round) return m;
+      const next = { ...m };
+      delete next[key];
+      return next;
+    });
+
+  /** Runs one control's requests in click order. The button already shows the click; nothing waits on the server. */
+  const run = useCallback(
+    (control: Control, body: PickBody, onLater?: () => void, onFail?: () => void) => {
+      onError(null);
+      const job = (chains.current[control] ?? Promise.resolve())
+        .then(() => deliver(body))
+        .then((result) => {
+          if (result === "later") onLater?.();
+        })
+        .catch((err: unknown) => {
+          onFail?.();
+          onError(err instanceof Error ? err.message : "That didn't go through. Click again.");
+        });
+      chains.current[control] = job;
+    },
+    [deliver, onError],
+  );
+
+  // Clicks made while the sleighs moved (or the elf was out) go the moment the next round opens.
+  useEffect(() => {
+    if (!queued || !live || view.round <= queued.after) return;
+    const round = view.round;
+    const timer = window.setTimeout(() => {
+      setQueued(null);
+      const body: PickBody = { round };
+      if (queued.lane !== undefined && queued.lane !== me.lane) body.lane = queued.lane;
+      if (queued.arm && you?.item && you.item !== "snowball" && !you.using) body.useItem = true;
+      if (queued.choice) body.choice = queued.choice;
+      setMine({ round, choice: queued.choice, lane: queued.lane, arm: body.useItem });
+      if (Object.keys(body).length > 1) run("choice", body, () => queue({ choice: queued.choice, lane: queued.lane, arm: queued.arm }, round));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [queued, live, view.round, me.lane, you?.item, you?.using, run, queue]);
+
+  const pickSpeed = (choice: Choice) => {
+    if (!inRace) return;
+    bump(choice);
+    if (!live) {
+      queue({ choice }, view.round);
+      return;
+    }
+    const round = view.round;
+    setMine((m) => ({ ...(m.round === round ? m : { round }), choice }));
+    run("choice", { round, choice }, () => queue({ choice }, round), () => forget("choice", round));
   };
 
-  const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && now < t.until);
-  // A good duck gets its own big moment until just after the snowball sails past.
-  const dodged = incoming ? null : view.throws.find((t) => t.to.id === playerId && t.ducked && now < t.until + DODGED_MS);
-  const voting = elf?.voting && view.players.length > 1 ? elf : null;
-  const aiming = aimingRound === view.round && view.phase === "pick" && you?.item === "snowball";
-  const others = view.players.filter((p) => p.id !== playerId);
-  const pool = voting ? view.players.filter((p) => voting.elf.eligible.includes(p.id)) : [];
+  const steerBy = (dir: -1 | 1) => {
+    if (!inRace) return;
+    bump(dir < 0 ? "left" : "right");
+    setFlash(dir);
+    window.setTimeout(() => setFlash((f) => (f === dir ? null : f)), 700);
+    const lane = clampLane(shownLane + dir);
+    if (lane === shownLane) return;
+    if (!live) {
+      queue({ lane }, view.round);
+      return;
+    }
+    const round = view.round;
+    setMine((m) => ({ ...(m.round === round ? m : { round }), lane }));
+    run("steer", { round, lane }, () => queue({ lane }, round), () => forget("lane", round));
+  };
+
+  const armItem = () => {
+    if (!you?.item || !inRace) return;
+    bump("item");
+    if (you.item === "snowball") {
+      // While the sleighs move, the aim screen opens as soon as the next round does.
+      if (others.length > 0) setAimingRound(live ? view.round : view.round + 1);
+      return;
+    }
+    if (armed) return;
+    if (!live) {
+      queue({ arm: true }, view.round);
+      return;
+    }
+    const round = view.round;
+    setMine((m) => ({ ...(m.round === round ? m : { round }), arm: true }));
+    run("item", { round, useItem: true }, () => queue({ arm: true }, round), () => forget("arm", round));
+  };
+
   const throwAt = (id: string) => {
     setAimingRound(null);
-    send({ throwAt: id });
+    run("throw", { round: view.round, throwAt: id }, () => onError("The round ended first. Your snowball is still yours: aim it next round."));
   };
+
+  const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && t.id !== duckedId && now < t.until);
+  // A good duck gets its own big moment until just after the snowball sails past.
+  const dodged = incoming ? null : view.throws.find((t) => t.to.id === playerId && (t.ducked || t.id === duckedId) && now < t.until + DODGED_MS);
+  const duckNow = () => {
+    if (!incoming) return;
+    const id = incoming.id;
+    bump("duck");
+    setDuckedId(id);
+    run("duck", { duck: true }, undefined, () => setDuckedId((d) => (d === id ? null : d)));
+  };
+  const voting = elf?.voting && view.players.length > 1 ? elf : null;
+  const shownVote = voting ? (myVote && myVote.elf === voting.elf.id ? myVote.id : you?.vote ?? null) : null;
+  const vote = (id: string) => {
+    if (!voting) return;
+    bump(`vote-${id}`);
+    setMyVote({ elf: voting.elf.id, id });
+    run("vote", { vote: id });
+  };
+  const aiming = aimingRound === view.round && live && you?.item === "snowball";
+  const aimQueued = aimingRound != null && aimingRound > view.round && you?.item === "snowball";
+  // Who has locked in a speed this round, out of everyone who is here (mine counts the moment I click).
+  const here = view.players.filter((p) => !p.idle || p.picked || p.id === playerId);
+  const lockedCount = view.phase === "pick" ? here.filter((p) => p.picked || (p.id === playerId && !!thisRound?.choice)).length : 0;
+  const others = view.players.filter((p) => p.id !== playerId);
+  const pool = voting ? view.players.filter((p) => voting.elf.eligible.includes(p.id)) : [];
+
+  // My own sleigh where I just steered it, without waiting for the server.
+  const shownView = useMemo(
+    () => (shownLane === me.lane ? view : { ...view, players: view.players.map((p) => (p.id === playerId ? { ...p, lane: shownLane } : p)) }),
+    [view, shownLane, me.lane, playerId],
+  );
+
   // Keyboard shortcuts for laptop players (next to a Webex window): one key per main action.
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -120,27 +292,24 @@ function Cockpit({
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let done = true;
     if (incoming) {
-      if (key === "d" || key === " ") send({ duck: true }, true);
+      if (key === "d" || key === " ") duckNow();
       else done = false;
     } else if (voting || aiming) {
       const slot = PICK_KEYS.indexOf(key);
       const list = voting ? pool : others;
       if (slot >= 0 && slot < list.length) {
-        if (voting) send({ vote: list[slot].id }, true);
-        else if (!pending) throwAt(list[slot].id);
+        if (voting) vote(list[slot].id);
+        else throwAt(list[slot].id);
       } else if (aiming && key === "Escape") setAimingRound(null);
       else done = false;
-    } else if (view.phase === "pick") {
-      if (key === "ArrowLeft" && me.lane > 0) send({ steer: -1 }, true);
-      else if (key === "ArrowRight" && me.lane < 2) send({ steer: 1 }, true);
-      else if ((key === "ArrowUp" || key === "w") && live) send({ choice: "up" });
-      else if (key === "h" && live) send({ choice: "hold" });
-      else if ((key === "ArrowDown" || key === "s") && live) send({ choice: "down" });
-      else if (key === "e" && live && you?.item) {
-        if (you.item === "snowball") {
-          if (others.length > 0) setAimingRound(view.round);
-        } else send({ useItem: !you.using });
-      } else done = false;
+    } else if (inRace) {
+      if (key === "ArrowLeft") steerBy(-1);
+      else if (key === "ArrowRight") steerBy(1);
+      else if (key === "ArrowUp" || key === "w") pickSpeed("up");
+      else if (key === "h") pickSpeed("hold");
+      else if (key === "ArrowDown" || key === "s") pickSpeed("down");
+      else if (key === "e" && you?.item) armItem();
+      else done = false;
     } else done = false;
     if (done) e.preventDefault();
   };
@@ -153,7 +322,7 @@ function Cockpit({
   if (incoming) {
     return (
       <div className="wb-cockpit is-takeover">
-        <button type="button" className="wb-duck-btn" onClick={() => send({ duck: true }, true)}>
+        <button type="button" className={`wb-duck-btn${bumpClass("duck")}`} onClick={duckNow}>
           DUCK!
         </button>
         <p className="wb-takeover-line">{incoming.from.name} threw a snowball at you!</p>
@@ -179,13 +348,14 @@ function Cockpit({
           Who should the elf shove back? <strong className="wb-countdown">{voting.secondsLeft}</strong>
         </p>
         <div className="wb-mini-track is-small">
-          <TrackSvg view={view} now={now} meId={playerId} focus targets={pool.map((p) => p.id)} onTarget={(id) => send({ vote: id }, true)} className="wb-track-player" />
+          <TrackSvg view={view} now={now} meId={playerId} focus targets={pool.map((p) => p.id)} onTarget={vote} className="wb-track-player" />
         </div>
         <div className="wb-name-grid" role="group" aria-label="Vote for a sleigh">
           {pool.map((p, i) => (
-            <button key={p.id} type="button" className={`wb-name-btn${you?.vote === p.id ? " is-on" : ""}`} aria-pressed={you?.vote === p.id} onClick={() => send({ vote: p.id }, true)}>
+            <button key={p.id} type="button" className={`wb-name-btn${shownVote === p.id ? " is-on" : ""}${bumpClass(`vote-${p.id}`)}`} aria-pressed={shownVote === p.id} onClick={() => vote(p.id)}>
               {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.id === playerId ? `${p.name} (you)` : p.name}
+              {shownVote === p.id ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
           ))}
         </div>
@@ -203,7 +373,7 @@ function Cockpit({
         </div>
         <div className="wb-name-grid" role="group" aria-label="Pick a sleigh to hit">
           {others.map((p, i) => (
-            <button key={p.id} type="button" className="wb-name-btn" disabled={pending} onClick={() => throwAt(p.id)}>
+            <button key={p.id} type="button" className="wb-name-btn" onClick={() => throwAt(p.id)}>
               {i < PICK_KEYS.length ? <kbd className="wb-key">{PICK_KEYS[i]}</kbd> : null}
               {p.name}
             </button>
@@ -220,7 +390,7 @@ function Cockpit({
     <div className="wb-cockpit">
       <div className="wb-drive">
         <div className="wb-mini-track">
-          <TrackSvg view={view} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
+          <TrackSvg view={shownView} now={now} meId={playerId} focus spotlightId={elf?.spotlightId ?? null} className="wb-track-player" />
           <Reveal view={view} now={now} elf={elf} compact />
         </div>
         <div className="wb-side">
@@ -228,6 +398,11 @@ function Cockpit({
             <div className="wb-place">
               <p className="wb-place-line">
                 Place <strong>{you.rank}</strong> of {view.players.length}
+                {view.phase === "pick" ? (
+                  <span className="wb-locked-count" aria-live="polite">
+                    {lockedCount} of {here.length} locked in
+                  </span>
+                ) : null}
               </p>
               <div className="wb-progress" role="progressbar" aria-label="How far to the North Pole" aria-valuemin={0} aria-valuemax={view.track.length} aria-valuenow={Math.min(me.pos, view.track.length)}>
                 <span style={{ width: `${Math.min(100, (me.pos / view.track.length) * 100).toFixed(1)}%` }} />
@@ -235,12 +410,31 @@ function Cockpit({
             </div>
           ) : null}
           <div className="wb-steer-row">
-            <button type="button" className="wb-steer-btn" aria-label="Steer left" disabled={view.phase !== "pick"} onClick={() => me.lane > 0 && send({ steer: -1 }, true)}>
+            <button
+              type="button"
+              className={`wb-steer-btn${flash === -1 ? " is-on" : ""}${bumpClass("left")}`}
+              aria-label="Steer left"
+              onClick={() => steerBy(-1)}
+            >
               <Arrow dir="left" />
+              {flash === -1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
-            <span className="wb-steer-label" aria-hidden="true">STEER</span>
-            <button type="button" className="wb-steer-btn" aria-label="Steer right" disabled={view.phase !== "pick"} onClick={() => me.lane < 2 && send({ steer: 1 }, true)}>
+            <span className="wb-steer-label">
+              STEER
+              <span className="wb-lane-dots" role="img" aria-label={`Lane: ${["left", "middle", "right"][shownLane]}`}>
+                {[0, 1, 2].map((l) => (
+                  <span key={l} className={l === shownLane ? "is-on" : undefined} />
+                ))}
+              </span>
+            </span>
+            <button
+              type="button"
+              className={`wb-steer-btn${flash === 1 ? " is-on" : ""}${bumpClass("right")}`}
+              aria-label="Steer right"
+              onClick={() => steerBy(1)}
+            >
               <Arrow dir="right" />
+              {flash === 1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
           </div>
           <p className="wb-speed" aria-live="polite">
@@ -257,21 +451,23 @@ function Cockpit({
       {view.phase === "won" ? (
         <p className="wb-wait-line">{winner?.id === playerId ? "You win! Merry Christmas!" : `${winner?.name ?? "Someone"} wins! You came ${ordinal(you?.rank ?? 0)}.`}</p>
       ) : null}
-      {view.phase !== "lobby" && view.phase !== "won" ? (
+      {inRace ? (
         <>
+          <p className="wb-howto">Pick a speed every round. Steer around ice and snowdrifts. First to the North Pole wins.</p>
           <div className="wb-choices" role="group" aria-label="Your speed this round">
             {CHOICES.map(({ choice, label }) => {
-              const on = you?.pick === choice;
+              const on = shownPick === choice;
+              const later = on && queued?.choice === choice;
               return (
                 <button
                   key={choice}
                   type="button"
-                  className={`wb-choice-btn is-${choice}${on ? " is-on" : ""}`}
+                  className={`wb-choice-btn is-${choice}${on ? " is-on" : ""}${bumpClass(choice)}`}
                   aria-pressed={on}
-                  disabled={!live}
-                  onClick={() => send({ choice })}
+                  onClick={() => pickSpeed(choice)}
                 >
                   {label}
+                  {on ? <span className="wb-picked-tag">{later ? "LOCKED IN! NEXT ROUND" : "LOCKED IN!"}</span> : null}
                 </button>
               );
             })}
@@ -279,20 +475,26 @@ function Cockpit({
           {you?.item ? (
             <button
               type="button"
-              className={`wb-item-btn${you.using ? " is-on" : ""}`}
-              aria-pressed={you.using}
-              disabled={!live || (you.item === "snowball" && others.length === 0)}
-              onClick={() => (you.item === "snowball" ? setAimingRound(view.round) : send({ useItem: !you.using }))}
+              className={`wb-item-btn${armed || aimQueued ? " is-on" : ""}${bumpClass("item")}`}
+              aria-pressed={armed || aimQueued}
+              onClick={armItem}
             >
               <span className="wb-item-name">{ITEM_LABEL[you.item]}</span>
-              <span className="wb-item-line">{you.using ? "Ready! It goes when the round does." : ITEM_LINE[you.item]}</span>
+              <span className="wb-item-line">
+                {armed ? "Ready! It goes when the round does." : aimQueued ? "You aim as soon as the next round opens." : ITEM_LINE[you.item]}
+              </span>
+              {armed || aimQueued ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
             </button>
           ) : (
             <p className="wb-item-empty">Drive through a present to grab an item.</p>
           )}
-          <p className="wb-keys" aria-label="Keyboard shortcuts">
-            <kbd>&larr;</kbd><kbd>&rarr;</kbd> steer &middot; <kbd>&uarr;</kbd><kbd>H</kbd><kbd>&darr;</kbd> speed{you?.item ? <> &middot; <kbd>E</kbd> item</> : null} &middot; <kbd>D</kbd> duck
-          </p>
+          {live ? (
+            <p className="wb-keys" aria-label="Keyboard shortcuts">
+              <kbd>&larr;</kbd><kbd>&rarr;</kbd> steer &middot; <kbd>&uarr;</kbd><kbd>H</kbd><kbd>&darr;</kbd> speed{you?.item ? <> &middot; <kbd>E</kbd> item</> : null} &middot; <kbd>D</kbd> duck
+            </p>
+          ) : (
+            <p className="wb-keys is-moving">Sleighs moving: your clicks count for the next round.</p>
+          )}
         </>
       ) : null}
     </div>
@@ -311,7 +513,12 @@ function ordinal(n: number): string {
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
-/** Joins once with the saved name and tree. If that fails (say the name is taken), the normal form shows with the reason. */
+/**
+ * Joins once, when the page first loads, with the saved name and tree. Never again after that:
+ * a player dropped by Reset room (or removed by the host) sees the join form instead of popping
+ * straight back in. A browser whose saved player was in this same room and is gone was dropped,
+ * so it doesn't rejoin on load either. If joining fails (say the name is taken), the form shows why.
+ */
 function useAutoJoin(
   enabled: boolean,
   view: BoardView | null,
@@ -319,27 +526,30 @@ function useAutoJoin(
   onJoined: (id: string, view: BoardView) => void,
   onError: (message: string | null) => void,
 ): boolean {
-  const savedName = useWinterName();
-  const tried = useRef(false);
-  const [failed, setFailed] = useState(false);
+  const decided = useRef(false);
+  const [state, setState] = useState<"deciding" | "joining" | "off">("deciding");
+  const ready = enabled && view != null;
+  const epoch = view?.epoch ?? 0;
   useEffect(() => {
-    if (inGame) {
-      tried.current = false;
-      return;
-    }
-    if (!enabled || !view || tried.current || !savedName) return;
-    tried.current = true;
-    void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: savedName, tree: readWinterTree() })
-      .then((result) => {
-        setFailed(false);
-        onJoined(result.playerId, result.view);
-      })
-      .catch((err: unknown) => {
-        setFailed(true);
-        onError(err instanceof Error ? err.message : "Could not join.");
-      });
-  }, [enabled, view, inGame, savedName, onJoined, onError]);
-  return enabled && view != null && !inGame && Boolean(savedName) && !failed;
+    if (!ready || decided.current) return;
+    const timer = window.setTimeout(() => {
+      decided.current = true;
+      const savedName = readWinterName();
+      const droppedHere = readPlayerId() != null && readJoinedEpoch() === epoch;
+      if (inGame || !savedName || droppedHere) {
+        setState("off");
+        return;
+      }
+      setState("joining");
+      void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: savedName, tree: readWinterTree() })
+        .then((result) => onJoined(result.playerId, result.view))
+        .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."))
+        .finally(() => setState("off"));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [ready, epoch, inGame, onJoined, onError]);
+  if (!enabled) return false;
+  return state === "joining" || (state === "deciding" && view != null && !inGame && Boolean(readWinterName()));
 }
 
 function JoinForm({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { memo, useId, useMemo } from "react";
 
 import { BOTTOM, HAZARDS, LANE_COUNT, LEFT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
 import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
@@ -34,9 +34,11 @@ export type Placed = {
   label: string;
   /** Sliding this frame, so it throws up a snow spray. */
   moving: boolean;
+  /** Sliding on a boost, so it leaves a streak. */
+  boosted: boolean;
 };
 
-type Sq = { pos: number; spun: boolean; moving?: boolean };
+type Sq = { pos: number; spun: boolean; moving?: boolean; boosted?: boolean };
 
 export function tagWidth(label: string): number {
   return TAG_PAD + label.length * TAG_CHAR;
@@ -57,7 +59,7 @@ export function animatedSquares(view: BoardView, now: number): Map<string, Sq> {
   const easing = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
   for (const p of view.players) {
     const move = r && t < 1 && view.phase !== "lobby" ? r.moves.find((m) => m.id === p.id) : undefined;
-    if (move && view.phase !== "elf") out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false, moving: t < 0.85 && move.to - move.from > 0.5 });
+    if (move && view.phase !== "elf") out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false, moving: t < 0.85 && move.to - move.from > 0.5, boosted: !!move.boosted && t < 0.95 });
     else out.set(p.id, { pos: p.pos, spun: !!(r && r.moves.find((m) => m.id === p.id)?.spun && t < 2.4) });
   }
   return out;
@@ -101,6 +103,7 @@ export function layoutSleighs(view: BoardView, squares: Map<string, Sq>, withLab
       labelRot,
       label,
       moving: !!sq.moving,
+      boosted: !!sq.boosted,
     });
   }
   if (withLabels) untangleTags(placed);
@@ -268,7 +271,7 @@ function Reindeer({ x, y, s = 1, flip = false, rudolph = false }: { x: number; y
       <path d="M-20 4 L-22 24 M-10 6 L-9 24 M8 6 L7 24 M16 4 L18 24" stroke="#3d2414" strokeWidth="5" strokeLinecap="round" />
       <path d="M28 -22 L24 -38 M24 -38 L18 -44 M24 -38 L30 -46 M32 -22 L36 -36 M36 -36 L32 -44 M36 -36 L44 -40" stroke="#d9c3a5" strokeWidth="3" strokeLinecap="round" fill="none" />
       <path d="M-14 -10 C-4 -14 8 -14 14 -8" stroke="#e0103a" strokeWidth="4" fill="none" />
-      <circle cx="40" cy="-17" r={rudolph ? 5 : 3} fill={rudolph ? "#ff2e4d" : "#3d2414"} className={rudolph ? "wb-nose" : undefined} />
+      <circle cx="40" cy="-17" r={rudolph ? 5 : 3} fill={rudolph ? "#ff2e4d" : "#3d2414"} />
     </g>
   );
 }
@@ -280,8 +283,8 @@ function Workshop({ x, y }: { x: number; y: number }) {
       <ellipse cx="0" cy="96" rx="130" ry="22" fill="#cfe7ff" opacity=".35" />
       <rect x="62" y="-74" width="22" height="40" fill="#7a2030" stroke="#2a0a12" strokeWidth="3" />
       <rect x="58" y="-80" width="30" height="10" fill="#ffffff" />
-      <circle cx="74" cy="-96" r="9" fill="#dce9f7" opacity=".7" className="wb-smoke" />
-      <circle cx="86" cy="-116" r="12" fill="#dce9f7" opacity=".5" className="wb-smoke wb-smoke-2" />
+      <circle cx="74" cy="-96" r="9" fill="#dce9f7" opacity=".7" />
+      <circle cx="86" cy="-116" r="12" fill="#dce9f7" opacity=".5" />
       <rect x="-96" y="-10" width="192" height="104" fill="#a3172f" stroke="#2a0a12" strokeWidth="4" />
       <path d="M-116 -6 L0 -86 L116 -6 Z" fill="#1d5c45" stroke="#0a2a1f" strokeWidth="4" strokeLinejoin="round" />
       <path d="M-116 -6 L0 -86 L116 -6 L104 2 L0 -70 L-104 2 Z" fill="#ffffff" />
@@ -289,7 +292,7 @@ function Workshop({ x, y }: { x: number; y: number }) {
         const t = i / 12;
         const bx = -112 + t * 224;
         const by = -4 - (1 - Math.abs(t - 0.5) * 2) * 80 + 6;
-        return <circle key={i} cx={bx} cy={by} r="6" fill={bulbs[i % 4]} className={`wb-bulb wb-bulb-${i % 4}`} />;
+        return <circle key={i} cx={bx} cy={by} r="6" fill={bulbs[i % 4]} />;
       })}
       {[-66, 66].map((wx) => (
         <g key={wx}>
@@ -393,7 +396,7 @@ function ZoneRoads() {
   const forest = segs.find((z) => z.id === "forest")!;
   return (
     <g aria-hidden="true">
-      <g className="wb-aurora-glow">
+      <g>
         <path d={aurora.d} fill="none" stroke="#ff6ad5" strokeOpacity=".22" strokeWidth={ROAD_W + 64} strokeLinecap="round" strokeLinejoin="round" />
         <path d={aurora.d} fill="none" stroke="#3dffb0" strokeOpacity=".32" strokeWidth={ROAD_W + 36} strokeLinecap="round" strokeLinejoin="round" />
       </g>
@@ -476,8 +479,12 @@ function GapScenery() {
   );
 }
 
-/** The northern lights across the top of the sky, above the last row. */
-function SkyAurora() {
+/**
+ * The northern lights across the top of the sky, above the last row. Drawn in their own picture
+ * behind the track (same viewBox), so their slow sway moves one layer on the graphics card and
+ * never repaints the track.
+ */
+const SkyAurora = memo(function SkyAurora({ viewBox }: { viewBox: string }) {
   const id = useId().replace(/:/g, "");
   const x0 = -SIDE_L;
   const x1 = VIEW_W + SIDE_R;
@@ -493,12 +500,13 @@ function SkyAurora() {
   };
   const stars = Array.from({ length: 34 }, (_, i) => ({ x: x0 + ((i * 157) % (x1 - x0)), y: 8 + ((i * 61) % 150), r: i % 4 === 0 ? 2.4 : 1.4 }));
   const bands: { c: string; d: string; cls: string }[] = [
-    { c: "#ff6ad5", d: curtain(6, 70, 16, 1.5, 1.2), cls: "wb-curtain wb-curtain-1" },
-    { c: "#3dffb0", d: curtain(24, 120, 26, 2, 0), cls: "wb-curtain wb-curtain-2" },
-    { c: "#40d8ff", d: curtain(58, 96, 20, 2.5, 2.4), cls: "wb-curtain wb-curtain-3" },
+    { c: "#ff6ad5", d: curtain(6, 70, 16, 1.5, 1.2), cls: "wb-curtain" },
+    { c: "#3dffb0", d: curtain(24, 120, 26, 2, 0), cls: "wb-curtain" },
+    { c: "#40d8ff", d: curtain(58, 96, 20, 2.5, 2.4), cls: "wb-curtain" },
   ];
   return (
-    <g aria-hidden="true" className="wb-sky">
+    <svg className="wb-sky-layer" viewBox={viewBox} aria-hidden="true">
+      <g className="wb-sky">
       <defs>
         {bands.map((b, i) => (
           <linearGradient key={i} id={`${id}a${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -515,11 +523,12 @@ function SkyAurora() {
       {bands.map((b, i) => (
         <path key={i} d={b.d} fill={`url(#${id}a${i})`} className={b.cls} />
       ))}
-    </g>
+      </g>
+    </svg>
   );
-}
+});
 
-/** String lights along both edges of the road: four colours, twinkling in turn. */
+/** String lights along both edges of the road: four colours. */
 function RoadLights() {
   const d = useMemo(() => {
     const side = (off: number) => {
@@ -538,7 +547,7 @@ function RoadLights() {
   return (
     <g className="wb-lights" aria-hidden="true">
       {["#ff3b5c", "#36e08a", "#4aa8ff", "#ffffff"].map((c, i) => (
-        <g key={c} className={`wb-bulb wb-bulb-${i}`}>
+        <g key={c}>
           <path d={d} fill="none" stroke={c} strokeOpacity=".35" strokeWidth="28" strokeLinecap="round" strokeDasharray={`0 ${gap * 4}`} strokeDashoffset={-i * gap} />
           <path d={d} fill="none" stroke={c} strokeWidth="13" strokeLinecap="round" strokeDasharray={`0 ${gap * 4}`} strokeDashoffset={-i * gap} />
         </g>
@@ -593,52 +602,14 @@ function Across({ square, children }: { square: number; children: (x: number, y:
 }
 
 /**
- * The whole race on one picture. `focus` zooms onto the player's own sleigh and turns the road so
- * they always drive up the screen: left and right on the phone are left and right lanes.
+ * Everything on the track that never changes during a race: scenery, the painted zones, lights,
+ * signs, the start, hazards, presents and the Pole. Drawn once; the 10-times-a-second redraw of the
+ * sleighs skips it.
  */
-export function TrackSvg({
-  view,
-  now,
-  meId,
-  focus,
-  spotlightId,
-  targets,
-  onTarget,
-  className = "",
-}: {
-  view: BoardView;
-  now: number;
-  meId?: string | null;
-  focus?: boolean;
-  spotlightId?: string | null;
-  /** Sleighs that can be tapped right now (aiming a snowball, voting for the elf). */
-  targets?: readonly string[];
-  onTarget?: (id: string) => void;
-  className?: string;
-}) {
-  const squares = animatedSquares(view, now);
-  const placed = layoutSleighs(view, squares, !focus);
-  const byId = new Map(placed.map((p) => [p.id, p]));
-  const mine = meId ? byId.get(meId) : undefined;
-  const turned = !!(focus && mine);
-  let viewBox = focus ? `0 0 ${VIEW_W} ${VIEW_H}` : `${-SIDE_L} 0 ${VIEW_W + SIDE_L + SIDE_R} ${VIEW_H}`;
-  let turn: string | undefined;
-  if (turned && mine) {
-    // A tall, narrow window: the road runs straight up and fills it edge to edge.
-    const w = ROAD_W + 20;
-    const h = Math.round(w * (5 / 3));
-    // Me in the lower part of the picture, so most of the view is the road ahead.
-    viewBox = `${(mine.x - w / 2).toFixed(1)} ${(mine.y - h * 0.74).toFixed(1)} ${w} ${h}`;
-    turn = `rotate(${(-mine.angle - 90).toFixed(2)} ${mine.x.toFixed(1)} ${mine.y.toFixed(1)})`;
-  }
-  const tappable = new Set(targets ?? []);
-  // Mine last, so the YOU ring is never hidden behind another sleigh.
-  const drawOrder = [...placed].sort((a, b) => Number(a.id === meId) - Number(b.id === meId));
-  const flying = view.throws.filter((t) => !t.settled && now < t.until);
+const StaticTrack = memo(function StaticTrack({ wide, turned }: { wide: boolean; turned: boolean }) {
+  const focus = !wide;
   return (
-    <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
-      <g transform={turn}>
-      {!focus ? <SkyAurora /> : null}
+    <>
       <Scenery wide={!focus} />
       <GapScenery />
       <ZoneRoads />
@@ -651,7 +622,7 @@ export function TrackSvg({
             {/* The starting arch seen from above: candy-striped posts at both edges and a lit garland across. */}
             <path d={`M${x + 14} ${y - ROAD_W / 2 - 6} Q${x + 30} ${y} ${x + 14} ${y + ROAD_W / 2 + 6}`} fill="none" stroke="#1d7a52" strokeWidth="7" opacity=".85" />
             {[-0.38, -0.13, 0.13, 0.38].map((t, i) => (
-              <circle key={i} cx={x + 14 + 15 * (1 - (2 * t) ** 2)} cy={y + t * (ROAD_W + 12)} r="5" fill={["#ff3b5c", "#ffffff", "#4aa8ff", "#36e08a"][i]} className={`wb-bulb wb-bulb-${i}`} />
+              <circle key={i} cx={x + 14 + 15 * (1 - (2 * t) ** 2)} cy={y + t * (ROAD_W + 12)} r="5" fill={["#ff3b5c", "#ffffff", "#4aa8ff", "#36e08a"][i]} />
             ))}
             {[-1, 1].map((sd) => (
               <g key={sd}>
@@ -679,6 +650,61 @@ export function TrackSvg({
         const q = inLane(p.x, p.y, p.angle, pr.lane);
         return <Present key={`p${pr.at}`} x={q.x} y={q.y} />;
       })}
+    </>
+  );
+});
+
+/**
+ * The whole race on one picture. `focus` zooms onto the player's own sleigh and turns the road so
+ * they always drive up the screen: left and right on the phone are left and right lanes.
+ */
+export function TrackSvg({
+  view,
+  now,
+  meId,
+  focus,
+  spotlightId,
+  targets,
+  onTarget,
+  className = "",
+}: {
+  view: BoardView;
+  now: number;
+  meId?: string | null;
+  focus?: boolean;
+  spotlightId?: string | null;
+  /** Sleighs that can be clicked right now (aiming a snowball, voting for the elf). */
+  targets?: readonly string[];
+  onTarget?: (id: string) => void;
+  className?: string;
+}) {
+  const squares = animatedSquares(view, now);
+  const placed = layoutSleighs(view, squares, !focus);
+  const byId = new Map(placed.map((p) => [p.id, p]));
+  const mine = meId ? byId.get(meId) : undefined;
+  const turned = !!(focus && mine);
+  let viewBox = focus ? `0 0 ${VIEW_W} ${VIEW_H}` : `${-SIDE_L} 0 ${VIEW_W + SIDE_L + SIDE_R} ${VIEW_H}`;
+  let turn: string | undefined;
+  if (turned && mine) {
+    // A tall, narrow window: the road runs straight up and fills it edge to edge.
+    const w = ROAD_W + 20;
+    const h = Math.round(w * (5 / 3));
+    // Me in the lower part of the picture, so most of the view is the road ahead.
+    viewBox = `${(mine.x - w / 2).toFixed(1)} ${(mine.y - h * 0.74).toFixed(1)} ${w} ${h}`;
+    turn = `rotate(${(-mine.angle - 90).toFixed(2)} ${mine.x.toFixed(1)} ${mine.y.toFixed(1)})`;
+  }
+  const tappable = new Set(targets ?? []);
+  // Mine last, so the YOU ring is never hidden behind another sleigh.
+  const drawOrder = [...placed].sort((a, b) => Number(a.id === meId) - Number(b.id === meId));
+  const flying = view.throws.filter((t) => !t.settled && now < t.until);
+  // A sleigh shakes for a moment when a snowball lands on it.
+  const shaking = new Set(view.throws.filter((t) => !t.ducked && now >= t.until && now < t.until + 650).map((t) => t.to.id));
+  // On the big screen a sleigh lights up as soon as its driver has locked in a speed.
+  const lockedIn = new Set(!turned && view.phase === "pick" ? view.players.filter((p) => p.picked).map((p) => p.id) : []);
+  const track = (
+    <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
+      <g transform={turn}>
+      <StaticTrack wide={!focus} turned={turned} />
       {view.coal.map((c) => {
         const p = pointAt(c.at);
         const q = inLane(p.x, p.y, p.angle, c.lane);
@@ -722,6 +748,14 @@ export function TrackSvg({
               </g>
             ) : null}
             <g transform={`translate(${p.x} ${p.y})`}>
+              {p.boosted ? (
+                <g className="wb-streak" transform={turned ? `rotate(${p.angle.toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
+                  <rect x={turned ? -150 : -190} y={-14} width={turned ? 120 : 150} height="7" rx="3.5" />
+                  <rect x={turned ? -130 : -170} y={-2} width={turned ? 110 : 140} height="7" rx="3.5" />
+                  <rect x={turned ? -150 : -190} y={10} width={turned ? 120 : 150} height="7" rx="3.5" />
+                </g>
+              ) : null}
+              {lockedIn.has(p.id) ? <circle r={44} className="wb-locked-ring" /> : null}
               {p.moving && !turned ? (
                 <g className="wb-spray" transform={p.flip ? "scale(-1 1)" : undefined}>
                   <ellipse cx="-50" cy="12" rx="17" ry="9" />
@@ -733,7 +767,7 @@ export function TrackSvg({
               {canTap ? <circle r={turned ? 26 : 40} className="wb-target-ring" /> : null}
               {lit ? <circle r={turned ? 30 : 46} className="wb-spot" /> : null}
               {isMe ? <circle r={turned ? 24 : 38} className="wb-you-ring" /> : null}
-              <g className={p.spun ? "wb-spin" : undefined}>
+              <g className={p.spun ? "wb-spin" : shaking.has(p.id) ? "wb-shake" : undefined}>
                 <g transform={turned ? `rotate(${p.angle.toFixed(2)})` : p.flip ? "scale(-1 1)" : undefined}>
                   {turned ? <SleighTop treeId={p.tree} size={40} /> : <SleighArt treeId={p.tree} size={HOST_SLEIGH} />}
                 </g>
@@ -763,6 +797,13 @@ export function TrackSvg({
       })}
       </g>
     </svg>
+  );
+  if (focus) return track;
+  return (
+    <div className="wb-track-wrap">
+      <SkyAurora viewBox={viewBox} />
+      {track}
+    </div>
   );
 }
 

@@ -6,7 +6,7 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 425;
+export const TRACK_LENGTH = 560;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 
@@ -174,6 +174,9 @@ const HAZARD_GROUPS: readonly { row: number; from: number; kinds: readonly Hazar
 /** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always one or two safe lanes. */
 const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [0, 2], [1], [2], [0, 1], [1, 2]];
 
+/** Spacing below was laid out for a 425-square track; it scales with the track so the picture keeps its shape. */
+const SCALE = TRACK_LENGTH / 425;
+
 function buildHazards(): Hazard[] {
   const out: Hazard[] = [];
   let i = 0;
@@ -181,7 +184,7 @@ function buildHazards(): Hazard[] {
     const [a, b] = rowSquares(g.row);
     const first = Math.round(a + (b - a) * g.from);
     g.kinds.forEach((kind, k) => {
-      const at = first + k * g.gap;
+      const at = first + k * Math.round(g.gap * SCALE);
       if (at > 3 && at < TRACK_LENGTH - 2) out.push({ at, kind, lanes: HAZARD_LANES[i % HAZARD_LANES.length] });
       i += 1;
     });
@@ -192,15 +195,17 @@ function buildHazards(): Hazard[] {
 export const HAZARDS: readonly Hazard[] = buildHazards();
 
 /** Presents sit on the open road, every few squares, never within 5 squares of a hazard (the hazards are big). */
-const PRESENT_STEP = 12;
+const PRESENT_STEP = Math.round(12 * SCALE);
+const PRESENT_CLEAR = Math.round(5 * SCALE);
+const PRESENT_MIN_GAP = Math.round(9 * SCALE);
 function buildPresents(): Present[] {
   const out: Present[] = [];
   const cycle: Lane[] = [1, 0, 2];
   let n = 0;
   for (let at = 4; at < TRACK_LENGTH - 4; at += PRESENT_STEP) {
     let spot = at;
-    while (HAZARDS.some((h) => Math.abs(h.at - spot) <= 5) && spot < TRACK_LENGTH - 4) spot += 1;
-    if (spot >= TRACK_LENGTH - 4 || (out.length && spot - out[out.length - 1].at < 9)) continue;
+    while (HAZARDS.some((h) => Math.abs(h.at - spot) <= PRESENT_CLEAR) && spot < TRACK_LENGTH - 4) spot += 1;
+    if (spot >= TRACK_LENGTH - 4 || (out.length && spot - out[out.length - 1].at < PRESENT_MIN_GAP)) continue;
     out.push({ at: spot, lane: cycle[n % cycle.length] });
     n += 1;
   }

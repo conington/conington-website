@@ -1,6 +1,9 @@
 "use client";
 
-import { type BoardView, type ElfStrike } from "@/lib/winter-board/logic";
+import { LATE_VOTE_MS, type BoardView, type ElfStrike } from "@/lib/winter-board/logic";
+
+/** The vote buttons stay up a moment past zero; the server still counts a click that arrives in LATE_VOTE_MS. */
+const VOTE_BUTTONS_EXTRA_MS = Math.min(200, LATE_VOTE_MS / 4);
 
 export type ElfPhase = {
   elf: ElfStrike;
@@ -29,7 +32,7 @@ export function elfPhase(view: BoardView | null, now: number): ElfPhase | null {
   let lead: string | null = null;
   for (const [id, n] of counts) if (!lead || n > (counts.get(lead) ?? 0)) lead = id;
   const secondsLeft = Math.max(0, Math.ceil((elf.voteEndsAt - now) / 1000));
-  return { elf, voting: true, secondsLeft, counts, spotlightId: lead, landed: false };
+  return { elf, voting: now < elf.voteEndsAt + VOTE_BUTTONS_EXTRA_MS, secondsLeft, counts, spotlightId: lead, landed: false };
 }
 
 /** A cheeky elf: red and green, pointy hat with a white bobble. */

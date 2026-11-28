@@ -6,16 +6,23 @@ export type BoardStore = {
 };
 
 /**
- * What a screen's poll sees. Timers are settled on the server: when a deadline has passed, the
- * poll settles it under the lock. Many screens poll at once, so:
- * - inside the lock the tick runs only if the freshly loaded state still needs it (the first
+ * Players' screens leave timers to the big screen. Only if a deadline is this far gone (no big
+ * screen open, say) does a player's poll settle it, so a round never sticks.
+ */
+export const PLAYER_SETTLE_LAG_MS = 1_500;
+
+/**
+ * What a screen's poll sees. Timers are settled in one place: the big screen's poll (`settle`).
+ * Players' polls only read, unless a deadline is long past. Many screens poll at once, so:
+ * - inside the write the tick runs only if the freshly loaded state still needs it (the first
  *   poll settles the timer; the rest find nothing to do and write nothing);
- * - if the lock is busy, the poll answers with the state it already read instead of an error,
+ * - if the board is busy, the poll answers with the state it already read instead of an error,
  *   and a later poll settles the timer.
  */
-export async function pollBoard(store: BoardStore, now: number): Promise<BoardState> {
+export async function pollBoard(store: BoardStore, now: number, options: { settle?: boolean } = {}): Promise<BoardState> {
+  const settle = options.settle ?? true;
   const state = await store.read();
-  if (!needsTick(state, now)) return state;
+  if (!needsTick(state, settle ? now : now - PLAYER_SETTLE_LAG_MS)) return state;
   try {
     return await store.mutate((current) => (needsTick(current, now) ? tick(current, now) : current));
   } catch (error) {

@@ -9,11 +9,12 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   return handle(async () => {
-    const playerId = playerIdFrom(new URL(request.url).searchParams.get("p"));
+    const params = new URL(request.url).searchParams;
+    const playerId = playerIdFrom(params.get("p"));
     const now = Date.now();
-    // The first screen to look after a deadline settles it under the lock. A busy lock is not an
-    // error for a poll: it answers with the state it read, and the next poll tries again.
-    const state = await pollBoard({ read: readBoard, mutate: mutateBoard }, now);
+    // The big screen (?h=1) settles timers. Players' polls only read, unless a deadline is long
+    // past (no big screen open), so they never queue up for the same write.
+    const state = await pollBoard({ read: readBoard, mutate: mutateBoard }, now, { settle: params.get("h") === "1" });
     return boardView(state, playerId, now);
   });
 }

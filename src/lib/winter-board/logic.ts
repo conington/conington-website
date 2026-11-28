@@ -7,7 +7,7 @@ import { assignTree } from "./trees";
  * sleigh moves by its speed together. Passing ice or a snowdrift at speed 4 or 5
  * spins you out, but only in the hazard's lane: players steer between 3 lanes any time
  * during the round. Presents hand out one item. A snowball is aimed at one sleigh, and
- * its target gets 2 seconds to DUCK. When the elf shows up, everyone votes who it shoves.
+ * its target gets 3 seconds to DUCK. When the elf shows up, everyone votes who it shoves.
  */
 
 export const MAX_NAME_LENGTH = 20;
@@ -19,14 +19,14 @@ export const SPIN_SPEED = 4;
 /** How long everyone has to pick each round. */
 export const ROUND_MS = 18_000;
 /** After a round resolves: the sleighs slide, then the reveal shows, then the next round starts. */
-export const MOVE_MS = 1_500;
+export const MOVE_MS = 1_000;
 export const REVEAL_MS = 2_000;
 export const SHOW_MS = MOVE_MS + REVEAL_MS;
 export const SNOWBALL_HIT = 2;
-/** Once everyone has picked, the round still waits this long so people can steer. */
-export const ALL_PICKED_GRACE_MS = 3_000;
+/** Once everyone who is here has picked, the round ends right away (a snowball in the air still lands first). */
+export const ALL_PICKED_GRACE_MS = 0;
 /** A snowball flies this long; its target can DUCK until it lands. */
-export const DUCK_MS = 2_000;
+export const DUCK_MS = 3_000;
 /** How long the big hit (or dodge) shows on the host screen after it lands. */
 export const THROW_SHOW_MS = 2_500;
 /** A round never ends until a snowball has landed and its HIT or DUCKED has had this long on the host. */
@@ -40,16 +40,21 @@ export const ELF_VOTE_MS = 5_000;
 export const ELF_SHOVE_MS = 3_000;
 export const ELF_MS = ELF_VOTE_MS + ELF_SHOVE_MS;
 export const ELF_MAX_PER_GAME = 3;
+/** A vote clicked in the last instant still counts: the count waits this long past the vote's end for it to arrive. */
+export const LATE_VOTE_MS = 800;
 /** The elf strikes between rounds, every 4 to 6 rounds at random. */
 export const ELF_MIN_GAP = 4;
 export const ELF_MAX_GAP = 6;
 
 export class BoardError extends Error {
   readonly status: number;
-  constructor(message: string, status = 400) {
+  /** "round": the round this click was for is over (the screen fetches the board and sends it again). */
+  readonly code?: "round";
+  constructor(message: string, status = 400, code?: "round") {
     super(message);
     this.name = "BoardError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -92,7 +97,7 @@ export type Coal = { at: number; lane: Lane };
 
 export type PieceRef = { id: string; name: string; tree: string };
 
-export type RevealKind = "win" | "spin" | "snowball" | "boost" | "coal" | "lead" | "zoom" | "final" | "time";
+export type RevealKind = "win" | "spin" | "snowball" | "boost" | "coal" | "lead" | "zoom" | "final" | "time" | "hit";
 
 /** What happened in one round, for the 2 second reveal and the slide on the big screen. */
 export type RoundResult = {
@@ -102,7 +107,7 @@ export type RoundResult = {
   title: string;
   line: string;
   /** Where each sleigh started and ended this round. */
-  moves: { id: string; from: number; to: number; spun: boolean }[];
+  moves: { id: string; from: number; to: number; spun: boolean; boosted?: true }[];
   /** Your own result, filled in per viewer. */
 };
 
@@ -153,7 +158,27 @@ export type BoardState = {
   elfCountdown: number | null;
   /** Who the elf already got this game. It never picks the same sleigh twice. */
   elfHit: string[];
+  /** Which room this is. Reset room starts a new one, so old screens never rejoin it on their own. */
+  epoch: number;
+  /** Who did anything (pick, steer, item, snowball, duck, vote) this round. */
+  active: string[];
+  /** Rounds in a row each player did nothing. Two or more and they are idle: they HOLD and the round doesn't wait for them. */
+  missed: Record<string, number>;
 };
+
+/** After this many rounds in a row with no click, a player is idle: they HOLD and nobody waits for them. */
+export const IDLE_AFTER_ROUNDS = 2;
+
+export function isIdle(state: Pick<BoardState, "missed">, playerId: string): boolean {
+  return (state.missed?.[playerId] ?? 0) >= IDLE_AFTER_ROUNDS;
+}
+
+/** Marks a player as here this round (and not idle any more). */
+function seen(state: BoardState, playerId: string): BoardState {
+  const active = state.active.includes(playerId) ? state.active : [...state.active, playerId];
+  const missed = state.missed[playerId] ? { ...state.missed, [playerId]: 0 } : state.missed;
+  return active === state.active && missed === state.missed ? state : { ...state, active, missed };
+}
 
 export function freshBoard(): BoardState {
   return {
@@ -180,6 +205,9 @@ export function freshBoard(): BoardState {
     elfCount: 0,
     elfCountdown: null,
     elfHit: [],
+    epoch: 0,
+    active: [],
+    missed: {},
   };
 }
 
@@ -228,8 +256,8 @@ export function startRace(state: BoardState, now: number): BoardState {
 }
 
 function assertRound(state: BoardState, round: unknown) {
-  if (state.phase !== "pick") throw new BoardError("Hang on, the sleighs are moving.", 409);
-  if (round !== undefined && round !== state.round) throw new BoardError("That round is over. Pick again.", 409);
+  if (state.phase !== "pick") throw new BoardError("Hang on, the sleighs are moving.", 409, "round");
+  if (round !== undefined && round !== state.round) throw new BoardError("That round is over. Pick again.", 409, "round");
 }
 
 /** A player picks (or changes) their speed for this round. When the last player picks, the round goes. */
@@ -239,7 +267,7 @@ export function pick(input: BoardState, playerId: string, choice: unknown, round
   assertRound(state, round);
   findPlayer(state, playerId);
   if (choice !== "up" && choice !== "hold" && choice !== "down") throw new BoardError("Pick SPEED UP, HOLD or SLOW DOWN.");
-  const next = bump(state, { picks: { ...state.picks, [playerId]: choice } });
+  const next = bump(seen(state, playerId), { picks: { ...state.picks, [playerId]: choice } });
   return allPicked(next) ? withGrace(next, now) : next;
 }
 
@@ -262,8 +290,8 @@ export function steer(input: BoardState, playerId: string, move: { dir?: unknown
   else if (move.dir === -1 || move.dir === 1) lane = player.lane + move.dir;
   else throw new BoardError("Steer left or right.");
   const clamped = Math.max(0, Math.min(LANE_COUNT - 1, lane)) as Lane;
-  if (clamped === player.lane) return state;
-  return bump(state, { players: state.players.map((p) => (p.id === playerId ? { ...p, lane: clamped } : p)) });
+  if (clamped === player.lane) return seen(state, playerId);
+  return bump(seen(state, playerId), { players: state.players.map((p) => (p.id === playerId ? { ...p, lane: clamped } : p)) });
 }
 
 /** A player throws their snowball at one sleigh. It lands in 2 seconds unless the target DUCKs. */
@@ -279,7 +307,7 @@ export function throwSnowball(input: BoardState, playerId: string, targetId: unk
   const shot: Throw = { id: state.seq + 1, at: now, until: now + DUCK_MS, from: ref(player), to: ref(target), ducked: false, settled: false };
   // The round never ends with a snowball still in the air.
   const roundEndsAt = Math.max(state.roundEndsAt ?? now, shot.until + THROW_HOLD_MS);
-  return bump(state, {
+  return bump(seen(state, playerId), {
     players: state.players.map((p) => (p.id === playerId ? { ...p, item: null } : p)),
     using: state.using.filter((id) => id !== playerId),
     throws: [...state.throws, shot],
@@ -288,13 +316,13 @@ export function throwSnowball(input: BoardState, playerId: string, targetId: unk
   });
 }
 
-/** The target taps DUCK! in time: the snowball misses. */
+/** The target clicks DUCK! in time: the snowball misses. */
 export function duck(input: BoardState, playerId: string, options: ActOptions = {}): BoardState {
   const now = options.now ?? Date.now();
   const state = tick(input, now, options.random);
   const incoming = state.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && now < t.until);
   if (!incoming) throw new BoardError("Too late, or nothing to duck.", 409);
-  return bump(state, { throws: state.throws.map((t) => (t.id === incoming.id ? { ...t, ducked: true } : t)) });
+  return bump(seen(state, playerId), { throws: state.throws.map((t) => (t.id === incoming.id ? { ...t, ducked: true } : t)) });
 }
 
 /** Lands every snowball whose 2 seconds are up: -2 speed unless the target ducked. */
@@ -315,9 +343,9 @@ export function voteElf(input: BoardState, playerId: string, targetId: unknown, 
   const state = tick(input, now, options.random);
   findPlayer(state, playerId);
   const elf = state.elf;
-  if (state.phase !== "elf" || !elf || elf.target || now >= elf.voteEndsAt) throw new BoardError("The vote is over.", 409);
+  if (state.phase !== "elf" || !elf || elf.target || now >= elf.voteEndsAt + LATE_VOTE_MS) throw new BoardError("The vote is over.", 409);
   if (typeof targetId !== "string" || !elf.eligible.includes(targetId)) throw new BoardError("Pick a sleigh the elf can shove.");
-  return bump(state, { elf: { ...elf, votes: { ...elf.votes, [playerId]: targetId } } });
+  return bump(seen(state, playerId), { elf: { ...elf, votes: { ...elf.votes, [playerId]: targetId } } });
 }
 
 /** A player arms (or disarms) their item for this round. */
@@ -328,13 +356,15 @@ export function armItem(input: BoardState, playerId: string, on: unknown, round:
   const player = findPlayer(state, playerId);
   if (!player.item) throw new BoardError("You don't have an item yet. Drive through a present.", 409);
   if (player.item === "snowball") throw new BoardError("Aim your snowball at a sleigh.", 409);
-  const using = state.using.filter((id) => id !== playerId);
-  if (on !== false) using.push(playerId);
-  return bump(state, { using });
+  // Arm only: a second click never switches it back off.
+  if (on === false || state.using.includes(playerId)) return seen(state, playerId);
+  return bump(seen(state, playerId), { using: [...state.using, playerId] });
 }
 
-function allPicked(state: BoardState): boolean {
-  return state.players.length > 0 && state.players.every((p) => state.picks[p.id] != null);
+/** Everyone who is here has picked. Idle players (no click for 2 rounds) aren't waited for. */
+export function allPicked(state: BoardState): boolean {
+  const here = state.players.filter((p) => !isIdle(state, p.id) || state.picks[p.id] != null);
+  return here.length > 0 && here.every((p) => state.picks[p.id] != null);
 }
 
 function applyChoice(speed: number, choice: Choice | undefined): number {
@@ -487,7 +517,11 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   const cap = TRACK_LENGTH + OVERSHOOT;
   for (const p of byId.values()) p.pos = Math.min(cap, p.pos);
   const players = state.players.map((p) => byId.get(p.id)!);
-  const moves = players.map((p) => ({ id: p.id, from: startPos.get(p.id) ?? 0, to: p.pos, spun: spunIds.has(p.id) }));
+  const boostedIds = new Set([...using].filter((id) => state.players.find((p) => p.id === id)?.item === "boost"));
+  const moves = players.map((p) => ({ id: p.id, from: startPos.get(p.id) ?? 0, to: p.pos, spun: spunIds.has(p.id), ...(boostedIds.has(p.id) ? { boosted: true as const } : {}) }));
+  // Snowballs that hit this round (thrown since the last round's reveal).
+  const since = state.result?.at ?? -Infinity;
+  const hitThisRound = state.throws.filter((t) => t.at > since && !t.ducked);
 
   const oldLeader = standings(state.players)[0];
   const order = standings(players);
@@ -524,6 +558,11 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     kind = "boost";
     title = "BOOST!";
     line = `${listNames(boosted)} zoomed ahead on a candy cane.`;
+  } else if (hitThisRound.length) {
+    const t = hitThisRound[hitThisRound.length - 1];
+    kind = "hit";
+    title = `${t.to.name.toUpperCase()} GOT SNOWBALLED!`;
+    line = `${t.from.name} hit ${t.to.name}. Minus 2 speed!`;
   } else if (coalDroppers.length) {
     kind = "coal";
     title = "COAL DROPPED!";
@@ -533,9 +572,13 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     title = "NEW LEADER!";
     line = `${leader.name} takes the lead.`;
   } else {
+    // Nothing big happened: the biggest mover gets the moment.
+    const best = [...moves].sort((a, b) => b.to - b.from - (a.to - a.from) || (order.findIndex((p) => p.id === a.id) - order.findIndex((p) => p.id === b.id)))[0];
+    const mover = players.find((p) => p.id === best?.id) ?? leader;
+    const gained = best ? best.to - best.from : 0;
     kind = "zoom";
-    title = "WHOOSH!";
-    line = `${leader.name} is still in front.`;
+    title = `${mover.name.toUpperCase()} ZOOMS!`;
+    line = mover.id === leader.id ? `Up ${gained} ${gained === 1 ? "space" : "spaces"} and still in front.` : `Up ${gained} ${gained === 1 ? "space" : "spaces"}. ${leader.name} still leads.`;
   }
 
   if (phase === "show" && reachedPole) {
@@ -550,11 +593,15 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   }
 
   const result: RoundResult = { round: state.round, at: now, kind, title, line, moves };
+  const missed: Record<string, number> = {};
+  for (const p of players) missed[p.id] = state.active.includes(p.id) || state.picks[p.id] != null ? 0 : (state.missed[p.id] ?? 0) + 1;
   return bump(state, {
     players,
     phase,
     picks: {},
     using: [],
+    active: [],
+    missed,
     roundEndsAt: null,
     showUntil: now + SHOW_MS,
     coal,
@@ -613,7 +660,10 @@ export function tallyElf(state: BoardState, random: () => number = Math.random):
   const moved = target.pos - to;
   const votes = counts.get(targetId) ?? 0;
   const why = votes > 0 ? `${votes} ${votes === 1 ? "vote" : "votes"}` : "nobody voted, so the elf picked";
-  const text = moved === 0 ? `The elf tried to shove ${target.name} (${why}), but tripped over its own shoes!` : `The elf shoved ${target.name} back ${moved}! (${why})`;
+  const text =
+    moved === 0
+      ? `The elf tried to shove ${target.name} (${why}), but tripped over its own shoes!`
+      : `The elf shoved ${target.name} back ${moved} ${moved === 1 ? "space" : "spaces"}! (${why})`;
   return {
     ...state,
     players: state.players.map((p) => (p.id === targetId ? { ...p, pos: to } : p)),
@@ -626,13 +676,13 @@ export function tallyElf(state: BoardState, random: () => number = Math.random):
 function startNextRound(state: BoardState, now: number): BoardState {
   // Keep a just-landed snowball around long enough for the host screen to show it.
   const throws = state.throws.filter((t) => t.until + THROW_SHOW_MS > now);
-  return { ...state, phase: "pick", round: state.round + 1, picks: {}, using: [], throws, roundEndsAt: now + ROUND_MS, showUntil: null, elf: null };
+  return { ...state, phase: "pick", round: state.round + 1, picks: {}, using: [], active: [], throws, roundEndsAt: now + ROUND_MS, showUntil: null, elf: null };
 }
 
 export function needsTick(state: BoardState, now: number): boolean {
   if (state.phase === "pick") return (state.roundEndsAt != null && now >= state.roundEndsAt) || state.throws.some((t) => !t.settled && t.until <= now);
   if (state.phase === "show") return state.showUntil != null && now >= state.showUntil;
-  if (state.phase === "elf") return state.elf != null && now >= (state.elf.target ? state.elf.endsAt : state.elf.voteEndsAt);
+  if (state.phase === "elf") return state.elf != null && now >= (state.elf.target ? state.elf.endsAt : state.elf.voteEndsAt + LATE_VOTE_MS);
   return false;
 }
 
@@ -671,9 +721,13 @@ export function removePlayer(state: BoardState, playerId: string, now = Date.now
   if (!state.players.some((p) => p.id === playerId)) return state;
   const picks = { ...state.picks };
   delete picks[playerId];
+  const missed = { ...state.missed };
+  delete missed[playerId];
   const next = bump(state, {
     players: state.players.filter((p) => p.id !== playerId),
     picks,
+    missed,
+    active: state.active.filter((id) => id !== playerId),
     using: state.using.filter((id) => id !== playerId),
   });
   return next.phase === "pick" && allPicked(next) ? withGrace(next, now) : next;
@@ -686,12 +740,14 @@ export function restart(state: BoardState): BoardState {
     ...fresh,
     revision: state.revision + 1,
     clockMinutes: state.clockMinutes,
+    epoch: state.epoch,
     players: state.players.map((p, i) => ({ ...p, pos: 0, speed: MIN_SPEED, lane: ([1, 0, 2] as const)[i % LANE_COUNT], item: null })),
   };
 }
 
-export function clearBoard(state: BoardState): BoardState {
-  return { ...freshBoard(), revision: state.revision + 1 };
+/** Reset room: nobody left, and a new room number so old screens don't rejoin on their own. */
+export function clearBoard(state: BoardState, now = Date.now()): BoardState {
+  return { ...freshBoard(), revision: state.revision + 1, epoch: Math.max(now, (state.epoch ?? 0) + 1) };
 }
 
 export type HostAction =
@@ -742,7 +798,7 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
     case "restart":
       return restart(state);
     case "clear":
-      return clearBoard(state);
+      return clearBoard(state, now);
   }
 }
 
@@ -765,9 +821,14 @@ export function isBoardState(value: unknown): value is BoardState {
 }
 
 /** Anything that isn't a Sleigh Kart state (an empty key, or the old board game) starts fresh. */
-export function loadBoard(raw: unknown): BoardState {
+export function loadBoard(raw: unknown, now = Date.now()): BoardState {
   const value = typeof raw === "string" ? safeParse(raw) : raw;
-  return isBoardState(value) ? { ...freshBoard(), ...value } : freshBoard();
+  if (isBoardState(value)) return { ...freshBoard(), ...value };
+  // A lost or unreadable board never goes back to revision 0: open screens only accept newer
+  // revisions, so a fresh board starts from the clock (and as a new room).
+  const old = value && typeof value === "object" ? (value as { revision?: unknown; epoch?: unknown }) : {};
+  const after = Math.max(now, typeof old.revision === "number" ? old.revision + 1 : 0);
+  return { ...freshBoard(), revision: after, epoch: Math.max(now, typeof old.epoch === "number" ? old.epoch + 1 : 0) };
 }
 
 function safeParse(raw: string): unknown {
@@ -778,10 +839,11 @@ function safeParse(raw: string): unknown {
   }
 }
 
-export type PlayerView = PieceRef & { pos: number; speed: number; lane: Lane; picked: boolean; hasItem: boolean };
+export type PlayerView = PieceRef & { pos: number; speed: number; lane: Lane; picked: boolean; hasItem: boolean; idle: boolean };
 
 export type BoardView = {
   revision: number;
+  epoch: number;
   now: number;
   phase: BoardState["phase"];
   round: number;
@@ -809,6 +871,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
   const me = youId ? state.players.find((p) => p.id === youId) ?? null : null;
   return {
     revision: state.revision,
+    epoch: state.epoch ?? 0,
     now,
     phase: state.phase,
     round: state.round,
@@ -823,6 +886,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
       lane: p.lane,
       picked: state.picks[p.id] != null,
       hasItem: p.item != null,
+      idle: isIdle(state, p.id),
     })),
     coal: state.coal,
     throws: state.throws.filter((t) => !t.settled || t.until + THROW_SHOW_MS > now),

@@ -19,7 +19,8 @@ export async function handle(work: () => Promise<unknown>): Promise<NextResponse
     return noStore(await work());
   } catch (error) {
     if (error instanceof BoardError || (error instanceof Error && error.name === "BoardError")) {
-      return noStore({ error: error.message }, (error as BoardError).status ?? 400);
+      const code = (error as BoardError).code;
+      return noStore(code ? { error: error.message, code } : { error: error.message }, (error as BoardError).status ?? 400);
     }
     console.error("winter-board request failed");
     return noStore({ error: "Something went wrong. Try again." }, 500);

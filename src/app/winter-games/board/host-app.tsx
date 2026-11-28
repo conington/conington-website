@@ -9,6 +9,8 @@ import { elfPhase } from "./elf";
 import { Reveal, ThrowBanner } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
 import { Leaders, RaceBanner, StartCountdown } from "./host-overlays";
+import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
+import { useLowFx } from "./low-fx";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
 
@@ -30,13 +32,18 @@ type HostBody = { action: "start" | "go" | "restart" | "clear" } | { action: "re
 /** The big screen: the whole track with every sleigh, the round timer and one rules line. */
 export function BoardHostApp() {
   const hydrated = useHydrated();
-  const { view, error, setError, apply } = useBoard(null, hydrated);
+  const { view, error, setError, apply } = useBoard(null, hydrated, true);
   const now = useServerNow(view);
   const joinLink = useJoinLink();
   const [busy, setBusy] = useState(false);
+  const lowFx = useLowFx();
+  const muted = useMuted();
+  useHostSounds(view, now);
 
   const act = (body: HostBody) => {
     if (busy) return;
+    // Browsers only allow sound after a click: Start (or Go now) is that click.
+    if (body.action === "start" || body.action === "go" || body.action === "restart") unlockSound();
     setBusy(true);
     setError(null);
     void postJson<BoardView>("/api/winter-board/host", body)
@@ -57,7 +64,7 @@ export function BoardHostApp() {
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
 
   return (
-    <main className="wb-host">
+    <main className={`wb-host${lowFx ? " wb-lowfx" : ""}`} data-lowfx={lowFx ? "1" : "0"}>
       <header className="wb-hostbar">
         <h1 className="wb-title">Sleigh Kart</h1>
         <Status view={view} now={now} winnerName={winner?.name ?? null} />
@@ -70,6 +77,17 @@ export function BoardHostApp() {
           </strong>
           <CopyLink link={joinLink} />
         </p>
+        <button
+          type="button"
+          className={`wb-mute-btn${muted ? " is-muted" : ""}`}
+          aria-pressed={!muted}
+          onClick={() => {
+            unlockSound();
+            setMuted(!muted);
+          }}
+        >
+          {muted ? "Sound off" : "Sound on"}
+        </button>
       </header>
       {error ? (
         <p className="wb-error" role="alert">
@@ -83,7 +101,7 @@ export function BoardHostApp() {
         <StartCountdown view={view} now={now} />
         <Reveal view={view} now={now} elf={elf} />
         <ThrowBanner view={view} now={now} />
-        {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} /> : null}
+        {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
       <div className="wb-ruleline">
         <p>{RULE_LINE}</p>
@@ -105,7 +123,9 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
   }
   if (view.phase === "won") return <p className="wb-status is-won">{winnerName ? `${winnerName} wins!` : "Race over!"}</p>;
   const left = view.phase === "pick" && view.roundEndsAt ? Math.max(0, Math.ceil((view.roundEndsAt - now) / 1000)) : null;
-  const picked = view.players.filter((p) => p.picked).length;
+  // Idle sleighs (no click for 2 rounds) hold, and the round doesn't wait for them.
+  const here = view.players.filter((p) => !p.idle || p.picked);
+  const picked = here.filter((p) => p.picked).length;
   return (
     <p className={`wb-status${view.finalLap ? " is-final" : ""}`}>
       <span className="wb-round">{view.finalLap ? "FINAL LAP" : `Round ${view.round}`}</span>
@@ -115,7 +135,7 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
             {left}
           </span>
           <span className="wb-picked">
-            {picked} of {view.players.length} picked
+            {picked} of {here.length} locked in
           </span>
         </>
       ) : (
@@ -125,7 +145,8 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
   );
 }
 
-function Lobby({ view, busy, onStart }: { view: BoardView; busy: boolean; onStart: () => void }) {
+function Lobby({ view, busy, onStart, onReset }: { view: BoardView; busy: boolean; onStart: () => void; onReset: () => void }) {
+  const [confirming, setConfirming] = useState(false);
   return (
     <div className="wb-lobby">
       <p className="wb-lobby-title">Racers, grab your sleighs!</p>
@@ -138,9 +159,34 @@ function Lobby({ view, busy, onStart }: { view: BoardView; busy: boolean; onStar
       ) : (
         <p className="wb-lobby-line">Nobody yet. Share the join link.</p>
       )}
-      <button type="button" className="wb-btn wb-btn-go" disabled={busy || view.players.length === 0} onClick={onStart}>
-        Start the race
-      </button>
+      <div className="wb-lobby-actions">
+        <button type="button" className="wb-btn wb-btn-go" disabled={busy || view.players.length === 0} onClick={onStart}>
+          Start the race
+        </button>
+        {confirming ? (
+          <span className="wb-confirm wb-reset-confirm">
+            Remove everyone?
+            <button
+              type="button"
+              className="wb-mini wb-mini-warn"
+              disabled={busy}
+              onClick={() => {
+                setConfirming(false);
+                onReset();
+              }}
+            >
+              Yes, reset
+            </button>
+            <button type="button" className="wb-mini" onClick={() => setConfirming(false)}>
+              No
+            </button>
+          </span>
+        ) : (
+          <button type="button" className="wb-mini wb-reset-btn" disabled={busy || view.players.length === 0} onClick={() => setConfirming(true)}>
+            Reset room
+          </button>
+        )}
+      </div>
     </div>
   );
 }

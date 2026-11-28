@@ -76,6 +76,87 @@ export async function readBoard(): Promise<BoardState> {
   }
 }
 
+/** Reads the board and its write token together. */
+const READ_WITH_TOKEN = `-- wb-read
+local data = redis.call("get", KEYS[1])
+local token = redis.call("get", KEYS[2])
+return {data or "", token or ""}
+`;
+
+/**
+ * Writes the board only if nobody else wrote since we read it (the token still matches).
+ * One round trip for the read, one for the write: no lock to take or release.
+ */
+const WRITE_IF_UNCHANGED = `-- wb-cas
+local current = redis.call("get", KEYS[2]) or ""
+if current ~= ARGV[1] then
+  return 0
+end
+redis.call("set", KEYS[1], ARGV[3], "EX", ARGV[4])
+redis.call("set", KEYS[2], ARGV[2], "EX", ARGV[4])
+return 1
+`;
+
+const tokenKey = () => `${winterKey("winter-board")}:token`;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Short waits that grow a little each time: about 3 seconds in all before giving up with a 503 (which screens retry). */
+const backoff = (attempt: number) => Math.min(200, Math.round(25 * 1.35 ** attempt)) + Math.floor(Math.random() * 15);
+const MAX_TRIES = 24;
+
+/** Set when the Redis server refuses the scripts, so the lock path is used instead. */
+let scriptsBroken = false;
+
+async function mutateWithScripts(redis: Redis, fn: (state: BoardState) => BoardState): Promise<BoardState> {
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    const raw = await redis.eval<string[], unknown[]>(READ_WITH_TOKEN, [dataKey(), tokenKey()], []);
+    const [data, token] = Array.isArray(raw) ? raw : ["", ""];
+    const loaded = loadBoard(data === "" ? null : data);
+    const next = fn(loaded);
+    // A mutation that changed nothing (for example a timer another screen already settled) writes nothing.
+    if (next === loaded) return next;
+    const written = await redis.eval<string[], number>(
+      WRITE_IF_UNCHANGED,
+      [dataKey(), tokenKey()],
+      [String(token ?? ""), crypto.randomUUID(), JSON.stringify(next), String(STATE_TTL_SECONDS)],
+    );
+    if (Number(written) === 1) return next;
+    await sleep(backoff(attempt));
+  }
+  throw new BoardError("The board is busy. Try again in a second.", 503);
+}
+
+async function mutateWithLock(redis: Redis, fn: (state: BoardState) => BoardState): Promise<BoardState> {
+  const token = crypto.randomUUID();
+  let acquired = false;
+  try {
+    for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+      if ((await redis.set(lockKey(), token, { nx: true, px: 4000 })) === "OK") {
+        acquired = true;
+        break;
+      }
+      await sleep(backoff(attempt));
+    }
+    if (!acquired) throw new BoardError("The board is busy. Try again in a second.", 503);
+    const raw = await redis.get<unknown>(dataKey());
+    const loaded = loadBoard(raw);
+    const next = fn(loaded);
+    if (next !== loaded) {
+      await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
+      // Anyone mid-way through a scripted write must start over.
+      await redis.set(tokenKey(), crypto.randomUUID(), { ex: STATE_TTL_SECONDS });
+    }
+    return next;
+  } finally {
+    if (acquired) {
+      try {
+        await redis.eval(RELEASE_LOCK, [lockKey()], [token]);
+      } catch {
+        // The lock expires on its own in a few seconds.
+      }
+    }
+  }
+}
+
 export async function mutateBoard(fn: (state: BoardState) => BoardState): Promise<BoardState> {
   if (assertConfigured() === "memory") {
     const bucket = memoryBucket();
@@ -92,34 +173,21 @@ export async function mutateBoard(fn: (state: BoardState) => BoardState): Promis
     return run;
   }
   const redis = getRedis();
-  const token = crypto.randomUUID();
-  let acquired = false;
   try {
-    for (let attempt = 0; attempt < 25; attempt += 1) {
-      if ((await redis.set(lockKey(), token, { nx: true, px: 4000 })) === "OK") {
-        acquired = true;
-        break;
+    if (!scriptsBroken) {
+      try {
+        return await mutateWithScripts(redis, fn);
+      } catch (error) {
+        if (error instanceof BoardError) throw error;
+        // A Redis that won't run the scripts: fall back to the lock for the rest of this server's life.
+        scriptsBroken = true;
+        console.error("winter-board scripted write failed; using the lock");
       }
-      await new Promise((resolve) => setTimeout(resolve, 40 + Math.floor(Math.random() * 50)));
     }
-    if (!acquired) throw new BoardError("The board is busy. Try again in a second.", 503);
-    const raw = await redis.get<unknown>(dataKey());
-    const loaded = loadBoard(raw);
-    const next = fn(loaded);
-    // A mutation that changed nothing (for example a timer another screen already settled) writes nothing.
-    if (next !== loaded) await redis.set(dataKey(), next, { ex: STATE_TTL_SECONDS });
-    return next;
+    return await mutateWithLock(redis, fn);
   } catch (error) {
     if (error instanceof BoardError) throw error;
     console.error("winter-board write failed");
     throw new BoardError("The board can't be reached. Try again in a moment.", 503);
-  } finally {
-    if (acquired) {
-      try {
-        await redis.eval(RELEASE_LOCK, [lockKey()], [token]);
-      } catch {
-        // The lock expires on its own in a few seconds.
-      }
-    }
   }
 }

@@ -656,3 +656,64 @@
 @media (prefers-reduced-motion: reduce) {
   .wg-root .is-bump0, .wg-root .is-bump1, .wb-picked-tag, .wb-shake, .wb-crown { animation: none; }
 }
+
+/* ---------- Twists: one big moment at a time ---------- */
+.wb-event-card {
+  position: absolute; left: 0; right: 0; top: 30%; z-index: 6; padding: 18px 24px 22px; text-align: center;
+  background: #1a3d7c; border-top: 6px solid #ffffff; border-bottom: 6px solid #ffffff; color: #ffffff;
+  animation: wb-event-in .35s cubic-bezier(.3, 1.4, .5, 1);
+}
+.wb-event-card.is-blizzard { background: #2b5a9a; }
+.wb-event-card.is-stampede { background: #7a3b1c; }
+.wb-event-card.is-candy { background: #b0102f; }
+.wb-event-card.is-krampus { background: #1c1b26; border-color: #e0103a; }
+.wb-event-card.is-yeti { background: #0e5e6b; }
+.wb-event-title { margin: 0; font-family: var(--font-bebas), Impact, sans-serif; font-size: clamp(54px, 9vw, 120px); line-height: .95; letter-spacing: .02em; }
+.wb-event-line { margin: 8px 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 800; color: #f2ede2; }
+@keyframes wb-event-in { from { transform: scaleY(0); opacity: 0; } }
+.wb-reveal.is-ram .wb-reveal-card { border-color: #ffffff; background: #b0102f; }
+.wb-reveal.is-freeze .wb-reveal-card, .wb-reveal.is-shield .wb-reveal-card { border-color: #bfe3ff; background: #2b5a9a; }
+.wb-reveal.is-swap .wb-reveal-card { border-color: #ff6fb5; background: #5a1f7a; }
+.wb-reveal.is-yeti .wb-reveal-card { border-color: #ffffff; background: #0e5e6b; }
+.wb-reveal.is-fork .wb-reveal-card { border-color: #ffffff; background: #1f8a4c; }
+.wb-reveal.is-krampus .wb-reveal-card { border-color: #e0103a; background: #1c1b26; }
+.wb-fork-edge { stroke: #0a1f4a; stroke-width: 30; stroke-linecap: round; }
+.wb-fork-road { stroke: #dff3ff; stroke-width: 20; stroke-linecap: round; stroke-dasharray: 16 10; }
+.wb-fork-word { font-family: var(--font-bebas), Impact, sans-serif; font-size: 26px; fill: #dff3ff; letter-spacing: .06em; paint-order: stroke; stroke: #0a1f4a; stroke-width: 6px; }
+.wb-route-tag { font-family: var(--font-inter), Arial, sans-serif; font-size: 25px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: #0a1f4a; stroke-width: 5px; fill: #ffffff; }
+.wb-route-tag.is-short { fill: #ff6fb5; }
+.wb-frozen-ring { fill: rgba(191, 227, 255, .45); stroke: #ffffff; stroke-width: 4; stroke-dasharray: 8 5; }
+.wb-candy-present { animation: wb-tag-pop .3s ease-out; }
+.wb-fork-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wg-root .wb-fork-btn {
+  position: relative; min-height: 64px; border-radius: 14px; border: 4px solid #0a1f4a; cursor: pointer;
+  font-family: var(--font-bebas), Impact, sans-serif; font-size: 32px; letter-spacing: .03em; box-shadow: 0 5px 0 #0a1f4a;
+}
+.wg-root .wb-fork-btn.is-short { background: #e0103a; color: #ffffff; }
+.wg-root .wb-fork-btn.is-safe { background: #1f8a4c; color: #ffffff; }
+.wg-root .wb-fork-btn.is-on { background: #ff6fb5; color: #0a1f4a; border-color: #ffffff; outline: 4px solid #ff6fb5; outline-offset: 2px; }
+.wg-root .wb-fork-btn .wb-picked-tag { top: -12px; right: 6px; transform: none; font-size: 11px; }
+.wb-howto.is-twist { color: #ffb3d9; font-weight: 900; }
+@media (prefers-reduced-motion: reduce) { .wb-event-card, .wb-candy-present { animation: none; } }
+
+/* Host: the "X of 12 locked in" count, big pink so it reads across a room on a screen share. */
+.wb-locked-big { display: flex; flex-direction: column; flex-basis: 100%; line-height: .95; color: #ff6fb5; text-shadow: 0 2px 0 #3a0820; }
+.wb-locked-num { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 64px; font-weight: 400; letter-spacing: .03em; white-space: nowrap; }
+.wb-locked-word { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 34px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
+@media (min-width: 1100px) and (max-height: 800px) {
+  .wb-locked-num { font-size: 52px; }
+  .wb-locked-word { font-size: 28px; }
+}
+@media (max-width: 1099px) {
+  .wb-locked-big { flex-direction: row; align-items: baseline; gap: 10px; flex-basis: auto; }
+  .wb-locked-num { font-size: 40px; }
+  .wb-locked-word { font-size: 26px; }
+}
+
+/* Test mode (previews only). */
+.wb-test { padding: 8px 10px; border: 2px dashed #ff6fb5; border-radius: 12px; background: rgba(58, 8, 32, .6); font-size: 14px; }
+.wb-test-title { margin: 0 0 6px; font-weight: 800; color: #ff6fb5; text-transform: uppercase; letter-spacing: .04em; }
+.wb-test-target { display: block; margin-bottom: 6px; }
+.wb-test-target select { max-width: 150px; font: inherit; }
+.wb-test-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-route-tag.is-rammed { fill: #ff6fb5; }

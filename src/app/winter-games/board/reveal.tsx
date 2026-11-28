@@ -1,6 +1,6 @@
 "use client";
 
-import { MOVE_MS, REVEAL_MS, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
+import { isYeti, MOVE_MS, REVEAL_MS, THROW_HOLD_MS, type BoardView } from "@/lib/winter-board/logic";
 import { ElfArt, type ElfPhase } from "./elf";
 
 /**
@@ -53,8 +53,18 @@ function VoteTally({ view, elf }: { view: BoardView; elf: ElfPhase }) {
 }
 
 /** The big snowball moment on the host screen: who threw at whom, then HIT or DUCKED. */
-export function ThrowBanner({ view, now }: { view: BoardView; now: number }) {
-  const shown = view.throws.filter((t) => now >= t.at && now < t.until + THROW_HOLD_MS);
+export function ThrowBanner({ view, now, hidden = false }: { view: BoardView; now: number; hidden?: boolean }) {
+  if (hidden) return null;
+  // The yeti throws at everyone at once: one banner while they fly; the round's card tells who got hit.
+  if (view.throws.some((t) => isYeti(t) && now >= t.at && now < t.until)) {
+    return (
+      <div className="wb-throw-banner is-flying" role="status" aria-live="assertive">
+        <p className="wb-throw-title">THE YETI THROWS!</p>
+        <p className="wb-throw-line">A snowball at every sleigh. Click DUCK!</p>
+      </div>
+    );
+  }
+  const shown = view.throws.filter((t) => !isYeti(t) && now >= t.at && now < t.until + THROW_HOLD_MS);
   const t = shown[shown.length - 1];
   if (!t) return null;
   if (now < t.until) {
@@ -67,6 +77,16 @@ export function ThrowBanner({ view, now }: { view: BoardView; now: number }) {
     );
   }
   // Landed: a big pop, the same size as NEW LEADER.
+  if (t.shielded) {
+    return (
+      <div className="wb-reveal is-ducked" role="status" aria-live="assertive">
+        <div className="wb-reveal-card">
+          <p className="wb-reveal-title">SHIELD!</p>
+          <p className="wb-reveal-line">{`${t.to.name}'s shield stopped ${t.from.name}'s snowball.`}</p>
+        </div>
+      </div>
+    );
+  }
   const hit = !t.ducked;
   return (
     <div className={`wb-reveal ${hit ? "is-hit" : "is-ducked"}`} role="status" aria-live="assertive">

@@ -1,6 +1,6 @@
 "use client";
 
-import { MOVE_MS, REVEAL_MS, ROUND_MS, type BoardView } from "@/lib/winter-board/logic";
+import { EVENT_CARD_MS, EVENT_TITLE, eventLine, ROUND_MS, SHOW_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
 /** How long each beat of the 3, 2, 1, GO countdown shows. */
@@ -28,8 +28,31 @@ function soleLeader(moves: readonly { id: string; from: number; to: number }[], 
   return top.length === 1 ? top[0].id : null;
 }
 
-/** A slim ribbon across the top of the track: FINAL LAP for the last round, LEAD CHANGE when someone new takes the front. */
+/** This round's surprise event card is up (the first 2 seconds of the round). */
+export function eventCardUp(view: BoardView, now: number): boolean {
+  const e = view.event;
+  return !!e && view.phase === "pick" && e.round === view.round && now >= e.at && now < e.at + EVENT_CARD_MS;
+}
+
+/** The surprise event: one full-width card for 2 seconds as the round opens, with its one-line rule. */
+export function EventCard({ view, now }: { view: BoardView; now: number }) {
+  if (!eventCardUp(view, now) || !view.event) return null;
+  const e = view.event;
+  return (
+    <div className={`wb-event-card is-${e.kind}`} role="status" aria-live="assertive">
+      <p className="wb-event-title">{EVENT_TITLE[e.kind]}</p>
+      <p className="wb-event-line">{eventLine(e)}</p>
+    </div>
+  );
+}
+
+/**
+ * A slim ribbon across the top of the track: FINAL LAP for the last round; LEAD CHANGE when
+ * someone new took the front. One big thing at a time: LEAD CHANGE waits until the round's card
+ * is gone and shows as the next round opens (unless an event card has that moment).
+ */
 export function RaceBanner({ view, now }: { view: BoardView; now: number }) {
+  if (eventCardUp(view, now)) return null;
   if (view.phase === "pick" && view.finalLap) {
     return (
       <div className="wb-banner is-final" role="status">
@@ -40,9 +63,9 @@ export function RaceBanner({ view, now }: { view: BoardView; now: number }) {
   }
   const r = view.result;
   // The NEW LEADER and FINAL LAP cards already say it; the ribbon covers rounds where another card shows.
-  if (!r || view.phase !== "show" || r.kind === "lead" || r.kind === "final" || r.moves.length < 2) return null;
-  const since = now - r.at;
-  if (since < MOVE_MS * 0.7 || since > MOVE_MS + REVEAL_MS + 1200) return null;
+  if (!r || view.phase !== "pick" || r.kind === "lead" || r.kind === "final" || r.moves.length < 2 || view.round !== r.round + 1) return null;
+  const since = now - (r.at + SHOW_MS);
+  if (since < 0 || since > 2000) return null;
   const before = soleLeader(r.moves, "from");
   const after = soleLeader(r.moves, "to");
   if (!before || !after || before === after) return null;

@@ -2,8 +2,8 @@
 
 import { memo, useId, useMemo } from "react";
 
-import { BOTTOM, HAZARDS, LANE_COUNT, LEFT, PRESENTS, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
-import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
+import { BOTTOM, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
+import { MOVE_MS, REVEAL_MS, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
 const LANES = LANE_COUNT;
@@ -606,6 +606,33 @@ function Across({ square, children }: { square: number; children: (x: number, y:
  * signs, the start, hazards, presents and the Pole. Drawn once; the 10-times-a-second redraw of the
  * sleighs skips it.
  */
+/** Where the road splits at the end of each zone: a narrow icy SHORTCUT straight across the bend. */
+function Forks({ turned }: { turned: boolean }) {
+  return (
+    <g className="wb-forks" aria-hidden="true">
+      {FORKS.map((f, i) => {
+        const a = pointAt(f);
+        const b = pointAt(Math.round(rowSquares(i + 2)[0]));
+        const mx = (a.x + b.x) / 2;
+        // Bends on the right of the picture curve out to the right, so the label sits inside the curve.
+        const my = (a.y + b.y) / 2;
+        const right = a.x > VIEW_W / 2;
+        return (
+          <g key={f}>
+            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wb-fork-edge" />
+            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wb-fork-road" />
+            {!turned ? (
+              <text className="wb-fork-word" x={mx + (right ? 30 : -30)} y={my + 9} transform={`rotate(${right ? 90 : -90} ${mx + (right ? 30 : -30)} ${my})`}>
+                SHORTCUT
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 const StaticTrack = memo(function StaticTrack({ wide, turned }: { wide: boolean; turned: boolean }) {
   const focus = !wide;
   return (
@@ -614,6 +641,7 @@ const StaticTrack = memo(function StaticTrack({ wide, turned }: { wide: boolean;
       <GapScenery />
       <ZoneRoads />
       <RoadLights />
+      <Forks turned={turned} />
       {!turned ? <ZoneSigns /> : null}
       <Across square={0}>
         {(x, y) => (
@@ -700,11 +728,26 @@ export function TrackSvg({
   // A sleigh shakes for a moment when a snowball lands on it.
   const shaking = new Set(view.throws.filter((t) => !t.ducked && now >= t.until && now < t.until + 650).map((t) => t.to.id));
   // On the big screen a sleigh lights up as soon as its driver has locked in a speed.
+  // During the slide and its card: who took which way at a fork, and who got frozen.
+  const r = view.result;
+  const showingMoves = !!r && view.phase !== "lobby" && now >= r.at && now < r.at + MOVE_MS + REVEAL_MS;
+  const moveOf = new Map(showingMoves && r ? r.moves.map((m) => [m.id, m]) : []);
   const lockedIn = new Set(!turned && view.phase === "pick" ? view.players.filter((p) => p.picked).map((p) => p.id) : []);
   const track = (
     <svg className={`wb-track ${className}`} viewBox={viewBox} role="img" aria-label="The Sleigh Kart track">
       <g transform={turn}>
       <StaticTrack wide={!focus} turned={turned} />
+      {view.event?.kind === "candy" && view.event.round === view.round && (view.phase === "pick" || view.phase === "show")
+        ? view.event.presents.map((pr) => {
+            const p = pointAt(pr.at);
+            const q = inLane(p.x, p.y, p.angle, pr.lane);
+            return (
+              <g key={`x${pr.at}-${pr.lane}`} className="wb-candy-present">
+                <Present x={q.x} y={q.y} />
+              </g>
+            );
+          })
+        : null}
       {view.coal.map((c) => {
         const p = pointAt(c.at);
         const q = inLane(p.x, p.y, p.angle, c.lane);
@@ -756,6 +799,7 @@ export function TrackSvg({
                 </g>
               ) : null}
               {lockedIn.has(p.id) ? <circle r={44} className="wb-locked-ring" /> : null}
+              {moveOf.get(p.id)?.frozen ? <circle r={turned ? 28 : 44} className="wb-frozen-ring" /> : null}
               {p.moving && !turned ? (
                 <g className="wb-spray" transform={p.flip ? "scale(-1 1)" : undefined}>
                   <ellipse cx="-50" cy="12" rx="17" ry="9" />
@@ -776,6 +820,16 @@ export function TrackSvg({
             {isMe && !turned ? (
               <text className="wb-you" x={p.x} y={p.y - 44}>
                 YOU
+              </text>
+            ) : null}
+            {!turned && moveOf.get(p.id)?.rammed && !moveOf.get(p.id)?.route ? (
+              <text className="wb-route-tag is-rammed" x={p.x} y={p.y + (isMe ? -70 : -40)}>
+                RAMMED!
+              </text>
+            ) : null}
+            {!turned && moveOf.get(p.id)?.route ? (
+              <text className={`wb-route-tag is-${moveOf.get(p.id)!.route}`} x={p.x} y={p.y + (isMe ? -70 : -40)}>
+                {moveOf.get(p.id)!.route === "short" ? "SHORTCUT" : "SAFE ROAD"}
               </text>
             ) : null}
           </g>

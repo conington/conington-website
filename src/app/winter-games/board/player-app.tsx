@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { BoardView, Choice } from "@/lib/winter-board/logic";
-import { ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
+import type { BoardView, Choice, Route } from "@/lib/winter-board/logic";
+import { EVENT_TITLE, eventLine, ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
 import type { Lane } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
@@ -62,10 +62,10 @@ const CHOICES: { choice: Choice; label: string }[] = [
   { choice: "down", label: "SLOW DOWN" },
 ];
 
-type PickBody = { round?: number; choice?: Choice; useItem?: boolean; lane?: Lane; throwAt?: string; duck?: true; vote?: string };
-type Control = "choice" | "steer" | "item" | "throw" | "duck" | "vote";
+type PickBody = { round?: number; choice?: Choice; useItem?: boolean; lane?: Lane; route?: Route; throwAt?: string; duck?: true; vote?: string };
+type Control = "choice" | "steer" | "route" | "item" | "throw" | "duck" | "vote";
 /** What this player clicked for one round: shown at once, then confirmed by the server. */
-type Plan = { choice?: Choice; lane?: Lane; arm?: boolean };
+type Plan = { choice?: Choice; lane?: Lane; arm?: boolean; route?: Route };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const clampLane = (lane: number) => Math.max(0, Math.min(2, lane)) as Lane;
@@ -143,6 +143,7 @@ function Cockpit({
   const [mine, setMine] = useState<Plan & { round: number }>({ round: -1 });
   const [queued, setQueued] = useState<(Plan & { after: number }) | null>(null);
   const [flash, setFlash] = useState<-1 | 1 | null>(null);
+  const [atEdge, setAtEdge] = useState(false);
   const [duckedId, setDuckedId] = useState<number | null>(null);
   const [myVote, setMyVote] = useState<{ elf: number; id: string } | null>(null);
   const [aimingRound, setAimingRound] = useState<number | null>(null);
@@ -156,7 +157,10 @@ function Cockpit({
   const thisRound = mine.round === view.round ? mine : null;
   const shownPick: Choice | null = queued?.choice ?? thisRound?.choice ?? you?.pick ?? null;
   const shownLane: Lane = queued?.lane ?? thisRound?.lane ?? me.lane;
-  const armed = !!you?.using || !!thisRound?.arm || !!queued?.arm;
+  const armed = !!you?.using || !!thisRound?.arm || !!queued?.arm || you?.item === "shield";
+  // At a fork this round: SHORTCUT or SAFE ROAD replaces steering.
+  const atFork = !!you?.fork && view.phase === "pick";
+  const shownRoute: Route | null = thisRound?.route ?? you?.route ?? null;
 
   const queue = useCallback((plan: Plan, after: number) => setQueued((q) => ({ ...q, ...plan, after: q?.after ?? after })), []);
   const forget = (key: keyof Plan, round: number) =>
@@ -195,11 +199,12 @@ function Cockpit({
       if (queued.lane !== undefined && queued.lane !== me.lane) body.lane = queued.lane;
       if (queued.arm && you?.item && you.item !== "snowball" && !you.using) body.useItem = true;
       if (queued.choice) body.choice = queued.choice;
+      if (queued.route && you?.fork) body.route = queued.route;
       setMine({ round, choice: queued.choice, lane: queued.lane, arm: body.useItem });
-      if (Object.keys(body).length > 1) run("choice", body, () => queue({ choice: queued.choice, lane: queued.lane, arm: queued.arm }, round));
+      if (Object.keys(body).length > 1) run("choice", body, () => queue({ choice: queued.choice, arm: queued.arm }, round));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [queued, live, view.round, me.lane, you?.item, you?.using, run, queue]);
+  }, [queued, live, view.round, me.lane, you?.item, you?.using, you?.fork, run, queue]);
 
   const pickSpeed = (choice: Choice) => {
     if (!inRace) return;
@@ -210,15 +215,26 @@ function Cockpit({
     }
     const round = view.round;
     setMine((m) => ({ ...(m.round === round ? m : { round }), choice }));
-    run("choice", { round, choice }, () => queue({ choice }, round), () => forget("choice", round));
+    // The speed click locks the round, so it carries this round's steer (and fork pick) with it:
+    // a steer still on its way can never miss the round and slide into the next one.
+    const body: PickBody = { round, choice };
+    if (atFork) {
+      if (shownRoute) body.route = shownRoute;
+    } else if (shownLane !== me.lane) body.lane = shownLane;
+    // (Too late for this round: the speed waits for the next one, the steer doesn't.)
+    run("choice", body, () => queue({ choice }, round), () => forget("choice", round));
   };
 
   const steerBy = (dir: -1 | 1) => {
-    if (!inRace) return;
+    // The steer buttons show in the lobby too: a click there counts for round 1 (it used to do
+    // nothing, so the first real click came seconds later, once the race had started).
+    if (!inRace && view.phase !== "lobby") return;
     bump(dir < 0 ? "left" : "right");
-    setFlash(dir);
-    window.setTimeout(() => setFlash((f) => (f === dir ? null : f)), 700);
     const lane = clampLane(shownLane + dir);
+    // Already at the edge: say so (EDGE!) rather than LOCKED IN! for a move that can't happen.
+    setFlash(dir);
+    setAtEdge(lane === shownLane);
+    window.setTimeout(() => setFlash((f) => (f === dir ? null : f)), 700);
     if (lane === shownLane) return;
     if (!live) {
       queue({ lane }, view.round);
@@ -226,7 +242,21 @@ function Cockpit({
     }
     const round = view.round;
     setMine((m) => ({ ...(m.round === round ? m : { round }), lane }));
-    run("steer", { round, lane }, () => queue({ lane }, round), () => forget("lane", round));
+    // Never deferred: if this round closed before it landed, it's dropped (the screen shows the
+    // real lane again), never carried into the next round.
+    run("steer", { round, lane }, () => forget("lane", round), () => forget("lane", round));
+  };
+
+  const pickRoute = (route: Route) => {
+    if (!inRace) return;
+    bump(route);
+    if (!live || !atFork) {
+      queue({ route }, view.round);
+      return;
+    }
+    const round = view.round;
+    setMine((m) => ({ ...(m.round === round ? m : { round }), route }));
+    run("route", { round, route }, () => forget("route", round), () => forget("route", round));
   };
 
   const armItem = () => {
@@ -237,7 +267,7 @@ function Cockpit({
       if (others.length > 0) setAimingRound(live ? view.round : view.round + 1);
       return;
     }
-    if (armed) return;
+    if (armed || you.item === "shield") return;
     if (!live) {
       queue({ arm: true }, view.round);
       return;
@@ -252,7 +282,7 @@ function Cockpit({
     run("throw", { round: view.round, throwAt: id }, () => onError("The round ended first. Your snowball is still yours: aim it next round."));
   };
 
-  const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && t.id !== duckedId && now < t.until);
+  const incoming = view.throws.find((t) => t.to.id === playerId && !t.settled && !t.ducked && t.id !== duckedId && now >= t.at && now < t.until);
   // A good duck gets its own big moment until just after the snowball sails past.
   const dodged = incoming ? null : view.throws.find((t) => t.to.id === playerId && (t.ducked || t.id === duckedId) && now < t.until + DODGED_MS);
   const duckNow = () => {
@@ -291,10 +321,9 @@ function Cockpit({
     if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let done = true;
-    if (incoming) {
-      if (key === "d" || key === " ") duckNow();
-      else done = false;
-    } else if (voting || aiming) {
+    if (incoming && (key === "d" || key === " ")) {
+      duckNow();
+    } else if (!incoming && (voting || aiming)) {
       const slot = PICK_KEYS.indexOf(key);
       const list = voting ? pool : others;
       if (slot >= 0 && slot < list.length) {
@@ -302,8 +331,13 @@ function Cockpit({
         else throwAt(list[slot].id);
       } else if (aiming && key === "Escape") setAimingRound(null);
       else done = false;
+    } else if (view.phase === "lobby" && (key === "ArrowLeft" || key === "ArrowRight")) {
+      steerBy(key === "ArrowLeft" ? -1 : 1);
     } else if (inRace) {
-      if (key === "ArrowLeft") steerBy(-1);
+      // (Steer and speed keys still work while a snowball is coming: only D or Space ducks.)
+      if (key === "ArrowLeft" && atFork) pickRoute("short");
+      else if (key === "ArrowRight" && atFork) pickRoute("safe");
+      else if (key === "ArrowLeft") steerBy(-1);
       else if (key === "ArrowRight") steerBy(1);
       else if (key === "ArrowUp" || key === "w") pickSpeed("up");
       else if (key === "h") pickSpeed("hold");
@@ -318,6 +352,7 @@ function Cockpit({
     return () => window.removeEventListener("keydown", onKey);
   });
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
+  const roundEvent = view.event && view.event.round === view.round && view.phase === "pick" ? view.event : null;
 
   if (incoming) {
     return (
@@ -409,6 +444,22 @@ function Cockpit({
               </div>
             </div>
           ) : null}
+          {atFork ? (
+            <div className="wb-fork-row" role="group" aria-label="Fork in the road">
+              {(["short", "safe"] as const).map((route) => (
+                <button
+                  key={route}
+                  type="button"
+                  className={`wb-fork-btn is-${route}${shownRoute === route ? " is-on" : ""}${bumpClass(route)}`}
+                  aria-pressed={shownRoute === route}
+                  onClick={() => pickRoute(route)}
+                >
+                  {route === "short" ? "SHORTCUT" : "SAFE ROAD"}
+                  {shownRoute === route ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : (
           <div className="wb-steer-row">
             <button
               type="button"
@@ -417,7 +468,7 @@ function Cockpit({
               onClick={() => steerBy(-1)}
             >
               <Arrow dir="left" />
-              {flash === -1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
+              {flash === -1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
             </button>
             <span className="wb-steer-label">
               STEER
@@ -434,9 +485,10 @@ function Cockpit({
               onClick={() => steerBy(1)}
             >
               <Arrow dir="right" />
-              {flash === 1 ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
+              {flash === 1 ? <span className="wb-picked-tag">{atEdge ? "EDGE!" : "LOCKED IN!"}</span> : null}
             </button>
           </div>
+          )}
           <p className="wb-speed" aria-live="polite">
             Speed <strong>{me.speed}</strong>
             <span className="wb-speed-dots" aria-hidden="true">
@@ -453,7 +505,13 @@ function Cockpit({
       ) : null}
       {inRace ? (
         <>
-          <p className="wb-howto">Pick a speed every round. Steer around ice and snowdrifts. First to the North Pole wins.</p>
+          <p className={`wb-howto${atFork || roundEvent ? " is-twist" : ""}`}>
+            {atFork
+              ? "FORK! SHORTCUT is faster, but you might spin out."
+              : roundEvent
+                ? `${EVENT_TITLE[roundEvent.kind]} ${eventLine(roundEvent)}`
+                : "Steer first, then pick your speed. First to the North Pole wins."}
+          </p>
           <div className="wb-choices" role="group" aria-label="Your speed this round">
             {CHOICES.map(({ choice, label }) => {
               const on = shownPick === choice;
@@ -481,16 +539,16 @@ function Cockpit({
             >
               <span className="wb-item-name">{ITEM_LABEL[you.item]}</span>
               <span className="wb-item-line">
-                {armed ? "Ready! It goes when the round does." : aimQueued ? "You aim as soon as the next round opens." : ITEM_LINE[you.item]}
+                {you.item === "shield" ? ITEM_LINE.shield : armed ? "Ready! It goes when the round does." : aimQueued ? "You aim as soon as the next round opens." : ITEM_LINE[you.item]}
               </span>
-              {armed || aimQueued ? <span className="wb-picked-tag">LOCKED IN!</span> : null}
+              {armed || aimQueued ? <span className="wb-picked-tag">{you.item === "shield" ? "ON" : "LOCKED IN!"}</span> : null}
             </button>
           ) : (
             <p className="wb-item-empty">Drive through a present to grab an item.</p>
           )}
           {live ? (
             <p className="wb-keys" aria-label="Keyboard shortcuts">
-              <kbd>&larr;</kbd><kbd>&rarr;</kbd> steer &middot; <kbd>&uarr;</kbd><kbd>H</kbd><kbd>&darr;</kbd> speed{you?.item ? <> &middot; <kbd>E</kbd> item</> : null} &middot; <kbd>D</kbd> duck
+              <kbd>&larr;</kbd><kbd>&rarr;</kbd> {atFork ? "shortcut / safe road" : "steer"} &middot; <kbd>&uarr;</kbd><kbd>H</kbd><kbd>&darr;</kbd> speed{you?.item ? <> &middot; <kbd>E</kbd> item</> : null} &middot; <kbd>D</kbd> duck
             </p>
           ) : (
             <p className="wb-keys is-moving">Sleighs moving: your clicks count for the next round.</p>

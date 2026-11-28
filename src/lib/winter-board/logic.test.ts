@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
 import { playGame } from "./simulate";
-import { hazardAt, HAZARDS, isPresent, JOKES, PRESENTS, RULE_LINE, TRACK_LENGTH, validateTrack } from "./board";
+import { testModeAllowed } from "./test-mode";
+import { FORKS, hazardAt, HAZARDS, isPresent, JOKES, PRESENTS, RULE_LINE, SHORTCUT_BONUS, TRACK_LENGTH, validateTrack } from "./board";
 import {
   ALL_PICKED_GRACE_MS,
   applyHost,
@@ -34,6 +35,15 @@ import {
   allPicked,
   clearBoard,
   IDLE_AFTER_ROUNDS,
+  chooseRoute,
+  EVENT_KINDS,
+  eventLine,
+  isYeti,
+  itemFor,
+  applyTest,
+  applyPlayerMove,
+  YETI_DELAY_MS,
+  type EventKind,
   type BoardState,
   type BoardPlayer,
   type ElfStrike,
@@ -48,7 +58,8 @@ function race(n = 3, patch: Partial<BoardState> = {}): BoardState {
   for (let i = 0; i < n; i += 1) s = joinBoard(s, { playerId: ids[i], name: `Racer ${i + 1}`, tree: null }, i);
   s = applyHost(s, { action: "start" }, { now: T0 });
   // Keep the elf out of the way unless a test wants it.
-  return { ...s, elfCount: ELF_MAX_PER_GAME, ...patch };
+  // Same for surprise events.
+  return { ...s, elfCount: ELF_MAX_PER_GAME, nextEventRound: 10_000, ...patch };
 }
 
 function setPlayers(s: BoardState, edits: Record<string, Partial<BoardPlayer>>): BoardState {
@@ -63,11 +74,305 @@ const safeLane = ([0, 1, 2] as const).find((l) => !H0.lanes.includes(l))!;
 /** Everyone has picked: the round waits a moment for steering, then goes. */
 const settle = (s: BoardState, random = fixed(0.9)) => (s.phase === "pick" ? tick(s, s.roundEndsAt!, random) : s);
 
+/** A stretch of road with no hazard or fork for 30 squares. */
+const openSpot = () => Array.from({ length: 300 }, (_, i) => i + 5).find((at) => !HAZARDS.some((h) => h.at > at - 3 && h.at < at + 30) && !FORKS.some((f) => f > at - 3 && f <= at + 30))!;
+const withEvent = (s: BoardState, kind: EventKind, lane: 0 | 1 | 2 | null = null): BoardState => ({ ...s, event: { kind, round: s.round, at: T0, lane, presents: [] } });
+
 const tests: Record<string, () => void> = {
+  "click order: a steer made in a round always counts for that round; only the speed click locks"() {
+    const at = openSpot();
+    const start = () => setPlayers(race(2), { a: { pos: at, speed: 2, lane: 1 }, b: { pos: at + 10, speed: 2, lane: 1 } });
+    const lanesAfter = (s: BoardState) => (s.phase === "pick" ? settle(s) : s);
+    // 1) steer, then speed (separate clicks), and that speed is the last pick: the round goes at once, with the steer.
+    let s = start();
+    s = pick(s, "b", "hold", 1, { now: T0 + 100 });
+    s = steer(s, "a", { lane: 0 }, 1, { now: T0 + 200 });
+    assert.equal(s.phase, "pick", "a steer never locks the round");
+    s = pick(s, "a", "hold", 1, { now: T0 + 300 });
+    assert.equal(lanesAfter(s).round, 1);
+    assert.equal(player(lanesAfter(s), "a").lane, 0);
+    // 2) the speed click carries the steer in the same request (what the player screen sends): applied before the lock.
+    s = start();
+    s = pick(s, "b", "hold", 1, { now: T0 + 100 });
+    s = applyPlayerMove(s, "a", { round: 1, lane: 2, choice: "up" }, { now: T0 + 300 });
+    assert.equal(player(lanesAfter(s), "a").lane, 2);
+    // 3) speed first, then steer while the round is still open: the steer counts.
+    s = start();
+    s = pick(s, "a", "hold", 1, { now: T0 + 100 });
+    s = steer(s, "a", { lane: 0 }, 1, { now: T0 + 200 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 300 });
+    assert.equal(player(lanesAfter(s), "a").lane, 0);
+    // 4) no steer at all: the lane carries over (straight on).
+    s = start();
+    s = pick(s, "a", "hold", 1, { now: T0 + 100 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 200 });
+    s = lanesAfter(s);
+    assert.equal(player(s, "a").lane, 1);
+    // 5) a steer that arrives after the round closed is refused (code "round") and never lands in the next round.
+    const next = tick(s, s.showUntil!, fixed(0.9));
+    assert.equal(next.phase, "pick");
+    assert.throws(() => steer(next, "a", { lane: 2 }, 1, { now: next.roundEndsAt! - ROUND_MS + 50 }), (e: unknown) => e instanceof BoardError && e.code === "round");
+    assert.equal(player(next, "a").lane, 1);
+    // 6) several steers in one round: the last one wins.
+    s = start();
+    s = steer(s, "a", { lane: 0 }, 1, { now: T0 + 100 });
+    s = steer(s, "a", { lane: 2 }, 1, { now: T0 + 150 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 200 });
+    s = applyPlayerMove(s, "a", { round: 1, choice: "hold" }, { now: T0 + 300 });
+    assert.equal(player(lanesAfter(s), "a").lane, 2);
+  },
+
+  "click order at a fork: the pick counts for its round, before or with the speed click"() {
+    const fork = FORKS[0];
+    const start = () => setPlayers(race(2), { a: { pos: fork - 2, speed: 3, lane: 0 }, b: { pos: 2, speed: 1, lane: 2 } });
+    const routeOf = (s: BoardState) => settle(s, fixed(0.9)).result?.moves.find((m) => m.id === "a")?.route;
+    // Fork pick, then the last speed click.
+    let s = start();
+    s = pick(s, "b", "hold", 1, { now: T0 + 100 });
+    s = chooseRoute(s, "a", "short", 1, { now: T0 + 200 });
+    assert.equal(s.phase, "pick", "a fork pick never locks the round");
+    s = pick(s, "a", "hold", 1, { now: T0 + 300 });
+    assert.equal(routeOf(s), "short");
+    // Fork pick inside the speed click's request.
+    s = start();
+    s = pick(s, "b", "hold", 1, { now: T0 + 100 });
+    s = applyPlayerMove(s, "a", { round: 1, route: "short", choice: "hold" }, { now: T0 + 300 });
+    assert.equal(routeOf(s), "short");
+    // Speed first, fork pick after (round still open).
+    s = start();
+    s = pick(s, "a", "hold", 1, { now: T0 + 100 });
+    s = chooseRoute(s, "a", "short", 1, { now: T0 + 200 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 300 });
+    assert.equal(routeOf(s), "short");
+    // No fork pick: SAFE ROAD.
+    s = start();
+    s = pick(s, "a", "hold", 1, { now: T0 + 100 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 200 });
+    assert.equal(routeOf(s), "safe");
+    // Too late: refused, and nothing carries into the next round.
+    s = settle(s, fixed(0.9));
+    const next = tick(s, s.showUntil!, fixed(0.9));
+    assert.throws(() => chooseRoute(next, "a", "short", 1, { now: next.roundEndsAt! - ROUND_MS + 50 }), (e: unknown) => e instanceof BoardError && e.code === "round");
+    assert.deepEqual(next.routes, {});
+  },
+
+  "test mode: a snowball or an event on demand on previews; production ignores it"() {
+    let s = race(3);
+    assert.equal(testModeAllowed({ VERCEL_ENV: "production" }), false);
+    assert.equal(testModeAllowed({ VERCEL_ENV: "preview" }), true);
+    assert.equal(testModeAllowed({}), true);
+    // Production: the exact same board comes back, nothing thrown, no event.
+    const prod = applyTest(s, "snowball", { now: T0 + 100, allowed: testModeAllowed({ VERCEL_ENV: "production" }) });
+    assert.equal(prod, s);
+    assert.equal(applyTest(s, "yeti", { now: T0 + 100, allowed: false }), s);
+    // Preview: a snowball at the sleigh asked for, so its driver gets DUCK!
+    s = applyTest(s, "snowball", { now: T0 + 100, allowed: true, targetId: "b" });
+    assert.equal(s.throws.length, 1);
+    assert.equal(s.throws[0].to.id, "b");
+    assert.equal(boardView(s, "b", T0 + 200).throws[0].until, T0 + 100 + DUCK_MS);
+    s = duck(s, "b", { now: T0 + 1000 });
+    assert.equal(s.throws[0].ducked, true);
+    // And YETI CROSSING right now: the card, then a snowball at everyone.
+    s = applyTest(s, "yeti", { now: T0 + 2000, allowed: true });
+    assert.equal(s.event?.kind, "yeti");
+    assert.equal(s.event?.round, s.round);
+    assert.equal(s.throws.filter(isYeti).length, 3);
+    assert.throws(() => applyTest(s, "nope", { now: T0 + 2100, allowed: true }), BoardError);
+  },
+
+  "events: the first surprise comes in round 3, then every 2 or 3 rounds, never the same twice in a row"() {
+    let s = race(4, { nextEventRound: 3 });
+    const seen: { round: number; kind: string }[] = [];
+    for (let i = 0; i < 30 && s.phase !== "won"; i += 1) {
+      s = settle(s, Math.random);
+      s = tick(s, s.showUntil ?? s.roundEndsAt!, Math.random);
+      if (s.phase === "pick" && s.event?.round === s.round) seen.push({ round: s.round, kind: s.event.kind });
+      s = setPlayers(s, Object.fromEntries(ids.map((id) => [id, { pos: 10, speed: 1 }])));
+    }
+    assert.equal(seen[0].round, 3);
+    for (let i = 1; i < seen.length; i += 1) {
+      assert.ok([2, 3].includes(seen[i].round - seen[i - 1].round), `gap ${seen[i].round - seen[i - 1].round}`);
+      assert.notEqual(seen[i].kind, seen[i - 1].kind);
+    }
+    assert.ok(seen.length >= 8);
+    for (const kind of EVENT_KINDS) assert.ok(!eventLine({ kind, lane: 0 }).includes("\n") && eventLine({ kind, lane: 0 }).length <= 60, kind);
+  },
+
+  "events: BLIZZARD caps the move at 3 (no spin outs), speed comes back after"() {
+    let s = race(1);
+    s = setPlayers(s, { a: { pos: firstHazard - 2, speed: 5, lane: hazardLane } });
+    s = withEvent(s, "blizzard");
+    s = pick(s, "a", "hold", 1, { now: T0 + 500 });
+    s = settle(s);
+    assert.equal(player(s, "a").pos, firstHazard + 1);
+    assert.equal(player(s, "a").speed, 5);
+    assert.equal(s.result?.moves[0].spun, false);
+  },
+
+  "events: REINDEER STAMPEDE costs 2 speed in its lane only"() {
+    let s = race(2);
+    const at = openSpot();
+    s = setPlayers(s, { a: { pos: at, speed: 3, lane: 0 }, b: { pos: at, speed: 3, lane: 2 } });
+    s = withEvent(s, "stampede", 0);
+    s = pick(s, "a", "hold", 1, { now: T0 + 500 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 600 });
+    s = settle(s);
+    assert.equal(player(s, "a").speed, 1);
+    assert.equal(player(s, "a").pos, at + 1);
+    assert.equal(player(s, "b").speed, 3);
+    assert.equal(player(s, "b").pos, at + 3);
+  },
+
+  "events: CANDY RUSH presents hand out items; KRAMPUS pushes the last 3 on 2 squares"() {
+    let s = race(1);
+    const at = openSpot();
+    s = setPlayers(s, { a: { pos: at, speed: 2, lane: 1, item: null } });
+    s = { ...withEvent(s, "candy"), event: { kind: "candy", round: 1, at: T0, lane: null, presents: [{ at: at + 2, lane: 1 }] } };
+    s = pick(s, "a", "hold", 1, { now: T0 + 500 });
+    s = settle(s);
+    assert.ok(player(s, "a").item, "picked up an extra present");
+
+    let k = race(4);
+    k = setPlayers(k, { a: { pos: at + 9, speed: 1, lane: 0 }, b: { pos: at + 6, speed: 1, lane: 1 }, c: { pos: at + 3, speed: 1, lane: 2 }, d: { pos: at, speed: 1, lane: 0 } });
+    k = withEvent(k, "krampus");
+    for (const id of ids) k = pick(k, id, "hold", 1, { now: T0 + 500 });
+    k = settle(k);
+    assert.deepEqual(ids.map((id) => player(k, id).pos), [at + 10, at + 9, at + 6, at + 3]);
+    assert.equal(k.result?.kind, "krampus");
+  },
+
+  "events: YETI CROSSING throws at everyone after the card; DUCK! saves you"() {
+    let s = race(3, { nextEventRound: 2 });
+    s = settle(s, fixed(0.99)); // EVENT_KINDS index from random: 0.99 -> last kind (yeti)
+    const start = s.showUntil!;
+    s = tick(s, start, fixed(0.99));
+    assert.equal(s.event?.kind, "yeti");
+    const yetis = s.throws.filter(isYeti);
+    assert.equal(yetis.length, 3);
+    assert.ok(yetis.every((t) => t.at === start + YETI_DELAY_MS && t.until === t.at + DUCK_MS));
+    s = setPlayers(s, { a: { speed: 3 }, b: { speed: 3 }, c: { speed: 3 } });
+    s = duck(s, "a", { now: start + YETI_DELAY_MS + 1000 });
+    for (const id of ["a", "b", "c"]) s = pick(s, id, "up", s.round, { now: start + 3000 });
+    // The round waits for the snowballs to land.
+    assert.ok(s.roundEndsAt! >= start + YETI_DELAY_MS + DUCK_MS);
+    s = settle(s);
+    assert.equal(s.result?.kind, "yeti");
+    assert.match(s.result!.title, /^THE YETI GOT 2 SLEIGHS!$/);
+    assert.equal(player(s, "a").speed, 4);
+    assert.equal(player(s, "b").speed, 2);
+  },
+
+  "forks: SHORTCUT gains squares or spins you out; SAFE ROAD is the default; only at a fork"() {
+    const fork = FORKS[0];
+    let s = race(3);
+    s = setPlayers(s, { a: { pos: fork - 2, speed: 3, lane: 0 }, b: { pos: fork - 2, speed: 3, lane: 1 }, c: { pos: 2, speed: 1, lane: 2 } });
+    assert.equal(boardView(s, "a").you?.fork, true);
+    assert.equal(boardView(s, "c").you?.fork, false);
+    assert.throws(() => chooseRoute(s, "c", "short", 1, { now: T0 + 100 }), BoardError);
+    s = chooseRoute(s, "a", "short", 1, { now: T0 + 200 });
+    for (const id of ["a", "b", "c"]) s = pick(s, id, "hold", 1, { now: T0 + 500 });
+    const lucky = settle(s, fixed(0.9));
+    assert.equal(player(lucky, "a").pos, fork + 1 + SHORTCUT_BONUS);
+    assert.equal(player(lucky, "b").pos, fork + 1);
+    assert.equal(lucky.result?.moves.find((m) => m.id === "a")?.route, "short");
+    assert.equal(lucky.result?.moves.find((m) => m.id === "b")?.route, "safe");
+    assert.equal(lucky.result?.moves.find((m) => m.id === "c")?.route, undefined);
+    const unlucky = settle(s, fixed(0.1));
+    assert.equal(player(unlucky, "a").pos, fork);
+    assert.equal(player(unlucky, "a").speed, 1);
+    assert.equal(unlucky.result?.kind, "spin");
+  },
+
+  "items: SWAP trades places with the sleigh just ahead; FREEZE stops the leader"() {
+    const at = openSpot();
+    let s = race(3);
+    s = setPlayers(s, { a: { pos: at, speed: 1, lane: 0, item: "swap" }, b: { pos: at + 5, speed: 1, lane: 1 }, c: { pos: at + 9, speed: 1, lane: 2 } });
+    s = armItem(s, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c"]) s = pick(s, id, "hold", 1, { now: T0 + 500 });
+    s = settle(s);
+    assert.equal(player(s, "a").pos, at + 6);
+    assert.equal(player(s, "b").pos, at + 1);
+    assert.equal(s.result?.kind, "swap");
+
+    let f = race(3);
+    f = setPlayers(f, { a: { pos: at, speed: 1, lane: 0, item: "freeze" }, b: { pos: at + 5, speed: 2, lane: 1 }, c: { pos: at + 9, speed: 3, lane: 2 } });
+    f = armItem(f, "a", true, 1, { now: T0 + 100 });
+    for (const id of ["a", "b", "c"]) f = pick(f, id, "hold", 1, { now: T0 + 500 });
+    f = settle(f);
+    assert.equal(player(f, "c").pos, at + 9);
+    assert.equal(player(f, "c").speed, 3);
+    assert.equal(player(f, "b").pos, at + 7);
+    assert.equal(f.result?.kind, "freeze");
+    assert.equal(f.result?.title, "RACER 3 IS FROZEN!");
+  },
+
+  "items: SHIELD blocks the next snowball, or the next spin out, then it's gone"() {
+    let s = race(2);
+    s = setPlayers(s, { a: { item: "snowball", pos: 30 }, b: { pos: 31, speed: 3, item: "shield" } });
+    s = throwSnowball(s, "a", "b", 1, { now: T0 + 500 });
+    s = tick(s, T0 + 500 + DUCK_MS, fixed(0.9));
+    assert.equal(player(s, "b").speed, 3);
+    assert.equal(player(s, "b").item, null);
+    assert.equal(s.throws[0].shielded, true);
+
+    let h = race(1);
+    h = setPlayers(h, { a: { pos: firstHazard - 2, speed: 4, lane: hazardLane, item: "shield" } });
+    h = armItem(h, "a", true, 1, { now: T0 + 100 }); // always on: arming does nothing
+    assert.deepEqual(h.using, []);
+    h = pick(h, "a", "hold", 1, { now: T0 + 500 });
+    h = settle(h);
+    assert.equal(player(h, "a").pos, firstHazard + 2);
+    assert.equal(player(h, "a").speed, 4);
+    assert.equal(player(h, "a").item, null);
+    assert.equal(h.result?.kind, "shield");
+  },
+
+  "items: the back of the pack gets the best ones, the leader mostly snowballs and coal"() {
+    const count = (rank: number) => {
+      const c: Record<string, number> = {};
+      for (let i = 0; i < 1000; i += 1) {
+        const item = itemFor(rank, () => (i + 0.5) / 1000);
+        c[item] = (c[item] ?? 0) + 1;
+      }
+      return c;
+    };
+    const front = count(0);
+    const back = count(1);
+    assert.ok((front.snowball ?? 0) + (front.coal ?? 0) >= 800);
+    assert.equal(front.swap ?? 0, 0);
+    assert.equal(front.freeze ?? 0, 0);
+    assert.ok((back.boost ?? 0) + (back.swap ?? 0) + (back.freeze ?? 0) + (back.shield ?? 0) >= 850);
+  },
+
+  "bumping: same lane, same square: the faster sleigh shoves the other back 1"() {
+    const at = openSpot();
+    let s = race(2);
+    s = setPlayers(s, { a: { pos: at, speed: 4, lane: 1 }, b: { pos: at + 2, speed: 2, lane: 1 } });
+    s = pick(s, "a", "hold", 1, { now: T0 + 500 });
+    s = pick(s, "b", "hold", 1, { now: T0 + 600 });
+    s = settle(s);
+    assert.equal(player(s, "a").pos, at + 4);
+    assert.equal(player(s, "b").pos, at + 3);
+    assert.equal(s.result?.kind, "ram");
+    assert.equal(s.result?.title, "RACER 1 RAMMED RACER 2!");
+    assert.equal(s.result?.moves.find((m) => m.id === "b")?.rammed, true);
+    // A ram again next round, with a new leader too: the card goes to the lead change (no RAM
+    // card two rounds running), and the shoved sleigh is still marked rammed for the track.
+    s = tick(s, s.showUntil!, fixed(0.9));
+    const at2 = openSpot();
+    s = setPlayers(s, { a: { pos: at2, speed: 4, lane: 1 }, b: { pos: at2 + 2, speed: 2, lane: 1 } });
+    s = pick(s, "a", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 500 });
+    s = pick(s, "b", "hold", s.round, { now: s.roundEndsAt! - ROUND_MS + 600 });
+    s = settle(s);
+    assert.equal(player(s, "b").pos, at2 + 3);
+    assert.equal(s.result?.kind, "lead");
+    assert.equal(s.result?.moves.find((m) => m.id === "b")?.rammed, true);
+  },
+
   "big moment: every round names someone; quiet rounds go to the biggest mover"() {
     let s = race(2);
     // Far from any hazard or present, nobody throws: the biggest mover gets the card.
-    const open = Array.from({ length: 200 }, (_, i) => i + 5).find((at) => !HAZARDS.some((h) => Math.abs(h.at - at) < 12) && !PRESENTS.some((p) => Math.abs(p.at - at) < 12))!;
+    const open = Array.from({ length: 200 }, (_, i) => i + 5).find((at) => !HAZARDS.some((h) => h.at > at - 3 && h.at < at + 30) && !FORKS.some((f) => f > at && f <= at + 30))!;
     s = setPlayers(s, { a: { pos: open, speed: 3, lane: 0 }, b: { pos: open + 1, speed: 1, lane: 2 } });
     s = pick(s, "a", "up", 1, { now: T0 + 1000 });
     s = pick(s, "b", "hold", 1, { now: T0 + 1500 });

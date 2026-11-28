@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import { ROUND_MS, type BoardView } from "@/lib/winter-board/logic";
+import { isYeti, ROUND_MS, type BoardView } from "@/lib/winter-board/logic";
 
 /**
  * Big-screen sound only (players never hear anything): a jingle on GO, a splat when a snowball
@@ -157,7 +157,12 @@ export function useHostSounds(view: BoardView | null, now: number): void {
       const goAt = view.roundEndsAt - ROUND_MS + GO_AFTER_MS;
       once(`go-${view.epoch}-${goAt}`, goAt, playJingle);
     }
-    for (const t of view.throws) if (!t.ducked) once(`hit-${view.epoch}-${t.id}`, t.until, playSplat);
+    // One splat per snowball; the yeti's volley (one at every sleigh) gets a single splat.
+    for (const t of view.throws) {
+      if (t.ducked || t.shielded) continue;
+      if (isYeti(t)) once(`yeti-${view.epoch}-${t.at}`, t.until, playSplat);
+      else once(`hit-${view.epoch}-${t.id}`, t.until, playSplat);
+    }
     const r = view.result;
     if (r && r.moves.some((m) => m.boosted)) once(`boost-${view.epoch}-${r.at}`, r.at, playWhoosh);
   }, [view, now]);

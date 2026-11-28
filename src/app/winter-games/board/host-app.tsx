@@ -3,12 +3,12 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { RULE_LINE } from "@/lib/winter-board/board";
-import type { BoardView } from "@/lib/winter-board/logic";
+import type { BoardView, TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { elfPhase } from "./elf";
 import { Reveal, ThrowBanner } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
-import { Leaders, RaceBanner, StartCountdown } from "./host-overlays";
+import { EventCard, eventCardUp, Leaders, RaceBanner, StartCountdown } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
 import { useBoard } from "./use-board";
@@ -38,6 +38,7 @@ export function BoardHostApp() {
   const [busy, setBusy] = useState(false);
   const lowFx = useLowFx();
   const muted = useMuted();
+  const testMode = useTestFlag();
   useHostSounds(view, now);
 
   const act = (body: HostBody) => {
@@ -100,7 +101,8 @@ export function BoardHostApp() {
         <RaceBanner view={view} now={now} />
         <StartCountdown view={view} now={now} />
         <Reveal view={view} now={now} elf={elf} />
-        <ThrowBanner view={view} now={now} />
+        <ThrowBanner view={view} now={now} hidden={eventCardUp(view, now)} />
+        <EventCard view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
       <div className="wb-ruleline">
@@ -113,6 +115,7 @@ export function BoardHostApp() {
         </ul>
       </div>
       <HostTools view={view} busy={busy} act={act} />
+      {testMode ? <TestPanel view={view} onError={setError} onView={apply} /> : null}
     </main>
   );
 }
@@ -134,8 +137,11 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
           <span className={`wb-timer${left <= 5 ? " is-low" : ""}`} aria-label={`${left} seconds left`}>
             {left}
           </span>
-          <span className="wb-picked">
-            {picked} of {here.length} locked in
+          <span className="wb-locked-big" aria-live="polite">
+            <span className="wb-locked-num">
+              {picked} of {here.length}
+            </span>
+            <span className="wb-locked-word">locked in</span>
           </span>
         </>
       ) : (
@@ -281,5 +287,59 @@ function LegendIcon({ children }: { children: ReactNode }) {
     <svg viewBox="-26 -18 52 36" width="34" height="24" aria-hidden="true">
       {children}
     </svg>
+  );
+}
+
+const noSubscribe = () => () => {};
+/** `?test=snowball` (or any `?test=`) on the host link shows the test buttons. The API decides if they do anything. */
+function useTestFlag(): boolean {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).has("test"),
+    () => false,
+  );
+}
+
+const TESTS: { what: TestWhat; label: string }[] = [
+  { what: "snowball", label: "Snowball" },
+  { what: "yeti", label: "Yeti" },
+  { what: "blizzard", label: "Blizzard" },
+  { what: "stampede", label: "Stampede" },
+  { what: "candy", label: "Candy" },
+  { what: "krampus", label: "Krampus" },
+];
+
+/** Preview-only: drop a snowball (its driver gets DUCK!) or start a surprise event, on demand. */
+function TestPanel({ view, onError, onView }: { view: BoardView; onError: (message: string | null) => void; onView: (next: BoardView) => void }) {
+  const [targetId, setTargetId] = useState("");
+  const send = (what: TestWhat) => {
+    onError(null);
+    if (what === "yeti" || what === "snowball") unlockSound();
+    void postJson<BoardView>("/api/winter-board/test", { what, targetId: targetId || undefined })
+      .then(onView)
+      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That test didn't work."));
+  };
+  return (
+    <div className="wb-test" data-testid="wb-test">
+      <p className="wb-test-title">Test mode (previews only)</p>
+      <label className="wb-test-target">
+        Snowball at{" "}
+        <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+          <option value="">anyone</option>
+          {view.players.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="wb-test-btns">
+        {TESTS.map((t) => (
+          <button key={t.what} type="button" className="wb-mini" disabled={view.phase !== "pick"} data-test={t.what} onClick={() => send(t.what)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

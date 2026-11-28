@@ -6,7 +6,7 @@
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
 /** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 560;
+export const TRACK_LENGTH = 500;
 /** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
 export const OVERSHOOT = 14;
 
@@ -49,7 +49,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Steer around ice and snowdrifts, pick your speed, grab presents. Hit one at speed 4+ and you spin out.";
+export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 4+ and you spin out.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -256,3 +256,12 @@ export const JOKES: readonly Joke[] = [
   { q: "Why did the cookie sit by the window?", a: "It wanted to see the sprinkles fall.", fakes: ["It was waiting for the milk.", "It wanted a tan."] },
   { q: "Why are Christmas trees bad at sewing?", a: "They always drop their needles.", fakes: ["Their branches are too short.", "They cannot find the thread."] },
 ];
+
+/**
+ * Forks: the road splits at the end of each zone (where a row's straight meets its bend). The
+ * SHORTCUT cuts across the bend; the SAFE ROAD goes round it. One fork per zone change.
+ */
+export const FORKS: readonly number[] = [1, 2, 3].map((row) => Math.round(rowSquares(row)[1]));
+/** Squares a good SHORTCUT gains, and the chance of spinning out on it. */
+export const SHORTCUT_BONUS = 6;
+export const SHORTCUT_RISK = 0.35;

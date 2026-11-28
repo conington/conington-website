@@ -1,4 +1,4 @@
-import { hazardAt, HAZARDS, isPresent, JOKES, LANE_COUNT, OVERSHOOT, PRESENTS, TRACK_LENGTH, type HazardKind, type Lane } from "./board";
+import { FORKS, hazardAt, HAZARDS, isPresent, JOKES, LANE_COUNT, OVERSHOOT, PRESENTS, SHORTCUT_BONUS, SHORTCUT_RISK, TRACK_LENGTH, type HazardKind, type Lane, type Present } from "./board";
 import { assignTree } from "./trees";
 
 /**
@@ -59,15 +59,18 @@ export class BoardError extends Error {
 }
 
 export type Choice = "up" | "hold" | "down";
-export type Item = "snowball" | "boost" | "coal";
-export const ITEMS: readonly Item[] = ["snowball", "boost", "coal"];
+export type Item = "snowball" | "boost" | "coal" | "swap" | "freeze" | "shield";
+export const ITEMS: readonly Item[] = ["snowball", "boost", "coal", "swap", "freeze", "shield"];
 
-export const ITEM_LABEL: Record<Item, string> = { snowball: "Snowball", boost: "Candy Cane Boost", coal: "Coal" };
+export const ITEM_LABEL: Record<Item, string> = { snowball: "Snowball", boost: "Candy Cane Boost", coal: "Coal", swap: "Swap", freeze: "Freeze the Leader", shield: "Shield" };
 /** The one short line under the item button. */
 export const ITEM_LINE: Record<Item, string> = {
   snowball: "Click, then pick a sleigh: -2 speed.",
   boost: "Zoom 3 squares, no spin out.",
   coal: "Drops behind you. Next sleigh spins out.",
+  swap: "Trade places with the sleigh just ahead.",
+  freeze: "The leader doesn't move this round.",
+  shield: "Always on: blocks the next snowball or spin out.",
 };
 
 export type BoardPlayer = {
@@ -91,13 +94,15 @@ export type Throw = {
   to: PieceRef;
   ducked: boolean;
   settled: boolean;
+  /** A Shield took the hit. */
+  shielded?: boolean;
 };
 
 export type Coal = { at: number; lane: Lane };
 
 export type PieceRef = { id: string; name: string; tree: string };
 
-export type RevealKind = "win" | "spin" | "snowball" | "boost" | "coal" | "lead" | "zoom" | "final" | "time" | "hit";
+export type RevealKind = "win" | "spin" | "snowball" | "boost" | "coal" | "lead" | "zoom" | "final" | "time" | "hit" | "ram" | "freeze" | "swap" | "yeti" | "fork" | "krampus" | "shield";
 
 /** What happened in one round, for the 2 second reveal and the slide on the big screen. */
 export type RoundResult = {
@@ -107,7 +112,7 @@ export type RoundResult = {
   title: string;
   line: string;
   /** Where each sleigh started and ended this round. */
-  moves: { id: string; from: number; to: number; spun: boolean; boosted?: true }[];
+  moves: { id: string; from: number; to: number; spun: boolean; boosted?: true; route?: Route; rammed?: true; frozen?: true }[];
   /** Your own result, filled in per viewer. */
 };
 
@@ -127,6 +132,46 @@ export type ElfStrike = {
   delta: number;
   text: string;
 };
+
+/** Which way a sleigh takes at a fork. */
+export type Route = "short" | "safe";
+
+/** Surprise events: one card on the big screen every 2 or 3 rounds, each a one-line rule for that round. */
+export type EventKind = "blizzard" | "stampede" | "candy" | "krampus" | "yeti";
+export const EVENT_KINDS: readonly EventKind[] = ["blizzard", "stampede", "candy", "krampus", "yeti"];
+export type RoundEvent = { kind: EventKind; round: number; at: number; lane: Lane | null; presents: Present[] };
+export const EVENT_TITLE: Record<EventKind, string> = {
+  blizzard: "BLIZZARD!",
+  stampede: "REINDEER STAMPEDE!",
+  candy: "CANDY RUSH!",
+  krampus: "KRAMPUS CHASE!",
+  yeti: "YETI CROSSING!",
+};
+const LANE_NAME = ["left", "middle", "right"] as const;
+/** The event's one rule, in one short line. */
+export function eventLine(event: Pick<RoundEvent, "kind" | "lane">): string {
+  switch (event.kind) {
+    case "blizzard":
+      return "Speed capped at 3 this round.";
+    case "stampede":
+      return `Reindeer in the ${LANE_NAME[event.lane ?? 1]} lane: steer out or lose 2 speed.`;
+    case "candy":
+      return "Extra presents on the road this round.";
+    case "krampus":
+      return "The last 3 sleighs get +2 squares.";
+    case "yeti":
+      return "The yeti throws a snowball at everyone. Click DUCK!";
+  }
+}
+/** How long the event card shows on the big screen; the yeti throws once it's gone. */
+export const EVENT_CARD_MS = 2_000;
+export const YETI_DELAY_MS = 2_200;
+export const BLIZZARD_CAP = 3;
+export const STAMPEDE_HIT = 2;
+export const KRAMPUS_SQUARES = 2;
+export const CANDY_PRESENTS = 4;
+const YETI: PieceRef = { id: "yeti", name: "The yeti", tree: "" };
+export const isYeti = (t: Pick<Throw, "from">) => t.from.id === YETI.id;
 
 export type BoardState = {
   v: 3;
@@ -164,6 +209,12 @@ export type BoardState = {
   active: string[];
   /** Rounds in a row each player did nothing. Two or more and they are idle: they HOLD and the round doesn't wait for them. */
   missed: Record<string, number>;
+  /** This round's surprise event, if any. */
+  event: RoundEvent | null;
+  /** The round the next surprise event comes. */
+  nextEventRound: number;
+  /** SHORTCUT or SAFE ROAD, for players at a fork this round. */
+  routes: Record<string, Route>;
 };
 
 /** After this many rounds in a row with no click, a player is idle: they HOLD and nobody waits for them. */
@@ -208,7 +259,19 @@ export function freshBoard(): BoardState {
     epoch: 0,
     active: [],
     missed: {},
+    event: null,
+    nextEventRound: FIRST_EVENT_ROUND,
+    routes: {},
   };
+}
+
+/** The first surprise event comes in round 3, then one every 2 or 3 rounds. */
+export const FIRST_EVENT_ROUND = 3;
+
+/** The fork this sleigh can reach this round (even at one more speed), if any. */
+export function forkAhead(player: Pick<BoardPlayer, "pos" | "speed">): number | null {
+  const reach = Math.min(MAX_SPEED, player.speed + 1);
+  return FORKS.find((f) => f - player.pos >= 1 && f - player.pos <= reach) ?? null;
 }
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
@@ -252,7 +315,7 @@ export type ActOptions = { random?: () => number; now?: number };
 export function startRace(state: BoardState, now: number): BoardState {
   if (state.phase !== "lobby") throw new BoardError("The race already started.", 409);
   if (state.players.length === 0) throw new BoardError("Nobody has joined yet.", 409);
-  return bump(state, { phase: "pick", round: 1, picks: {}, using: [], throws: [], roundEndsAt: now + ROUND_MS, clockStart: now });
+  return bump(state, { phase: "pick", round: 1, picks: {}, using: [], throws: [], routes: {}, event: null, nextEventRound: FIRST_EVENT_ROUND, roundEndsAt: now + ROUND_MS, clockStart: now });
 }
 
 function assertRound(state: BoardState, round: unknown) {
@@ -294,6 +357,36 @@ export function steer(input: BoardState, playerId: string, move: { dir?: unknown
   return bump(seen(state, playerId), { players: state.players.map((p) => (p.id === playerId ? { ...p, lane: clamped } : p)) });
 }
 
+/** At a fork: SHORTCUT (faster, might spin out) or SAFE ROAD. This replaces steering for that round. */
+export function chooseRoute(input: BoardState, playerId: string, route: unknown, round: unknown, options: ActOptions = {}): BoardState {
+  const now = options.now ?? Date.now();
+  const state = tick(input, now, options.random);
+  assertRound(state, round);
+  const player = findPlayer(state, playerId);
+  if (route !== "short" && route !== "safe") throw new BoardError("Pick SHORTCUT or SAFE ROAD.");
+  if (forkAhead(player) == null) throw new BoardError("No fork ahead of you right now.", 409);
+  if (state.routes[playerId] === route) return seen(state, playerId);
+  return bump(seen(state, playerId), { routes: { ...state.routes, [playerId]: route } });
+}
+
+/**
+ * One player request, applied in a fixed order: steer (or fork pick) first, then items, then
+ * the speed, which locks the round. So a speed click that carries its round's steer can never
+ * lose it, even when it's the last pick and the round goes at once.
+ */
+export function applyPlayerMove(current: BoardState, playerId: string, body: Record<string, unknown>, options: ActOptions = {}): BoardState {
+  const now = options.now ?? Date.now();
+  let next = tick(current, now, options.random);
+  if (body.duck !== undefined) return duck(next, playerId, { ...options, now });
+  if (body.vote !== undefined) return voteElf(next, playerId, body.vote, { ...options, now });
+  if (body.steer !== undefined || body.lane !== undefined) next = steer(next, playerId, { dir: body.steer, lane: body.lane }, body.round, { ...options, now });
+  if (body.route !== undefined) next = chooseRoute(next, playerId, body.route, body.round, { ...options, now });
+  if (body.throwAt !== undefined) next = throwSnowball(next, playerId, body.throwAt, body.round, { ...options, now });
+  if (body.useItem !== undefined) next = armItem(next, playerId, body.useItem, body.round, { ...options, now });
+  if (body.choice !== undefined) next = pick(next, playerId, body.choice, body.round, { ...options, now });
+  return next;
+}
+
 /** A player throws their snowball at one sleigh. It lands in 2 seconds unless the target DUCKs. */
 export function throwSnowball(input: BoardState, playerId: string, targetId: unknown, round: unknown, options: ActOptions = {}): BoardState {
   const now = options.now ?? Date.now();
@@ -331,7 +424,13 @@ function settleThrows(state: BoardState, now: number): BoardState {
   let players = state.players;
   const throws = state.throws.map((t) => {
     if (t.settled || t.until > now) return t;
-    if (!t.ducked) players = players.map((p) => (p.id === t.to.id ? { ...p, speed: Math.max(MIN_SPEED, p.speed - SNOWBALL_HIT) } : p));
+    if (t.ducked) return { ...t, settled: true };
+    // A Shield takes the hit (and is used up).
+    if (players.find((p) => p.id === t.to.id)?.item === "shield") {
+      players = players.map((p) => (p.id === t.to.id ? { ...p, item: null } : p));
+      return { ...t, settled: true, shielded: true };
+    }
+    players = players.map((p) => (p.id === t.to.id ? { ...p, speed: Math.max(MIN_SPEED, p.speed - SNOWBALL_HIT) } : p));
     return { ...t, settled: true };
   });
   return { ...state, players, throws, revision: state.revision + 1 };
@@ -356,6 +455,8 @@ export function armItem(input: BoardState, playerId: string, on: unknown, round:
   const player = findPlayer(state, playerId);
   if (!player.item) throw new BoardError("You don't have an item yet. Drive through a present.", 409);
   if (player.item === "snowball") throw new BoardError("Aim your snowball at a sleigh.", 409);
+  // A Shield is always on: nothing to arm.
+  if (player.item === "shield") return seen(state, playerId);
   // Arm only: a second click never switches it back off.
   if (on === false || state.using.includes(playerId)) return seen(state, playerId);
   return bump(seen(state, playerId), { using: [...state.using, playerId] });
@@ -416,10 +517,38 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   if (input.phase !== "pick") return input;
   const state = settleThrows(input, Number.POSITIVE_INFINITY);
   const byId = new Map(state.players.map((p) => [p.id, { ...p }]));
-  const using = new Set(state.using.filter((id) => byId.get(id)?.item && byId.get(id)?.item !== "snowball"));
+  const usable = (id: string) => {
+    const item = byId.get(id)?.item;
+    return !!item && item !== "snowball" && item !== "shield";
+  };
+  const using = new Set(state.using.filter(usable));
   const startPos = new Map(state.players.map((p) => [p.id, p.pos]));
+  const startOrder = standings(state.players);
+  const event = state.event && state.event.round === state.round ? state.event : null;
 
   for (const p of byId.values()) p.speed = applyChoice(p.speed, state.picks[p.id]);
+
+  // REINDEER STAMPEDE: sleighs still in the trampled lane lose 2 speed.
+  const trampled: string[] = [];
+  if (event?.kind === "stampede") {
+    for (const p of byId.values()) {
+      if (p.lane !== event.lane) continue;
+      p.speed = Math.max(MIN_SPEED, p.speed - STAMPEDE_HIT);
+      trampled.push(p.name);
+    }
+  }
+  // BLIZZARD: nobody drives faster than 3 this round (their speed comes back after).
+  const drive = new Map([...byId.values()].map((p) => [p.id, event?.kind === "blizzard" ? Math.min(BLIZZARD_CAP, p.speed) : p.speed]));
+  // FREEZE THE LEADER: the sleigh in front (not the one using it) doesn't move.
+  const freezers = [...using].filter((id) => byId.get(id)?.item === "freeze");
+  let frozenId: string | null = null;
+  if (freezers.length) {
+    const target = startOrder.find((p) => !freezers.includes(p.id));
+    if (target) {
+      frozenId = target.id;
+      drive.set(target.id, 0);
+    }
+  }
 
   let coal = [...state.coal];
   const coalDroppers: string[] = [];
@@ -432,15 +561,33 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   }
   const coalAt = (sq: number, lane: Lane) => coal.some((c) => c.at === sq && c.lane === lane);
 
+  // Forks: a sleigh that passes one this round takes its SHORTCUT or the SAFE ROAD (safe unless it picked).
+  const routeOf = new Map<string, Route>();
+  for (const p of byId.values()) {
+    const from = startPos.get(p.id) ?? 0;
+    const d = drive.get(p.id) ?? 0;
+    if (FORKS.some((f) => f > from && f <= from + d)) routeOf.set(p.id, state.routes[p.id] ?? "safe");
+  }
+
   // Drive. Coal goes to whoever reaches it first: fewest squares to go, then the faster sleigh.
   const plans = [...byId.values()].map((p) => {
     const from = startPos.get(p.id) ?? 0;
+    const d = drive.get(p.id) ?? 0;
     let stop: number | null = null;
-    let hit: "hazard" | "coal" | null = null;
+    let hit: "hazard" | "coal" | "shortcut" | null = null;
     let hazardKind: HazardKind | null = null;
-    for (let sq = from + 1; sq <= from + p.speed; sq += 1) {
+    if (routeOf.get(p.id) === "short") {
+      // Off the road: no hazards or coal out there, but it might spin you out at the fork.
+      const fork = FORKS.find((f) => f > from && f <= from + d)!;
+      if (random() < SHORTCUT_RISK) {
+        stop = fork;
+        hit = "shortcut";
+      }
+      return { p, from, d, stop, hit, hazardKind };
+    }
+    for (let sq = from + 1; sq <= from + d; sq += 1) {
       const kind = hazardAt(sq, p.lane);
-      if (kind && p.speed >= SPIN_SPEED) {
+      if (kind && d >= SPIN_SPEED) {
         stop = sq;
         hit = "hazard";
         hazardKind = kind;
@@ -452,7 +599,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
         break;
       }
     }
-    return { p, from, stop, hit, hazardKind };
+    return { p, from, d, stop, hit, hazardKind };
   });
   const coalClaims = new Map<string, (typeof plans)[number]>();
   const key = (sq: number, lane: Lane) => `${sq}:${lane}`;
@@ -460,20 +607,21 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     if (plan.hit !== "coal" || plan.stop == null) continue;
     const k = key(plan.stop, plan.p.lane);
     const best = coalClaims.get(k);
-    const time = (plan.stop - plan.from) / plan.p.speed;
-    if (!best || time < (best.stop! - best.from) / best.p.speed) coalClaims.set(k, plan);
+    const time = (plan.stop - plan.from) / plan.d;
+    if (!best || time < (best.stop! - best.from) / best.d) coalClaims.set(k, plan);
   }
   const spun: { name: string; how: string }[] = [];
   const spunIds = new Set<string>();
+  const shielded: string[] = [];
   for (const plan of plans) {
-    const { p, from } = plan;
+    const { p, from, d } = plan;
     if (plan.hit === "coal" && plan.stop != null && coalClaims.get(key(plan.stop, p.lane)) !== plan) {
       // Someone else hit this coal first. Drive on, checking hazards past it.
       let stop: number | null = null;
       let kind: HazardKind | null = null;
-      for (let sq = plan.stop; sq <= from + p.speed; sq += 1) {
+      for (let sq = plan.stop; sq <= from + d; sq += 1) {
         const h = hazardAt(sq, p.lane);
-        if (h && p.speed >= SPIN_SPEED) {
+        if (h && d >= SPIN_SPEED) {
           stop = sq;
           kind = h;
           break;
@@ -483,14 +631,21 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
       plan.hit = stop != null ? "hazard" : null;
       plan.hazardKind = kind;
     }
+    if (plan.stop != null && p.item === "shield") {
+      // The Shield takes it: drive straight through (coal is smashed).
+      p.item = null;
+      shielded.push(p.name);
+      if (plan.hit === "coal") coal = coal.filter((c) => !(c.at === plan.stop && c.lane === p.lane));
+      plan.stop = null;
+    }
     if (plan.stop != null) {
       p.pos = plan.stop;
       p.speed = MIN_SPEED;
       spunIds.add(p.id);
-      spun.push({ name: p.name, how: plan.hit === "coal" ? "coal" : HAZARD_NAME[plan.hazardKind ?? "ice"] });
+      spun.push({ name: p.name, how: plan.hit === "coal" ? "coal" : plan.hit === "shortcut" ? "trouble on the shortcut" : HAZARD_NAME[plan.hazardKind ?? "ice"] });
       if (plan.hit === "coal") coal = coal.filter((c) => !(c.at === plan.stop && c.lane === p.lane));
     } else {
-      p.pos = from + p.speed;
+      p.pos = from + d + (routeOf.get(p.id) === "short" ? SHORTCUT_BONUS : 0);
     }
   }
 
@@ -501,14 +656,38 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     p.pos += BOOST_SQUARES;
     boosted.push(p.name);
   }
+  // SWAP: trade places with the sleigh just ahead (after everyone has moved).
+  const swaps: { a: string; b: string }[] = [];
+  for (const id of using) {
+    const p = byId.get(id)!;
+    if (p.item !== "swap") continue;
+    const ahead = [...byId.values()].filter((o) => o.id !== p.id && o.pos > p.pos).sort((x, y) => x.pos - y.pos)[0];
+    if (!ahead) continue;
+    [p.pos, ahead.pos] = [ahead.pos, p.pos];
+    swaps.push({ a: p.name, b: ahead.name });
+  }
+  const freezerNames = freezers.map((id) => byId.get(id)!.name);
   for (const id of using) byId.get(id)!.item = null;
 
+  // KRAMPUS CHASE: the last 3 sleighs (at the start of the round) get a push.
+  const chased: string[] = [];
+  if (event?.kind === "krampus" && startOrder.length > 3) {
+    for (const back of startOrder.slice(-3)) {
+      const p = byId.get(back.id)!;
+      p.pos += KRAMPUS_SQUARES;
+      chased.push(p.name);
+    }
+  }
+
+  // Presents: empty hands pick one up. Back of the pack gets the good stuff, the leader mostly snowballs and coal.
+  const extra = event?.kind === "candy" ? event.presents : [];
+  const rankOf = new Map(startOrder.map((p, i) => [p.id, startOrder.length > 1 ? i / (startOrder.length - 1) : 0.5]));
   for (const p of byId.values()) {
     if (p.item) continue;
     const from = startPos.get(p.id) ?? 0;
     for (let sq = from + 1; sq <= p.pos; sq += 1) {
-      if (isPresent(sq, p.lane)) {
-        p.item = ITEMS[Math.min(ITEMS.length - 1, Math.floor(random() * ITEMS.length))];
+      if (isPresent(sq, p.lane) || extra.some((x) => x.at === sq && x.lane === p.lane)) {
+        p.item = itemFor(rankOf.get(p.id) ?? 0.5, random);
         break;
       }
     }
@@ -516,12 +695,44 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
 
   const cap = TRACK_LENGTH + OVERSHOOT;
   for (const p of byId.values()) p.pos = Math.min(cap, p.pos);
+
+  // BUMPING: two sleighs ending on the same square in the same lane: the faster one shoves the other back 1.
+  const rams: { by: string; hit: string }[] = [];
+  const rammedIds = new Set<string>();
+  const spots = new Map<string, BoardPlayer[]>();
+  for (const p of byId.values()) {
+    if (p.pos <= 0 || p.pos >= TRACK_LENGTH) continue;
+    const k = key(p.pos, p.lane);
+    spots.set(k, [...(spots.get(k) ?? []), p]);
+  }
+  for (const group of spots.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => (drive.get(b.id) ?? 0) - (drive.get(a.id) ?? 0) || (startPos.get(b.id) ?? 0) - (startPos.get(a.id) ?? 0) || a.joinedAt - b.joinedAt);
+    const [top, ...rest] = group;
+    for (const p of rest) {
+      p.pos = Math.max(0, p.pos - 1);
+      rammedIds.add(p.id);
+      rams.push({ by: top.name, hit: p.name });
+    }
+  }
+
   const players = state.players.map((p) => byId.get(p.id)!);
   const boostedIds = new Set([...using].filter((id) => state.players.find((p) => p.id === id)?.item === "boost"));
-  const moves = players.map((p) => ({ id: p.id, from: startPos.get(p.id) ?? 0, to: p.pos, spun: spunIds.has(p.id), ...(boostedIds.has(p.id) ? { boosted: true as const } : {}) }));
-  // Snowballs that hit this round (thrown since the last round's reveal).
+  const moves = players.map((p) => ({
+    id: p.id,
+    from: startPos.get(p.id) ?? 0,
+    to: p.pos,
+    spun: spunIds.has(p.id),
+    ...(boostedIds.has(p.id) ? { boosted: true as const } : {}),
+    ...(routeOf.has(p.id) ? { route: routeOf.get(p.id)! } : {}),
+    ...(rammedIds.has(p.id) ? { rammed: true as const } : {}),
+    ...(frozenId === p.id ? { frozen: true as const } : {}),
+  }));
+  // Snowballs that hit this round (thrown since the last round's reveal). The yeti's are counted on their own.
   const since = state.result?.at ?? -Infinity;
-  const hitThisRound = state.throws.filter((t) => t.at > since && !t.ducked);
+  const hitThisRound = state.throws.filter((t) => t.at > since && !t.ducked && !t.shielded && !isYeti(t));
+  const yetiThrows = state.throws.filter((t) => t.at > since && isYeti(t));
+  for (const t of state.throws) if (t.at > since && t.shielded) shielded.push(t.to.name);
 
   const oldLeader = standings(state.players)[0];
   const order = standings(players);
@@ -554,15 +765,55 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     const first = spun[0];
     // Three lines on the card: what happened, the joke's setup, the punchline.
     line = `${listNames(spun.map((s) => s.name))} hit ${spun.length === 1 ? first.how : "trouble"}.\n${drawn.joke.q}\n${drawn.joke.a}`;
+  } else if (rams.length && (state.result?.kind !== "ram" || !(frozenId || swaps.length || boosted.length || yetiThrows.length || hitThisRound.length || routeOf.size || chased.length || trampled.length || shielded.length || coalDroppers.length || (oldLeader && leader.id !== oldLeader.id)))) {
+    // (A ram two rounds running only takes the card when nothing else happened; the shoved
+    // sleigh still gets RAMMED! over it on the track.)
+    const r = rams[0];
+    kind = "ram";
+    title = `${r.by.toUpperCase()} RAMMED ${r.hit.toUpperCase()}!`;
+    line = rams.length === 1 ? `Same lane, same square: ${r.hit} gets shoved back 1.` : `${listNames(rams.map((x) => x.hit))} got shoved back 1.`;
+  } else if (frozenId) {
+    const frozen = byId.get(frozenId)!;
+    kind = "freeze";
+    title = `${frozen.name.toUpperCase()} IS FROZEN!`;
+    line = `${listNames(freezerNames)} froze the leader. No move this round.`;
+  } else if (swaps.length) {
+    const sw = swaps[0];
+    kind = "swap";
+    title = "SWAP!";
+    line = `${sw.a} traded places with ${sw.b}.`;
   } else if (boosted.length) {
     kind = "boost";
     title = "BOOST!";
     line = `${listNames(boosted)} zoomed ahead on a candy cane.`;
+  } else if (yetiThrows.length) {
+    const got = yetiThrows.filter((t) => !t.ducked && !t.shielded).map((t) => t.to.name);
+    kind = "yeti";
+    title = got.length ? `THE YETI GOT ${got.length === 1 ? got[0].toUpperCase() : `${got.length} SLEIGHS`}!` : "NOBODY GOT HIT!";
+    line = got.length ? `${listNames(got)}: minus 2 speed. Everyone else ducked in time.` : "Everyone ducked the yeti's snowballs.";
+  } else if (shielded.length) {
+    kind = "shield";
+    title = `${shielded[0].toUpperCase()}'S SHIELD HELD!`;
+    line = `${listNames(shielded)} shrugged it off.`;
   } else if (hitThisRound.length) {
     const t = hitThisRound[hitThisRound.length - 1];
     kind = "hit";
     title = `${t.to.name.toUpperCase()} GOT SNOWBALLED!`;
     line = `${t.from.name} hit ${t.to.name}. Minus 2 speed!`;
+  } else if (routeOf.size) {
+    const short = [...routeOf].filter(([, r]) => r === "short").map(([id]) => byId.get(id)!.name);
+    const safe = [...routeOf].filter(([, r]) => r === "safe").map(([id]) => byId.get(id)!.name);
+    kind = "fork";
+    title = short.length ? `${short[0].toUpperCase()} TOOK THE SHORTCUT!` : "SAFE ROAD!";
+    line = [short.length ? `Shortcut: ${listNames(short)}.` : "", safe.length ? `Safe road: ${listNames(safe)}.` : ""].filter(Boolean).join(" ");
+  } else if (chased.length) {
+    kind = "krampus";
+    title = "KRAMPUS CHASE!";
+    line = `${listNames(chased)} fled 2 squares ahead.`;
+  } else if (trampled.length) {
+    kind = "spin";
+    title = "STAMPEDE!";
+    line = `The reindeer trampled ${listNames(trampled)}: minus 2 speed.`;
   } else if (coalDroppers.length) {
     kind = "coal";
     title = "COAL DROPPED!";
@@ -600,6 +851,7 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
     phase,
     picks: {},
     using: [],
+    routes: {},
     active: [],
     missed,
     roundEndsAt: null,
@@ -673,10 +925,118 @@ export function tallyElf(state: BoardState, random: () => number = Math.random):
   };
 }
 
-function startNextRound(state: BoardState, now: number): BoardState {
+/** Back of the pack gets the best items; the leader mostly gets snowballs and coal. `rank` is 0 for 1st, 1 for last. */
+const ITEM_ODDS: { upTo: number; odds: [Item, number][] }[] = [
+  { upTo: 1 / 3, odds: [["snowball", 50], ["coal", 35], ["boost", 15]] },
+  { upTo: 2 / 3, odds: [["snowball", 30], ["boost", 25], ["shield", 20], ["coal", 15], ["swap", 10]] },
+  { upTo: 1, odds: [["boost", 25], ["swap", 25], ["freeze", 20], ["shield", 20], ["snowball", 10]] },
+];
+export function itemFor(rank: number, random: () => number): Item {
+  const { odds } = ITEM_ODDS.find((o) => rank <= o.upTo) ?? ITEM_ODDS[ITEM_ODDS.length - 1];
+  const total = odds.reduce((sum, [, w]) => sum + w, 0);
+  let roll = random() * total;
+  for (const [item, w] of odds) {
+    roll -= w;
+    if (roll < 0) return item;
+  }
+  return odds[odds.length - 1][0];
+}
+
+/** Every 2 or 3 rounds a surprise event: picked at random (never the same twice in a row). */
+function makeEvent(state: BoardState, round: number, now: number, random: () => number, forced?: EventKind): RoundEvent {
+  const last = state.event?.kind;
+  const kinds = EVENT_KINDS.filter((k) => k !== last && (k !== "krampus" || state.players.length > 3));
+  const kind = forced ?? kinds[Math.min(kinds.length - 1, Math.floor(random() * kinds.length))];
+  const lane = kind === "stampede" ? (Math.min(2, Math.floor(random() * 3)) as Lane) : null;
+  const presents: Present[] = [];
+  if (kind === "candy") {
+    // Extra presents just ahead of a few sleighs, never on a hazard or another present.
+    const spots = [...state.players].sort(() => random() - 0.5).slice(0, CANDY_PRESENTS);
+    for (const p of spots) {
+      const at = p.pos + 2 + Math.floor(random() * 3);
+      const lane = Math.min(2, Math.floor(random() * 3)) as Lane;
+      if (at >= TRACK_LENGTH - 2 || hazardAt(at, lane) || isPresent(at, lane) || presents.some((x) => x.at === at && x.lane === lane)) continue;
+      presents.push({ at, lane });
+    }
+  }
+  return { kind, round, at: now, lane, presents };
+}
+
+/** A snowball at every sleigh, once the event card has shown: everyone gets a DUCK! moment. */
+function yetiVolley(players: BoardPlayer[], seq: number, now: number): Throw[] {
+  const at = now + YETI_DELAY_MS;
+  return players.map((p, i) => ({ id: seq + i + 1, at, until: at + DUCK_MS, from: YETI, to: ref(p), ducked: false, settled: false }));
+}
+
+/** Who "throws" a test snowball (test mode only). */
+const TEST_THROWER: PieceRef = { id: "test", name: "The test snowman", tree: "" };
+export type TestWhat = "snowball" | EventKind;
+export const TEST_WHATS: readonly TestWhat[] = ["snowball", ...EVENT_KINDS];
+
+/**
+ * Test mode (previews and local only, never production; the API decides with `allowed`): drop a
+ * snowball on a sleigh right now so its driver gets DUCK!, or start a surprise event this round.
+ * Not allowed: nothing changes.
+ */
+export function applyTest(state: BoardState, what: unknown, options: ActOptions & { allowed: boolean; targetId?: unknown }): BoardState {
+  if (!options.allowed) return state;
+  const now = options.now ?? Date.now();
+  const random = options.random ?? Math.random;
+  const current = tick(state, now, random);
+  if (current.phase !== "pick") throw new BoardError("Test mode works during a round. Wait for the next one.", 409);
+  if (!TEST_WHATS.includes(what as TestWhat)) throw new BoardError("Unknown test.");
+  if (what === "snowball") {
+    const pool = current.players.filter((p) => !current.throws.some((t) => t.to.id === p.id && !t.settled));
+    const target = (typeof options.targetId === "string" && current.players.find((p) => p.id === options.targetId)) || pool[Math.floor(random() * pool.length)];
+    if (!target) throw new BoardError("Nobody to throw at.", 409);
+    const shot: Throw = { id: current.seq + 1, at: now, until: now + DUCK_MS, from: TEST_THROWER, to: ref(target), ducked: false, settled: false };
+    return bump(current, { throws: [...current.throws, shot], seq: current.seq + 1, roundEndsAt: Math.max(current.roundEndsAt ?? now, shot.until + THROW_HOLD_MS) });
+  }
+  const event = makeEvent(current, current.round, now, random, what as EventKind);
+  const volley = event.kind === "yeti" ? yetiVolley(current.players, current.seq, now) : [];
+  const lastLanding = Math.max(0, ...volley.map((t) => t.until + THROW_HOLD_MS));
+  return bump(current, {
+    event,
+    throws: [...current.throws, ...volley],
+    seq: current.seq + volley.length,
+    // Give the card and its rule a full round.
+    roundEndsAt: Math.max(current.roundEndsAt ?? now, now + ROUND_MS / 2, lastLanding),
+  });
+}
+
+function startNextRound(state: BoardState, now: number, random: () => number = Math.random): BoardState {
   // Keep a just-landed snowball around long enough for the host screen to show it.
-  const throws = state.throws.filter((t) => t.until + THROW_SHOW_MS > now);
-  return { ...state, phase: "pick", round: state.round + 1, picks: {}, using: [], active: [], throws, roundEndsAt: now + ROUND_MS, showUntil: null, elf: null };
+  let throws = state.throws.filter((t) => t.until + THROW_SHOW_MS > now);
+  const round = state.round + 1;
+  let event: RoundEvent | null = null;
+  let nextEventRound = state.nextEventRound ?? FIRST_EVENT_ROUND;
+  let seq = state.seq;
+  if (!state.finalLap && state.players.length >= 2 && round >= nextEventRound) {
+    event = makeEvent(state, round, now, random);
+    nextEventRound = round + 2 + (random() < 0.5 ? 1 : 0);
+    if (event.kind === "yeti") {
+      const volley = yetiVolley(state.players, seq, now);
+      throws = [...throws, ...volley];
+      seq += volley.length;
+    }
+  }
+  return {
+    ...state,
+    phase: "pick",
+    round,
+    picks: {},
+    using: [],
+    routes: {},
+    active: [],
+    throws,
+    seq,
+    // The last event stays on record (screens check its round), so the next one is never the same.
+    event: event ?? state.event ?? null,
+    nextEventRound,
+    roundEndsAt: now + ROUND_MS,
+    showUntil: null,
+    elf: null,
+  };
 }
 
 export function needsTick(state: BoardState, now: number): boolean {
@@ -696,11 +1056,11 @@ export function tick(state: BoardState, now: number, random: () => number = Math
     } else if (current.phase === "show") {
       const at = current.showUntil ?? now;
       const elf = maybeElf(current, at, random);
-      current = elf && elf.phase === "elf" ? elf : startNextRound(elf ?? current, at);
+      current = elf && elf.phase === "elf" ? elf : startNextRound(elf ?? current, at, random);
       current = { ...current, revision: current.revision + 1 };
     } else if (current.phase === "elf") {
       if (current.elf && !current.elf.target && current.elf.endsAt > current.elf.voteEndsAt) current = tallyElf(current, random);
-      else current = { ...startNextRound(current, current.elf?.endsAt ?? now), revision: current.revision + 1 };
+      else current = { ...startNextRound(current, current.elf?.endsAt ?? now, random), revision: current.revision + 1 };
     }
   }
   return current;
@@ -862,8 +1222,10 @@ export type BoardView = {
   elf: ElfStrike | null;
   takenTrees: string[];
   /** Only for the player asking. */
-  you: { id: string; pick: Choice | null; item: Item | null; using: boolean; rank: number; lane: Lane; vote: string | null } | null;
-  track: { length: number; hazards: typeof HAZARDS; presents: typeof PRESENTS };
+  you: { id: string; pick: Choice | null; item: Item | null; using: boolean; rank: number; lane: Lane; vote: string | null; fork: boolean; route: Route | null } | null;
+  track: { length: number; hazards: typeof HAZARDS; presents: typeof PRESENTS; forks: typeof FORKS };
+  /** This round's surprise event (also kept through the reveal that ends it). */
+  event: RoundEvent | null;
 };
 
 export function boardView(state: BoardState, youId: string | null, now = Date.now()): BoardView {
@@ -907,8 +1269,11 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
           rank: order.findIndex((p) => p.id === me.id) + 1,
           lane: me.lane,
           vote: state.phase === "elf" ? state.elf?.votes[me.id] ?? null : null,
+          fork: state.phase === "pick" && forkAhead(me) != null,
+          route: state.routes?.[me.id] ?? null,
         }
       : null,
-    track: { length: TRACK_LENGTH, hazards: HAZARDS, presents: PRESENTS },
+    track: { length: TRACK_LENGTH, hazards: HAZARDS, presents: PRESENTS, forks: FORKS },
+    event: state.event ?? null,
   };
 }

@@ -6,10 +6,11 @@
  * 3% sit a round out and HOLD, which makes that round wait for its timer); the round ends as soon as
  * everyone who is here has picked; every round adds the 1 second glide plus the 2 second reveal.
  * Players drive like people do: mostly speed up, steer out of a hazard's lane some of the time (or ease off), throw a snowball at the sleigh just ahead soon after grabbing one (the target
- * ducks half the time), and everyone votes when the elf shows up (8 seconds each time).
+ * ducks half the time), and everyone votes when the elf shows up (8 seconds each time). At a fork about
+ * half take the SHORTCUT; 60% DUCK the yeti in time.
  */
 import { hazardAt, HAZARDS, TRACK_LENGTH } from "./board";
-import { armItem, duck, freshBoard, joinBoard, pick, startRace, steer, throwSnowball, tick, voteElf, LATE_VOTE_MS, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
+import { armItem, chooseRoute, duck, forkAhead, freshBoard, isYeti, joinBoard, pick, startRace, steer, throwSnowball, tick, voteElf, LATE_VOTE_MS, ROUND_MS, SPIN_SPEED, type BoardState, type Choice } from "./logic";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -87,6 +88,11 @@ export function playGame(players: number, seed: number) {
             else hits += 1;
           }
         } else if (me.item && me.item !== "snowball" && random() < 0.7) safe(() => armItem(state, me.id, true, round, { now, random }));
+        // At a fork: about half take the SHORTCUT.
+        if (forkAhead(me) != null) safe(() => chooseRoute(state, me.id, random() < 0.5 ? "short" : "safe", round, { now, random }));
+        // The yeti: most people click DUCK! in time.
+        const yeti = state.throws.find((t) => isYeti(t) && t.to.id === me.id && !t.ducked && !t.settled);
+        if (yeti && random() < 0.6) safe(() => duck(state, me.id, { now: Math.max(now, yeti.at + 400 + random() * 1500), random }));
         const fresh = state.players.find((p) => p.id === me.id)!;
         safe(() => pick(state, me.id, choose(fresh.pos, fresh.speed, fresh.lane, caution[a.i], random), round, { now, random }));
       }

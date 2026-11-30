@@ -65,15 +65,15 @@ function assertConfigured(): BoardBackend {
 }
 
 /**
- * Reads the board. If nothing usable is saved yet, the new room is saved FIRST (once: whoever gets there
- * first wins, everyone else reads that one). Otherwise every poll would invent its own epoch from the clock,
- * and a screen that saw a later invented epoch than the one the first join saved would ignore every update
- * after it: the host's racer list stopped growing until the page was reloaded.
+ * Reads the board. If nothing usable is saved yet, the new room is persisted with SET NX
+ * (first writer wins, everyone else reads that one). A CAS on an empty token used to let two
+ * first-writes both succeed, so a later clock-based epoch could outrun the real room and
+ * freeze open screens until reload.
  */
 export async function readFromRedis(redis: Redis): Promise<BoardState> {
   const loaded = loadBoard(await redis.get<unknown>(dataKey()));
   if (!isUnsaved(loaded)) return loaded;
-  return mutateWithScripts(redis, (current) => current);
+  return persistIfAbsent(redis, loaded);
 }
 
 export async function readBoard(): Promise<BoardState> {
@@ -97,15 +97,38 @@ return {data or "", token or ""}
 /**
  * Writes the board only if nobody else wrote since we read it (the token still matches).
  * One round trip for the read, one for the write: no lock to take or release.
+ * If we thought the key was empty (token "") but a SET NX already created the room, do not clobber it.
  */
 const WRITE_IF_UNCHANGED = `-- wb-cas
 local current = redis.call("get", KEYS[2]) or ""
 if current ~= ARGV[1] then
   return 0
 end
+if ARGV[1] == "" then
+  local existing = redis.call("get", KEYS[1])
+  if existing ~= false and existing ~= "" then
+    return 0
+  end
+end
 redis.call("set", KEYS[1], ARGV[3], "EX", ARGV[4])
 redis.call("set", KEYS[2], ARGV[2], "EX", ARGV[4])
 return 1
+`;
+
+/**
+ * First persist of a missing board: SET NX so only one invented epoch is ever saved.
+ * Losers get the winner's board (never their own later clock epoch).
+ */
+const CREATE_IF_ABSENT = `-- wb-nx
+local existing = redis.call("get", KEYS[1])
+if existing ~= false and existing ~= "" then
+  return {existing, redis.call("get", KEYS[2]) or ""}
+end
+if redis.call("set", KEYS[1], ARGV[1], "NX", "EX", ARGV[3]) then
+  redis.call("set", KEYS[2], ARGV[2], "EX", ARGV[3])
+  return {ARGV[1], ARGV[2]}
+end
+return {redis.call("get", KEYS[1]) or "", redis.call("get", KEYS[2]) or ""}
 `;
 
 const tokenKey = () => `${winterKey("winter-board")}:token`;
@@ -113,6 +136,22 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Short waits that grow a little each time: about 3 seconds in all before giving up with a 503 (which screens retry). */
 const backoff = (attempt: number) => Math.min(200, Math.round(25 * 1.35 ** attempt)) + Math.floor(Math.random() * 15);
 const MAX_TRIES = 24;
+
+/** First persist of an invented board: SET NX, then return the saved room (winner or loser). */
+export async function persistIfAbsent(redis: Redis, invented: BoardState): Promise<BoardState> {
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    const raw = await redis.eval<string[], unknown[]>(
+      CREATE_IF_ABSENT,
+      [dataKey(), tokenKey()],
+      [JSON.stringify(invented), crypto.randomUUID(), String(STATE_TTL_SECONDS)],
+    );
+    const [data] = Array.isArray(raw) ? raw : [""];
+    const saved = loadBoard(data === "" ? null : data);
+    if (!isUnsaved(saved)) return saved;
+    await sleep(backoff(attempt));
+  }
+  throw new BoardError("The board is busy. Try again in a second.", 503);
+}
 
 /** Set when the Redis server refuses the scripts, so the lock path is used instead. */
 let scriptsBroken = false;

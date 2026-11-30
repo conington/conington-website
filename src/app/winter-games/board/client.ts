@@ -81,40 +81,30 @@ export function writeJoinedEpoch(epoch: number) {
 }
 
 /**
- * True when `next` is the same or a newer board than `current` (a Reset room starts a newer room).
+ * True when `next` is a newer board than `current`. A newer room id (epoch) always
+ * wins, regardless of how many racers are on it. Within the same room the higher
+ * revision wins. An equal or older room or revision is rejected.
  * Epochs and revisions are compared as numbers (a Redis round-trip can stringify them).
- *
- * After "Clear everyone" the host is already at 0 racers. A poll that invents a slightly
- * newer empty epoch (from the clock) must not replace that marker: later joins live on the
- * real room's epoch and would otherwise be ignored until a reload.
- *
- * A fuller roster wins over a later invented solo snapshot, so a player who briefly saw only
- * themselves still picks up the true field size. A stale pre-clear roster does not come back
- * after a newer empty room (the host already cleared).
+ * Invented snapshots are stopped at the source (first persist is SET NX) so a clock-based
+ * empty or solo epoch can never outrun the real room.
  */
 export function isNewer(
-  current: { epoch?: number; revision: number; players?: readonly unknown[] } | null,
-  next: { epoch?: number; revision: number; players?: readonly unknown[] },
+  current: { epoch?: number; revision: number } | null,
+  next: { epoch?: number; revision: number },
 ): boolean {
   if (!current) return true;
   const a = Number(current.epoch ?? 0);
   const b = Number(next.epoch ?? 0);
-  const cr = Number(current.revision);
-  const nr = Number(next.revision);
-  const c = current.players?.length ?? 0;
-  const n = next.players?.length ?? 0;
-  if (b !== a) {
-    if (n > c) {
-      if (c === 0 && b < a) return false;
-      return true;
-    }
-    // Empty-to-empty: keep the marker the screen already has so a later invented
-    // empty epoch cannot hide joins on the real room.
-    if (b > a && n === 0 && c === 0) return false;
-    if (b > a && n > 0 && n < c) return false;
-    return b > a;
-  }
-  return nr >= cr;
+  if (b !== a) return b > a;
+  return Number(next.revision) > Number(current.revision);
+}
+
+/** Same room and revision: a poll may still carry a fresher server `now` for the timers. */
+export function isSameVersion(
+  current: { epoch?: number; revision: number },
+  next: { epoch?: number; revision: number },
+): boolean {
+  return Number(current.epoch ?? 0) === Number(next.epoch ?? 0) && Number(current.revision) === Number(next.revision);
 }
 
 function subscribe(onChange: () => void) {

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { BoardView } from "@/lib/winter-board/logic";
-import { FAST_POLL_MS, getJson, isNewer, POLL_MS } from "./client";
+import { FAST_POLL_MS, getJson, isNewer, isSameVersion, POLL_MS } from "./client";
 
 /** Poll faster while a round is open or a snowball is flying, so picks and DUCK! show up quickly. */
 function pollDelay(view: BoardView | null, host = false): number {
@@ -26,13 +26,13 @@ export function useBoard(playerId: string | null, enabled = true, host = false) 
 
   const apply = useCallback((next: BoardView, force = false) => {
     setView((current) => {
-      const chosen = force || isNewer(current, next) ? next : current;
+      const chosen = force || !current || isNewer(current, next) || isSameVersion(current, next) ? next : current;
       latest.current = chosen;
       return chosen;
     });
-    // Poll reachability errors clear when a board arrives. Join errors live on the
-    // join form so a later poll cannot wipe "That name's taken."
-    setError((current) => (current && /Can't reach the board/i.test(current) ? null : current));
+    // A failed click (or a reachability blip) clears on the next successful board.
+    // Join errors live on the join form so a later poll cannot wipe "That name's taken."
+    setError(null);
   }, []);
 
   const url = `/api/winter-board/state${playerId ? `?p=${encodeURIComponent(playerId)}` : host ? "?h=1" : ""}`;

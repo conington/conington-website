@@ -41,6 +41,14 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
   );
   const joining = useAutoJoin(autoJoin && hydrated, view, me != null, joined, setJoinError);
 
+  // A failed click stays up only briefly: the next successful poll already clears it,
+  // and this catches the case where the board hasn't changed yet.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [error, setError]);
+
   useEffect(() => {
     if (me?.tree) writeWinterTree(me.tree);
   }, [me?.tree]);

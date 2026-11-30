@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import type { Redis } from "@upstash/redis";
 
 import { isNewer } from "@/app/winter-games/board/client";
-import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
+import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, loadBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
 import { PLAYER_SETTLE_LAG_MS, pollBoard, type BoardStore } from "./poll";
-import { mutateWithScripts, readFromRedis } from "./store";
+import { mutateWithScripts, persistIfAbsent, readFromRedis } from "./store";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
@@ -86,12 +86,6 @@ async function testHostPicksUpJoinsAfterClearWithoutReload() {
   if (isNewer(view, staleBeforeClear)) view = staleBeforeClear;
   assert.equal(view.players.length, 0, "a late pre-clear poll must not undo Clear everyone");
 
-  // A slightly later invented empty epoch (what a clock-based unsaved poll would look like)
-  // must not move the host's marker past the real room, or the next joins are ignored.
-  const inventedEmpty = { ...view, epoch: view.epoch + 75, revision: Date.now(), players: [] };
-  assert.equal(isNewer(view, inventedEmpty), false, "a newer empty invented epoch must not poison the host marker");
-  if (isNewer(view, inventedEmpty)) view = inventedEmpty;
-
   const names = ["Snow Fox", "Star Bright", "Frost Bear"];
   for (const [i, name] of names.entries()) {
     state = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(10 + i), name, tree: null }, now + 100 + i));
@@ -111,20 +105,53 @@ async function testHostPicksUpJoinsAfterClearWithoutReload() {
   console.log("clear-then-rejoin: open host kept its poll marker, saw 3 new racers, and followed the start");
 }
 
-/** A later invented 1-player snapshot must not hide a 3-player field from a phone. */
-function testPlayerViewKeepsTheFullRosterAgainstAnInventedSolo() {
-  const field = {
-    epoch: 100,
-    revision: 5,
-    players: [{ id: "a" }, { id: "b" }, { id: "c" }],
-  };
-  const inventedSolo = { epoch: 200, revision: Date.now(), players: [{ id: "a" }] };
-  assert.equal(isNewer(field, inventedSolo), false, "a newer solo invented board must not replace a 3-player field");
-  const full = { epoch: 100, revision: 8, players: [{ id: "a" }, { id: "b" }, { id: "c" }] };
-  const stuckSolo = { epoch: 250, revision: 9, players: [{ id: "a" }] };
-  // Phone was poisoned by a later solo epoch; the real 3-player room must still win.
-  assert.equal(isNewer(stuckSolo, full), true, "a fuller roster wins over a later invented solo snapshot");
-  console.log("player roster: invented solo snapshots cannot hide a 3-player field");
+/**
+ * Code Checker: never accept an older room; a newer epoch always wins, regardless of
+ * player count; within a room the higher revision wins.
+ */
+function testCodeCheckerIsNewerCases() {
+  const old5 = { epoch: 100, revision: 20, players: [1, 2, 3, 4, 5] };
+  const cleared = { epoch: 200, revision: 21, players: [] as number[] };
+  const joined1 = { epoch: 200, revision: 22, players: [1] };
+  // (1) A tab is on an old 5-player room, then Clear, then someone joins before the next poll.
+  assert.equal(isNewer(old5, joined1), true, "a newer 1-player room after Clear must be accepted (real shrink)");
+  assert.equal(isNewer(old5, cleared), true);
+  assert.equal(isNewer(cleared, joined1), true);
+
+  // (2) A tab on the new 2-player room gets a late old 5-player response.
+  const new2 = { epoch: 200, revision: 23, players: [1, 2] };
+  assert.equal(isNewer(new2, old5), false, "a stale pre-Clear 5-player roster must not come back");
+  assert.equal(isNewer(new2, { epoch: 200, revision: 24 }), true, "the real room still advances");
+  assert.equal(isNewer(new2, { epoch: 200, revision: 23 }), false, "an equal revision is rejected");
+  console.log("isNewer: real shrink after Clear is accepted; a late pre-Clear roster is rejected");
+}
+
+/** Invented snapshots are persisted once with SET NX, so a later clock epoch can never poison the marker. */
+async function testInventedReadsShareOneEpochAndNeverOverwrite() {
+  let n = 0;
+  const redis = fakeRedis(() => 2 + (n++ % 3));
+  const reads = await Promise.all(Array.from({ length: 8 }, () => readFromRedis(redis)));
+  const epochs = new Set(reads.map((s) => s.epoch));
+  assert.equal(epochs.size, 1, `concurrent first reads must share one room, got ${[...epochs].join(",")}`);
+  assert.ok(reads.every((s) => s.players.length === 0));
+  const first = reads[0].epoch;
+
+  // A later invented board (clock moved forward) must not become the saved room.
+  const later = loadBoard(null, Date.now() + 50_000);
+  assert.ok(later.epoch > first, "the later invent really has a newer clock epoch");
+  const discarded = await persistIfAbsent(redis, later);
+  assert.equal(discarded.epoch, first, "SET NX keeps the first room; the later invent is thrown away");
+  const again = await readFromRedis(redis);
+  assert.equal(again.epoch, first);
+
+  await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(1), name: "Snow Fox", tree: null }, Date.now()));
+  const afterJoin = await readFromRedis(redis);
+  assert.equal(afterJoin.players.length, 1);
+  assert.equal(afterJoin.epoch, first);
+  const still = await persistIfAbsent(redis, loadBoard(null, Date.now() + 80_000));
+  assert.equal(still.epoch, first);
+  assert.equal(still.players.length, 1, "a late invent must not wipe a join");
+  console.log("invented reads: 8 concurrent first reads shared one epoch; a later invent could not overwrite it");
 }
 
 async function testThirteenPollsAtTheDeadline() {
@@ -235,7 +262,15 @@ function fakeRedis(lag: () => number) {
     eval: async (script: string, keys: string[], args: string[]) => {
       await sleep(lag());
       if (script.includes("wb-read")) return [kv.get(keys[0]) ?? "", kv.get(keys[1]) ?? ""];
+      if (script.includes("wb-nx")) {
+        const existing = kv.get(keys[0]);
+        if (existing) return [existing, kv.get(keys[1]) ?? ""];
+        kv.set(keys[0], args[0]);
+        kv.set(keys[1], args[1]);
+        return [args[0], args[1]];
+      }
       if ((kv.get(keys[1]) ?? "") !== args[0]) return 0;
+      if (args[0] === "" && kv.get(keys[0])) return 0;
       kv.set(keys[0], args[2]);
       kv.set(keys[1], args[1]);
       return 1;
@@ -370,7 +405,8 @@ testThirteenPollsAtTheDeadline()
   .then(testConcurrentJoinsKeepTheWholeRoster)
   .then(testStaleInventedBoardDoesNotWipeAJoin)
   .then(testHostPicksUpJoinsAfterClearWithoutReload)
-  .then(testPlayerViewKeepsTheFullRosterAgainstAnInventedSolo)
+  .then(testCodeCheckerIsNewerCases)
+  .then(testInventedReadsShareOneEpochAndNeverOverwrite)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

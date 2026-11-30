@@ -10,11 +10,12 @@ export function joinErrorMessage(err: unknown): string {
   if (/already has that name|name'?s taken|name is taken/i.test(text)) {
     return "That name's taken. Pick another.";
   }
+  // The host has a per-racer Remove control under Host tools, including in the lobby.
   if (/race is full|room is full/i.test(text)) {
-    return "The race is full. Ask the host to make room, then click Join the race.";
+    return "The race is full. Ask the host to click Remove on a racer, then click Join the race.";
   }
   if (/already started/i.test(text)) {
-    return "The race already started. Ask the host to clear the room, then click Join the race.";
+    return "This race already started. You can join the next one.";
   }
   if (text) return text;
   return "Could not join. Click Join the race to try again.";

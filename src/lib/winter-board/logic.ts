@@ -762,7 +762,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
         : "Not your turn yet.";
     }
   } else if (me && state.phase === "won") {
-    waitLine = state.winnerId === me.id ? "You win!" : `${order[0]?.name ?? "Someone"} wins.`;
+    waitLine = state.winnerId === me.id ? "You win! Merry Christmas!" : `${order[0]?.name ?? "Someone"} wins! You came ${ordinal(rank)}. Merry Christmas!`;
   } else if (me && me.finishedAt != null) {
     waitLine = "You finished. You're waiting at the Pole.";
   }

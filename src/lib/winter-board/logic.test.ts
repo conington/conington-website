@@ -264,8 +264,8 @@ const tests: Record<string, () => void> = {
     assert.equal(state.phase, "won");
     assert.equal(state.result?.title, "WINNER!");
     assert.equal(state.result?.line, "Farthest past the North Pole. Merry Christmas!");
-    assert.equal(boardView(state, P(1), now0 + 80).you?.waitLine, "You win!");
-    assert.equal(boardView(state, P(2), now0 + 80).you?.waitLine, "Snow Fox wins.");
+    assert.equal(boardView(state, P(1), now0 + 80).you?.waitLine, "You win! Merry Christmas!");
+    assert.equal(boardView(state, P(2), now0 + 80).you?.waitLine, "Snow Fox wins! You came 2nd. Merry Christmas!");
     let timed = startRace(room(1), now0);
     timed = { ...timed, clockStart: now0 - 40 * 60_000 };
     timed = tick(timed, timed.autoRollAt ?? now0 + AUTO_ROLL_MS, () => 0);

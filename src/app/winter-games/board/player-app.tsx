@@ -185,7 +185,6 @@ function Cockpit({
         </div>
       ) : (
         <div className="wb-wait-turn">
-          {shownRoll && view.phase !== "lobby" ? <Die value={shownRoll} spinning={false} /> : null}
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
         </div>
       )}

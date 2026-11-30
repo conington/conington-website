@@ -12,6 +12,8 @@
 .wg-stage:has(.wb-host) .wg-cardstrand { display: none; }
 .wg-stage:has(.wb-player) .wg-swag,
 .wg-stage:has(.wb-host) .wg-swag { height: 56px; margin: 0; }
+/* Lights sit over the track sky on the player page so they don't steal vertical space from the board. */
+.wg-stage:has(.wb-player) .wg-swag { position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
 .wg-stage:has(.wb-player) .wg-swag-wire,
 .wg-stage:has(.wb-host) .wg-swag-wire { height: 44px; }
 .wg-stage:has(.wb-player) .wg-swag-row > span,
@@ -351,27 +353,29 @@
 .wb-player.is-game {
   width: min(1200px, calc(100% - 16px));
   margin: 0 auto;
-  padding: 4px 0 16px;
+  padding: 8px 0 12px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 16px);
 }
-.wg-stage:has(.wg-nowplaying) .wb-player.is-game { max-height: calc(100dvh - 118px); }
-.wb-cockpit { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; min-height: 0; }
+.wb-cockpit { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-height: 0; }
+/* Size the board by width (full column, centered). The track art is ~1.70 wide. */
 .wb-phone-track {
-  width: min(100%, calc((100dvh - 300px) * 1.7));
+  width: 100%;
   margin: 0 auto;
-  min-height: 0;
   display: flex;
   justify-content: center;
 }
-.wg-stage:has(.wg-nowplaying) .wb-phone-track { width: min(100%, calc((100dvh - 400px) * 1.7)); }
+/* On a short laptop, shrink only enough that the place line, event line, die and Roll stay on screen.
+   Keep this in calc() so the bundler cannot emit "170dvh - 374px", which browsers drop (SVG then stays 300px wide). */
+@media (max-height: 850px) {
+  .wb-phone-track { width: calc(min(100%, (100dvh - 220px) * 1.7 + 0px)); }
+}
 .wb-mini-track { position: relative; border-radius: 18px; overflow: hidden; border: 3px solid #bfe3ff; background: #0f2c66; }
 /* The player's own view: a tall window onto the road, with place, steering and speed beside it. */
 .wb-drive { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
 .wb-drive > .wb-mini-track { width: fit-content; }
-.wb-track-player { display: block; width: 100%; height: auto; max-width: 100%; }
+.wb-track-player { display: block; width: 100%; min-width: 100%; height: auto; max-width: 100%; }
 .wb-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .wb-place { display: flex; flex-direction: column; gap: 6px; }
 .wb-place-line { margin: 0; text-align: center; font-size: 20px; font-weight: 800; }
@@ -645,7 +649,8 @@
 /* ---------- Zones, aurora sky, snow spray, countdown, banners, top 3 ---------- */
 .wb-track .wb-zone-word { font-size: 26px; letter-spacing: .08em; }
 /* The aurora is its own picture behind the track: one layer that sways slowly on the graphics card. */
-.wb-track-wrap { position: relative; }
+.wb-track-wrap { position: relative; width: 100%; }
+.wb-phone-track .wb-track-wrap { width: 100%; }
 .wb-track-wrap > .wb-track { position: relative; }
 .wb-sky-layer {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;

@@ -52,10 +52,24 @@ function getRedis(): Redis {
   if (!creds) throw new BoardError("The game isn't set up yet.", 503);
   const cacheKey = `${creds.url}\n${creds.token}`;
   if (!redisClient || redisCacheKey !== cacheKey) {
-    redisClient = new Redis({ url: creds.url, token: creds.token });
+    // Raw bytes from get/eval: Upstash otherwise JSON-parses returns, so String(data)
+    // becomes "[object Object]" and REPLACE_IF_RAW never matches.
+    redisClient = new Redis({ url: creds.url, token: creds.token, automaticDeserialization: false });
     redisCacheKey = cacheKey;
   }
   return redisClient;
+}
+
+
+/**
+ * The exact Redis string for compare-and-set. Our client returns raw bytes;
+ * if a value was still auto-parsed, stringify it back to the compact JSON we write.
+ */
+function rawString(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return JSON.stringify(value);
 }
 
 function assertConfigured(): BoardBackend {
@@ -76,7 +90,7 @@ export async function readFromRedis(redis: Redis): Promise<BoardState> {
   const loaded = loadBoard(data === "" ? null : data);
   if (!isUnsaved(loaded)) return loaded;
   if (data === "" || data == null) return persistIfAbsent(redis, loaded);
-  return replaceUnreadable(redis, loaded, String(data));
+  return replaceUnreadable(redis, loaded, rawString(data));
 }
 
 export async function readBoard(): Promise<BoardState> {
@@ -188,7 +202,7 @@ export async function replaceUnreadable(redis: Redis, invented: BoardState, expe
     const [, data] = Array.isArray(raw) ? raw : [0, ""];
     const saved = loadBoard(data === "" ? null : data);
     if (!isUnsaved(saved)) return saved;
-    expected = data == null ? "" : String(data);
+    expected = rawString(data);
     await sleep(backoff(attempt));
   }
   throw new BoardError("The board is busy. Try again in a second.", 503);
@@ -209,7 +223,7 @@ export async function mutateWithScripts(redis: Redis, fn: (state: BoardState) =>
       const replaced = await redis.eval<string[], unknown[]>(
         REPLACE_IF_RAW,
         [dataKey(), tokenKey()],
-        [String(data), JSON.stringify(next), crypto.randomUUID(), String(STATE_TTL_SECONDS)],
+        [rawString(data), JSON.stringify(next), crypto.randomUUID(), String(STATE_TTL_SECONDS)],
       );
       const [status, savedRaw] = Array.isArray(replaced) ? replaced : [0, ""];
       const saved = loadBoard(savedRaw === "" ? null : savedRaw);
@@ -218,7 +232,7 @@ export async function mutateWithScripts(redis: Redis, fn: (state: BoardState) =>
       const written = await redis.eval<string[], number>(
         WRITE_IF_UNCHANGED,
         [dataKey(), tokenKey()],
-        [String(token ?? ""), crypto.randomUUID(), JSON.stringify(next), String(STATE_TTL_SECONDS)],
+        [rawString(token), crypto.randomUUID(), JSON.stringify(next), String(STATE_TTL_SECONDS)],
       );
       if (Number(written) === 1) return next;
     }

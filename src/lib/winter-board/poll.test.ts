@@ -303,38 +303,70 @@ async function testPlayersLeaveTimersToTheBigScreen() {
   console.log("players leave timers to the big screen: 12 player polls, 0 writes; big screen 1 write; no big screen: settled after the lag");
 }
 
-/** The bits of Upstash the board uses, with a round trip on every call (so reads and writes can interleave). */
-function fakeRedis(lag: () => number, seed: Record<string, string> = {}) {
+/** Mimic @upstash/redis parseResponse: JSON-parse strings in returned values, leave unparsable strings alone. */
+function parseLikeUpstash(value: unknown): unknown {
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => {
+        try {
+          return parseLikeUpstash(item);
+        } catch {
+          return item;
+        }
+      });
+    }
+    if (typeof value !== "string") return value;
+    const parsed = JSON.parse(value) as unknown;
+    if (typeof parsed === "number" && String(parsed) !== value) return value;
+    return parsed;
+  } catch {
+    return value;
+  }
+}
+
+/** The bits of Upstash the board uses, with a round trip on every call (so reads and writes can interleave).
+ * Pass upstash=true to auto-parse JSON strings in get/eval returns, the way @upstash/redis does by default. */
+function fakeRedis(lag: () => number, seed: Record<string, string> = {}, upstash = false) {
   const kv = new Map<string, string>(Object.entries(seed));
+  const maybeParse = (value: unknown) => (upstash ? parseLikeUpstash(value) : value);
   const redis = {
     kv,
     get: async (key: string) => {
       await sleep(lag());
       const value = kv.get(key);
-      return value == null ? null : JSON.parse(value);
+      if (value == null) return null;
+      return upstash ? parseLikeUpstash(value) : JSON.parse(value);
     },
     eval: async (script: string, keys: string[], args: string[]) => {
       await sleep(lag());
-      if (script.includes("wb-read")) return [kv.get(keys[0]) ?? "", kv.get(keys[1]) ?? ""];
-      if (script.includes("wb-nx")) {
+      let result: unknown;
+      if (script.includes("wb-read")) result = [kv.get(keys[0]) ?? "", kv.get(keys[1]) ?? ""];
+      else if (script.includes("wb-nx")) {
         const existing = kv.get(keys[0]);
-        if (existing) return [existing, kv.get(keys[1]) ?? ""];
-        kv.set(keys[0], args[0]);
-        kv.set(keys[1], args[1]);
-        return [args[0], args[1]];
-      }
-      if (script.includes("wb-replace-raw")) {
+        if (existing) result = [existing, kv.get(keys[1]) ?? ""];
+        else {
+          kv.set(keys[0], args[0]);
+          kv.set(keys[1], args[1]);
+          result = [args[0], args[1]];
+        }
+      } else if (script.includes("wb-replace-raw")) {
         const current = kv.get(keys[0]) ?? "";
-        if (current !== args[0]) return [0, current, kv.get(keys[1]) ?? ""];
-        kv.set(keys[0], args[1]);
-        kv.set(keys[1], args[2]);
-        return [1, args[1], args[2]];
+        if (current !== args[0]) result = [0, current, kv.get(keys[1]) ?? ""];
+        else {
+          kv.set(keys[0], args[1]);
+          kv.set(keys[1], args[2]);
+          result = [1, args[1], args[2]];
+        }
+      } else {
+        if ((kv.get(keys[1]) ?? "") !== args[0]) result = 0;
+        else if (args[0] === "" && kv.get(keys[0])) result = 0;
+        else {
+          kv.set(keys[0], args[2]);
+          kv.set(keys[1], args[1]);
+          result = 1;
+        }
       }
-      if ((kv.get(keys[1]) ?? "") !== args[0]) return 0;
-      if (args[0] === "" && kv.get(keys[0])) return 0;
-      kv.set(keys[0], args[2]);
-      kv.set(keys[1], args[1]);
-      return 1;
+      return maybeParse(result);
     },
   };
   return redis as unknown as Redis & { kv: Map<string, string> };
@@ -458,6 +490,77 @@ async function testStaleInventedBoardDoesNotWipeAJoin() {
   console.log("stale invented board: both racers still there, same room epoch");
 }
 
+
+const OLD_V2_BOARD = JSON.stringify({
+  v: 2,
+  revision: 44,
+  phase: "lobby",
+  players: [{ id: "old", name: "Old Fox" }],
+  picks: {},
+  using: [],
+  coal: [],
+  throws: [],
+  clockMinutes: 30,
+});
+
+/** Same self-heal and normal paths, but eval/get auto-parse JSON the way real Upstash does. */
+async function testUpstashAutoParseSelfHealAndNormalPath() {
+  const data = winterKey("winter-board");
+  const token = `${data}:token`;
+
+  const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" }, true);
+  const healed = await readFromRedis(badJson);
+  assert.equal(healed.v, 3);
+  assert.equal(isBoardState(healed), true);
+  assert.equal(healed.players.length, 0);
+  assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
+  const healedAgain = await readFromRedis(badJson);
+  assert.equal(healedAgain.epoch, healed.epoch);
+
+  const v2 = fakeRedis(() => 1, { [data]: OLD_V2_BOARD, [token]: "old-token" }, true);
+  const fromV2 = await readFromRedis(v2);
+  assert.equal(fromV2.v, 3);
+  assert.equal(isBoardState(fromV2), true);
+  assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
+  assert.notEqual(v2.kv.get(data), OLD_V2_BOARD);
+
+  let calls = 0;
+  const raced = fakeRedis(() => {
+    calls += 1;
+    return calls === 2 ? 40 : 1;
+  }, { [data]: "{not-json", [token]: "stale" }, true);
+  const heal = readFromRedis(raced);
+  const valid = joinBoard(freshBoard(), { playerId: playerId(1), name: "Snow Fox", tree: null }, Date.now());
+  assert.equal(isBoardState(valid), true);
+  await sleep(10);
+  raced.kv.set(data, JSON.stringify(valid));
+  raced.kv.set(token, "winner-token");
+  const kept = await heal;
+  assert.equal(kept.v, 3);
+  assert.equal(kept.players.length, 1);
+  assert.equal(kept.players[0].name, "Snow Fox");
+  assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
+
+  const redis = fakeRedis(() => 1, {}, true);
+  const created = await readFromRedis(redis);
+  assert.equal(created.v, 3);
+  assert.equal(isBoardState(created), true);
+  assert.equal(created.players.length, 0);
+  const joined = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Ice Owl", tree: null }, Date.now()));
+  assert.equal(joined.epoch, created.epoch);
+  assert.equal(joined.players.length, 1);
+  assert.equal(joined.players[0].name, "Ice Owl");
+  const reread = await readFromRedis(redis);
+  assert.equal(reread.epoch, created.epoch);
+  assert.equal(reread.players.length, 1);
+  const started = await mutateWithScripts(redis, (s) => applyHost(s, { action: "start" }, { now: Date.now() }));
+  assert.equal(started.phase, "pick");
+  const afterStart = await readFromRedis(redis);
+  assert.equal(afterStart.phase, "pick");
+  assert.equal(afterStart.players[0].name, "Ice Owl");
+  console.log("upstash auto-parse: bad JSON and v:2 are replaced; a concurrent valid board is kept; create/read/mutate works");
+}
+
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
   .then(testPlayersLeaveTimersToTheBigScreen)
@@ -469,6 +572,7 @@ testThirteenPollsAtTheDeadline()
   .then(testCodeCheckerIsNewerCases)
   .then(testInventedReadsShareOneEpochAndNeverOverwrite)
   .then(testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept)
+  .then(testUpstashAutoParseSelfHealAndNormalPath)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

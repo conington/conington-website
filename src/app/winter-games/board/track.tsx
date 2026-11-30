@@ -2,7 +2,7 @@
 
 import { memo, useId, useMemo } from "react";
 
-import { BOTTOM, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
+import { BOTTOM, displaySquare, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
 import { MOVE_MS, REVEAL_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -78,7 +78,7 @@ export function layoutSleighs(view: BoardView, squares: Map<string, Sq>, withLab
     const lane = Math.max(0, Math.min(LANES - 1, p.lane ?? 1));
     const label = p.name;
     const labelLen = withLabels ? tagWidth(label) + 8 : 0;
-    const px = clearOfItems(Math.min(squareToPx(sq.pos), laneBack[lane] - 6), lane);
+    const px = clearOfItems(Math.min(squareToPx(displaySquare(sq.pos)), laneBack[lane] - 6), lane);
     laneBack[lane] = px - SLEIGH_LEN - labelLen;
     const at = pointAtPx(px);
     const pt = inLane(at.x, at.y, at.angle, lane);

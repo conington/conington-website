@@ -6,17 +6,13 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 
-/**
- * A player's move: { playerId, round, choice?: "up"|"hold"|"down", useItem?: boolean,
- * steer?: -1|1, lane?: 0|1|2, route?: "short"|"safe", throwAt?: playerId, duck?: true, vote?: playerId }.
- */
+/** A player's roll: { playerId, round, roll: true }. */
 export async function POST(request: Request) {
   return handle(async () => {
     const body = await readRecord(request);
     const playerId = playerIdFrom(body.playerId);
     if (!playerId) throw new BoardError("Join the game first.");
-    const acts = ["choice", "useItem", "steer", "lane", "route", "throwAt", "duck", "vote"].filter((k) => body[k] !== undefined);
-    if (acts.length === 0) throw new BoardError("Pick SPEED UP, HOLD or SLOW DOWN.");
+    if (body.roll !== true && body.roll !== 1 && body.choice !== "roll") throw new BoardError("Click Roll when it's your turn.");
     const now = Date.now();
     const state = await mutateBoard((current) => applyPlayerMove(current, playerId, body, { now }));
     return boardView(state, playerId, now);

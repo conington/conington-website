@@ -3,12 +3,11 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { RULE_LINE } from "@/lib/winter-board/board";
-import { lockedInTally, type BoardView, type TestWhat } from "@/lib/winter-board/logic";
+import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
-import { elfPhase } from "./elf";
-import { Reveal, ThrowBanner } from "./reveal";
+import { Reveal } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
-import { EventCard, eventCardUp, Leaders, RaceBanner, StartCountdown, TestNotice } from "./host-overlays";
+import { Leaders, RaceBanner, TestNotice } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
 import { sleighKartLobbyEmptyLine, type PlayGame } from "@/lib/winter-play/play";
@@ -65,7 +64,6 @@ export function BoardHostApp() {
     );
   }
 
-  const elf = elfPhase(view, now);
   const winner = view.winnerId ? view.players.find((p) => p.id === view.winnerId) : null;
 
   return (
@@ -100,13 +98,11 @@ export function BoardHostApp() {
         </p>
       ) : null}
       <div className="wb-stage">
-        <TrackSvg view={view} now={now} spotlightId={elf?.spotlightId ?? null} className="wb-track-host" />
+        <TrackSvg view={view} now={now} className="wb-track-host" />
+        <Rotation view={view} />
         <Leaders view={view} />
         <RaceBanner view={view} now={now} />
-        <StartCountdown view={view} now={now} />
-        <Reveal view={view} now={now} elf={elf} />
-        <ThrowBanner view={view} now={now} hidden={eventCardUp(view, now)} />
-        <EventCard view={view} now={now} />
+        <Reveal view={view} now={now} elf={null} />
         <TestNotice view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
@@ -130,28 +126,50 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
     return <p className="wb-status">{view.players.length === 1 ? "1 racer" : `${view.players.length} racers`} at the start line</p>;
   }
   if (view.phase === "won") return <p className="wb-status is-won">{winnerName ? `${winnerName} wins! Merry Christmas!` : "Race over! Merry Christmas!"}</p>;
-  const left = view.phase === "pick" && view.roundEndsAt ? Math.max(0, Math.ceil((view.roundEndsAt - now) / 1000)) : null;
-  // Y is every racer still in the room (idle auto-holds stay in the count; the round still does not wait for them).
-  const { picked, total } = lockedInTally(view.players);
+  const left = view.roundEndsAt ? Math.max(0, Math.ceil((view.roundEndsAt - now) / 1000)) : null;
+  const rolling = view.rolling.map((p) => p.name).join(", ") || "—";
   return (
     <p className={`wb-status${view.finalLap ? " is-final" : ""}`}>
-      <span className="wb-round">{view.finalLap ? "FINAL LAP" : `Round ${view.round}`}</span>
+      <span className="wb-round">Now rolling: {rolling}</span>
       {left != null ? (
-        <>
-          <span className={`wb-timer${left <= 5 ? " is-low" : ""}`} aria-label={`${left} seconds left`}>
-            {left}
-          </span>
-          <span className="wb-locked-big" aria-live="polite">
-            <span className="wb-locked-num">
-              {picked} of {total}
-            </span>
-            <span className="wb-locked-word">locked in</span>
-          </span>
-        </>
-      ) : (
-        <span className="wb-picked">Go!</span>
-      )}
+        <span className={`wb-timer${left <= 3 ? " is-low" : ""}`} aria-label={`Auto-roll in ${left} seconds`}>
+          {left}
+        </span>
+      ) : null}
     </p>
+  );
+}
+
+function Rotation({ view }: { view: BoardView }) {
+  if (view.phase === "lobby" || view.phase === "won") return null;
+  return (
+    <div className="wb-rotation" aria-live="polite">
+      <section className="wb-now-rolling">
+        <h2>Now rolling</h2>
+        <ul>
+          {view.rolling.map((p) => (
+            <li key={p.id} className={p.rolled ? "is-rolled" : undefined}>
+              <span className="wb-rot-name">{p.name}</span>
+              {p.finished ? <span className="wb-rot-note">finished</span> : p.rolled && p.roll ? <span className="wb-rot-note">rolled {p.roll}</span> : <span className="wb-rot-note">rolling</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="wb-up-next">
+        <h2>Up next</h2>
+        {view.upNext.length ? (
+          <ul>
+            {view.upNext.map((p) => (
+              <li key={p.id}>
+                <span className="wb-rot-name">{p.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="wb-rot-empty">Last group this time around.</p>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -206,11 +224,6 @@ function HostTools({ view, busy, act }: { view: BoardView; busy: boolean; act: (
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
     <div className="wb-tools">
-      {view.phase === "pick" ? (
-        <button type="button" className="wb-mini" disabled={busy} onClick={() => act({ action: "go" })}>
-          Go now
-        </button>
-      ) : null}
       {view.phase === "won" ? (
         <button type="button" className="wb-mini wb-mini-go" disabled={busy} onClick={() => act({ action: "restart" })}>
           Race again
@@ -305,18 +318,11 @@ function useTestFlag(): boolean {
 }
 
 const TESTS: { what: TestWhat; label: string }[] = [
-  { what: "snowball", label: "Snowball" },
-  { what: "yeti", label: "Yeti" },
-  { what: "blizzard", label: "Blizzard" },
-  { what: "stampede", label: "Stampede" },
-  { what: "candy", label: "Candy" },
-  { what: "krampus", label: "Krampus" },
-  { what: "shield", label: "Shield drop" },
-  { what: "shortcut-win", label: "Shortcut: win" },
-  { what: "shortcut-spin", label: "Shortcut: spin out" },
-  { what: "fork", label: "Fork" },
-  { what: "boost", label: "Boost" },
-  { what: "finish", label: "Finish card" },
+  { what: "present", label: "Present" },
+  { what: "hazard", label: "Hazard" },
+  { what: "shortcut", label: "Shortcut" },
+  { what: "bump", label: "Bump" },
+  { what: "finish", label: "Finish" },
 ];
 
 /** Preview-only: drop a snowball (its driver gets DUCK!) or start a surprise event, on demand. */
@@ -324,7 +330,6 @@ function TestPanel({ view, onError, onView }: { view: BoardView; onError: (messa
   const [targetId, setTargetId] = useState("");
   const send = (what: TestWhat) => {
     onError(null);
-    if (what === "yeti" || what === "snowball") unlockSound();
     void postJson<BoardView>("/api/winter-board/test", { what, targetId: targetId || undefined })
       .then(onView)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "That test didn't work."));

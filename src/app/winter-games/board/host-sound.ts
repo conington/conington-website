@@ -153,7 +153,7 @@ export function useHostSounds(view: BoardView | null, now: number): void {
       played.current.add(key);
       play();
     };
-    if (view.phase === "pick" && view.round === 1 && view.roundEndsAt != null) {
+    if (view.phase === "roll" && view.round === 1 && view.roundEndsAt != null) {
       const goAt = view.roundEndsAt - ROUND_MS + GO_AFTER_MS;
       once(`go-${view.epoch}-${goAt}`, goAt, playJingle);
     }

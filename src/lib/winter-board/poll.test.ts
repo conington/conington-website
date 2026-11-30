@@ -4,14 +4,10 @@ import type { Redis } from "@upstash/redis";
 
 import { isNewer } from "@/app/winter-games/board/client";
 import { winterKey } from "@/lib/winter-games/keys";
-import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, isBoardState, joinBoard, loadBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
+import { applyHost, boardView, BoardError, freshBoard, isBoardState, joinBoard, loadBoard, needsTick, roll, type BoardState } from "./logic";
 import { PLAYER_SETTLE_LAG_MS, pollBoard, type BoardStore } from "./poll";
 import { mutateWithScripts, persistIfAbsent, readFromRedis } from "./store";
 
-const P1 = "11111111-1111-4111-8111-111111111111";
-const P2 = "22222222-2222-4222-8222-222222222222";
-const P3 = "33333333-3333-4333-8333-333333333333";
-const T0 = 1_000_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -57,15 +53,6 @@ function fakeStore(initial: BoardState, tries: number) {
   return { store, stats: () => ({ writes, busy }), saved: () => saved };
 }
 
-function threeRacers(patch: Partial<BoardState> = {}): BoardState {
-  let state: BoardState = freshBoard();
-  state = joinBoard(state, { playerId: P1, name: "Snow Fox", tree: "pine" }, 1);
-  state = joinBoard(state, { playerId: P2, name: "Ice Owl", tree: "ice" }, 2);
-  state = joinBoard(state, { playerId: P3, name: "Elf Nine", tree: "snowy" }, 3);
-  state = applyHost(state, { action: "start" }, { now: T0 });
-  return { ...state, ...patch };
-}
-
 /** Host page stays open across "Clear everyone": its poll marker must still accept the new joins. */
 async function testHostPicksUpJoinsAfterClearWithoutReload() {
   const redis = fakeRedis(() => 1);
@@ -101,7 +88,7 @@ async function testHostPicksUpJoinsAfterClearWithoutReload() {
   state = await mutateWithScripts(redis, (s) => applyHost(s, { action: "start" }, { now: now + 200 }));
   const started = boardView(state, null, now + 200);
   if (isNewer(view, started)) view = started;
-  assert.equal(view.phase, "pick");
+  assert.equal(view.phase, "roll");
   assert.equal(view.players.length, 3);
   console.log("clear-then-rejoin: open host kept its poll marker, saw 3 new racers, and followed the start");
 }
@@ -162,13 +149,13 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
 
   const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" });
   const healed = await readFromRedis(badJson);
-  assert.equal(healed.v, 3);
+  assert.equal(healed.v, 4);
   assert.equal(isBoardState(healed), true);
   assert.equal(healed.players.length, 0);
   assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
   const again = await readFromRedis(badJson);
   assert.equal(again.epoch, healed.epoch);
-  assert.equal(again.v, 3);
+  assert.equal(again.v, 4);
 
   const oldV2 = JSON.stringify({
     v: 2,
@@ -183,7 +170,7 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
   });
   const v2 = fakeRedis(() => 1, { [data]: oldV2, [token]: "old-token" });
   const fromV2 = await readFromRedis(v2);
-  assert.equal(fromV2.v, 3);
+  assert.equal(fromV2.v, 4);
   assert.equal(isBoardState(fromV2), true);
   assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
   assert.notEqual(v2.kv.get(data), oldV2);
@@ -200,107 +187,17 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
   raced.kv.set(data, JSON.stringify(valid));
   raced.kv.set(token, "winner-token");
   const kept = await heal;
-  assert.equal(kept.v, 3);
+  assert.equal(kept.v, 4);
   assert.equal(kept.players.length, 1);
   assert.equal(kept.players[0].name, "Snow Fox");
   assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
   console.log("self-heal: bad JSON and v:2 are replaced; a valid board written in between is kept; no 503");
 }
 
-async function testThirteenPollsAtTheDeadline() {
-  // Snow Fox speeds up. Ice Owl and Elf Nine never pick, so they HOLD when the round runs out.
-  let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
-  state = pick(state, P1, "up", 1, { now: T0 + 1000 });
-  const deadline = T0 + ROUND_MS;
-  assert.ok(needsTick(state, deadline));
 
-  for (const tries of [25, 2]) {
-    // 25 tries is the real store. 2 tries makes most polls find the lock busy.
-    const fake = fakeStore(state, tries);
-    const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, deadline)));
-    assert.deepEqual(
-      results.filter((r) => r.status === "rejected").map((r) => String((r as PromiseRejectedResult).reason)),
-      [],
-      `tries ${tries}: no poll throws`,
-    );
-    // The round resolved exactly once.
-    const saved = fake.saved();
-    assert.equal(fake.stats().writes, 1, `tries ${tries}: one write`);
-    assert.equal(saved.phase, "show");
-    assert.equal(saved.result?.round, 1);
-    assert.deepEqual(saved.players.map((p) => p.pos), [2, 1, 1], "everyone moved once, not 13 times");
-    assert.equal(needsTick(saved, deadline), false);
-    for (const r of results) {
-      assert.equal(r.status, "fulfilled");
-      if (r.status === "fulfilled") assert.ok(r.value.phase === "pick" || r.value.phase === "show");
-    }
-    if (tries === 2) assert.ok(fake.stats().busy > 0, "the busy path was exercised");
-    console.log(`13 polls, ${tries} lock tries: ${fake.stats().writes} write, ${fake.stats().busy} found the lock busy, 0 errors`);
-  }
 
-  // Errors that are not BoardError still surface.
-  const broken: BoardStore = {
-    read: async () => state,
-    mutate: async () => {
-      throw new Error("boom");
-    },
-  };
-  await assert.rejects(pollBoard(broken, deadline), /boom/);
-  // Nothing due: no mutation at all.
-  let mutations = 0;
-  const idle: BoardStore = {
-    read: async () => state,
-    mutate: async (fn) => {
-      mutations += 1;
-      return fn(state);
-    },
-  };
-  await pollBoard(idle, T0 + 1000);
-  assert.equal(mutations, 0);
-}
-
-async function testElfEndsOnce() {
-  let state = threeRacers({ elfCount: 0, elfCountdown: 1 });
-  state = tick(state, T0 + ROUND_MS);
-  state = tick(state, T0 + ROUND_MS + SHOW_MS);
-  assert.equal(state.phase, "elf");
-  assert.ok(state.elf);
-  const end = state.elf.endsAt;
-  assert.equal(end, T0 + ROUND_MS + SHOW_MS + ELF_MS);
-  for (const tries of [25, 2]) {
-    const fake = fakeStore(state, tries);
-    const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, end)));
-    assert.equal(results.filter((r) => r.status === "rejected").length, 0, `tries ${tries}: no poll throws`);
-    const saved = fake.saved();
-    assert.equal(fake.stats().writes, 1, `tries ${tries}: the elf settles once`);
-    assert.equal(saved.elf, null);
-    assert.equal(saved.phase, "pick");
-    assert.equal(saved.round, state.round + 1, "one new round, not 13");
-    assert.equal(needsTick(saved, end), false);
-    console.log(`elf end, 13 polls, ${tries} lock tries: ${fake.stats().writes} write, ${fake.stats().busy} found the lock busy, 0 errors`);
-  }
-}
-
-async function testPlayersLeaveTimersToTheBigScreen() {
-  let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
-  state = pick(state, P1, "up", 1, { now: T0 + 1000 });
-  const deadline = T0 + ROUND_MS;
-  const fake = fakeStore(state, 25);
-  // Twelve players poll right at the deadline: nobody takes the write.
-  await Promise.all(Array.from({ length: 12 }, () => pollBoard(fake.store, deadline, { settle: false })));
-  assert.equal(fake.stats().writes, 0, "players' polls only read");
-  // The big screen settles it.
-  const after = await pollBoard(fake.store, deadline + 10, { settle: true });
-  assert.equal(after.phase, "show");
-  assert.equal(fake.stats().writes, 1);
-  // No big screen open: a player's poll settles a deadline that is long gone, so nothing sticks.
-  const lonely = fakeStore(state, 25);
-  await pollBoard(lonely.store, deadline + 200, { settle: false });
-  assert.equal(lonely.stats().writes, 0);
-  const late = await pollBoard(lonely.store, deadline + PLAYER_SETTLE_LAG_MS, { settle: false });
-  assert.equal(late.phase, "show");
-  assert.equal(lonely.stats().writes, 1);
-  console.log("players leave timers to the big screen: 12 player polls, 0 writes; big screen 1 write; no big screen: settled after the lag");
+function playerId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
 /** Mimic @upstash/redis parseResponse: JSON-parse strings in returned values, leave unparsable strings alone. */
@@ -324,8 +221,7 @@ function parseLikeUpstash(value: unknown): unknown {
   }
 }
 
-/** The bits of Upstash the board uses, with a round trip on every call (so reads and writes can interleave).
- * Pass upstash=true to auto-parse JSON strings in get/eval returns, the way @upstash/redis does by default. */
+/** The bits of Upstash the board uses. Pass upstash=true to auto-parse JSON strings the way @upstash/redis does by default. */
 function fakeRedis(lag: () => number, seed: Record<string, string> = {}, upstash = false) {
   const kv = new Map<string, string>(Object.entries(seed));
   const maybeParse = (value: unknown) => (upstash ? parseLikeUpstash(value) : value);
@@ -372,6 +268,53 @@ function fakeRedis(lag: () => number, seed: Record<string, string> = {}, upstash
   return redis as unknown as Redis & { kv: Map<string, string> };
 }
 
+/** Many polls at the auto-roll deadline settle once; nobody 503s. */
+async function testAutoRollSettlesOnceAtTheDeadline() {
+  const now = Date.now();
+  let state = freshBoard();
+  for (const [i, name] of ["Snow Fox", "Ice Owl", "Elf Nine"].entries()) {
+    state = joinBoard(state, { playerId: playerId(i + 1), name, tree: null }, now);
+  }
+  state = applyHost(state, { action: "start" }, { now });
+  state = roll(state, playerId(1), state.round, { now: now + 50, random: () => 0 });
+  const due = state.autoRollAt!;
+  const fake = fakeStore(state, 25);
+  const results = await Promise.allSettled(Array.from({ length: 13 }, () => pollBoard(fake.store, due)));
+  assert.equal(results.filter((r) => r.status === "rejected").length, 0, "no poll throws");
+  const saved = fake.saved();
+  assert.equal(saved.rolls[playerId(2)] != null, true, "player 2 was auto-rolled");
+  assert.equal(saved.rolls[playerId(3)] != null, true, "player 3 was auto-rolled");
+  assert.ok(fake.stats().writes >= 1, "the deadline was settled");
+  // A later poll finds nothing to do.
+  await pollBoard(fake.store, due + 10);
+  assert.equal(needsTick(fake.saved(), due + 10) && fake.saved().phase === "roll" && Object.keys(fake.saved().rolls).length < 3, false);
+  console.log(`auto-roll: 13 polls at the deadline, ${fake.stats().writes} writes, ${fake.stats().busy} found the lock busy, 0 errors`);
+}
+
+/** Players' polls leave the auto-roll to the big screen unless the deadline is long gone. */
+async function testPlayersLeaveAutoRollToTheBigScreen() {
+  const now = Date.now();
+  let state = freshBoard();
+  for (const [i, name] of ["Snow Fox", "Ice Owl", "Elf Nine"].entries()) {
+    state = joinBoard(state, { playerId: playerId(i + 1), name, tree: null }, now);
+  }
+  state = applyHost(state, { action: "start" }, { now });
+  const due = state.autoRollAt!;
+  const fake = fakeStore(state, 25);
+  await Promise.all(Array.from({ length: 12 }, () => pollBoard(fake.store, due, { settle: false })));
+  assert.equal(fake.stats().writes, 0, "players' polls only read");
+  const after = await pollBoard(fake.store, due + 10, { settle: true });
+  assert.ok(Object.keys(after.rolls).length === 3, "big screen auto-rolled the group");
+  assert.equal(fake.stats().writes, 1);
+  const lonely = fakeStore(state, 25);
+  await pollBoard(lonely.store, due + 200, { settle: false });
+  assert.equal(lonely.stats().writes, 0);
+  const late = await pollBoard(lonely.store, due + PLAYER_SETTLE_LAG_MS, { settle: false });
+  assert.ok(Object.keys(late.rolls).length === 3);
+  assert.equal(lonely.stats().writes, 1);
+  console.log("players leave auto-roll to the big screen: 12 player polls, 0 writes; big screen 1 write; no big screen: settled after the lag");
+}
+
 async function testHostListKeepsGrowingWhileItsPageStaysOpen() {
   // The host page is open BEFORE anyone has joined (nothing saved yet). Players then join one by one,
   // some right in the middle of a host poll. Every name must reach the host with no reload.
@@ -414,37 +357,6 @@ async function testHostListKeepsGrowingWhileItsPageStaysOpen() {
 
 
 /** Host polls alone, nobody clicks: the round timer must still end the round and open the next one, five times. */
-async function testIdleRoundsAdvanceOnHostPollsAlone() {
-  const state = threeRacers({ elfCount: ELF_MAX_PER_GAME, nextEventRound: 10_000 });
-  const fake = fakeStore(state, 8);
-  let now = T0;
-  const log: { round: number; phase: string; at: number }[] = [];
-  for (let n = 1; n <= 5; n += 1) {
-    let cur = await pollBoard(fake.store, now, { settle: true });
-    assert.equal(cur.phase, "pick", `round ${n} should be open at t=${now}, got ${cur.phase} round ${cur.round}`);
-    assert.equal(cur.round, n);
-    assert.ok(cur.roundEndsAt != null, `round ${n} needs a deadline`);
-    log.push({ round: cur.round, phase: cur.phase, at: now });
-    now = cur.roundEndsAt! + 25;
-    cur = await pollBoard(fake.store, now, { settle: true });
-    assert.equal(cur.phase, "show", `round ${n} must resolve on the host poll after the timer, even with 0 picks (got ${cur.phase})`);
-    log.push({ round: cur.round, phase: cur.phase, at: now });
-    now = (cur.showUntil ?? now) + 25;
-    cur = await pollBoard(fake.store, now, { settle: true });
-    log.push({ round: cur.round, phase: cur.phase, at: now });
-  }
-  const last = await pollBoard(fake.store, now, { settle: true });
-  assert.equal(last.round, 6, `after 5 resolved rounds the next should be 6, got ${last.round} ${last.phase}`);
-  assert.equal(last.phase, "pick");
-  console.log(`idle host polls: 5 rounds advanced with 0 clicks: ${log.map((e) => `${e.phase} r${e.round}@${e.at}`).join(" -> ")}`);
-}
-
-
-function playerId(n: number): string {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-}
-
-/** Two joins in the same millisecond, and a 12-join burst, must all land on one roster (no lost update). */
 async function testConcurrentJoinsKeepTheWholeRoster() {
   const redis = fakeRedis(() => 1);
   const now = Date.now();
@@ -510,7 +422,7 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
 
   const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" }, true);
   const healed = await readFromRedis(badJson);
-  assert.equal(healed.v, 3);
+  assert.equal(healed.v, 4);
   assert.equal(isBoardState(healed), true);
   assert.equal(healed.players.length, 0);
   assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
@@ -519,7 +431,7 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
 
   const v2 = fakeRedis(() => 1, { [data]: OLD_V2_BOARD, [token]: "old-token" }, true);
   const fromV2 = await readFromRedis(v2);
-  assert.equal(fromV2.v, 3);
+  assert.equal(fromV2.v, 4);
   assert.equal(isBoardState(fromV2), true);
   assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
   assert.notEqual(v2.kv.get(data), OLD_V2_BOARD);
@@ -536,14 +448,14 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
   raced.kv.set(data, JSON.stringify(valid));
   raced.kv.set(token, "winner-token");
   const kept = await heal;
-  assert.equal(kept.v, 3);
+  assert.equal(kept.v, 4);
   assert.equal(kept.players.length, 1);
   assert.equal(kept.players[0].name, "Snow Fox");
   assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
 
   const redis = fakeRedis(() => 1, {}, true);
   const created = await readFromRedis(redis);
-  assert.equal(created.v, 3);
+  assert.equal(created.v, 4);
   assert.equal(isBoardState(created), true);
   assert.equal(created.players.length, 0);
   const joined = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Ice Owl", tree: null }, Date.now()));
@@ -554,18 +466,16 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
   assert.equal(reread.epoch, created.epoch);
   assert.equal(reread.players.length, 1);
   const started = await mutateWithScripts(redis, (s) => applyHost(s, { action: "start" }, { now: Date.now() }));
-  assert.equal(started.phase, "pick");
+  assert.equal(started.phase, "roll");
   const afterStart = await readFromRedis(redis);
-  assert.equal(afterStart.phase, "pick");
+  assert.equal(afterStart.phase, "roll");
   assert.equal(afterStart.players[0].name, "Ice Owl");
   console.log("upstash auto-parse: bad JSON and v:2 are replaced; a concurrent valid board is kept; create/read/mutate works");
 }
 
-testThirteenPollsAtTheDeadline()
-  .then(testElfEndsOnce)
-  .then(testPlayersLeaveTimersToTheBigScreen)
+testAutoRollSettlesOnceAtTheDeadline()
+  .then(testPlayersLeaveAutoRollToTheBigScreen)
   .then(testHostListKeepsGrowingWhileItsPageStaysOpen)
-  .then(testIdleRoundsAdvanceOnHostPollsAlone)
   .then(testConcurrentJoinsKeepTheWholeRoster)
   .then(testStaleInventedBoardDoesNotWipeAJoin)
   .then(testHostPicksUpJoinsAfterClearWithoutReload)

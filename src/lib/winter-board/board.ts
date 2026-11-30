@@ -5,10 +5,21 @@
  */
 export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 
-/** Squares from the start line to the North Pole. Tuned with simulate.ts for 12 players. */
-export const TRACK_LENGTH = 360;
-/** Room drawn past the North Pole for the final lap, so the winner can sail past the line. */
-export const OVERSHOOT = 14;
+/** Squares in one lap, drawn on the existing road art. Tuned with simulate.ts for 12 players. */
+export const TRACK_LENGTH = 30;
+/** How many laps to the Pole. Tuned in simulate.ts so a 12-player game lands near 30 minutes. */
+export const LAPS = 4;
+/** Tuned in simulate.ts: 4 laps plus a short run, so 12-player games land near 28 minutes. */
+export const FINISH = TRACK_LENGTH * LAPS + 12;
+/** Room drawn past the Pole so a finisher can sit on the line. */
+export const OVERSHOOT = 2;
+
+/** Where a race position is drawn on the one-lap road. */
+export function displaySquare(pos: number): number {
+  if (pos >= FINISH) return TRACK_LENGTH + Math.min(OVERSHOOT, pos - FINISH);
+  const lap = ((pos % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+  return lap;
+}
 
 export type HazardKind = "ice" | "drift";
 /** The road has 3 lanes: 0 is the driver's left, 1 the middle, 2 the right. */
@@ -49,7 +60,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Steer first, then pick your speed. Dodge ice and snowdrifts, grab presents. Hit one at speed 5 and you spin out; at 4 you might.";
+export const RULE_LINE = "Click Roll on your turn. Presents and shortcuts move you ahead; ice, snowdrifts and coal set you back or skip you; landing on someone bumps them.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -160,59 +171,37 @@ export function zoneAt(square: number): ZoneId {
   return ROW_ZONE[0];
 }
 
-/**
- * Hazards come in a few big groups, one per zone, with open road between: snowdrifts in the village
- * and the forest, an ice field on the lake, a mix on the Aurora Run. Each group sits at a fraction
- * of its row's straight, so the layout keeps its shape if the track length is retuned.
- */
-const HAZARD_GROUPS: readonly { row: number; from: number; kinds: readonly HazardKind[]; gap: number }[] = [
-  { row: 1, from: 0.3, kinds: ["drift", "drift", "drift"], gap: 9 },
-  { row: 2, from: 0.22, kinds: ["ice", "ice", "ice"], gap: 9 },
-  { row: 3, from: 0.3, kinds: ["drift", "drift", "drift"], gap: 10 },
-  { row: 4, from: 0.25, kinds: ["ice", "drift", "ice"], gap: 10 },
+/** Hand-placed on the 30-square lap. Effects ignore lanes (there is no steering). */
+export const SQUARE_MIX: readonly { at: number; kind: "present" | "ice" | "drift" | "coal" | "shortcut" }[] = [
+  { at: 5, kind: "present" },
+  { at: 8, kind: "ice" },
+  { at: 11, kind: "shortcut" },
+  { at: 14, kind: "drift" },
+  { at: 17, kind: "present" },
+  { at: 21, kind: "coal" },
+  { at: 23, kind: "shortcut" },
+  { at: 26, kind: "present" },
 ];
-/** Which lanes each hazard blocks, in turn. Some block two lanes, so there is always one or two safe lanes. */
-const HAZARD_LANES: readonly (readonly Lane[])[] = [[1], [0, 1], [2], [1, 2], [0], [0, 2], [1], [2], [0, 1], [1, 2]];
 
-/** Spacing below was laid out for a 425-square track; it scales with the track so the picture keeps its shape. */
-const SCALE = TRACK_LENGTH / 425;
+export const HAZARDS: readonly Hazard[] = SQUARE_MIX.filter((s) => s.kind === "ice" || s.kind === "drift").map((s) => ({
+  at: s.at,
+  kind: s.kind as HazardKind,
+  lanes: [1] as const,
+}));
 
-function buildHazards(): Hazard[] {
-  const out: Hazard[] = [];
-  let i = 0;
-  for (const g of HAZARD_GROUPS) {
-    const [a, b] = rowSquares(g.row);
-    const first = Math.round(a + (b - a) * g.from);
-    g.kinds.forEach((kind, k) => {
-      const at = first + k * Math.round(g.gap * SCALE);
-      if (at > 3 && at < TRACK_LENGTH - 2) out.push({ at, kind, lanes: HAZARD_LANES[i % HAZARD_LANES.length] });
-      i += 1;
-    });
-  }
-  return out;
+export const PRESENTS: readonly Present[] = SQUARE_MIX.filter((s) => s.kind === "present").map((s) => ({ at: s.at, lane: 1 as Lane }));
+
+export const COALS: readonly Present[] = SQUARE_MIX.filter((s) => s.kind === "coal").map((s) => ({ at: s.at, lane: 1 as Lane }));
+
+export const SHORTCUTS: readonly { at: number }[] = SQUARE_MIX.filter((s) => s.kind === "shortcut").map((s) => ({ at: s.at }));
+
+export function isShortcut(square: number): boolean {
+  const sq = ((square % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+  return SHORTCUTS.some((s) => s.at === sq);
 }
 
-export const HAZARDS: readonly Hazard[] = buildHazards();
-
-/** Presents sit on the open road, every few squares, never within 5 squares of a hazard (the hazards are big). */
-const PRESENT_STEP = Math.round(12 * SCALE);
-const PRESENT_CLEAR = Math.round(5 * SCALE);
-const PRESENT_MIN_GAP = Math.round(9 * SCALE);
-function buildPresents(): Present[] {
-  const out: Present[] = [];
-  const cycle: Lane[] = [1, 0, 2];
-  let n = 0;
-  for (let at = 4; at < TRACK_LENGTH - 4; at += PRESENT_STEP) {
-    let spot = at;
-    while (HAZARDS.some((h) => Math.abs(h.at - spot) <= PRESENT_CLEAR) && spot < TRACK_LENGTH - 4) spot += 1;
-    if (spot >= TRACK_LENGTH - 4 || (out.length && spot - out[out.length - 1].at < PRESENT_MIN_GAP)) continue;
-    out.push({ at: spot, lane: cycle[n % cycle.length] });
-    n += 1;
-  }
-  return out;
-}
-
-export const PRESENTS: readonly Present[] = buildPresents();
+const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
+const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));
 
 /** Each zone's stretch of road in pixels. A zone starts where the bend into its row begins. */
 export const ZONE_PX: readonly { id: ZoneId; from: number; to: number }[] = [
@@ -226,9 +215,6 @@ export const ZONE_PX: readonly { id: ZoneId; from: number; to: number }[] = [
 export function rowStartPx(row: number): number {
   return row * (STRAIGHT + TURN);
 }
-
-const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
-const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));
 
 export const JOKES: readonly Joke[] = [
   { q: "Why do elves love office life?", a: "All their meetings are short.", fakes: ["Their desks are made of candy.", "Santa pays them in cookies."] },
@@ -257,11 +243,5 @@ export const JOKES: readonly Joke[] = [
   { q: "Why are Christmas trees bad at sewing?", a: "They always drop their needles.", fakes: ["Their branches are too short.", "They cannot find the thread."] },
 ];
 
-/**
- * Forks: the road splits at the end of each zone (where a row's straight meets its bend). The
- * SHORTCUT cuts across the bend; the SAFE ROAD goes round it. One fork per zone change.
- */
-export const FORKS: readonly number[] = [1, 2, 3].map((row) => Math.round(rowSquares(row)[1]));
-/** Squares a good SHORTCUT gains, and the chance of spinning out on it. */
-export const SHORTCUT_BONUS = 6;
-export const SHORTCUT_RISK = 0.12;
+/** No player-chosen forks in the dice game; shortcut squares are in SHORTCUTS. */
+export const FORKS: readonly number[] = [];

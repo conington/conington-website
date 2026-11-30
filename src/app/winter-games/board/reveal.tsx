@@ -16,7 +16,7 @@ export function Reveal({ view, now, elf, compact = false }: { view: BoardView; n
   const won = view.phase === "won";
   // A regular reveal lasts 2 s per card. The finish card stays up for the rest of the game so
   // "Merry Christmas" doesn't vanish after two seconds (that's what used to happen).
-  const inReveal = !!r && pack.length > 0 && since >= MOVE_MS && (won || (view.phase === "show" && since < showMsFor(r)));
+  const inReveal = !!r && pack.length > 0 && since >= MOVE_MS && (won || (view.phase !== "lobby" && since < showMsFor(r)));
   const elapsed = since - MOVE_MS;
   const cardIndex = !inReveal
     ? 0

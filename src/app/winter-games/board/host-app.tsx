@@ -92,6 +92,7 @@ export function BoardHostApp() {
           {muted ? "Sound off" : "Sound on"}
         </button>
       </header>
+      <Rotation view={view} />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
@@ -99,7 +100,6 @@ export function BoardHostApp() {
       ) : null}
       <div className="wb-stage">
         <TrackSvg view={view} now={now} className="wb-track-host" />
-        <Rotation view={view} />
         <Leaders view={view} />
         <RaceBanner view={view} now={now} />
         <Reveal view={view} now={now} elf={null} />
@@ -127,13 +127,13 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
   }
   if (view.phase === "won") return <p className="wb-status is-won">{winnerName ? `${winnerName} wins! Merry Christmas!` : "Race over! Merry Christmas!"}</p>;
   const left = view.roundEndsAt ? Math.max(0, Math.ceil((view.roundEndsAt - now) / 1000)) : null;
-  const rolling = view.rolling.map((p) => p.name).join(", ") || "—";
   return (
     <p className={`wb-status${view.finalLap ? " is-final" : ""}`}>
-      <span className="wb-round">Now rolling: {rolling}</span>
+      <span className="wb-round">{view.finalLap ? "Final lap" : `Round ${view.round}`}</span>
       {left != null ? (
         <span className={`wb-timer${left <= 3 ? " is-low" : ""}`} aria-label={`Auto-roll in ${left} seconds`}>
-          {left}
+          <span className="wb-timer-label">Auto-roll</span>
+          <span className="wb-timer-num">{left}</span>
         </span>
       ) : null}
     </p>
@@ -166,7 +166,7 @@ function Rotation({ view }: { view: BoardView }) {
             ))}
           </ul>
         ) : (
-          <p className="wb-rot-empty">Last group this time around.</p>
+          <p className="wb-rot-empty">{view.racingGroupCount <= 1 ? "Everyone rolls each turn." : "Last group this time around."}</p>
         )}
       </section>
     </div>

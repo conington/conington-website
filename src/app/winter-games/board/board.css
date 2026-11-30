@@ -231,16 +231,27 @@
 .wb-status.is-final .wb-round { padding: 2px 10px; border-radius: 10px; background: #e0103a; color: #ffffff; }
 .wb-round { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 34px; font-weight: 400; letter-spacing: .04em; }
 .wb-timer {
-  display: inline-grid;
-  place-items: center;
-  min-width: 64px;
-  height: 52px;
-  padding: 0 8px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  padding: 4px 10px 6px;
   border-radius: 14px;
   border: 3px solid #bfe3ff;
   background: #0d2350;
+  line-height: 1;
+}
+.wb-timer-label {
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
+  font-size: 14px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #9be7ff;
+}
+.wb-timer-num {
   font-family: var(--font-space-mono), ui-monospace, monospace;
-  font-size: 34px;
+  font-size: 28px;
 }
 .wb-timer.is-low { border-color: #e0103a; background: #5a1030; }
 .wb-picked { font-size: 19px; font-weight: 700; opacity: .92; }
@@ -295,15 +306,28 @@
 
 /* Laptops and TVs: the controls sit in a left column so the track gets the full height (bigger names on a screen share). */
 @media (min-width: 1100px) {
-  .wb-host { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 16px; row-gap: 10px; align-items: start; }
+  .wb-host { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 16px; row-gap: 10px; align-items: start; }
   .wb-host > * { grid-column: 1; }
-  .wb-host > .wb-stage { grid-column: 2; grid-row: 1 / span 6; }
+  .wb-host > .wb-stage { grid-column: 2; grid-row: 1 / 6; }
   .wb-hostbar { flex-direction: column; align-items: flex-start; gap: 10px; }
   .wb-status { flex-wrap: wrap; gap: 8px 12px; }
   .wb-joinline { margin: 0; font-size: 16px; }
   .wb-joinline strong { display: block; font-size: 17px; }
-  .wb-ruleline { text-align: left; font-size: 19px; }
-  .wb-track-host { max-height: calc(100dvh - 100px); }
+  .wb-ruleline {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    text-align: center;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  .wb-ruleline p { white-space: nowrap; }
+  .wb-legend { margin: 0; flex-wrap: nowrap; }
+  .wb-track-host { max-height: calc(100dvh - 140px); }
   .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 195px); }
 }
 @media (min-width: 701px) and (max-width: 1099px) {
@@ -316,7 +340,8 @@
   .wb-joinline { margin: 0; font-size: 15px; }
   .wb-joinline strong { font-size: 15px; }
   .wb-round { font-size: 28px; }
-  .wb-timer { min-width: 52px; height: 44px; font-size: 28px; }
+  .wb-timer { min-width: 72px; }
+  .wb-timer-num { font-size: 22px; }
   .wb-picked { font-size: 16px; }
   .wb-ruleline { font-size: 16px; }
   .wb-track-host { max-height: none; }
@@ -811,24 +836,19 @@
   .wb-reveal.is-out, .wb-event-card.is-out, .wb-throw-banner.is-out, .wb-banner.is-out, .wb-count.is-out { opacity: 0; }
 }
 
-/* Dice game: Now rolling / Up next on the big screen, one Roll button on the phone. Pink / teal / blue only. */
+/* Dice game: Now rolling / Up next live in the left sidebar so they never cover the track or the leaderboard. */
 .wb-rotation {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 4;
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  pointer-events: none;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 .wb-now-rolling, .wb-up-next {
-  min-width: 220px;
-  max-width: 42%;
-  padding: 10px 14px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px 10px;
   border-radius: 14px;
-  background: rgba(10, 18, 48, .88);
+  background: rgba(10, 18, 48, .92);
   border: 3px solid #5ad7c8;
   box-shadow: 0 4px 0 #0b2a40;
 }
@@ -836,16 +856,16 @@
 .wb-now-rolling h2, .wb-up-next h2 {
   margin: 0 0 6px;
   font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  font-size: 28px;
+  font-size: 22px;
   letter-spacing: .06em;
   text-transform: uppercase;
   color: #5ad7c8;
 }
 .wb-now-rolling h2 { color: #ff4fa3; }
 .wb-now-rolling ul, .wb-up-next ul { margin: 0; padding: 0; list-style: none; }
-.wb-now-rolling li, .wb-up-next li { display: flex; justify-content: space-between; gap: 12px; font-size: 22px; font-weight: 800; color: #f4fbff; line-height: 1.25; }
-.wb-rot-note { font-size: 16px; font-weight: 700; color: #9be7ff; }
-.wb-rot-empty { margin: 0; font-size: 18px; font-weight: 700; color: #cfefff; }
+.wb-now-rolling li, .wb-up-next li { display: flex; justify-content: space-between; gap: 8px; font-size: 17px; font-weight: 800; color: #f4fbff; line-height: 1.25; }
+.wb-rot-note { font-size: 14px; font-weight: 700; color: #9be7ff; }
+.wb-rot-empty { margin: 0; font-size: 16px; font-weight: 700; color: #cfefff; line-height: 1.3; }
 .wb-now-rolling li.is-rolled .wb-rot-name { color: #5ad7c8; }
 
 .wb-roll-wrap, .wb-wait-turn { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 16px 20px; }

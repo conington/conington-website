@@ -60,7 +60,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Click Roll on your turn. Presents and shortcuts move you ahead; ice, snowdrifts and coal set you back or skip you; landing on someone bumps them.";
+export const RULE_LINE = "Click Roll on your turn. Land on presents and shortcuts, dodge ice, snowdrifts and coal.";
 
 /* ---------- Drawing the road ---------- */
 

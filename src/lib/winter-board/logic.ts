@@ -156,11 +156,17 @@ export function currentGroup(state: BoardState): BoardPlayer[] {
 export function nextGroup(state: BoardState): BoardPlayer[] {
   const n = state.groups.length;
   if (n === 0) return [];
-  for (let k = 1; k <= n; k += 1) {
+  // Walk every other group, never the current one, so a single group is not listed as "up next".
+  for (let k = 1; k < n; k += 1) {
     const people = racingIn(state, state.groups[(state.groupIndex + k) % n] ?? []);
     if (people.length) return people;
   }
   return [];
+}
+
+/** How many groups still have someone racing (for "Everyone rolls each turn" vs "Last group"). */
+export function racingGroupCount(state: BoardState): number {
+  return state.groups.filter((g) => racingIn(state, g).length > 0).length;
 }
 
 export function groupBefore(state: BoardState, playerId: string): BoardPlayer[] {
@@ -712,6 +718,7 @@ export type BoardView = {
   } | null;
   rolling: PlayerView[];
   upNext: PlayerView[];
+  racingGroupCount: number;
   track: { length: number; laps: number; finish: number; hazards: typeof HAZARDS; presents: typeof PRESENTS; forks: typeof SHORTCUTS; coal: typeof COALS };
   event: RoundEvent | null;
   notice: { title: string; line: string; until: number } | null;
@@ -786,6 +793,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
       : null,
     rolling,
     upNext: upcoming,
+    racingGroupCount: racingGroupCount(state),
     track: { length: TRACK_LENGTH, laps: LAPS, finish: FINISH, hazards: HAZARDS, presents: PRESENTS, forks: SHORTCUTS, coal: COALS },
     event: null,
     notice: state.notice && now < state.notice.until ? state.notice : null,

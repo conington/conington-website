@@ -17,6 +17,7 @@ import {
   nameList,
   needsTick,
   nextGroup,
+  racingGroupCount,
   roll,
   splitGroups,
   startRace,
@@ -59,6 +60,13 @@ const tests: Record<string, () => void> = {
     assert.deepEqual(state.groups, [[P(1), P(2), P(3)], [P(4)]]);
     assert.equal(currentGroup(state).map((p) => p.name).join(","), "Snow Fox,Ice Owl,Elf Nine");
     assert.equal(nextGroup(state).map((p) => p.name).join(","), "Star Bright");
+    assert.equal(racingGroupCount(state), 2);
+    const oneGroup = startRace(room(3), now0);
+    assert.equal(nextGroup(oneGroup).length, 0, "a single group must not be listed as up next");
+    assert.equal(racingGroupCount(oneGroup), 1);
+    const viewOne = boardView(oneGroup, P(1), now0);
+    assert.equal(viewOne.upNext.length, 0);
+    assert.equal(viewOne.racingGroupCount, 1);
     assert.equal(splitGroups([1, 2, 3, 4, 5].map(String)).map((g) => g.length).join(","), "3,2");
   },
   "join after start is refused; start with nobody is refused"() {

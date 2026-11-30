@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import type { Redis } from "@upstash/redis";
 
 import { isNewer } from "@/app/winter-games/board/client";
-import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, joinBoard, loadBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
+import { winterKey } from "@/lib/winter-games/keys";
+import { applyHost, boardView, BoardError, ELF_MAX_PER_GAME, ELF_MS, freshBoard, isBoardState, joinBoard, loadBoard, needsTick, pick, ROUND_MS, SHOW_MS, tick, type BoardState } from "./logic";
 import { PLAYER_SETTLE_LAG_MS, pollBoard, type BoardStore } from "./poll";
 import { mutateWithScripts, persistIfAbsent, readFromRedis } from "./store";
 
@@ -154,6 +155,58 @@ async function testInventedReadsShareOneEpochAndNeverOverwrite() {
   console.log("invented reads: 8 concurrent first reads shared one epoch; a later invent could not overwrite it");
 }
 
+/** Unreadable or old-format data is replaced; a valid board written in between is kept; no 503. */
+async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
+  const data = winterKey("winter-board");
+  const token = `${data}:token`;
+
+  const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" });
+  const healed = await readFromRedis(badJson);
+  assert.equal(healed.v, 3);
+  assert.equal(isBoardState(healed), true);
+  assert.equal(healed.players.length, 0);
+  assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
+  const again = await readFromRedis(badJson);
+  assert.equal(again.epoch, healed.epoch);
+  assert.equal(again.v, 3);
+
+  const oldV2 = JSON.stringify({
+    v: 2,
+    revision: 44,
+    phase: "lobby",
+    players: [{ id: "old", name: "Old Fox" }],
+    picks: {},
+    using: [],
+    coal: [],
+    throws: [],
+    clockMinutes: 30,
+  });
+  const v2 = fakeRedis(() => 1, { [data]: oldV2, [token]: "old-token" });
+  const fromV2 = await readFromRedis(v2);
+  assert.equal(fromV2.v, 3);
+  assert.equal(isBoardState(fromV2), true);
+  assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
+  assert.notEqual(v2.kv.get(data), oldV2);
+
+  let calls = 0;
+  const raced = fakeRedis(() => {
+    calls += 1;
+    return calls === 2 ? 40 : 1;
+  }, { [data]: "{not-json", [token]: "stale" });
+  const heal = readFromRedis(raced);
+  const valid = joinBoard(freshBoard(), { playerId: playerId(1), name: "Snow Fox", tree: null }, Date.now());
+  assert.equal(isBoardState(valid), true);
+  await sleep(10);
+  raced.kv.set(data, JSON.stringify(valid));
+  raced.kv.set(token, "winner-token");
+  const kept = await heal;
+  assert.equal(kept.v, 3);
+  assert.equal(kept.players.length, 1);
+  assert.equal(kept.players[0].name, "Snow Fox");
+  assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
+  console.log("self-heal: bad JSON and v:2 are replaced; a valid board written in between is kept; no 503");
+}
+
 async function testThirteenPollsAtTheDeadline() {
   // Snow Fox speeds up. Ice Owl and Elf Nine never pick, so they HOLD when the round runs out.
   let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
@@ -251,9 +304,10 @@ async function testPlayersLeaveTimersToTheBigScreen() {
 }
 
 /** The bits of Upstash the board uses, with a round trip on every call (so reads and writes can interleave). */
-function fakeRedis(lag: () => number) {
-  const kv = new Map<string, string>();
+function fakeRedis(lag: () => number, seed: Record<string, string> = {}) {
+  const kv = new Map<string, string>(Object.entries(seed));
   const redis = {
+    kv,
     get: async (key: string) => {
       await sleep(lag());
       const value = kv.get(key);
@@ -269,6 +323,13 @@ function fakeRedis(lag: () => number) {
         kv.set(keys[1], args[1]);
         return [args[0], args[1]];
       }
+      if (script.includes("wb-replace-raw")) {
+        const current = kv.get(keys[0]) ?? "";
+        if (current !== args[0]) return [0, current, kv.get(keys[1]) ?? ""];
+        kv.set(keys[0], args[1]);
+        kv.set(keys[1], args[2]);
+        return [1, args[1], args[2]];
+      }
       if ((kv.get(keys[1]) ?? "") !== args[0]) return 0;
       if (args[0] === "" && kv.get(keys[0])) return 0;
       kv.set(keys[0], args[2]);
@@ -276,7 +337,7 @@ function fakeRedis(lag: () => number) {
       return 1;
     },
   };
-  return redis as unknown as Redis;
+  return redis as unknown as Redis & { kv: Map<string, string> };
 }
 
 async function testHostListKeepsGrowingWhileItsPageStaysOpen() {
@@ -407,6 +468,7 @@ testThirteenPollsAtTheDeadline()
   .then(testHostPicksUpJoinsAfterClearWithoutReload)
   .then(testCodeCheckerIsNewerCases)
   .then(testInventedReadsShareOneEpochAndNeverOverwrite)
+  .then(testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

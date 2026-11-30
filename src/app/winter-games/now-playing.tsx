@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { PLAY_GAMES, PLAY_LABELS, type PlayGame } from "@/lib/winter-play/play";
+import { PLAY_GAMES, PLAY_LABELS, sleighKartBarShouldGlow, type PlayGame } from "@/lib/winter-play/play";
 import { usePlay } from "./use-play";
 
 /**
@@ -28,7 +28,7 @@ export function NowPlayingBar({
   return (
     <nav className={`wg-nowplaying wg-nowplaying-${size}`} aria-label="Now playing">
       <p className="wg-nowplaying-label">
-        Now playing{size === "small" && active ? `: ${PLAY_LABELS[active]}` : ""}
+        Now playing{active ? `: ${PLAY_LABELS[active]}` : ""}
         {size === "small" ? (
           <Link className="wg-nowplaying-more" href="/winter-games/host">
             Open the host page
@@ -42,7 +42,7 @@ export function NowPlayingBar({
             <button
               key={game}
               type="button"
-              className={`wg-nowplaying-btn${on ? " is-on" : ""}`}
+              className={`wg-nowplaying-btn${on ? " is-on" : ""}${game === "board" && sleighKartBarShouldGlow(active) ? " is-glow" : ""}`}
               aria-pressed={on}
               disabled={play == null || pending != null}
               onClick={() => {

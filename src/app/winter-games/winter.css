@@ -561,6 +561,23 @@ body.wg-no-scratches::after {
   font-weight: 700; font-size: 15px; line-height: 1.15;
 }
 .wg-root button.wg-nowplaying-btn.is-on { background: var(--green); border-color: #7fe0a6; box-shadow: 0 0 16px rgba(26, 170, 85, .6); }
+/* Waiting room is on: point the host at Sleigh Kart. Pink / blue / teal only; no yellow, gold or amber. */
+.wg-root button.wg-nowplaying-btn.is-glow {
+  border-color: var(--bulb-pink);
+  box-shadow: 0 0 10px var(--bulb-pink), 0 0 18px rgba(59, 130, 246, .7), 0 0 8px #2dd4bf;
+  animation: wg-sk-glow 1.4s ease-in-out infinite;
+}
+@keyframes wg-sk-glow {
+  0%, 100% { box-shadow: 0 0 8px var(--bulb-pink), 0 0 14px rgba(59, 130, 246, .55), 0 0 6px #2dd4bf; }
+  50% { box-shadow: 0 0 16px var(--bulb-pink), 0 0 22px rgba(59, 130, 246, .85), 0 0 12px #2dd4bf; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-root button.wg-nowplaying-btn.is-glow {
+    animation: none;
+    box-shadow: 0 0 12px var(--bulb-pink), 0 0 16px rgba(59, 130, 246, .7), 0 0 8px #2dd4bf;
+  }
+}
+
 .wg-root button.wg-nowplaying-btn:disabled:not(.is-on) { opacity: .6; cursor: wait; }
 /* Big bar on /winter-games/host: title inline with the buttons, kept short so the game desk below fits on a laptop. */
 .wg-nowplaying-big { display: flex; align-items: center; gap: 14px; padding: 6px 10px; margin: 0 0 6px; }
@@ -575,6 +592,16 @@ body.wg-no-scratches::after {
 .wg-nowplaying-wrap, .wg-hostpage-top { padding-bottom: 0; }
 .wg-hostpage-wait h2 { font-size: 40px; margin: 0 0 10px; }
 .wg-hostpage-wait p { font-size: 20px; margin: 0 0 10px; }
+/* The Sleigh Kart empty-lobby card on the waiting-room desk: in the page flow, not the absolute overlay used on the track. */
+.wg-hostpage-wait .wb-lobby {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: auto;
+  max-height: none;
+  margin: 14px 0 16px;
+}
+
 .wg-hostpage-links a { color: #9fe3bb; font-weight: 700; }
 @media (max-width: 640px) {
   .wg-nowplaying-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }

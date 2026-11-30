@@ -9,6 +9,7 @@ import { HostApp as DoodlesHost } from "../doodles/host-app";
 import { NowPlayingBar } from "../now-playing";
 import { TriviaFrame } from "../trivia/frame";
 import { HostApp as TriviaHost } from "../trivia/host-app";
+import { sleighKartLobbyEmptyLine } from "@/lib/winter-play/play";
 import { usePlay } from "../use-play";
 
 /** Shaun's one host page: switch the game players see, and run it right here. */
@@ -41,6 +42,10 @@ export function WinterHostApp() {
               everyone is in. Their screens switch by themselves.
             </p>
             <CopyLink label="Player address" path="/winter-games/play" />
+            <div className="wb-lobby">
+              <p className="wb-lobby-title">Racers, grab your sleighs!</p>
+              <p className="wb-lobby-line">{sleighKartLobbyEmptyLine(active)}</p>
+            </div>
             <p>Bingo runs on its own. Send players the Bingo address, then call from the caller page.</p>
             <CopyLink label="Bingo address" path="/winter-games/bingo" />
             <p className="wg-hostpage-links">

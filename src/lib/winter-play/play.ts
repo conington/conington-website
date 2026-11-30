@@ -44,3 +44,16 @@ export class PlayError extends Error {
     this.status = status;
   }
 }
+
+export const SLEIGH_KART_EMPTY_LINE = "Nobody yet. Share the join link.";
+export const SLEIGH_KART_CANT_JOIN_YET = "Players can't join yet. Click Sleigh Kart above.";
+
+/** Empty-lobby copy on the Sleigh Kart host card. Players cannot join until that game is on. */
+export function sleighKartLobbyEmptyLine(active: PlayGame | null): string {
+  return active != null && active !== "board" ? SLEIGH_KART_CANT_JOIN_YET : SLEIGH_KART_EMPTY_LINE;
+}
+
+/** The Sleigh Kart button in the Now playing bar glows only while the waiting room is on. */
+export function sleighKartBarShouldGlow(active: PlayGame | null): boolean {
+  return active === "waiting";
+}

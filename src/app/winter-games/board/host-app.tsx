@@ -11,6 +11,8 @@ import { Coal, Hazard, Present, TrackSvg } from "./track";
 import { EventCard, eventCardUp, Leaders, RaceBanner, StartCountdown, TestNotice } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
+import { sleighKartLobbyEmptyLine, type PlayGame } from "@/lib/winter-play/play";
+import { usePlay } from "../use-play";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
 
@@ -32,6 +34,8 @@ type HostBody = { action: "start" | "go" | "restart" | "clear" } | { action: "re
 /** The big screen: the whole track with every sleigh, the round timer and one rules line. */
 export function BoardHostApp() {
   const hydrated = useHydrated();
+  const { play } = usePlay();
+  const active = play?.active ?? null;
   const { view, error, setError, apply } = useBoard(null, hydrated, true);
   const now = useServerNow(view);
   const joinLink = useJoinLink();
@@ -104,7 +108,7 @@ export function BoardHostApp() {
         <ThrowBanner view={view} now={now} hidden={eventCardUp(view, now)} />
         <EventCard view={view} now={now} />
         <TestNotice view={view} now={now} />
-        {view.phase === "lobby" ? <Lobby view={view} busy={busy} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
+        {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
       <div className="wb-ruleline">
         <p>{RULE_LINE}</p>
@@ -151,7 +155,7 @@ function Status({ view, now, winnerName }: { view: BoardView; now: number; winne
   );
 }
 
-function Lobby({ view, busy, onStart, onReset }: { view: BoardView; busy: boolean; onStart: () => void; onReset: () => void }) {
+function Lobby({ view, busy, active, onStart, onReset }: { view: BoardView; busy: boolean; active: PlayGame | null; onStart: () => void; onReset: () => void }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="wb-lobby">
@@ -163,10 +167,10 @@ function Lobby({ view, busy, onStart, onReset }: { view: BoardView; busy: boolea
           ))}
         </ul>
       ) : (
-        <p className="wb-lobby-line">Nobody yet. Share the join link.</p>
+        <p className="wb-lobby-line">{sleighKartLobbyEmptyLine(active)}</p>
       )}
       <div className="wb-lobby-actions">
-        <button type="button" className="wb-btn wb-btn-go" disabled={busy || view.players.length === 0} onClick={onStart}>
+        <button type="button" className="wb-btn wb-btn-go" disabled={busy || view.players.length === 0 || (active != null && active !== "board")} onClick={onStart}>
           Start the race
         </button>
         {confirming ? (

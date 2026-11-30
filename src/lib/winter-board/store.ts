@@ -65,15 +65,18 @@ function assertConfigured(): BoardBackend {
 }
 
 /**
- * Reads the board. If nothing usable is saved yet, the new room is persisted with SET NX
- * (first writer wins, everyone else reads that one). A CAS on an empty token used to let two
- * first-writes both succeed, so a later clock-based epoch could outrun the real room and
- * freeze open screens until reload.
+ * Reads the board. A missing key is persisted with SET NX (first writer wins).
+ * Unreadable or old-format data is replaced only if that exact raw value is still
+ * in the key, so a valid board written in between is never clobbered.
  */
 export async function readFromRedis(redis: Redis): Promise<BoardState> {
-  const loaded = loadBoard(await redis.get<unknown>(dataKey()));
+  // Read the raw string so a later compare-and-set can use the exact value Redis has.
+  const raw = await redis.eval<string[], unknown[]>(READ_WITH_TOKEN, [dataKey(), tokenKey()], []);
+  const [data] = Array.isArray(raw) ? raw : [""];
+  const loaded = loadBoard(data === "" ? null : data);
   if (!isUnsaved(loaded)) return loaded;
-  return persistIfAbsent(redis, loaded);
+  if (data === "" || data == null) return persistIfAbsent(redis, loaded);
+  return replaceUnreadable(redis, loaded, String(data));
 }
 
 export async function readBoard(): Promise<BoardState> {
@@ -131,6 +134,22 @@ end
 return {redis.call("get", KEYS[1]) or "", redis.call("get", KEYS[2]) or ""}
 `;
 
+/**
+ * Unreadable or old-format data (fails isBoardState) is treated as absent and replaced
+ * only if the exact raw value we saw is still in the key. A valid board written in
+ * between is kept; two racing first-saves cannot both win.
+ */
+const REPLACE_IF_RAW = `-- wb-replace-raw
+local current = redis.call("get", KEYS[1])
+if current == false then current = "" end
+if current ~= ARGV[1] then
+  return {0, current, redis.call("get", KEYS[2]) or ""}
+end
+redis.call("set", KEYS[1], ARGV[2], "EX", ARGV[4])
+redis.call("set", KEYS[2], ARGV[3], "EX", ARGV[4])
+return {1, ARGV[2], ARGV[3]}
+`;
+
 const tokenKey = () => `${winterKey("winter-board")}:token`;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Short waits that grow a little each time: about 3 seconds in all before giving up with a 503 (which screens retry). */
@@ -153,6 +172,28 @@ export async function persistIfAbsent(redis: Redis, invented: BoardState): Promi
   throw new BoardError("The board is busy. Try again in a second.", 503);
 }
 
+/**
+ * Replace unreadable or old-format data if the exact raw value is still there.
+ * A stale token is overwritten on a successful replace so the next write can proceed.
+ */
+export async function replaceUnreadable(redis: Redis, invented: BoardState, expectedRaw: string): Promise<BoardState> {
+  let expected = expectedRaw;
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    if (expected === "") return persistIfAbsent(redis, invented);
+    const raw = await redis.eval<string[], unknown[]>(
+      REPLACE_IF_RAW,
+      [dataKey(), tokenKey()],
+      [expected, JSON.stringify(invented), crypto.randomUUID(), String(STATE_TTL_SECONDS)],
+    );
+    const [, data] = Array.isArray(raw) ? raw : [0, ""];
+    const saved = loadBoard(data === "" ? null : data);
+    if (!isUnsaved(saved)) return saved;
+    expected = data == null ? "" : String(data);
+    await sleep(backoff(attempt));
+  }
+  throw new BoardError("The board is busy. Try again in a second.", 503);
+}
+
 /** Set when the Redis server refuses the scripts, so the lock path is used instead. */
 let scriptsBroken = false;
 
@@ -164,12 +205,23 @@ export async function mutateWithScripts(redis: Redis, fn: (state: BoardState) =>
     const next = fn(loaded);
     // A mutation that changed nothing (for example a timer another screen already settled) writes nothing.
     if (next === loaded && !isUnsaved(loaded)) return next;
-    const written = await redis.eval<string[], number>(
-      WRITE_IF_UNCHANGED,
-      [dataKey(), tokenKey()],
-      [String(token ?? ""), crypto.randomUUID(), JSON.stringify(next), String(STATE_TTL_SECONDS)],
-    );
-    if (Number(written) === 1) return next;
+    if (isUnsaved(loaded) && data) {
+      const replaced = await redis.eval<string[], unknown[]>(
+        REPLACE_IF_RAW,
+        [dataKey(), tokenKey()],
+        [String(data), JSON.stringify(next), crypto.randomUUID(), String(STATE_TTL_SECONDS)],
+      );
+      const [status, savedRaw] = Array.isArray(replaced) ? replaced : [0, ""];
+      const saved = loadBoard(savedRaw === "" ? null : savedRaw);
+      if (Number(status) === 1 && !isUnsaved(saved)) return saved;
+    } else {
+      const written = await redis.eval<string[], number>(
+        WRITE_IF_UNCHANGED,
+        [dataKey(), tokenKey()],
+        [String(token ?? ""), crypto.randomUUID(), JSON.stringify(next), String(STATE_TTL_SECONDS)],
+      );
+      if (Number(written) === 1) return next;
+    }
     await sleep(backoff(attempt));
   }
   throw new BoardError("The board is busy. Try again in a second.", 503);

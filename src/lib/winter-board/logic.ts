@@ -539,6 +539,23 @@ export function lockedInTally(players: readonly { picked: boolean }[]): { picked
   return { picked: players.filter((p) => p.picked).length, total: players.length };
 }
 
+/**
+ * Place and lock-in line for a player's phone. Y is every racer in the room, the same
+ * number the host shows — never a roster filtered down to just this sleigh.
+ */
+export function playerFieldTally(
+  view: { players: readonly { id: string; picked: boolean }[]; phase: string; you: { id: string; rank: number } | null },
+  pendingChoice = false,
+): { place: number; field: number; locked: number } {
+  const field = view.players.length;
+  const youId = view.you?.id;
+  const locked =
+    view.phase === "pick"
+      ? view.players.filter((p) => p.picked || (pendingChoice && youId != null && p.id === youId)).length
+      : 0;
+  return { place: view.you?.rank ?? 0, field, locked };
+}
+
 function applyChoice(speed: number, choice: Choice | undefined): number {
   if (choice === "up") return Math.min(MAX_SPEED, speed + 1);
   if (choice === "down") return Math.max(MIN_SPEED, speed - 1);

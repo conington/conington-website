@@ -65,6 +65,68 @@ function threeRacers(patch: Partial<BoardState> = {}): BoardState {
   return { ...state, ...patch };
 }
 
+/** Host page stays open across "Clear everyone": its poll marker must still accept the new joins. */
+async function testHostPicksUpJoinsAfterClearWithoutReload() {
+  const redis = fakeRedis(() => 1);
+  const now = Date.now();
+  let state = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(1), name: "Old Fox", tree: null }, now));
+  state = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Old Bear", tree: null }, now));
+  let view = boardView(state, null, now);
+  assert.equal(view.players.length, 2);
+
+  // A poll is already in flight when the host clicks Clear everyone.
+  const staleBeforeClear = boardView(state, null, now);
+  const cleared = await mutateWithScripts(redis, (s) => applyHost(s, { action: "clear" }, { now: now + 50 }));
+  const clearView = boardView(cleared, null, now + 50);
+  if (isNewer(view, clearView)) view = clearView;
+  assert.equal(view.players.length, 0, "the open host must show 0 racers after clear");
+  assert.ok(view.epoch > staleBeforeClear.epoch);
+
+  // The late pre-clear poll must not restore the old roster.
+  if (isNewer(view, staleBeforeClear)) view = staleBeforeClear;
+  assert.equal(view.players.length, 0, "a late pre-clear poll must not undo Clear everyone");
+
+  // A slightly later invented empty epoch (what a clock-based unsaved poll would look like)
+  // must not move the host's marker past the real room, or the next joins are ignored.
+  const inventedEmpty = { ...view, epoch: view.epoch + 75, revision: Date.now(), players: [] };
+  assert.equal(isNewer(view, inventedEmpty), false, "a newer empty invented epoch must not poison the host marker");
+  if (isNewer(view, inventedEmpty)) view = inventedEmpty;
+
+  const names = ["Snow Fox", "Star Bright", "Frost Bear"];
+  for (const [i, name] of names.entries()) {
+    state = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(10 + i), name, tree: null }, now + 100 + i));
+    const next = boardView(state, null, now + 100 + i);
+    if (isNewer(view, next)) view = next;
+  }
+  assert.equal(view.players.length, 3, `host should see 3 new racers without a reload, got ${view.players.map((p) => p.name).join(", ")}`);
+  assert.deepEqual(view.players.map((p) => p.name).sort(), [...names].sort());
+  assert.equal(view.epoch, state.epoch);
+
+  // Start the race; the same open host must follow it.
+  state = await mutateWithScripts(redis, (s) => applyHost(s, { action: "start" }, { now: now + 200 }));
+  const started = boardView(state, null, now + 200);
+  if (isNewer(view, started)) view = started;
+  assert.equal(view.phase, "pick");
+  assert.equal(view.players.length, 3);
+  console.log("clear-then-rejoin: open host kept its poll marker, saw 3 new racers, and followed the start");
+}
+
+/** A later invented 1-player snapshot must not hide a 3-player field from a phone. */
+function testPlayerViewKeepsTheFullRosterAgainstAnInventedSolo() {
+  const field = {
+    epoch: 100,
+    revision: 5,
+    players: [{ id: "a" }, { id: "b" }, { id: "c" }],
+  };
+  const inventedSolo = { epoch: 200, revision: Date.now(), players: [{ id: "a" }] };
+  assert.equal(isNewer(field, inventedSolo), false, "a newer solo invented board must not replace a 3-player field");
+  const full = { epoch: 100, revision: 8, players: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+  const stuckSolo = { epoch: 250, revision: 9, players: [{ id: "a" }] };
+  // Phone was poisoned by a later solo epoch; the real 3-player room must still win.
+  assert.equal(isNewer(stuckSolo, full), true, "a fuller roster wins over a later invented solo snapshot");
+  console.log("player roster: invented solo snapshots cannot hide a 3-player field");
+}
+
 async function testThirteenPollsAtTheDeadline() {
   // Snow Fox speeds up. Ice Owl and Elf Nine never pick, so they HOLD when the round runs out.
   let state = threeRacers({ elfCount: ELF_MAX_PER_GAME });
@@ -307,6 +369,8 @@ testThirteenPollsAtTheDeadline()
   .then(testIdleRoundsAdvanceOnHostPollsAlone)
   .then(testConcurrentJoinsKeepTheWholeRoster)
   .then(testStaleInventedBoardDoesNotWipeAJoin)
+  .then(testHostPicksUpJoinsAfterClearWithoutReload)
+  .then(testPlayerViewKeepsTheFullRosterAgainstAnInventedSolo)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

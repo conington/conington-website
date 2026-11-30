@@ -24,13 +24,15 @@ export function useBoard(playerId: string | null, enabled = true, host = false) 
   const [error, setError] = useState<string | null>(null);
   const latest = useRef<BoardView | null>(null);
 
-  const apply = useCallback((next: BoardView) => {
+  const apply = useCallback((next: BoardView, force = false) => {
     setView((current) => {
-      const chosen = isNewer(current, next) ? next : current;
+      const chosen = force || isNewer(current, next) ? next : current;
       latest.current = chosen;
       return chosen;
     });
-    setError(null);
+    // Poll reachability errors clear when a board arrives. Join errors live on the
+    // join form so a later poll cannot wipe "That name's taken."
+    setError((current) => (current && /Can't reach the board/i.test(current) ? null : current));
   }, []);
 
   const url = `/api/winter-board/state${playerId ? `?p=${encodeURIComponent(playerId)}` : host ? "?h=1" : ""}`;

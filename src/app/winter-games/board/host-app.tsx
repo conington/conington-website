@@ -48,7 +48,7 @@ export function BoardHostApp() {
     setBusy(true);
     setError(null);
     void postJson<BoardView>("/api/winter-board/host", body)
-      .then(apply)
+      .then((next) => apply(next, true))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));
   };
@@ -116,7 +116,7 @@ export function BoardHostApp() {
         </ul>
       </div>
       <HostTools view={view} busy={busy} act={act} />
-      {testMode ? <TestPanel view={view} onError={setError} onView={apply} /> : null}
+      {testMode ? <TestPanel view={view} onError={setError} onView={(next) => apply(next, true)} /> : null}
     </main>
   );
 }

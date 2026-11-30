@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 import type { BoardView, Choice, Route } from "@/lib/winter-board/logic";
-import { EVENT_TITLE, eventLine, ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH } from "@/lib/winter-board/logic";
+import { EVENT_TITLE, eventLine, ITEM_LABEL, ITEM_LINE, MAX_NAME_LENGTH, playerFieldTally } from "@/lib/winter-board/logic";
 import type { Lane } from "@/lib/winter-board/board";
 import { TREES } from "@/lib/winter-board/trees";
 import { readWinterName, readWinterTree, writeWinterName, writeWinterTree } from "@/lib/winter-games/player-name";
 import { postJson, readJoinedEpoch, readPlayerId, RequestError, useHydrated, usePlayerId, writeJoinedEpoch, writePlayerId } from "./client";
+import { joinErrorMessage } from "./join-error";
 import { elfPhase } from "./elf";
 import { useLowFx } from "./low-fx";
 import { Reveal } from "./reveal";
@@ -24,6 +25,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
   const hydrated = useHydrated();
   const playerId = usePlayerId();
   const { view, error, setError, apply, refresh } = useBoard(playerId, hydrated);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const lowFx = useLowFx();
   const me = view?.players.find((p) => p.id === playerId) ?? null;
   const joined = useCallback(
@@ -32,11 +34,12 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
       writeJoinedEpoch(next.epoch ?? 0);
       const piece = next.players.find((p) => p.id === id)?.tree;
       if (piece) writeWinterTree(piece);
-      apply(next);
+      setJoinError(null);
+      apply(next, true);
     },
     [apply],
   );
-  const joining = useAutoJoin(autoJoin && hydrated, view, me != null, joined, setError);
+  const joining = useAutoJoin(autoJoin && hydrated, view, me != null, joined, setJoinError);
 
   useEffect(() => {
     if (me?.tree) writeWinterTree(me.tree);
@@ -50,8 +53,8 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
           {error}
         </p>
       ) : null}
-      {view && !me && !joining ? <JoinForm view={view} onJoined={joined} onError={setError} /> : null}
-      {view && me && playerId ? <Cockpit view={view} playerId={playerId} onView={apply} onError={setError} refresh={refresh} /> : null}
+      {view && !me && !joining ? <JoinForm view={view} onJoined={joined} error={joinError} onError={setJoinError} /> : null}
+      {view && me && playerId ? <Cockpit view={view} playerId={playerId} onView={(next) => apply(next, true)} onError={setError} refresh={refresh} /> : null}
     </main>
   );
 }
@@ -330,9 +333,9 @@ function Cockpit({
   };
   const aiming = aimingRound === view.round && live && you?.item === "snowball";
   const aimQueued = aimingRound != null && aimingRound > view.round && you?.item === "snowball";
-  // Who has locked in a speed this round, out of everyone who is here (mine counts the moment I click).
-  const here = view.players.filter((p) => !p.idle || p.picked || p.id === playerId);
-  const lockedCount = view.phase === "pick" ? here.filter((p) => p.picked || (p.id === playerId && !!thisRound?.choice)).length : 0;
+  // Who has locked in a speed this round, out of everyone in the room (same Y the host shows).
+  // Mine counts the moment I click, even before the poll catches up.
+  const { place, field: fieldSize, locked: lockedCount } = playerFieldTally(view, !!thisRound?.choice);
   const others = view.players.filter((p) => p.id !== playerId);
   // Nobody votes for their own sleigh: your ballot is everyone else the elf can shove.
   const pool = voting ? view.players.filter((p) => p.id !== playerId && voting.elf.eligible.includes(p.id)) : [];
@@ -486,10 +489,10 @@ function Cockpit({
           {view.phase !== "lobby" && you ? (
             <div className="wb-place">
               <p className="wb-place-line">
-                Place <strong>{you.rank}</strong> of {view.players.length}
+                Place <strong>{place}</strong> of {fieldSize}
                 {view.phase === "pick" ? (
                   <span className="wb-locked-count" aria-live="polite">
-                    {lockedCount} of {here.length} locked in
+                    {lockedCount} of {fieldSize} locked in
                   </span>
                 ) : null}
               </p>
@@ -660,9 +663,13 @@ function useAutoJoin(
         return;
       }
       setState("joining");
-      void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: savedName, tree: readWinterTree() })
+      void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", {
+        name: savedName,
+        tree: readWinterTree(),
+        playerId: readPlayerId() ?? undefined,
+      })
         .then((result) => onJoined(result.playerId, result.view))
-        .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."))
+        .catch((err: unknown) => onError(joinErrorMessage(err)))
         .finally(() => setState("off"));
     }, 0);
     return () => window.clearTimeout(timer);
@@ -674,19 +681,26 @@ function useAutoJoin(
 function JoinForm({
   view,
   onJoined,
+  error,
   onError,
 }: {
   view: BoardView;
   onJoined: (id: string, view: BoardView) => void;
+  error: string | null;
   onError: (message: string | null) => void;
 }) {
   const [name, setName] = useState(() => readWinterName());
   const [picked, setPicked] = useState<string | null>(() => readWinterTree());
   const [pending, setPending] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
   const taken = useMemo(() => new Set(view.takenTrees), [view.takenTrees]);
   // Keep a free tree picked at all times, so one click on Join always works.
   const firstFree = TREES.find((tree) => !taken.has(tree.id))?.id ?? null;
   const choice = picked && !taken.has(picked) ? picked : firstFree;
+
+  useEffect(() => {
+    if (error) nameRef.current?.focus();
+  }, [error]);
 
   return (
     <form
@@ -702,18 +716,25 @@ function JoinForm({
         setPending(true);
         onError(null);
         writeWinterName(clean);
+        if (choice) writeWinterTree(choice);
         void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: clean, tree: choice, playerId: readPlayerId() ?? undefined })
           .then((result) => onJoined(result.playerId, result.view))
-          .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."))
+          .catch((err: unknown) => onError(joinErrorMessage(err)))
           .finally(() => setPending(false));
       }}
     >
       <h1 className="wb-join-title">Sleigh Kart</h1>
+      {error ? (
+        <p className="wb-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <label className="wb-label" htmlFor="wb-name">
         Your name
       </label>
       <input
         id="wb-name"
+        ref={nameRef}
         className="wb-input"
         value={name}
         maxLength={MAX_NAME_LENGTH}

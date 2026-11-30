@@ -46,6 +46,7 @@ import {
   armItem,
   allPicked,
   lockedInTally,
+  playerFieldTally,
   NOTICE_MS,
   forkAhead,
   BOOST_SQUARES,
@@ -1285,6 +1286,43 @@ const tests: Record<string, () => void> = {
     s = pick(s, "a", "hold", 1, { now: T0 + 200 });
     assert.equal(allPicked(s), true);
     assert.deepEqual(lockedInTally(boardView(s, null, T0 + 200).players), { picked: 1, total: 2 });
+  },
+
+  "player phones: a 3-player race shows Place X of 3 and N of 3 locked in, not of 1"() {
+    const s = race(3);
+    const views = ["a", "b", "c"].map((id) => boardView(s, id, T0 + 100));
+    for (const view of views) {
+      assert.equal(view.players.length, 3, "the player view must include the whole roster");
+      const tally = playerFieldTally(view);
+      assert.equal(tally.field, 3);
+      assert.equal(tally.locked, 0);
+      assert.ok(tally.place >= 1 && tally.place <= 3);
+    }
+    const picked = pick(s, "a", "hold", 1, { now: T0 + 200 });
+    const forA = playerFieldTally(boardView(picked, "a", T0 + 200));
+    const forB = playerFieldTally(boardView(picked, "b", T0 + 200));
+    assert.deepEqual(forA, { place: forA.place, field: 3, locked: 1 });
+    assert.deepEqual(forB, { place: forB.place, field: 3, locked: 1 });
+    assert.equal(playerFieldTally(boardView(s, "b", T0 + 200), true).locked, 1, "my pending click counts before the poll");
+  },
+
+  "player phones: a 12-player race shows Place X of 12 and N of 12 locked in"() {
+    let s = freshBoard();
+    for (let i = 0; i < 12; i += 1) s = joinBoard(s, { playerId: `racer-${i + 1}`, name: `Racer ${i + 1}`, tree: null }, i);
+    s = applyHost(s, { action: "start" }, { now: T0 });
+    s = { ...s, elfCount: ELF_MAX_PER_GAME, nextEventRound: 10_000 };
+    const ids = s.players.map((p) => p.id);
+    for (const id of ids) {
+      const view = boardView(s, id, T0 + 100);
+      assert.equal(view.players.length, 12);
+      assert.deepEqual(playerFieldTally(view), { place: view.you!.rank, field: 12, locked: 0 });
+    }
+    let next = s;
+    for (const id of ids.slice(0, 5)) next = pick(next, id, "hold", 1, { now: T0 + 200 });
+    const view = boardView(next, ids[11], T0 + 200);
+    assert.equal(playerFieldTally(view).field, 12);
+    assert.equal(playerFieldTally(view).locked, 5);
+    assert.equal(lockedInTally(view.players).total, 12);
   },
 
   "test mode: SHORTCUT win is not buried by a stampede already on the board"() {

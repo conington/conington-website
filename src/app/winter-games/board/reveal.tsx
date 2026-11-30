@@ -8,7 +8,20 @@ import { useLeaving } from "./leave";
  * The 2 second full-screen moment at the end of each round (SPIN OUT!, BOOST!, the winner),
  * and the elf's visit. One headline, one line, then it's gone.
  */
-export function Reveal({ view, now, elf, compact = false }: { view: BoardView; now: number; elf: ElfPhase | null; compact?: boolean }) {
+export function Reveal({
+  view,
+  now,
+  elf,
+  compact = false,
+  placement = "overlay",
+}: {
+  view: BoardView;
+  now: number;
+  elf: ElfPhase | null;
+  compact?: boolean;
+  /** overlay: full-board dim (unused). sidebar: host column, no dim. line: small phone line. */
+  placement?: "overlay" | "sidebar" | "line";
+}) {
   const r = view.result;
   const since = r ? now - r.at : 0;
   const pack = r ? resultCards(r) : [];
@@ -32,8 +45,16 @@ export function Reveal({ view, now, elf, compact = false }: { view: BoardView; n
   const compactCls = compact ? " is-compact" : "";
   if (card.kind === "elf") {
     const e = card.elf;
+    if (placement === "line") {
+      return (
+        <p className={`wb-event-linebar${out}`} role="status" aria-live="polite">
+          <strong>{e.landed ? "THE ELF!" : `ELF VOTE! ${e.secondsLeft}`}</strong>
+          <span>{e.landed ? e.elf.text : "Click a sleigh on your screen. The sleigh with the most votes gets shoved back!"}</span>
+        </p>
+      );
+    }
     return (
-      <div className={`wb-reveal is-elf${compactCls}${out}`} role="status" aria-live="assertive">
+      <div className={`wb-reveal is-elf${placement === "sidebar" ? " is-sidebar" : compactCls}${out}`} role="status" aria-live="assertive">
         <div className="wb-reveal-card">
           <ElfArt size={compact ? 90 : 150} />
           <p className="wb-reveal-title">{e.landed ? "THE ELF!" : `ELF VOTE! ${e.secondsLeft}`}</p>
@@ -43,8 +64,17 @@ export function Reveal({ view, now, elf, compact = false }: { view: BoardView; n
       </div>
     );
   }
+  if (placement === "line") {
+    return (
+      <p className={`wb-event-linebar${out}`} role="status" aria-live="polite">
+        <strong>{card.title}</strong>
+        <span>{card.line}</span>
+      </p>
+    );
+  }
+  const placeCls = placement === "sidebar" ? " is-sidebar" : compactCls;
   return (
-    <div className={`wb-reveal is-${card.resultKind}${compactCls}${out}`} role="status" aria-live="assertive">
+    <div className={`wb-reveal is-${card.resultKind}${placeCls}${out}`} role="status" aria-live="assertive">
       <div className="wb-reveal-card">
         <p className="wb-reveal-title">{card.title}</p>
         <p className="wb-reveal-line">{card.line}</p>

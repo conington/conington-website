@@ -7,7 +7,7 @@ import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { Reveal } from "./reveal";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
-import { Leaders, RaceBanner, TestNotice } from "./host-overlays";
+import { Leaders, RaceBanner } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
 import { sleighKartLobbyEmptyLine, type PlayGame } from "@/lib/winter-play/play";
@@ -93,6 +93,7 @@ export function BoardHostApp() {
         </button>
       </header>
       <Rotation view={view} />
+      <Reveal view={view} now={now} elf={null} placement="sidebar" />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
@@ -102,8 +103,6 @@ export function BoardHostApp() {
         <TrackSvg view={view} now={now} className="wb-track-host" />
         <Leaders view={view} />
         <RaceBanner view={view} now={now} />
-        <Reveal view={view} now={now} elf={null} />
-        <TestNotice view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
       </div>
       <div className="wb-ruleline">

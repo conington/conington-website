@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { COALS, FINISH, HAZARDS, isPresent, isShortcut, LAPS, PRESENTS, RULE_LINE, TRACK_LENGTH, validateTrack } from "./board";
+import { COALS, FINISH, HAZARDS, isPresent, isShortcut, LAPS, PRESENTS, RULE_LINE, SHORTCUTS, TRACK_LENGTH, validateTrack } from "./board";
 import {
   applyHost,
   applyTest,
@@ -27,6 +27,7 @@ import {
   COAL_BACK,
   ICE_BACK,
   PRESENT_BONUS,
+  spaces,
   SHORTCUT_BONUS,
 } from "./logic";
 
@@ -230,9 +231,47 @@ const tests: Record<string, () => void> = {
     assert.equal(isUnsaved(ok), false);
     assert.equal(ok.revision, 9);
   },
-  "copy says click, never tap, and the finish line is LAPS of the 30-square track"() {
+  "copy says click, never tap, landing lines use spaces(), and finish cards say Merry Christmas"() {
     assert.ok(LOGIC_FINISH > TRACK_LENGTH * LAPS);
     assert.equal(isPresent(PRESENTS[0].at), true);
+    assert.equal(spaces(1), "1 space");
+    assert.equal(spaces(2), "2 spaces");
+    assert.ok(RULE_LINE.toLowerCase().includes("click"));
+    assert.equal(/tap/i.test(RULE_LINE), false);
+    const lineOf = (state: ReturnType<typeof startRace>) =>
+      [state.result?.line, ...(state.result?.more ?? []).map((c) => c.line)].filter(Boolean).join(" | ");
+    const landOn = (started: ReturnType<typeof startRace>, at: number) => {
+      const p = started.players[0]!;
+      const steps = Math.max(1, at - p.pos);
+      return roll(started, p.id, started.round, { now: now0 + 10, random: () => (steps - 1) / 6 });
+    };
+    assert.ok(lineOf(landOn(startRace(room(1), now0), PRESENTS[0]!.at)).includes("Open it: ahead 2 spaces."));
+    const iceAt = HAZARDS.find((h) => h.kind === "ice")!.at;
+    assert.ok(lineOf(landOn(startRace(room(1), now0), iceAt)).includes(`A slide back ${spaces(ICE_BACK)}.`));
+    const coalAt = COALS[0]!.at;
+    assert.ok(lineOf(landOn(startRace(room(1), now0), coalAt)).includes(`Ugh. Back ${spaces(COAL_BACK)}.`));
+    const shortAt = SHORTCUTS[0]!.at;
+    assert.ok(lineOf(landOn(startRace(room(1), now0), shortAt)).includes(`A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.`));
+    const two = startRace(room(2), now0);
+    const victim = two.players[1]!;
+    const at = Math.max(victim.pos, 4);
+    const parked = { ...two, players: two.players.map((p) => (p.id === victim.id ? { ...p, pos: at } : p)) };
+    const bumped = landOn(parked, at);
+    assert.ok(lineOf(bumped).includes(`${victim.name} gets bumped back ${spaces(BUMP_BACK)}.`));
+    let state = applyTest(startRace(room(2), now0), "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
+    state = roll(state, P(2), state.round, { now: now0 + 60, random: () => 0 });
+    state = tick(state, (state.showUntil ?? now0) + 1);
+    assert.equal(state.phase, "won");
+    assert.equal(state.result?.title, "WINNER!");
+    assert.equal(state.result?.line, "Farthest past the North Pole. Merry Christmas!");
+    assert.equal(boardView(state, P(1), now0 + 80).you?.waitLine, "You win!");
+    assert.equal(boardView(state, P(2), now0 + 80).you?.waitLine, "Snow Fox wins.");
+    let timed = startRace(room(1), now0);
+    timed = { ...timed, clockStart: now0 - 40 * 60_000 };
+    timed = tick(timed, timed.autoRollAt ?? now0 + AUTO_ROLL_MS, () => 0);
+    assert.equal(timed.phase, "won");
+    assert.equal(timed.result?.title, "TIME!");
+    assert.equal(timed.result?.line, "Time's up, and Snow Fox made it the farthest. Merry Christmas!");
   },
 };
 

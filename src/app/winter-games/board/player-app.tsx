@@ -169,6 +169,7 @@ function Cockpit({
         <TrackSvg view={view} now={now} className="wb-track-player" />
       </div>
       <p className="wb-place">{you?.placeLine ?? ""}</p>
+      <Reveal view={view} now={now} elf={null} placement="line" />
       {canRoll || spinning ? (
         <div className="wb-roll-wrap">
           <Die value={spinning ? null : shownRoll} spinning={spinning} />
@@ -188,7 +189,6 @@ function Cockpit({
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
         </div>
       )}
-      <Reveal view={view} now={now} elf={null} compact />
     </div>
   );
 }

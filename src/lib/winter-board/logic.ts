@@ -27,6 +27,11 @@ export const ICE_BACK = 2;
 export const COAL_BACK = 3;
 export const BUMP_BACK = 2;
 
+/** "1 space" or "3 spaces": the one unit in every line a player reads. */
+export function spaces(n: number): string {
+  return `${n} ${n === 1 ? "space" : "spaces"}`;
+}
+
 export class BoardError extends Error {
   readonly status: number;
   /** "round": this group's turn is over; the screen should fetch and try again. */
@@ -305,9 +310,10 @@ function clockExpired(state: BoardState, now: number): boolean {
 function finishRace(state: BoardState, now: number, reason: "pole" | "time"): BoardState {
   const order = standings(state.players);
   const winner = order[0] ?? null;
+  const name = winner?.name ?? "The lead sleigh";
   const line = reason === "time"
-    ? `${winner?.name ?? "The lead sleigh"} is farthest when the clock runs out.`
-    : `${winner?.name ?? "A racer"} reaches the Pole!`;
+    ? `Time's up, and ${name} made it the farthest. Merry Christmas!`
+    : "Farthest past the North Pole. Merry Christmas!";
   const result = queueCards(state, now, [{ kind: reason === "time" ? "time" : "win", title: reason === "time" ? "TIME!" : "WINNER!", line }], []);
   return bump(state, {
     phase: "won",
@@ -359,20 +365,20 @@ function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip
   const sq = landSquare(pos);
   if (!sq) return { pos, card: null, skip: false };
   if (isPresent(sq)) {
-    return { pos: Math.min(FINISH, pos + PRESENT_BONUS), card: { kind: "present", title: "PRESENT!", line: `Open it: ahead ${PRESENT_BONUS}.` }, skip: false };
+    return { pos: Math.min(FINISH, pos + PRESENT_BONUS), card: { kind: "present", title: "PRESENT!", line: `Open it: ahead ${spaces(PRESENT_BONUS)}.` }, skip: false };
   }
   if (isShortcut(sq)) {
-    return { pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card: { kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${SHORTCUT_BONUS}.` }, skip: false };
+    return { pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card: { kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.` }, skip: false };
   }
   const hazard = hazardAt(sq);
   if (hazard === "ice") {
-    return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `A slide back ${ICE_BACK}.` }, skip: false };
+    return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `A slide back ${spaces(ICE_BACK)}.` }, skip: false };
   }
   if (hazard === "drift") {
     return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Stuck. Skip your next roll." }, skip: true };
   }
   if (COALS.some((c) => c.at === sq)) {
-    return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Ugh. Back ${COAL_BACK}.` }, skip: false };
+    return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Ugh. Back ${spaces(COAL_BACK)}.` }, skip: false };
   }
   return { pos, card: null, skip: false };
 }
@@ -384,7 +390,7 @@ function applyBump(state: BoardState, moverId: string, at: number): { players: B
   const players = state.players.map((p) => (p.id === victim.id ? { ...p, pos: to } : p));
   return {
     players,
-    cards: [{ kind: "ram", title: "BUMP!", line: `${victim.name} gets bumped back ${BUMP_BACK}.` }],
+    cards: [{ kind: "ram", title: "BUMP!", line: `${victim.name} gets bumped back ${spaces(BUMP_BACK)}.` }],
     moves: [{ id: victim.id, from: victim.pos, to, rammed: true }],
   };
 }
@@ -599,17 +605,17 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     case "snowball": {
       const at = PRESENTS[0]?.at ?? 5;
       const to = Math.min(FINISH, at + PRESENT_BONUS);
-      return force(to, {}, [{ kind: "present", title: "PRESENT!", line: `Open it: ahead ${PRESENT_BONUS}.` }]);
+      return force(to, {}, [{ kind: "present", title: "PRESENT!", line: `Open it: ahead ${spaces(PRESENT_BONUS)}.` }]);
     }
     case "hazard": {
       const ice = HAZARDS.find((h) => h.kind === "ice")?.at ?? 8;
       const to = Math.max(0, ice - ICE_BACK);
-      return force(to, {}, [{ kind: "ice", title: "ICE!", line: `A slide back ${ICE_BACK}.` }]);
+      return force(to, {}, [{ kind: "ice", title: "ICE!", line: `A slide back ${spaces(ICE_BACK)}.` }]);
     }
     case "shortcut": {
       const at = SHORTCUTS[0]?.at ?? 11;
       const to = Math.min(FINISH, at + SHORTCUT_BONUS);
-      return force(to, {}, [{ kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${SHORTCUT_BONUS}.` }]);
+      return force(to, {}, [{ kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.` }]);
     }
     case "bump": {
       const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
@@ -617,7 +623,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       const at = Math.max(other.pos, 1);
       const otherTo = Math.max(0, at - BUMP_BACK);
       const players = state.players.map((p) => (p.id === id ? { ...p, pos: at } : p.id === other.id ? { ...p, pos: otherTo } : p));
-      const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} gets bumped back ${BUMP_BACK}.` }];
+      const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} gets bumped back ${spaces(BUMP_BACK)}.` }];
       const result = queueCards({ ...state, players }, now, cards, [
         { id, from: player.pos, to: at },
         { id: other.id, from: other.pos, to: otherTo, rammed: true },

@@ -249,11 +249,64 @@ async function testIdleRoundsAdvanceOnHostPollsAlone() {
   console.log(`idle host polls: 5 rounds advanced with 0 clicks: ${log.map((e) => `${e.phase} r${e.round}@${e.at}`).join(" -> ")}`);
 }
 
+
+function playerId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+}
+
+/** Two joins in the same millisecond, and a 12-join burst, must all land on one roster (no lost update). */
+async function testConcurrentJoinsKeepTheWholeRoster() {
+  const redis = fakeRedis(() => 1);
+  const now = Date.now();
+  const sameSecond = await Promise.all([
+    mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(1), name: "Snow Fox", tree: null }, now)),
+    mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Star Bright", tree: null }, now)),
+  ]);
+  const afterPair = await readFromRedis(redis);
+  assert.equal(afterPair.players.length, 2, `same-second joins must both land, got ${afterPair.players.map((p) => p.name).join(",")}`);
+  assert.deepEqual(afterPair.players.map((p) => p.name).sort(), ["Snow Fox", "Star Bright"]);
+  assert.equal(afterPair.epoch, sameSecond[0].epoch);
+
+  const burst = fakeRedis(() => 0);
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      mutateWithScripts(burst, (s) => joinBoard(s, { playerId: playerId(20 + i), name: `Racer ${i + 1}`, tree: null }, now)),
+    ),
+  );
+  const afterBurst = await readFromRedis(burst);
+  assert.equal(afterBurst.players.length, 12, `12-join burst kept ${afterBurst.players.length} racers: ${afterBurst.players.map((p) => p.name).join(", ")}`);
+  assert.equal(new Set(afterBurst.players.map((p) => p.id)).size, 12);
+  assert.ok(results.every((s) => s.epoch === afterBurst.epoch), "a join must not invent a new room and drop the others");
+  console.log(`concurrent joins: same-second pair kept both; 12-join burst kept all 12, one epoch`);
+}
+
+/** A stale empty board (the unsaved epoch a poll used to invent) must not wipe a roster that already joined. */
+async function testStaleInventedBoardDoesNotWipeAJoin() {
+  const redis = fakeRedis(() => 2);
+  const now = Date.now();
+  await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(1), name: "Snow Fox", tree: null }, now));
+  const saved = await readFromRedis(redis);
+  // A late poll that started before the join must retry and keep Snow Fox, not save a newer empty epoch.
+  const raced = await Promise.all([
+    mutateWithScripts(redis, (current) => current),
+    mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Star Bright", tree: null }, now + 1)),
+  ]);
+  const after = await readFromRedis(redis);
+  assert.ok(after.players.some((p) => p.name === "Snow Fox"));
+  assert.ok(after.players.some((p) => p.name === "Star Bright"));
+  assert.equal(after.players.length, 2);
+  assert.equal(after.epoch, saved.epoch);
+  assert.ok(raced.every((s) => s.players.length >= 1));
+  console.log("stale invented board: both racers still there, same room epoch");
+}
+
 testThirteenPollsAtTheDeadline()
   .then(testElfEndsOnce)
   .then(testPlayersLeaveTimersToTheBigScreen)
   .then(testHostListKeepsGrowingWhileItsPageStaysOpen)
   .then(testIdleRoundsAdvanceOnHostPollsAlone)
+  .then(testConcurrentJoinsKeepTheWholeRoster)
+  .then(testStaleInventedBoardDoesNotWipeAJoin)
   .then(
     () => console.log("winter-board poll tests passed"),
     (error) => {

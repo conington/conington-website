@@ -10,6 +10,8 @@ import {
   ITEM_LINE,
   lossLine,
   shortcutSpinLine,
+  spinOutLine,
+  HAZARD_SPOKEN,
   spaces,
   applyHost,
   boardView,
@@ -278,6 +280,13 @@ const tests: Record<string, () => void> = {
     assert.equal(forkCopy(["A", "B", "C"], []).line, "A, B and C took the shortcut.");
     assert.equal(shortcutSpinLine(["Alpha"]), "Alpha took the shortcut and spun out.");
     assert.equal(shortcutSpinLine(["Alpha", "Beta"]), "Alpha and Beta took the shortcut and spun out.");
+    assert.equal(HAZARD_SPOKEN.ice, "ice");
+    assert.equal(HAZARD_SPOKEN.drift, "a snowdrift");
+    assert.equal(spinOutLine(["Alpha"], "ice"), "Alpha hit ice and spun out.");
+    assert.equal(spinOutLine(["Alpha", "Charlie"], "ice"), "Alpha and Charlie hit ice and spun out.");
+    assert.equal(spinOutLine(["Alpha"], "drift"), "Alpha hit a snowdrift and spun out.");
+    assert.equal(spinOutLine(["Alpha", "Beta"], "coal"), "Alpha and Beta hit coal and spun out.");
+    assert.ok(!/trouble/i.test(spinOutLine(["Alpha", "Charlie"], "ice")));
     for (const c of [forkCopy([], ["A"]), forkCopy(["A"], ["B", "C"])]) assert.ok(!/played it safe|went for it/i.test(c.line), c.line);
   },
 
@@ -1325,6 +1334,46 @@ const tests: Record<string, () => void> = {
     assert.equal(boardView(finished, "b", T0 + 200).phase, "won");
   },
 
+
+  "test mode: mid-race, each button forces only its own card (no elf, no leftover yeti)"() {
+    for (const what of ["fork", "shortcut-win"] as const) {
+      const s = race(2);
+      assert.equal(applyTest(s, what, { now: T0 + 100, allowed: testModeAllowed({ VERCEL_ENV: "production" }), targetId: "a" }), s, `${what} is ignored in production mid-race too`);
+    }
+
+    // A yeti volley is in the air: Shortcut: win must clear it and show SHORTCUT!, not THE YETI.
+    let s = race(2);
+    s = applyTest(s, "yeti", { now: T0 + 100, allowed: true });
+    assert.equal(s.event?.kind, "yeti");
+    s = applyTest(s, "shortcut-win", { now: T0 + 200, allowed: true, targetId: "a" });
+    assert.equal(s.event, null);
+    assert.equal(s.throws.filter((t) => !t.settled).length, 0);
+    const afterShortcut = tick(s, s.roundEndsAt!, fixed(0));
+    const shortcutCards = resultCards(afterShortcut.result!);
+    assert.ok(shortcutCards.some((c) => /shortcut/i.test(`${c.title} ${c.line}`)), JSON.stringify(shortcutCards));
+    assert.ok(!shortcutCards.some((c) => /YETI/i.test(c.title)), JSON.stringify(shortcutCards));
+    const next = tick(afterShortcut, (afterShortcut.showUntil ?? afterShortcut.roundEndsAt)! + 1, fixed(0));
+    assert.notEqual(next.phase, "elf");
+    assert.notEqual(next.event?.round, next.round);
+    assert.equal(next.throws.filter(isYeti).length, 0);
+
+    // The reveal has just started and an elf visit is due: Fork must not become an elf vote.
+    let r = race(2, { elfCount: 0, elfCountdown: 1, nextEventRound: 10_000 });
+    r = pick(r, "a", "hold", 1, { now: T0 + 100 });
+    r = pick(r, "b", "hold", 1, { now: T0 + 100 });
+    r = settle(r);
+    assert.equal(r.phase, "show");
+    const wouldElf = tick(r, r.showUntil! + 1, fixed(0.9));
+    assert.equal(wouldElf.phase, "elf", "setup: an elf visit was due after this reveal");
+    r = applyTest(r, "fork", { now: (r.showUntil ?? T0) - 10, allowed: true, targetId: "a" });
+    assert.equal(r.phase, "pick");
+    assert.equal(r.elf, null);
+    assert.ok(forkAhead(player(r, "a")) != null);
+    const afterFork = tick(r, r.roundEndsAt!, fixed(0.9));
+    const afterShow = tick(afterFork, (afterFork.showUntil ?? afterFork.roundEndsAt)! + 1, fixed(0.9));
+    assert.notEqual(afterShow.phase, "elf", "Fork silenced the pending elf visit");
+  },
+
   "test mode: a forced SHORTCUT cannot be switched to SAFE ROAD"() {
     let s = race(2);
     s = applyTest(s, "shortcut-win", { now: T0 + 100, allowed: true, targetId: "a" });
@@ -1332,6 +1381,42 @@ const tests: Record<string, () => void> = {
     assert.equal(boardView(s, "a", T0 + 200).you?.routeLocked, true);
     assert.throws(() => chooseRoute(s, "a", "safe", s.round, { now: T0 + 200 }), /locked/i);
     assert.equal(chooseRoute(s, "a", "short", s.round, { now: T0 + 200 }).routes.a, "short");
+  },
+
+  "spin out: the card names the real hazard; different hazards get their own queued cards"() {
+    // Same hazard (the first is a snowdrift): one card names both.
+    const drift = HAZARDS.find((h) => h.kind === "drift")!;
+    const driftLane = drift.lanes[0];
+    let same = race(2);
+    same = setPlayers(same, {
+      a: { pos: drift.at - 2, speed: 4, lane: driftLane },
+      b: { pos: drift.at - 2, speed: 4, lane: driftLane },
+    });
+    same = pick(same, "a", "up", 1, { now: T0 + 100 });
+    same = pick(same, "b", "up", 1, { now: T0 + 100 });
+    same = settle(same, fixed(0.9));
+    const sameCards = allCards(same).filter((c) => c.kind === "spin" && c.title === "SPIN OUT!");
+    assert.equal(sameCards.length, 1, JSON.stringify(sameCards));
+    assert.match(sameCards[0].line, /^Racer 1 and Racer 2 hit a snowdrift and spun out\./);
+    assert.ok(!/trouble/i.test(sameCards[0].line), sameCards[0].line);
+
+    // Different hazards in one round: a card for ice, a card for the snowdrift, queued.
+    const ice = HAZARDS.find((h) => h.kind === "ice")!;
+    const iceLane = ice.lanes[0];
+    let mix = race(2);
+    mix = setPlayers(mix, {
+      a: { pos: drift.at - 2, speed: 4, lane: driftLane },
+      b: { pos: ice.at - 2, speed: 4, lane: iceLane },
+    });
+    mix = pick(mix, "a", "up", 1, { now: T0 + 100 });
+    mix = pick(mix, "b", "up", 1, { now: T0 + 100 });
+    mix = settle(mix, fixed(0.9));
+    const mixCards = allCards(mix).filter((c) => c.kind === "spin" && c.title === "SPIN OUT!");
+    assert.equal(mixCards.length, 2, JSON.stringify(mixCards));
+    assert.match(mixCards[0].line, /^Racer 1 hit a snowdrift and spun out\./);
+    assert.match(mixCards[1].line, /^Racer 2 hit ice and spun out\./);
+    assert.equal(showMsFor(mix.result!), 1000 + 2 * 2000); // MOVE_MS + two reveal cards
+    assert.ok(!mixCards.some((c) => /trouble/i.test(c.line)), JSON.stringify(mixCards));
   },
 
   "12 players race about 30 minutes (human-speed picks): median 25 to 28, p90 under 30, the clock rarely decides"() {

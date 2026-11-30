@@ -608,7 +608,14 @@ export function shortcutSpinLine(names: string[]): string {
   return `${listNames(names)} took the shortcut and spun out.`;
 }
 
-const HAZARD_NAME: Record<HazardKind, string> = { ice: "the ice", drift: "a snowdrift" };
+/** Spoken hazard names on a SPIN OUT card, taken from the board (Ice, Snowdrift) plus coal. Never invented. */
+export const HAZARD_SPOKEN: Record<HazardKind | "coal", string> = { ice: "ice", drift: "a snowdrift", coal: "coal" };
+
+/** "{name} hit ice and spun out." Same names, one card; different hazards get separate cards. */
+export function spinOutLine(names: string[], how: HazardKind | "coal"): string {
+  return `${listNames(names)} hit ${HAZARD_SPOKEN[how]} and spun out.`;
+}
+
 
 /** Everyone in front first: who is leading right now (farthest, then fastest, then who joined first). */
 export function standings(players: BoardPlayer[]): BoardPlayer[] {
@@ -755,7 +762,11 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
       p.pos = plan.stop;
       p.speed = MIN_SPEED;
       spunIds.add(p.id);
-      spun.push({ name: p.name, how: plan.hit === "coal" ? "coal" : plan.hit === "shortcut" ? "trouble on the shortcut" : HAZARD_NAME[plan.hazardKind ?? "ice"], short: plan.hit === "shortcut" });
+      spun.push({
+        name: p.name,
+        how: plan.hit === "coal" ? "coal" : plan.hit === "shortcut" ? "shortcut" : (plan.hazardKind ?? "ice"),
+        short: plan.hit === "shortcut",
+      });
       if (plan.hit === "coal") coal = coal.filter((c) => !(c.at === plan.stop && c.lane === p.lane));
     } else {
       p.pos = from + d + (routeOf.get(p.id) === "short" ? SHORTCUT_BONUS : 0);
@@ -910,11 +921,20 @@ export function resolveRound(input: BoardState, now: number, random: () => numbe
   const add = (kind: RevealKind, title: string, line: string) => cards.push({ kind, title, line });
 
   if (spun.length) {
-    const drawn = nextJoke(state, random);
-    deck = drawn.deck;
-    const first = spun[0];
-    const what = spun.every((x) => x.short) ? shortcutSpinLine(spun.map((x) => x.name)) : `${listNames(spun.map((x) => x.name))} hit ${spun.length === 1 ? first.how : "trouble"}.`;
-    add("spin", "SPIN OUT!", `${what}\n${drawn.joke.q}\n${drawn.joke.a}`);
+    // Group by what they hit: one card if they all hit the same hazard, a queued card each if they did not.
+    const groups: { key: "shortcut" | HazardKind | "coal"; names: string[] }[] = [];
+    for (const x of spun) {
+      const key = x.short ? "shortcut" : (x.how as HazardKind | "coal");
+      const g = groups.find((e) => e.key === key);
+      if (g) g.names.push(x.name);
+      else groups.push({ key, names: [x.name] });
+    }
+    for (const g of groups) {
+      const drawn = nextJoke({ ...state, jokeDeck: deck }, random);
+      deck = drawn.deck;
+      const what = g.key === "shortcut" ? shortcutSpinLine(g.names) : spinOutLine(g.names, g.key);
+      add("spin", "SPIN OUT!", `${what}\n${drawn.joke.q}\n${drawn.joke.a}`);
+    }
   }
   if (yetiThrows.length) {
     const got = yetiThrows.filter((t) => !t.ducked && !t.shielded).map((t) => t.to.name);
@@ -1110,17 +1130,46 @@ export type TestWhat = "snowball" | "shield" | "shortcut-win" | "shortcut-spin" 
 export const TEST_WHATS: readonly TestWhat[] = ["snowball", "shield", "shortcut-win", "shortcut-spin", "fork", "boost", "finish", ...EVENT_KINDS];
 
 /**
+ * Open a clean pick window for a test button: leave a reveal or an elf vote, and silence the
+ * next surprise / elf, so the button always shows its own card (Fork never becomes an elf vote;
+ * Shortcut: win never becomes a yeti).
+ */
+function openTestPick(state: BoardState, now: number, random: () => number): BoardState {
+  let current = tick(state, now, random);
+  if (current.phase === "lobby" || current.phase === "won") {
+    throw new BoardError("Test mode works during a race. Start or wait for the next round.", 409);
+  }
+  if (current.phase === "show" || current.phase === "elf") {
+    current = startNextRound(
+      { ...current, elf: null, event: null, nextEventRound: current.round + 10_000, elfCount: Math.max(current.elfCount, ELF_MAX_PER_GAME) },
+      now,
+      random,
+    );
+  }
+  if (current.phase !== "pick") throw new BoardError("Test mode works during a race. Start or wait for the next round.", 409);
+  return bump(current, {
+    event: null,
+    elf: null,
+    result: null,
+    elfCount: Math.max(current.elfCount, ELF_MAX_PER_GAME),
+    elfCountdown: 99,
+    nextEventRound: current.round + 10_000,
+    throws: current.throws.filter((t) => t.settled),
+  });
+}
+
+/**
  * Test mode (previews and local only, never production; the API decides with `allowed`): drop a
  * snowball on a sleigh right now so its driver gets DUCK!, or start a surprise event this round.
- * Not allowed: nothing changes.
+ * Not allowed: nothing changes. Mid-race (a reveal or an elf vote) still works: the button
+ * forces a clean pick window and its own card.
  */
 export function applyTest(state: BoardState, what: unknown, options: ActOptions & { allowed: boolean; targetId?: unknown }): BoardState {
   if (!options.allowed) return state;
   const now = options.now ?? Date.now();
   const random = options.random ?? Math.random;
-  const current = tick(state, now, random);
-  if (current.phase !== "pick") throw new BoardError("Test mode works during a round. Wait for the next one.", 409);
   if (!TEST_WHATS.includes(what as TestWhat)) throw new BoardError("Unknown test.");
+  const current = openTestPick(state, now, random);
   if (what === "snowball") {
     const pool = current.players.filter((p) => !current.throws.some((t) => t.to.id === p.id && !t.settled));
     const target = (typeof options.targetId === "string" && current.players.find((p) => p.id === options.targetId)) || pool[Math.floor(random() * pool.length)];

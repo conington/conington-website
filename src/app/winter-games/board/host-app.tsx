@@ -341,7 +341,7 @@ function TestPanel({ view, onError, onView }: { view: BoardView; onError: (messa
       </label>
       <div className="wb-test-btns">
         {TESTS.map((t) => (
-          <button key={t.what} type="button" className="wb-mini" disabled={view.phase !== "pick"} data-test={t.what} onClick={() => send(t.what)}>
+          <button key={t.what} type="button" className="wb-mini" disabled={view.phase === "lobby" || view.phase === "won"} data-test={t.what} onClick={() => send(t.what)}>
             {t.label}
           </button>
         ))}

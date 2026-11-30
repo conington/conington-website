@@ -268,9 +268,9 @@ function Cockpit({
     }
     const round = view.round;
     setMine((m) => ({ ...(m.round === round ? m : { round }), lane }));
-    // Never deferred: if this round closed before it landed, it's dropped (the screen shows the
-    // real lane again), never carried into the next round.
-    run("steer", { round, lane }, () => forget("lane", round), () => forget("lane", round));
+    // If this round closed before the request landed, keep the click for the next round
+    // (a late click must never vanish). A hard failure rolls the optimistic lane back.
+    run("steer", { round, lane }, () => { forget("lane", round); queue({ lane }, round); }, () => forget("lane", round));
   };
 
   const routeLocked = !!you?.routeLocked && (shownRoute === "short" || you?.route === "short");
@@ -702,7 +702,7 @@ function JoinForm({
         setPending(true);
         onError(null);
         writeWinterName(clean);
-        void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: clean, tree: choice })
+        void postJson<{ playerId: string; view: BoardView }>("/api/winter-board/join", { name: clean, tree: choice, playerId: readPlayerId() ?? undefined })
           .then((result) => onJoined(result.playerId, result.view))
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not join."))
           .finally(() => setPending(false));

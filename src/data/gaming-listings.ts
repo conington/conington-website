@@ -826,7 +826,7 @@ export const LISTINGS: Listing[] = [
     endDate: "2026-12-30T21:00:00",
     cost: "See event page",
     link: "https://www.meetup.com/greater-cincinnati-tabletop-game-designers/events/btpwktyjcqbnc/",
-    note: "Cincinnati Tabletop Game Designers. Playtesting and networking. Last Wednesday of the month.",
+    note: "Greater Cincinnati Tabletop Game Designers. Playtesting and networking. Last Wednesday of the month.",
     gameTypes: ["board", "card", "ttrpg"],
     lat: 39.159221,
     lng: -84.443950,

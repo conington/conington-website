@@ -406,7 +406,7 @@ function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip
     return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `You slide back ${spaces(ICE_BACK)}.` }, skip: false };
   }
   if (hazard === "drift") {
-    return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Hit a snowdrift. Skipped a turn." }, skip: true };
+    return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Stuck in a snowdrift. Skip your next roll." }, skip: true };
   }
   if (COALS.some((c) => c.at === sq)) {
     return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Hit coal. Back ${spaces(COAL_BACK)}.` }, skip: false };

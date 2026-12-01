@@ -263,9 +263,16 @@ const tests: Record<string, () => void> = {
     const state = applyTest(startRace(room(2), now0), "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
     assert.equal(state.phase, "won");
     assert.equal(state.result?.title, "WINNER!");
-    assert.equal(state.result?.line, "Snow Fox reached the North Pole! Merry Christmas!");
-    assert.equal(boardView(state, P(1), now0 + 80).you?.waitLine, "You win! Merry Christmas!");
-    assert.equal(boardView(state, P(2), now0 + 80).you?.waitLine, "Snow Fox wins! You came 2nd. Merry Christmas!");
+    const pole = "Snow Fox reached the North Pole! Merry Christmas!";
+    assert.equal(state.result?.line, pole);
+    const winnerView = boardView(state, P(1), now0 + 80);
+    const otherView = boardView(state, P(2), now0 + 80);
+    assert.equal(winnerView.you?.waitLine, "You win! Merry Christmas!");
+    assert.equal(winnerView.you?.personal?.line, pole);
+    assert.equal((winnerView.you?.story ?? []).length, 0, "no last-move line under the finish card");
+    assert.equal(otherView.you?.waitLine, "Snow Fox wins! You came 2nd. Merry Christmas!");
+    assert.ok((otherView.feed ?? []).some((item) => item.text === pole), "feed uses the North Pole line");
+    assert.equal((otherView.feed ?? []).some((item) => /reaches the Pole/i.test(item.text)), false);
     let timed = startRace(room(1), now0);
     timed = { ...timed, clockStart: now0 - 40 * 60_000 };
     timed = tick(timed, timed.autoRollAt ?? now0 + AUTO_ROLL_MS, () => 0);
@@ -273,7 +280,36 @@ const tests: Record<string, () => void> = {
     assert.equal(timed.result?.title, "TIME!");
     assert.equal(timed.result?.line, "Time's up, and Snow Fox made it the farthest. Merry Christmas!");
   },
-  "spaces to the finish, personal results hold, last-3 story, and a trap landing"() {
+  "finish card uses the North Pole line and hides the last move underneath"() {
+    let state = startRace(room(1), now0);
+    const p = state.players[0]!;
+    const pole = `${p.name} reached the North Pole! Merry Christmas!`;
+    const lastMove = `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`;
+    state = {
+      ...state,
+      phase: "won",
+      winnerId: p.id,
+      endReason: "pole",
+      result: { kind: "win", title: "WINNER!", line: pole, round: 1, at: now0 + 20, more: [], moves: [] },
+      players: state.players.map((pl) =>
+        pl.id === p.id
+          ? {
+              ...pl,
+              pos: FINISH,
+              finishedAt: now0 + 20,
+              personal: { title: "FINISHED!", line: pole, at: now0 + 20 },
+              story: [lastMove, pole],
+            }
+          : pl,
+      ),
+    };
+    const view = boardView(state, p.id, now0 + 40);
+    assert.equal(view.you?.personal?.line, pole);
+    assert.equal(view.result?.line, pole);
+    assert.equal((view.you?.story ?? []).includes(lastMove), false);
+    assert.equal((view.you?.story ?? []).length, 0);
+  },
+    "spaces to the finish, personal results hold, last-3 story, and a trap landing"() {
     let state = startRace(room(1), now0);
     const view0 = boardView(state, P(1), now0);
     assert.equal(view0.you?.spacesLine, `${spaces(FINISH)} to the finish`);

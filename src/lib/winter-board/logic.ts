@@ -334,13 +334,17 @@ function clockExpired(state: BoardState, now: number): boolean {
   return ends != null && now >= ends;
 }
 
+function poleLine(name: string): string {
+  return `${name} reached the North Pole! Merry Christmas!`;
+}
+
 function finishRace(state: BoardState, now: number, reason: "pole" | "time"): BoardState {
   const order = standings(state.players);
   const winner = order[0] ?? null;
   const name = winner?.name ?? "The lead sleigh";
   const line = reason === "time"
     ? `Time's up, and ${name} made it the farthest. Merry Christmas!`
-    : `${name} reached the North Pole! Merry Christmas!`;
+    : poleLine(name);
   const result = queueCards({ ...state, result: null, showUntil: null }, now, [{ kind: reason === "time" ? "time" : "win", title: reason === "time" ? "TIME!" : "WINNER!", line }], []);
   return bump(state, {
     phase: "won",
@@ -432,7 +436,7 @@ function markFinish(player: BoardPlayer, pos: number, now: number): { player: Bo
   if (pos < FINISH || player.finishedAt != null) return { player: { ...player, pos }, card: null };
   return {
     player: { ...player, pos: FINISH, finishedAt: now },
-    card: { kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` },
+    card: { kind: "win", title: "FINISHED!", line: poleLine(player.name) },
   };
 }
 
@@ -454,7 +458,7 @@ function storyFor(card: RevealCard): string {
     case "snowball":
       return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.` : "Picked up a snowball.";
     case "win":
-      return "Reached the Pole.";
+      return card.line;
     case "ram":
       return `Got bumped. Back ${spaces(BUMP_BACK)}.`;
     case "elf":
@@ -471,6 +475,7 @@ function remember(player: BoardPlayer, title: string, line: string, now: number,
 function pastStory(player: BoardPlayer, now: number): string[] {
   const all = player.story ?? [];
   const held = visiblePersonal(player, now);
+  if (held && held.title === "FINISHED!") return [];
   const past = held ? all.slice(0, -1) : all;
   return past.filter((entry) => !held || (entry !== held.line && entry !== held.title)).slice(-3);
 }
@@ -545,7 +550,7 @@ function landingFeed(name: string, card: RevealCard): string {
     case "snowball":
       return `${name} picked up a snowball.`;
     case "win":
-      return `${name} finished.`;
+      return poleLine(name);
     default:
       return `${name}: ${card.line}`;
   }
@@ -645,8 +650,8 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   let nextPlayer = finished.player;
   if (landed.skip) nextPlayer = { ...nextPlayer, skip: nextPlayer.skip + 1 };
   if (landed.gift === "snowball") nextPlayer = { ...nextPlayer, snowball: true };
-  if (landed.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now, storyFor(landed.card));
-  if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, "You reached the Pole!", now, storyFor(finished.card));
+  if (landed.card && !finished.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now, storyFor(landed.card));
+  if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, finished.card.line, now, storyFor(finished.card));
   let players = state.players.map((p) => (p.id === playerId ? nextPlayer : p));
   const mid: BoardState = { ...state, players };
   const bumpHit = applyBump(mid, playerId, nextPlayer.pos);
@@ -662,7 +667,7 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   ];
   const items: FeedItem[] = [];
   if (landed.card) items.push(feedItem(nextPlayer, landingFeed(nextPlayer.name, landed.card), landed.card.kind, now));
-  if (finished.card) items.push(feedItem(nextPlayer, `${nextPlayer.name} finished.`, "win", now));
+  if (finished.card) items.push(feedItem(nextPlayer, poleLine(nextPlayer.name), "win", now));
   if (bumpHit.cards[0] && bumpHit.moves[0]) {
     const victim = players.find((p) => p.id === bumpHit.moves[0].id);
     if (victim) items.push(feedItem(victim, `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now));
@@ -915,7 +920,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS }, feed: pushFeed(state, [feedItem(bumped, `${other.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now)]) });
     }
     case "finish": {
-      const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` }]);
+      const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: poleLine(player.name) }]);
       return finishRace(next, now, "pole");
     }
     default:

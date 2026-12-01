@@ -119,9 +119,13 @@ function useDeliver(playerId: string, onView: (view: BoardView) => void, refresh
 }
 
 function Die({ value, spinning }: { value: number | null; spinning: boolean }) {
+  const blank = spinning || value == null;
   return (
-    <div className={`wb-die${spinning ? " is-spin" : ""}`} aria-hidden="true">
-      <span className="wb-die-face">{spinning || value == null ? "?" : value}</span>
+    <div className="wb-die-block">
+      <div className={`wb-die${spinning ? " is-spin" : ""}`} aria-hidden="true">
+        <span className="wb-die-face">{blank ? "" : value}</span>
+      </div>
+      <span className="wb-die-label">Your die</span>
     </div>
   );
 }

@@ -913,6 +913,20 @@
 }
 .wg-root .wb-roll-btn:disabled { opacity: .6; cursor: default; }
 .wg-root .wb-roll-btn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 2px 0 #0a1f4a; }
+.wb-die-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.wb-die-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: #9be7ff;
+  line-height: 1;
+}
 .wb-die {
   width: 92px;
   height: 92px;
@@ -1049,18 +1063,27 @@
   color: #9be7ff;
 }
 @media (max-width: 719px) {
-  .wb-track-key { padding: 2px 0 4px; }
+  .wb-track-key { padding: 2px 8px 4px; }
   .wb-track-key-row {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: 12px;
-    padding: 0 12px 4px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    column-gap: 10px;
+    row-gap: 6px;
+    overflow: visible;
+    padding: 0;
   }
-  .wb-track-key-item { flex: 0 0 auto; }
+  .wb-track-key-item {
+    flex: 1 1 calc(33.33% - 10px);
+    min-width: 0;
+    max-width: calc(33.33% - 8px);
+    align-items: flex-start;
+    box-sizing: border-box;
+  }
+  .wb-track-key-icon { width: 22px; height: 20px; flex: 0 0 auto; }
+  .wb-track-key-copy { min-width: 0; }
+  .wb-track-key-copy strong { font-size: 11px; }
+  .wb-track-key-copy em { font-size: 10px; }
 }
 .wb-feed {
   width: min(100%, 36rem);
@@ -1245,11 +1268,13 @@
     font-size: 16px;
   }
   .wb-track-key-row {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 4px 8px;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 20px;
+    row-gap: 6px;
+    overflow: visible;
   }
+  .wb-track-key-item { flex: 0 0 auto; }
   .wb-track-key-icon { width: 24px; height: 22px; }
   .wb-track-key-copy strong { font-size: 12px; }
   .wb-track-key-copy em { font-size: 11px; }

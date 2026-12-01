@@ -1301,3 +1301,56 @@
   .wb-feed-line { font-size: 13px; min-height: 18px; }
   .wb-ruleline { padding: 4px 8px; }
 }
+
+/* Fill the remaining viewport under Now Playing so the legend stays on screen at 768-900. */
+.wg-stage:has(.wb-host) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.wg-stage:has(.wb-host) .wg-nowplaying-wrap,
+.wg-stage:has(.wb-host) .wg-swag,
+.wg-stage:has(.wb-host) .wg-accents { flex: 0 0 auto; }
+@media (min-width: 1100px) {
+  .wb-host {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: calc(100% - 24px);
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    align-items: stretch;
+    column-gap: 16px;
+    row-gap: 6px;
+    padding-bottom: 6px;
+    box-sizing: border-box;
+  }
+  .wb-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .wb-host > .wb-stage {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .wb-track-host,
+  .wg-stage:has(.wg-nowplaying) .wb-track-host {
+    max-height: 100%;
+    width: 100%;
+    height: auto;
+  }
+  .wb-host > .wb-ruleline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

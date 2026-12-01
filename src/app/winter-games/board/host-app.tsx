@@ -69,6 +69,7 @@ export function BoardHostApp() {
 
   return (
     <main className={`wb-host${lowFx ? " wb-lowfx" : ""}`} data-lowfx={lowFx ? "1" : "0"}>
+      <div className="wb-sidebar">
       <header className="wb-hostbar">
         <h1 className="wb-title">Sleigh Kart</h1>
         <Status view={view} now={now} winnerName={winner?.name ?? null} />
@@ -94,14 +95,17 @@ export function BoardHostApp() {
         </button>
       </header>
       <Rotation view={view} />
-      <Reveal view={view} now={now} elf={null} placement="sidebar" />
       <NewsFeed items={view.feed ?? []} now={now} />
       <JokeLine view={view} />
+      <Reveal view={view} now={now} elf={null} placement="sidebar" />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
         </p>
       ) : null}
+      <HostTools view={view} busy={busy} act={act} />
+      {testMode ? <TestPanel view={view} onError={setError} onView={(next) => apply(next, true)} /> : null}
+      </div>
       <div className="wb-stage">
         <TrackSvg view={view} now={now} className="wb-track-host" />
         {view.phase !== "won" ? <Leaders view={view} /> : null}
@@ -122,8 +126,6 @@ export function BoardHostApp() {
           <li><LegendIcon><ElfThief x={0} y={0} /></LegendIcon>Elf thief</li>
         </ul>
       </div>
-      <HostTools view={view} busy={busy} act={act} />
-      {testMode ? <TestPanel view={view} onError={setError} onView={(next) => apply(next, true)} /> : null}
     </main>
   );
 }

@@ -7,12 +7,21 @@ const TARGET_BYTES = 40 * 1024;
 const EXPORT_SIZE = 400;
 
 export const INK_COLORS = [
-  { id: "ink", label: "Black", value: "#1a1020" },
-  { id: "red", label: "Red", value: "#c8102e" },
-  { id: "green", label: "Green", value: "#1f7a3f" },
-  { id: "blue", label: "Blue", value: "#1a5fb4" },
-  { id: "pink", label: "Pink", value: "#e0438f" },
-  { id: "brown", label: "Brown", value: "#6b3f2a" },
+  { id: "black", label: "Black", value: "#111" },
+  { id: "white", label: "White", value: "#fff" },
+  { id: "cream", label: "Cream", value: "#f2ede2" },
+  { id: "red", label: "Red", value: "#d62828" },
+  { id: "hot-pink", label: "Hot pink", value: "#ea4383" },
+  { id: "red-orange", label: "Red-orange", value: "#e4572e" },
+  { id: "orange", label: "Orange", value: "#f77f00" },
+  { id: "yellow", label: "Yellow", value: "#ffd60a" },
+  { id: "green", label: "Green", value: "#2a9d3f" },
+  { id: "dark-green", label: "Dark green", value: "#1b5e20" },
+  { id: "ice-blue", label: "Ice blue", value: "#8ecae6" },
+  { id: "blue", label: "Blue", value: "#1d4ed8" },
+  { id: "purple", label: "Purple", value: "#7b2cbf" },
+  { id: "brown", label: "Brown", value: "#7a4a2a" },
+  { id: "gray", label: "Gray", value: "#8a8a8a" },
 ] as const;
 
 export const BRUSHES = [
@@ -336,23 +345,24 @@ export function DoodleCanvas({
           {disabled ? <p className="wd-canvas-lock">Sheet&apos;s closed</p> : null}
         </div>
       </div>
+      <div className="wd-tin" role="group" aria-label="Ink colors">
+        {INK_COLORS.map((swatch) => (
+          <button
+            key={swatch.id}
+            type="button"
+            className={`wd-marker${color === swatch.value ? " is-on" : ""}`}
+            aria-label={swatch.label}
+            title={swatch.label}
+            aria-pressed={color === swatch.value}
+            disabled={disabled}
+            onClick={() => chooseColor(swatch.value)}
+          >
+            <span className="wd-marker-swatch" style={{ background: swatch.value }} />
+            <span className="wd-marker-name">{swatch.label}</span>
+          </button>
+        ))}
+      </div>
       <div className="wd-desk-tools">
-        <div className="wd-tin" role="group" aria-label="Ink colors">
-          {INK_COLORS.map((swatch) => (
-            <button
-              key={swatch.id}
-              type="button"
-              className={`wd-marker${color === swatch.value ? " is-on" : ""}`}
-              aria-label={swatch.label}
-              aria-pressed={color === swatch.value}
-              disabled={disabled}
-              onClick={() => chooseColor(swatch.value)}
-            >
-              <span className="wd-marker-swatch" style={{ background: swatch.value }} />
-              <span className="wd-marker-name">{swatch.label}</span>
-            </button>
-          ))}
-        </div>
         <div className="wd-nibs" role="group" aria-label="Brush size">
           {BRUSHES.map((entry) => (
             <button

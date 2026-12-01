@@ -685,7 +685,7 @@ p.wd-shell {
   min-width: 32px;
   min-height: 32px;
   box-sizing: border-box;
-  border: 2px solid #111;
+  border: 2px solid #f3ece4;
   border-radius: 50%;
   background-clip: padding-box;
 }

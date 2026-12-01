@@ -180,7 +180,7 @@ function Cockpit({
       </div>
       <TrackKey />
       <div className="wb-hud">
-      <NewsFeed items={view.feed ?? []} now={now} youName={you ? me.name : null} />
+      <NewsFeed items={view.feed ?? []} now={now} youId={you ? me.id : null} />
       <div className="wb-place-block">
         <p className="wb-place">{you?.placeLine ?? ""}</p>
         {you?.spacesLine ? <p className="wb-spaces">{you.spacesLine}</p> : null}
@@ -206,11 +206,10 @@ function Cockpit({
           >
             Roll
           </button>
-          {you?.snowball ? (
+          {canThrow ? (
             <button
               type="button"
               className="wb-btn wb-throw-btn"
-              disabled={!canThrow}
               onPointerDown={(e) => pressDown(e, onThrow)}
               onClick={(e) => pressClick(e, onThrow)}
             >
@@ -221,11 +220,10 @@ function Cockpit({
       ) : (
         <div className="wb-wait-turn">
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
-          {you?.snowball ? (
+          {canThrow ? (
             <button
               type="button"
               className="wb-btn wb-throw-btn"
-              disabled={!canThrow}
               onPointerDown={(e) => pressDown(e, onThrow)}
               onClick={(e) => pressClick(e, onThrow)}
             >

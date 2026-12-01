@@ -13,6 +13,7 @@ import {
   freshBoard,
   groupBefore,
   isBoardState,
+  isFeedAbout,
   isUnsaved,
   joinBoard,
   loadBoard,
@@ -299,15 +300,25 @@ const tests: Record<string, () => void> = {
     assert.equal((view.you?.story ?? []).length, 0, "do not repeat the snowball card body in last-3");
     const ahead = state.players[1]!;
     assert.ok(ahead.pos > state.players[0]!.pos);
-    state = roll(state, P(1), 1, { now: now0 + 15, random: () => 0 });
-    const afterRoll = boardView(state, P(1), now0 + 15);
-    assert.equal(afterRoll.you?.canThrow, true, "throw stays available after you have rolled in this group turn");
     state = applyPlayerMove(state, P(1), { throw: true }, { now: now0 + 20 });
     const hit = state.players[1]!;
     assert.equal(hit.pos, ahead.pos - SNOWBALL_HIT);
     assert.equal(state.players[0]!.snowball, false);
+    assert.equal(state.players[0]!.personal?.line, `Snowball hit ${ahead.name}, back ${SNOWBALL_HIT}`);
+    const throwerView = boardView(state, P(1), now0 + 20);
+    assert.equal(throwerView.you?.personal?.line, `Snowball hit ${ahead.name}, back ${SNOWBALL_HIT}`);
     assert.ok(state.feed.some((f) => f.text.includes("snowball") && f.text.includes("Ice Owl")));
     assert.equal(hit.personal?.title, "SNOWBALL!");
+    let rolled = startRace(room(2), now0 + 200);
+    rolled = applyTest(rolled, "snowball", { now: now0 + 210, allowed: true, targetId: P(1) });
+    assert.equal(boardView(rolled, P(1), now0 + 210).you?.canThrow, true);
+    rolled = roll(rolled, P(1), 1, { now: now0 + 220, random: () => 0 });
+    assert.equal(boardView(rolled, P(1), now0 + 220).you?.canThrow, false, "hide throw after you have rolled");
+    assert.throws(() => applyPlayerMove(rolled, P(1), { throw: true }, { now: now0 + 230 }), (err: unknown) => {
+      assert.ok(err instanceof BoardError);
+      assert.match(err.message, /already rolled/i);
+      return true;
+    });
     // Auto-roll never throws: a racer who still holds one just gets rolled.
     let armed = startRace(room(2), now0 + 100);
     armed = applyTest(armed, "snowball", { now: now0 + 110, allowed: true, targetId: P(1) });
@@ -363,8 +374,32 @@ const tests: Record<string, () => void> = {
     const self = boardView(state, P(1), now0 + 30);
     assert.equal((self.feed ?? []).filter((f) => f.name === "Snow Fox" || f.text.includes("Snow Fox")).length, 0);
   },
+  "feed hides Al and P1 events by player id, not by name text"() {
+    let state = freshBoard();
+    const roster: [string, string][] = [[P(1), "Al"], [P(2), "Alice"], [P(3), "P1"], [P(4), "P10"]];
+    roster.forEach(([id, name], i) => {
+      state = joinBoard(state, { playerId: id, name, tree: null }, now0 + i);
+    });
+    state = startRace(state, now0 + 10);
+    state = applyTest(state, "present", { now: now0 + 20, allowed: true, targetId: P(2) });
+    state = applyTest(state, "trap", { now: now0 + 30, allowed: true, targetId: P(4) });
+    const aliceItem = (state.feed ?? []).find((f) => f.actorId === P(2));
+    const p10Item = (state.feed ?? []).find((f) => f.actorId === P(4));
+    assert.ok(aliceItem, "Alice's present is on the feed");
+    assert.ok(p10Item, "P10's trap is on the feed");
+    assert.equal(isFeedAbout(aliceItem!, P(1)), false, "Al is not Alice");
+    assert.equal(isFeedAbout(aliceItem!, P(2)), true);
+    assert.equal(isFeedAbout(p10Item!, P(3)), false, "P1 is not P10");
+    assert.equal(isFeedAbout(p10Item!, P(4)), true);
+    const al = boardView(state, P(1), now0 + 30);
+    const alice = boardView(state, P(2), now0 + 30);
+    const p1 = boardView(state, P(3), now0 + 30);
+    const p10 = boardView(state, P(4), now0 + 30);
+    assert.ok((al.feed ?? []).some((f) => f.actorId === P(2) && f.text.includes("Alice") && f.text.includes("present")), "Al still sees Alice's present");
+    assert.equal((alice.feed ?? []).filter((f) => f.actorId === P(2) || (f.targetIds ?? []).includes(P(2))).length, 0, "Alice does not see her own present");
+    assert.ok((p1.feed ?? []).some((f) => f.actorId === P(4) && f.text.includes("P10") && f.text.includes("trap")), "P1 still sees P10's trap");
+    assert.equal((p10.feed ?? []).filter((f) => f.actorId === P(4) || (f.targetIds ?? []).includes(P(4))).length, 0, "P10 does not see their own trap");
+  },
 };
-
-
 
 for (const [name, fn] of Object.entries(tests)) test(name, fn);

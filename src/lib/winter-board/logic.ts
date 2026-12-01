@@ -88,7 +88,7 @@ export type BoardPlayer = {
 };
 
 export type PersonalResult = { title: string; line: string; at: number; rolled?: boolean };
-export type FeedItem = { at: number; text: string; tree: string; name: string; kind: RevealKind };
+export type FeedItem = { at: number; text: string; tree: string; name: string; kind: RevealKind; actorId: string; targetIds: string[] };
 
 export type BoardState = {
   v: 5;
@@ -476,8 +476,16 @@ function pastStory(player: BoardPlayer, now: number): string[] {
   return past.filter((entry) => !held || (entry !== held.line && entry !== held.title)).slice(-3);
 }
 
-function feedItem(player: Pick<BoardPlayer, "tree" | "name">, text: string, kind: RevealKind, now: number): FeedItem {
-  return { at: now, text, tree: player.tree, name: player.name, kind };
+function feedItem(player: Pick<BoardPlayer, "id" | "tree" | "name">, text: string, kind: RevealKind, now: number, targets: Array<Pick<BoardPlayer, "id"> | string> = []): FeedItem {
+  const targetIds = targets.map((t) => (typeof t === "string" ? t : t.id)).filter((id) => id !== player.id);
+  return { at: now, text, tree: player.tree, name: player.name, kind, actorId: player.id, targetIds };
+}
+
+/** True when this feed line is about that player (actor or target), by id only. */
+export function isFeedAbout(item: FeedItem, playerId: string | null | undefined): boolean {
+  if (!playerId) return false;
+  if (item.actorId === playerId) return true;
+  return (item.targetIds ?? []).includes(playerId);
 }
 
 function pushFeed(state: BoardState, items: FeedItem[]): FeedItem[] {
@@ -581,7 +589,7 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
     result,
     showUntil: now + showMsFor(result),
     notice: { title: "ELF THIEF!", line: cards[0].line, until: now + NOTICE_MS },
-    feed: pushFeed(state, [feedItem(victim, text, "elf", now)]),
+    feed: pushFeed(state, [feedItem(victim, text, "elf", now, behind && swap ? [behind] : [])]),
   });
 }
 
@@ -593,12 +601,14 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
   const player = findPlayer(state, playerId);
   if (player.finishedAt != null) throw new BoardError("You already finished.");
   if (!currentGroup(state).some((p) => p.id === playerId)) throw new BoardError("Not your turn yet.", 409, "round");
+  if (state.rolls[playerId] != null) throw new BoardError("You already rolled this turn.");
   if (!player.snowball) throw new BoardError("You don't have a snowball.");
   const target = racerAhead(state, player.pos, player.id);
   if (!target) throw new BoardError("Nobody is ahead of you.");
   const to = Math.max(0, target.pos - SNOWBALL_HIT);
+  const throwLine = `Snowball hit ${target.name}, back ${SNOWBALL_HIT}`;
   const players = state.players.map((p) => {
-    if (p.id === player.id) return { ...p, snowball: false };
+    if (p.id === player.id) return remember({ ...p, snowball: false }, "SNOWBALL!", throwLine, now, throwLine);
     if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now, `Got hit by a snowball, back ${SNOWBALL_HIT}`);
     return p;
   });
@@ -609,7 +619,7 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
     result,
     showUntil: now + showMsFor(result),
     notice: { title: "SNOWBALL!", line: cards[0].line, until: now + NOTICE_MS },
-    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball, back ${SNOWBALL_HIT}`, "snowball", now)]),
+    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball, back ${SNOWBALL_HIT}`, "snowball", now, [target])]),
   });
 }
 
@@ -1080,14 +1090,14 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
           placeLine: `You're in ${ordinal(rank)}.`,
           waitLine,
           snowball: !!me.snowball,
-          canThrow: state.phase === "roll" && me.finishedAt == null && !!me.snowball && currentGroup(state).some((p) => p.id === me.id) && !!racerAhead(state, me.pos, me.id),
+          canThrow: state.phase === "roll" && me.finishedAt == null && !!me.snowball && state.rolls[me.id] == null && currentGroup(state).some((p) => p.id === me.id) && !!racerAhead(state, me.pos, me.id),
           personal: visiblePersonal(me, now),
           story: pastStory(me, now),
           spacesLine: me.finishedAt != null ? "You finished." : `${spaces(Math.max(0, FINISH - me.pos))} to the finish`,
         }
       : null,
     feed: me
-      ? (state.feed ?? []).filter((item) => item.name !== me.name && !item.text.includes(me.name))
+      ? (state.feed ?? []).filter((item) => !isFeedAbout(item, me.id))
       : (state.feed ?? []),
     joke: state.joke,
     podium: order.slice(0, 3).map((p) => toView(state, p)),

@@ -1,7 +1,7 @@
 "use client";
 
 import { TRACK_KEY } from "@/lib/winter-board/board";
-import { FEED_HOLD_MS, type FeedItem, type BoardView } from "@/lib/winter-board/logic";
+import { FEED_HOLD_MS, isFeedAbout, type FeedItem, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 import { Coal, ElfThief, FinishMark, Hazard, Present, ShortcutIcon, SnowballIcon, Trap } from "./track";
 
@@ -39,9 +39,8 @@ export function TrackKey() {
   );
 }
 
-function isAbout(item: FeedItem, youName: string | null | undefined): boolean {
-  if (!youName) return false;
-  return item.name === youName || item.text.includes(youName);
+function isAbout(item: FeedItem, youId: string | null | undefined): boolean {
+  return isFeedAbout(item, youId);
 }
 
 function Dot({ tree }: { tree: string }) {
@@ -61,13 +60,13 @@ function Line({ item }: { item: FeedItem }) {
 export function NewsFeed({
   items,
   now,
-  youName,
+  youId,
 }: {
   items: FeedItem[];
   now: number;
-  youName?: string | null;
+  youId?: string | null;
 }) {
-  const others = items.filter((item) => !isAbout(item, youName));
+  const others = items.filter((item) => !isAbout(item, youId));
   if (!others.length) return null;
   const queue = others.slice(-8);
   const newest = queue[queue.length - 1]!;

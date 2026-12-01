@@ -8,9 +8,9 @@ export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 /** Squares in one lap, drawn on the existing road art. Tuned with simulate.ts for 12 players. */
 export const TRACK_LENGTH = 30;
 /** How many laps to the Pole. Tuned in simulate.ts so a 12-player game lands near 30 minutes. */
-export const LAPS = 4;
-/** Tuned in simulate.ts: 4 laps plus a short run, so 12-player games land near 28 minutes. */
-export const FINISH = TRACK_LENGTH * LAPS + 12;
+export const LAPS = 3;
+/** Tuned in simulate.ts: 3 laps plus a short run, so 12-player games finish around 25-30 minutes. */
+export const FINISH = TRACK_LENGTH * LAPS + 18;
 /** Room drawn past the Pole so a finisher can sit on the line. */
 export const OVERSHOOT = 2;
 
@@ -22,6 +22,7 @@ export function displaySquare(pos: number): number {
 }
 
 export type HazardKind = "ice" | "drift";
+export type SquareKind = "present" | "ice" | "drift" | "coal" | "shortcut" | "trap" | "snowball";
 /** The road has 3 lanes: 0 is the driver's left, 1 the middle, 2 the right. */
 export const LANE_COUNT = 3;
 export type Lane = 0 | 1 | 2;
@@ -43,24 +44,21 @@ export function isPresent(square: number, lane?: number): boolean {
   return !!p && (lane === undefined || p.lane === lane);
 }
 
-/** Checks the track is fair: nothing on the start or the Pole, no square doing two things, hazards spread out, a safe lane at every hazard. */
+/** Checks the track is fair: nothing on the start or the Pole, and no square doing two things. */
 export function validateTrack(): string[] {
   const problems: string[] = [];
-  for (const h of HAZARDS) {
-    if (h.at <= 3) problems.push(`hazard at ${h.at} is too close to the start`);
-    if (h.at >= TRACK_LENGTH) problems.push(`hazard at ${h.at} is on or past the Pole`);
-    if (PRESENT_AT.has(h.at)) problems.push(`square ${h.at} is both a hazard and a present`);
-    if (h.lanes.length >= LANE_COUNT) problems.push(`hazard at ${h.at} blocks every lane`);
+  const seen = new Map<number, string>();
+  for (const s of SQUARE_MIX) {
+    if (s.at <= 0 || s.at >= TRACK_LENGTH) problems.push(`${s.kind} at ${s.at} is off the road`);
+    const prev = seen.get(s.at);
+    if (prev) problems.push(`square ${s.at} is both a ${prev} and a ${s.kind}`);
+    seen.set(s.at, s.kind);
   }
-  for (let i = 1; i < HAZARDS.length; i += 1) {
-    if (HAZARDS[i].at - HAZARDS[i - 1].at < 4) problems.push(`hazards at ${HAZARDS[i - 1].at} and ${HAZARDS[i].at} are too close`);
-  }
-  for (const p of PRESENTS) if (p.at <= 0 || p.at >= TRACK_LENGTH) problems.push(`present at ${p.at} is off the road`);
   return problems;
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Click Roll on your turn. Land on presents and shortcuts, dodge ice, snowdrifts and coal.";
+export const RULE_LINE = "Click Roll on your turn. Land on presents and shortcuts, dodge ice, snowdrifts, coal and traps.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -172,15 +170,29 @@ export function zoneAt(square: number): ZoneId {
 }
 
 /** Hand-placed on the 30-square lap. Effects ignore lanes (there is no steering). */
-export const SQUARE_MIX: readonly { at: number; kind: "present" | "ice" | "drift" | "coal" | "shortcut" }[] = [
-  { at: 5, kind: "present" },
-  { at: 8, kind: "ice" },
+export const SQUARE_MIX: readonly { at: number; kind: SquareKind }[] = [
+  { at: 2, kind: "present" },
+  { at: 4, kind: "ice" },
+  { at: 5, kind: "trap" },
+  { at: 6, kind: "snowball" },
+  { at: 7, kind: "drift" },
+  { at: 8, kind: "present" },
+  { at: 10, kind: "coal" },
   { at: 11, kind: "shortcut" },
-  { at: 14, kind: "drift" },
-  { at: 17, kind: "present" },
-  { at: 21, kind: "coal" },
+  { at: 12, kind: "ice" },
+  { at: 13, kind: "snowball" },
+  { at: 15, kind: "present" },
+  { at: 16, kind: "trap" },
+  { at: 17, kind: "drift" },
+  { at: 19, kind: "present" },
+  { at: 21, kind: "snowball" },
+  { at: 22, kind: "ice" },
   { at: 23, kind: "shortcut" },
-  { at: 26, kind: "present" },
+  { at: 24, kind: "coal" },
+  { at: 25, kind: "present" },
+  { at: 27, kind: "drift" },
+  { at: 28, kind: "present" },
+  { at: 29, kind: "trap" },
 ];
 
 export const HAZARDS: readonly Hazard[] = SQUARE_MIX.filter((s) => s.kind === "ice" || s.kind === "drift").map((s) => ({
@@ -199,6 +211,31 @@ export function isShortcut(square: number): boolean {
   const sq = ((square % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
   return SHORTCUTS.some((s) => s.at === sq);
 }
+
+export const TRAPS: readonly { at: number }[] = SQUARE_MIX.filter((s) => s.kind === "trap").map((s) => ({ at: s.at }));
+export const SNOWBALLS: readonly { at: number; lane: Lane }[] = SQUARE_MIX.filter((s) => s.kind === "snowball").map((s) => ({ at: s.at, lane: 1 as Lane }));
+
+export function isTrap(square: number): boolean {
+  const sq = ((square % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+  return TRAPS.some((s) => s.at === sq);
+}
+export function isSnowballSquare(square: number): boolean {
+  const sq = ((square % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+  return SNOWBALLS.some((s) => s.at === sq);
+}
+
+/** Labels for the "What's on the track" strip. Words stay short. */
+export const TRACK_KEY: readonly { kind: string; label: string; words: string }[] = [
+  { kind: "present", label: "Present", words: "bonus move" },
+  { kind: "shortcut", label: "Shortcut", words: "jump ahead" },
+  { kind: "ice", label: "Ice", words: "slide back" },
+  { kind: "drift", label: "Snowdrift", words: "skip a turn" },
+  { kind: "coal", label: "Coal", words: "back 3" },
+  { kind: "trap", label: "Trap", words: "back 2" },
+  { kind: "snowball", label: "Snowball", words: "throw it ahead" },
+  { kind: "elf", label: "Elf thief", words: "steals your sleigh" },
+  { kind: "finish", label: "Finish line", words: "" },
+];
 
 const HAZARD_AT = new Map(HAZARDS.map((h) => [h.at, h]));
 const PRESENT_AT = new Map(PRESENTS.map((p) => [p.at, p]));

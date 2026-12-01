@@ -6,6 +6,7 @@ import { RULE_LINE } from "@/lib/winter-board/board";
 import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { Reveal } from "./reveal";
+import { JokeLine, NewsFeed, RaceOver } from "./hud";
 import { Coal, Hazard, Present, TrackSvg } from "./track";
 import { Leaders, RaceBanner } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
@@ -94,6 +95,8 @@ export function BoardHostApp() {
       </header>
       <Rotation view={view} />
       <Reveal view={view} now={now} elf={null} placement="sidebar" />
+      <JokeLine view={view} />
+      <NewsFeed items={view.feed ?? []} now={now} />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
@@ -101,9 +104,10 @@ export function BoardHostApp() {
       ) : null}
       <div className="wb-stage">
         <TrackSvg view={view} now={now} className="wb-track-host" />
-        <Leaders view={view} />
+        {view.phase !== "won" ? <Leaders view={view} /> : null}
         <RaceBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
+        {view.phase === "won" ? <RaceOver view={view} /> : null}
       </div>
       <div className="wb-ruleline">
         <p>{RULE_LINE}</p>
@@ -322,6 +326,11 @@ const TESTS: { what: TestWhat; label: string }[] = [
   { what: "shortcut", label: "Shortcut" },
   { what: "bump", label: "Bump" },
   { what: "finish", label: "Finish" },
+  { what: "snowball", label: "Snowball" },
+  { what: "trap", label: "Trap" },
+  { what: "elf", label: "Elf thief" },
+  { what: "joke", label: "Dad joke" },
+  { what: "throw", label: "Throw" },
 ];
 
 /** Preview-only: drop a snowball (its driver gets DUCK!) or start a surprise event, on demand. */

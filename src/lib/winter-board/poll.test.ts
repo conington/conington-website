@@ -149,13 +149,13 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
 
   const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" });
   const healed = await readFromRedis(badJson);
-  assert.equal(healed.v, 4);
+  assert.equal(healed.v, 5);
   assert.equal(isBoardState(healed), true);
   assert.equal(healed.players.length, 0);
   assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
   const again = await readFromRedis(badJson);
   assert.equal(again.epoch, healed.epoch);
-  assert.equal(again.v, 4);
+  assert.equal(again.v, 5);
 
   const oldV2 = JSON.stringify({
     v: 2,
@@ -170,7 +170,7 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
   });
   const v2 = fakeRedis(() => 1, { [data]: oldV2, [token]: "old-token" });
   const fromV2 = await readFromRedis(v2);
-  assert.equal(fromV2.v, 4);
+  assert.equal(fromV2.v, 5);
   assert.equal(isBoardState(fromV2), true);
   assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
   assert.notEqual(v2.kv.get(data), oldV2);
@@ -187,7 +187,7 @@ async function testUnreadableBoardIsReplacedAndAConcurrentValidBoardIsKept() {
   raced.kv.set(data, JSON.stringify(valid));
   raced.kv.set(token, "winner-token");
   const kept = await heal;
-  assert.equal(kept.v, 4);
+  assert.equal(kept.v, 5);
   assert.equal(kept.players.length, 1);
   assert.equal(kept.players[0].name, "Snow Fox");
   assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
@@ -422,7 +422,7 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
 
   const badJson = fakeRedis(() => 1, { [data]: "{not-json", [token]: "stale-token" }, true);
   const healed = await readFromRedis(badJson);
-  assert.equal(healed.v, 4);
+  assert.equal(healed.v, 5);
   assert.equal(isBoardState(healed), true);
   assert.equal(healed.players.length, 0);
   assert.notEqual(badJson.kv.get(token), "stale-token", "a stale token is replaced with the new room");
@@ -431,7 +431,7 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
 
   const v2 = fakeRedis(() => 1, { [data]: OLD_V2_BOARD, [token]: "old-token" }, true);
   const fromV2 = await readFromRedis(v2);
-  assert.equal(fromV2.v, 4);
+  assert.equal(fromV2.v, 5);
   assert.equal(isBoardState(fromV2), true);
   assert.equal(fromV2.players.length, 0, "an old v:2 board is replaced with a fresh room");
   assert.notEqual(v2.kv.get(data), OLD_V2_BOARD);
@@ -448,14 +448,14 @@ async function testUpstashAutoParseSelfHealAndNormalPath() {
   raced.kv.set(data, JSON.stringify(valid));
   raced.kv.set(token, "winner-token");
   const kept = await heal;
-  assert.equal(kept.v, 4);
+  assert.equal(kept.v, 5);
   assert.equal(kept.players.length, 1);
   assert.equal(kept.players[0].name, "Snow Fox");
   assert.equal(raced.kv.get(data), JSON.stringify(valid), "the concurrent valid board was not clobbered");
 
   const redis = fakeRedis(() => 1, {}, true);
   const created = await readFromRedis(redis);
-  assert.equal(created.v, 4);
+  assert.equal(created.v, 5);
   assert.equal(isBoardState(created), true);
   assert.equal(created.players.length, 0);
   const joined = await mutateWithScripts(redis, (s) => joinBoard(s, { playerId: playerId(2), name: "Ice Owl", tree: null }, Date.now()));

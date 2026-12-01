@@ -107,6 +107,7 @@ function run(players: number, games: number, seed0: number) {
     waitP90S: +pct(waits, 90).toFixed(1),
     waitMaxS: +waits[waits.length - 1].toFixed(1),
     byClock,
+    byFinish: results.filter((r) => r.reason === "pole").length,
   };
 }
 
@@ -118,6 +119,7 @@ console.log(
 console.log(`Minutes: min ${summary.min}, median ${summary.median}, p90 ${summary.p90}, max ${summary.max}`);
 console.log(`Group turns (rounds): median ${summary.roundsMedian}, p90 ${summary.roundsP90}`);
 console.log(`Longest wait between a player's turns: median ${summary.waitMedianS}s, p90 ${summary.waitP90S}s, max ${summary.waitMaxS}s`);
+console.log(`Ended by the finish line: ${summary.byFinish} of ${summary.games}`);
 console.log(`Ended by the 30 minute clock: ${summary.byClock} of ${summary.games}`);
 
 export { run };

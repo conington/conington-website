@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import { COALS, FINISH, HAZARDS, isPresent, isShortcut, LAPS, PRESENTS, RULE_LINE, SHORTCUTS, TRACK_LENGTH, validateTrack } from "./board";
 import {
   applyHost,
+  applyPlayerMove,
   applyTest,
   boardView,
   BoardError,
@@ -29,6 +31,9 @@ import {
   PRESENT_BONUS,
   spaces,
   SHORTCUT_BONUS,
+  RESULT_HOLD_MS,
+  TRAP_BACK,
+  SNOWBALL_HIT,
 } from "./logic";
 
 const P = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -126,11 +131,11 @@ const tests: Record<string, () => void> = {
     assert.equal(state.players[0].pos, cut + SHORTCUT_BONUS);
 
     state = startRace(room(2), now0);
-    // Place Ice Owl on 4, Snow Fox rolls a 4 and lands on them.
-    state = { ...state, players: state.players.map((p) => (p.id === P(2) ? { ...p, pos: 4 } : p)) };
-    state = roll(state, P(1), 1, { now: now0 + 10, random: () => (4 - 1) / 6 });
-    assert.equal(state.players.find((p) => p.id === P(1))!.pos, 4);
-    assert.equal(state.players.find((p) => p.id === P(2))!.pos, 4 - BUMP_BACK);
+    // Place Ice Owl on a plain square (9 has no tile), Snow Fox rolls a 9 and lands on them.
+    state = { ...state, players: state.players.map((p) => (p.id === P(2) ? { ...p, pos: 9 } : p)) };
+    state = roll(state, P(1), 1, { now: now0 + 10, random: () => (9 - 1) / 6 });
+    assert.equal(state.players.find((p) => p.id === P(1))!.pos, 9);
+    assert.equal(state.players.find((p) => p.id === P(2))!.pos, 9 - BUMP_BACK);
     const text = (state.result?.title ?? "") + (state.result?.more ?? []).map((c) => c.title).join();
     assert.ok(/BUMP/i.test(text));
   },
@@ -166,10 +171,6 @@ const tests: Record<string, () => void> = {
     // Force Snow Fox to the Pole via test, then let the rest of group 1 roll.
     state = applyTest(state, "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
     assert.ok(state.players[0].finishedAt);
-    state = roll(state, P(2), 1, { now: now0 + 60, random: () => 0 });
-    state = roll(state, P(3), 1, { now: now0 + 70, random: () => 0 });
-    state = tick(state, (state.showUntil ?? now0) + 1);
-    // First finish ends the race once the current group has all rolled.
     assert.equal(state.phase, "won");
     assert.equal(state.winnerId, P(1));
     assert.ok(state.players.find((p) => p.id === P(1))!.finishedAt);
@@ -220,10 +221,10 @@ const tests: Record<string, () => void> = {
   "old or unreadable boards load as a fresh Sleigh Kart, never back at revision 0"() {
     const fresh = loadBoard(null, now0);
     assert.equal(isUnsaved(fresh), true);
-    assert.equal(fresh.v, 4);
+    assert.equal(fresh.v, 5);
     assert.ok(fresh.revision >= now0);
     const old = loadBoard({ v: 3, revision: 44, phase: "lobby", players: [] }, now0);
-    assert.equal(old.v, 4);
+    assert.equal(old.v, 5);
     assert.ok(old.revision >= 45);
     assert.equal(isUnsaved(old), true);
     const ok = loadBoard({ ...freshBoard(), revision: 9, epoch: 3 }, now0);
@@ -254,13 +255,11 @@ const tests: Record<string, () => void> = {
     assert.ok(lineOf(landOn(startRace(room(1), now0), shortAt)).includes(`A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.`));
     const two = startRace(room(2), now0);
     const victim = two.players[1]!;
-    const at = Math.max(victim.pos, 4);
+    const at = 9;
     const parked = { ...two, players: two.players.map((p) => (p.id === victim.id ? { ...p, pos: at } : p)) };
     const bumped = landOn(parked, at);
     assert.ok(lineOf(bumped).includes(`${victim.name} gets bumped back ${spaces(BUMP_BACK)}.`));
-    let state = applyTest(startRace(room(2), now0), "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
-    state = roll(state, P(2), state.round, { now: now0 + 60, random: () => 0 });
-    state = tick(state, (state.showUntil ?? now0) + 1);
+    const state = applyTest(startRace(room(2), now0), "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
     assert.equal(state.phase, "won");
     assert.equal(state.result?.title, "WINNER!");
     assert.equal(state.result?.line, "Farthest past the North Pole. Merry Christmas!");
@@ -273,21 +272,70 @@ const tests: Record<string, () => void> = {
     assert.equal(timed.result?.title, "TIME!");
     assert.equal(timed.result?.line, "Time's up, and Snow Fox made it the farthest. Merry Christmas!");
   },
+  "spaces to the finish, personal results hold, last-3 story, and a trap landing"() {
+    let state = startRace(room(1), now0);
+    const view0 = boardView(state, P(1), now0);
+    assert.equal(view0.you?.spacesLine, `${spaces(FINISH)} to the finish`);
+    const trapAt = 5;
+    const steps = trapAt;
+    state = roll(state, P(1), 1, { now: now0 + 10, random: () => (steps - 1) / 6 });
+    const me = state.players[0]!;
+    assert.equal(me.pos, trapAt - TRAP_BACK);
+    assert.equal(me.personal?.title, "TRAP!");
+    assert.ok((me.story ?? []).some((line) => line.includes("Snared")));
+    const held = boardView(state, P(1), now0 + 10 + 1000);
+    assert.equal(held.you?.personal?.title, "TRAP!");
+    assert.ok((held.you?.story ?? []).length >= 1);
+    const still = boardView(state, P(1), now0 + 10 + RESULT_HOLD_MS + 100);
+    assert.equal(still.you?.personal?.title, "TRAP!", "stays until the next roll even after 6s");
+  },
+  "snowball: pick up, throw hits the sleigh ahead, auto-roll never throws"() {
+    let state = startRace(room(2), now0);
+    state = applyTest(state, "snowball", { now: now0 + 10, allowed: true, targetId: P(1) });
+    assert.equal(state.players[0]!.snowball, true);
+    const view = boardView(state, P(1), now0 + 10);
+    assert.equal(view.you?.canThrow, true);
+    const ahead = state.players[1]!;
+    assert.ok(ahead.pos > state.players[0]!.pos);
+    state = applyPlayerMove(state, P(1), { throw: true }, { now: now0 + 20 });
+    const hit = state.players[1]!;
+    assert.equal(hit.pos, ahead.pos - SNOWBALL_HIT);
+    assert.equal(state.players[0]!.snowball, false);
+    assert.ok(state.feed.some((f) => f.text.includes("snowball") && f.text.includes("Ice Owl")));
+    assert.equal(hit.personal?.title, "SNOWBALL!");
+    // Auto-roll never throws: a racer who still holds one just gets rolled.
+    let armed = startRace(room(2), now0 + 100);
+    armed = applyTest(armed, "snowball", { now: now0 + 110, allowed: true, targetId: P(1) });
+    assert.equal(armed.players[0]!.snowball, true);
+    const beforePos = armed.players[1]!.pos;
+    const throwFeeds = (armed.feed ?? []).filter((f) => f.text.includes("hit") && f.text.includes("snowball")).length;
+    armed = tick(armed, (armed.autoRollAt ?? now0) + 1, () => 0);
+    assert.equal(armed.players[0]!.snowball, true, "auto-roll leaves the snowball unused");
+    const laterHits = (armed.feed ?? []).filter((f) => f.text.includes("hit") && f.text.includes("snowball")).length;
+    assert.equal(laterHits, throwFeeds, "auto-roll does not throw at the sleigh ahead");
+    void beforePos;
+  },
+  "elf thief, dad jokes, and the feed hide your own events"() {
+    let state = startRace(room(2), now0, () => 0.1);
+    assert.ok(state.joke?.q && state.joke?.a);
+    state = applyTest(state, "elf", { now: now0 + 10, allowed: true, random: () => 0 });
+    assert.ok(state.result?.title === "ELF THIEF!" || state.result?.more?.some((c) => c.title === "ELF THIEF!"));
+    assert.ok(state.feed.some((f) => f.text.startsWith("Elf stole")));
+    const fox = boardView(state, P(1), now0 + 10);
+    const owl = boardView(state, P(2), now0 + 10);
+    const aboutFox = (fox.feed ?? []).filter((f) => f.text.includes("Snow Fox"));
+    // The victim sees the big card, not a feed line about themselves.
+    if (state.players[0]!.personal?.title === "ELF THIEF!") {
+      assert.equal(aboutFox.length, 0);
+      assert.equal(fox.you?.personal?.title, "ELF THIEF!");
+    } else {
+      assert.ok((owl.you?.personal?.title === "ELF THIEF!") || (fox.you?.personal?.title === "ELF THIEF!"));
+    }
+    const joked = applyTest(state, "joke", { now: now0 + 20, allowed: true, random: () => 0.2 });
+    assert.ok(joked.joke?.q);
+    assert.ok(boardView(joked, null, now0 + 20).joke?.q);
+  },
 };
 
-let failed = 0;
-for (const [name, fn] of Object.entries(tests)) {
-  try {
-    fn();
-    console.log(`ok - ${name}`);
-  } catch (error) {
-    failed += 1;
-    console.log(`FAIL - ${name}`);
-    console.log(error);
-  }
-}
-if (failed) {
-  console.log(`${failed} failed`);
-  process.exit(1);
-}
-console.log(`all ${Object.keys(tests).length} passed`);
+
+for (const [name, fn] of Object.entries(tests)) test(name, fn);

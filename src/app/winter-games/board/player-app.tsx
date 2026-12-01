@@ -9,7 +9,7 @@ import { readWinterName, readWinterTree, writeWinterName, writeWinterTree } from
 import { postJson, readJoinedEpoch, readPlayerId, RequestError, useHydrated, usePlayerId, writeJoinedEpoch, writePlayerId } from "./client";
 import { joinErrorMessage } from "./join-error";
 import { useLowFx } from "./low-fx";
-import { Reveal } from "./reveal";
+import { NewsFeed, TrackKey } from "./hud";
 import { SleighArt, TrackSvg } from "./track";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
@@ -66,7 +66,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
 }
 
 
-type RollBody = { round?: number; roll: true };
+type RollBody = { round?: number; roll?: true; throw?: true };
 
 function pressDown(e: PointerEvent<HTMLButtonElement>, act: () => void) {
   const button = e.currentTarget;
@@ -147,6 +147,7 @@ function Cockpit({
   const [busy, setBusy] = useState(false);
   const shownRoll = you?.roll ?? me.roll;
   const canRoll = !!you?.canRoll && !busy && !spinning;
+  const canThrow = !!you?.canThrow && !busy && !spinning;
 
   const onRoll = () => {
     if (!canRoll) return;
@@ -163,13 +164,35 @@ function Cockpit({
       });
   };
 
+  const onThrow = () => {
+    if (!canThrow) return;
+    setBusy(true);
+    onError(null);
+    void deliver({ throw: true })
+      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't work. Click Throw snowball again."))
+      .finally(() => setBusy(false));
+  };
+
   return (
     <div className="wb-cockpit">
       <div className="wb-phone-track" aria-hidden="true">
         <TrackSvg view={view} now={now} className="wb-track-player" />
       </div>
-      <p className="wb-place">{you?.placeLine ?? ""}</p>
-      <Reveal view={view} now={now} elf={null} placement="line" />
+      <TrackKey />
+      <NewsFeed items={view.feed ?? []} now={now} youName={you ? me.name : null} />
+      <div className="wb-place-block">
+        <p className="wb-place">{you?.placeLine ?? ""}</p>
+        {you?.spacesLine ? <p className="wb-spaces">{you.spacesLine}</p> : null}
+      </div>
+      {you?.personal ? (
+        <div className="wb-personal" role="status" aria-live="polite">
+          <p className="wb-personal-title">{you.personal.title}</p>
+          <p className="wb-personal-line">{you.personal.line}</p>
+          {you.story.length ? <p className="wb-story">{you.story.join(" · ")}</p> : null}
+        </div>
+      ) : you?.story.length ? (
+        <p className="wb-story">{you.story.join(" · ")}</p>
+      ) : null}
       {canRoll || spinning ? (
         <div className="wb-roll-wrap">
           <Die value={spinning ? null : shownRoll} spinning={spinning} />
@@ -182,10 +205,32 @@ function Cockpit({
           >
             Roll
           </button>
+          {you?.snowball ? (
+            <button
+              type="button"
+              className="wb-btn wb-throw-btn"
+              disabled={!canThrow}
+              onPointerDown={(e) => pressDown(e, onThrow)}
+              onClick={(e) => pressClick(e, onThrow)}
+            >
+              Throw snowball
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="wb-wait-turn">
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
+          {you?.snowball ? (
+            <button
+              type="button"
+              className="wb-btn wb-throw-btn"
+              disabled={!canThrow}
+              onPointerDown={(e) => pressDown(e, onThrow)}
+              onClick={(e) => pressClick(e, onThrow)}
+            >
+              Throw snowball
+            </button>
+          ) : null}
         </div>
       )}
     </div>

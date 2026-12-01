@@ -2,7 +2,7 @@
 
 import { memo, useId, useMemo } from "react";
 
-import { BOTTOM, displaySquare, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
+import { BOTTOM, displaySquare, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, SNOWBALLS, TRAPS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
 import { MOVE_MS, REVEAL_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
@@ -612,6 +612,60 @@ export function Coal({ x, y }: { x: number; y: number }) {
   );
 }
 
+
+
+export function ShortcutIcon({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} className="wb-shortcut-icon">
+      <path d="M-12 6 C-2 6 2 -6 14 -6" fill="none" stroke="#dff3ff" strokeWidth="5" strokeLinecap="round" strokeDasharray="6 4" />
+      <path d="M8 -11 L16 -6 L8 -1 Z" fill="#ff6fb5" stroke="#0a1f4a" strokeWidth="1.5" strokeLinejoin="round" />
+    </g>
+  );
+}
+
+export function Trap({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} className="wb-trap">
+      <ellipse cx="0" cy="7" rx="15" ry="5" fill="#2a2420" />
+      <path d="M-15 5 L-5 -9 L0 3 L5 -9 L15 5 Z" fill="#6a5f58" stroke="#1a1614" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M-9 5 L-3 -3 M9 5 L3 -3" stroke="#c5b8ae" strokeWidth="1.8" strokeLinecap="round" />
+    </g>
+  );
+}
+
+export function SnowballIcon({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} className="wb-snowball">
+      <circle r="11" fill="#f4f8fc" stroke="#2f6fa8" strokeWidth="2.5" />
+      <path d="M-4 -4 C-1 -7 3 -5 4 -2" fill="none" stroke="#9cc4e6" strokeWidth="2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+export function ElfThief({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} className="wb-elf-icon">
+      <circle cy="5" r="7" fill="#f3d2b3" stroke="#0a1f4a" strokeWidth="2" />
+      <path d="M-9 1 L0 -16 L9 1 Z" fill="#1f8a4c" stroke="#0a1f4a" strokeWidth="2" strokeLinejoin="round" />
+      <circle cy="-16" r="3" fill="#e0103a" stroke="#0a1f4a" strokeWidth="1.5" />
+    </g>
+  );
+}
+
+export function FinishMark({ x, y }: { x: number; y: number }) {
+  const cells = Array.from({ length: 8 }, (_, i) => {
+    const c = i % 2;
+    const r = Math.floor(i / 2);
+    return <rect key={i} x={-8 + c * 8} y={-12 + r * 6} width="8" height="6" fill={(c + r) % 2 ? "#ffffff" : "#0a1f4a"} />;
+  });
+  return (
+    <g transform={`translate(${x} ${y})`} className="wb-finish-mark">
+      {cells}
+      <rect x="-8" y="-12" width="16" height="24" fill="none" stroke="#0a1f4a" strokeWidth="2" />
+    </g>
+  );
+}
+
 /** A line across the road at a square, perpendicular to the road. */
 function Across({ square, children }: { square: number; children: (x: number, y: number, rot: number) => React.ReactNode }) {
   const p = pointAt(square);
@@ -694,6 +748,16 @@ const StaticTrack = memo(function StaticTrack({ wide, turned }: { wide: boolean;
         const p = pointAt(pr.at);
         const q = inLane(p.x, p.y, p.angle, pr.lane);
         return <Present key={`p${pr.at}`} x={q.x} y={q.y} />;
+      })}
+      {TRAPS.map((t) => {
+        const p = pointAt(t.at);
+        const q = inLane(p.x, p.y, p.angle, 1);
+        return <Trap key={`t${t.at}`} x={q.x} y={q.y} />;
+      })}
+      {SNOWBALLS.map((b) => {
+        const p = pointAt(b.at);
+        const q = inLane(p.x, p.y, p.angle, b.lane);
+        return <SnowballIcon key={`b${b.at}`} x={q.x} y={q.y} />;
       })}
     </>
   );
@@ -786,6 +850,9 @@ export function TrackSvg({
                 NORTH POLE
               </text>
             ) : null}
+            <text className="wb-track-word wb-finish-word" x={x - 70} y={y + ROAD_W / 2 + 28}>
+              FINISH
+            </text>
           </g>
         )}
       </Across>

@@ -1,4 +1,4 @@
-import { COALS, displaySquare, FINISH, hazardAt, HAZARDS, isPresent, isShortcut, LANE_COUNT, LAPS, PRESENTS, RULE_LINE, SHORTCUTS, TRACK_LENGTH, type Lane, type Present } from "./board";
+import { COALS, displaySquare, FINISH, hazardAt, HAZARDS, isPresent, isShortcut, isSnowballSquare, isTrap, JOKES, LANE_COUNT, LAPS, PRESENTS, RULE_LINE, SHORTCUTS, TRACK_LENGTH, type Joke, type Lane, type Present } from "./board";
 import { assignTree } from "./trees";
 
 /**
@@ -26,6 +26,12 @@ export const SHORTCUT_BONUS = 3;
 export const ICE_BACK = 2;
 export const COAL_BACK = 3;
 export const BUMP_BACK = 2;
+export const TRAP_BACK = 2;
+export const SNOWBALL_HIT = 2;
+export const RESULT_HOLD_MS = 6_000;
+export const FEED_HOLD_MS = 4_000;
+const ELF_EVERY = 3;
+const ELF_BACK = 3;
 
 /** "1 space" or "3 spaces": the one unit in every line a player reads. */
 export function spaces(n: number): string {
@@ -46,7 +52,7 @@ export class BoardError extends Error {
 
 export type PieceRef = { id: string; name: string; tree: string };
 
-export type RevealKind = "win" | "present" | "ice" | "drift" | "coal" | "shortcut" | "ram" | "skip" | "time" | "lead" | "final";
+export type RevealKind = "win" | "present" | "ice" | "drift" | "coal" | "trap" | "snowball" | "shortcut" | "ram" | "skip" | "time" | "lead" | "final" | "elf" | "joke";
 export type RevealCard = { kind: RevealKind; title: string; line: string };
 export type RoundResult = RevealCard & {
   round: number;
@@ -76,10 +82,16 @@ export type BoardPlayer = {
   /** Clock time they reached the Pole; still shown, but their group shrinks. */
   finishedAt: number | null;
   lastRoll: number | null;
+  snowball: boolean;
+  story: string[];
+  personal: PersonalResult | null;
 };
 
+export type PersonalResult = { title: string; line: string; at: number; rolled?: boolean };
+export type FeedItem = { at: number; text: string; tree: string; name: string; kind: RevealKind };
+
 export type BoardState = {
-  v: 4;
+  v: 5;
   revision: number;
   phase: "lobby" | "roll" | "won" | "pick" | "show" | "elf";
   players: BoardPlayer[];
@@ -99,11 +111,14 @@ export type BoardState = {
   epoch: number;
   seq: number;
   notice?: { title: string; line: string; until: number } | null;
+  jokeDeck: number[];
+  joke: Joke | null;
+  feed: FeedItem[];
 };
 
 export function freshBoard(): BoardState {
   return {
-    v: 4,
+    v: 5,
     revision: 0,
     phase: "lobby",
     players: [],
@@ -121,6 +136,9 @@ export function freshBoard(): BoardState {
     epoch: 0,
     seq: 0,
     notice: null,
+    jokeDeck: [],
+    joke: null,
+    feed: [],
   };
 }
 
@@ -132,7 +150,7 @@ export function normalizeName(raw: unknown): string {
 }
 
 function bump(state: BoardState, patch: Partial<BoardState>): BoardState {
-  return { ...state, ...patch, v: 4, revision: state.revision + 1 };
+  return { ...state, ...patch, v: 5, revision: state.revision + 1 };
 }
 
 function findPlayer(state: BoardState, playerId: string): BoardPlayer {
@@ -221,24 +239,25 @@ export function joinBoard(state: BoardState, input: { playerId: string; name: un
   }
   const tree = assignTree(input.tree, state.players.map((entry) => entry.tree));
   const lane = ([1, 0, 2] as const)[state.players.length % LANE_COUNT];
-  const player: BoardPlayer = { id: input.playerId, name, tree, pos: 0, lane, joinedAt: now, skip: 0, finishedAt: null, lastRoll: null };
+  const player: BoardPlayer = { id: input.playerId, name, tree, pos: 0, lane, joinedAt: now, skip: 0, finishedAt: null, lastRoll: null, snowball: false, story: [], personal: null };
   return bump(state, { players: [...state.players, player] });
 }
 
 export type ActOptions = { random?: () => number; now?: number };
 
-export function startRace(state: BoardState, now: number): BoardState {
+export function startRace(state: BoardState, now: number, random: () => number = Math.random): BoardState {
   if (state.phase !== "lobby") throw new BoardError("The race already started.", 409);
   if (state.players.length === 0) throw new BoardError("Nobody has joined yet.", 409);
   const groups = splitGroups(state.players.map((p) => p.id));
   return startGroup(
-    bump(state, { groups, groupIndex: 0, round: 0, rolls: {}, result: null, notice: null, winnerId: null, endReason: null, clockStart: now }),
+    bump(state, { groups, groupIndex: 0, round: 0, rolls: {}, result: null, notice: null, winnerId: null, endReason: null, clockStart: now, jokeDeck: [], joke: null, feed: [] }),
     0,
     now,
+    random,
   );
 }
 
-function startGroup(state: BoardState, index: number, now: number): BoardState {
+function startGroup(state: BoardState, index: number, now: number, random: () => number = Math.random): BoardState {
   const n = state.groups.length;
   if (n === 0) return finishRace(state, now, "pole");
   for (let k = 0; k < n; k += 1) {
@@ -273,8 +292,16 @@ function startGroup(state: BoardState, index: number, now: number): BoardState {
       next.result = null;
     }
     next.revision = state.revision + 1;
-    next.v = 4;
-    if (groupDone(next, now)) return advanceAfterGroup(next, now);
+    next.v = 5;
+    const drawn = drawJoke(state.jokeDeck ?? [], random);
+    next.jokeDeck = drawn.deck;
+    next.joke = drawn.joke;
+    if (next.round > 0 && next.round % ELF_EVERY === 0) {
+      const stolen = applyElf(next, now, random);
+      if (groupDone(stolen, now)) return advanceAfterGroup(stolen, now, random);
+      return stolen;
+    }
+    if (groupDone(next, now)) return advanceAfterGroup(next, now, random);
     return next;
   }
   return finishRace(state, now, state.winnerId ? "pole" : "time");
@@ -291,11 +318,11 @@ function someoneFinished(state: BoardState): boolean {
   return state.players.some((p) => p.finishedAt != null);
 }
 
-function advanceAfterGroup(state: BoardState, now: number): BoardState {
+function advanceAfterGroup(state: BoardState, now: number, random: () => number = Math.random): BoardState {
   if (someoneFinished(state) || clockExpired(state, now)) {
     return finishRace(state, now, someoneFinished(state) ? "pole" : "time");
   }
-  return startGroup({ ...state, result: null, showUntil: null, notice: null }, state.groupIndex + 1, now);
+  return startGroup({ ...state, result: null, showUntil: null, notice: null }, state.groupIndex + 1, now, random);
 }
 
 export function clockEndsAt(state: BoardState): number | null {
@@ -314,7 +341,7 @@ function finishRace(state: BoardState, now: number, reason: "pole" | "time"): Bo
   const line = reason === "time"
     ? `Time's up, and ${name} made it the farthest. Merry Christmas!`
     : "Farthest past the North Pole. Merry Christmas!";
-  const result = queueCards(state, now, [{ kind: reason === "time" ? "time" : "win", title: reason === "time" ? "TIME!" : "WINNER!", line }], []);
+  const result = queueCards({ ...state, result: null, showUntil: null }, now, [{ kind: reason === "time" ? "time" : "win", title: reason === "time" ? "TIME!" : "WINNER!", line }], []);
   return bump(state, {
     phase: "won",
     winnerId: winner?.id ?? null,
@@ -361,7 +388,7 @@ function landSquare(pos: number): number {
   return sq === 0 ? 0 : sq;
 }
 
-function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip: boolean } {
+function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip: boolean; gift?: "snowball" } {
   const sq = landSquare(pos);
   if (!sq) return { pos, card: null, skip: false };
   if (isPresent(sq)) {
@@ -379,6 +406,12 @@ function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip
   }
   if (COALS.some((c) => c.at === sq)) {
     return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Ugh. Back ${spaces(COAL_BACK)}.` }, skip: false };
+  }
+  if (isTrap(sq)) {
+    return { pos: Math.max(0, pos - TRAP_BACK), card: { kind: "trap", title: "TRAP!", line: `Snared. Back ${spaces(TRAP_BACK)}.` }, skip: false };
+  }
+  if (isSnowballSquare(sq)) {
+    return { pos, card: { kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }, skip: false, gift: "snowball" };
   }
   return { pos, card: null, skip: false };
 }
@@ -403,6 +436,149 @@ function markFinish(player: BoardPlayer, pos: number, now: number): { player: Bo
   };
 }
 
+
+function remember(player: BoardPlayer, title: string, line: string, now: number): BoardPlayer {
+  const story = [...(player.story ?? []), line].slice(-5);
+  return { ...player, story, personal: { title, line, at: now } };
+}
+
+function feedItem(player: Pick<BoardPlayer, "tree" | "name">, text: string, kind: RevealKind, now: number): FeedItem {
+  return { at: now, text, tree: player.tree, name: player.name, kind };
+}
+
+function pushFeed(state: BoardState, items: FeedItem[]): FeedItem[] {
+  if (!items.length) return state.feed ?? [];
+  return [...(state.feed ?? []), ...items].slice(-20);
+}
+
+function clearOnRoll(player: BoardPlayer, now: number): BoardPlayer {
+  if (!player.personal) return player;
+  if (now >= player.personal.at + RESULT_HOLD_MS) return { ...player, personal: null };
+  return { ...player, personal: { ...player.personal, rolled: true } };
+}
+
+export function visiblePersonal(player: BoardPlayer, now: number): PersonalResult | null {
+  if (!player.personal) return null;
+  if (player.personal.rolled && now >= player.personal.at + RESULT_HOLD_MS) return null;
+  return player.personal;
+}
+
+function drawJoke(deck: number[], random: () => number): { joke: Joke; deck: number[] } {
+  let next = deck.slice();
+  if (!next.length) {
+    next = JOKES.map((_, i) => i);
+    for (let i = next.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      const tmp = next[i];
+      next[i] = next[j] ?? i;
+      next[j] = tmp ?? j;
+    }
+  }
+  const i = next.pop() ?? 0;
+  return { joke: JOKES[i] ?? JOKES[0], deck: next };
+}
+
+function racerAhead(state: BoardState, pos: number, id: string): BoardPlayer | null {
+  let best: BoardPlayer | null = null;
+  for (const p of state.players) {
+    if (p.id === id || p.finishedAt != null) continue;
+    if (p.pos > pos && (!best || p.pos < best.pos)) best = p;
+  }
+  return best;
+}
+
+function landingFeed(name: string, card: RevealCard): string {
+  switch (card.kind) {
+    case "present":
+      return `${name} opened a present, ahead ${PRESENT_BONUS}`;
+    case "shortcut":
+      return `${name} took a shortcut, ahead ${SHORTCUT_BONUS}`;
+    case "ice":
+      return `${name} hit ice, back ${ICE_BACK}`;
+    case "drift":
+      return `${name} hit a snowdrift, skips a turn`;
+    case "coal":
+      return `${name} hit coal, back ${COAL_BACK}`;
+    case "trap":
+      return `${name} hit a trap, back ${TRAP_BACK}`;
+    case "snowball":
+      return `${name} picked up a snowball`;
+    case "win":
+      return `${name} finished`;
+    default:
+      return `${name}: ${card.line}`;
+  }
+}
+
+function applyElf(state: BoardState, now: number, random: () => number): BoardState {
+  const racers = state.players.filter((p) => p.finishedAt == null);
+  if (!racers.length) return state;
+  const victim = racers[Math.floor(random() * racers.length)] ?? racers[0];
+  const behind = racers.filter((p) => p.id !== victim.id && p.pos < victim.pos).sort((a, b) => b.pos - a.pos)[0];
+  const swap = !!behind && random() < 0.5;
+  let players = state.players;
+  let cards: RevealCard[];
+  let moves: RoundResult["moves"];
+  let text: string;
+  if (swap && behind) {
+    const vPos = victim.pos;
+    const bPos = behind.pos;
+    players = players.map((p) => {
+      if (p.id === victim.id) return remember({ ...p, pos: bPos }, "ELF THIEF!", `An elf swapped you with ${behind.name}.`, now);
+      if (p.id === behind.id) return remember({ ...p, pos: vPos }, "ELF THIEF!", `An elf swapped you with ${victim.name}.`, now);
+      return p;
+    });
+    cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh and swapped them with ${behind.name}.` }];
+    moves = [
+      { id: victim.id, from: vPos, to: bPos },
+      { id: behind.id, from: bPos, to: vPos },
+    ];
+    text = `Elf stole ${victim.name}'s sleigh, swapped with ${behind.name}`;
+  } else {
+    const to = Math.max(0, victim.pos - ELF_BACK);
+    players = players.map((p) => (p.id === victim.id ? remember({ ...p, pos: to }, "ELF THIEF!", `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`, now) : p));
+    cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh, back ${ELF_BACK}.` }];
+    moves = [{ id: victim.id, from: victim.pos, to }];
+    text = `Elf stole ${victim.name}'s sleigh, back ${ELF_BACK}`;
+  }
+  const result = queueCards({ ...state, players }, now, cards, moves);
+  return bump(state, {
+    players,
+    result,
+    showUntil: now + showMsFor(result),
+    notice: { title: "ELF THIEF!", line: cards[0].line, until: now + NOTICE_MS },
+    feed: pushFeed(state, [feedItem(victim, text, "elf", now)]),
+  });
+}
+
+function throwSnowball(input: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+  const now = options.now ?? Date.now();
+  const random = options.random ?? Math.random;
+  const state = tick(input, now, random);
+  if (state.phase !== "roll") throw new BoardError("Hang on, it is not your turn yet.", 409, "round");
+  const player = findPlayer(state, playerId);
+  if (player.finishedAt != null) throw new BoardError("You already finished.");
+  if (!currentGroup(state).some((p) => p.id === playerId)) throw new BoardError("Not your turn yet.", 409, "round");
+  if (!player.snowball) throw new BoardError("You don't have a snowball.");
+  const target = racerAhead(state, player.pos, player.id);
+  if (!target) throw new BoardError("Nobody is ahead of you.");
+  const to = Math.max(0, target.pos - SNOWBALL_HIT);
+  const players = state.players.map((p) => {
+    if (p.id === player.id) return { ...p, snowball: false };
+    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now);
+    return p;
+  });
+  const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.` }];
+  const result = queueCards({ ...state, players }, now, cards, [{ id: target.id, from: target.pos, to, rammed: true }]);
+  return bump(state, {
+    players,
+    result,
+    showUntil: now + showMsFor(result),
+    notice: { title: "SNOWBALL!", line: cards[0].line, until: now + NOTICE_MS },
+    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball, back ${SNOWBALL_HIT}`, "snowball", now)]),
+  });
+}
+
 /** One player rolls (or is rolled for). Their sleigh moves at once. */
 export function roll(input: BoardState, playerId: string, round: unknown, options: ActOptions = {}): BoardState {
   const now = options.now ?? Date.now();
@@ -414,37 +590,53 @@ export function roll(input: BoardState, playerId: string, round: unknown, option
   if (player.finishedAt != null) throw new BoardError("You already finished.");
   if (!currentGroup(state).some((p) => p.id === playerId)) throw new BoardError("Not your turn yet.", 409, "round");
   if (state.rolls[playerId] != null) return state;
-  return applyRoll(state, playerId, die(random), now);
+  return applyRoll(state, playerId, die(random), now, random);
 }
 
-function applyRoll(state: BoardState, playerId: string, value: number, now: number): BoardState {
-  const player = findPlayer(state, playerId);
+function applyRoll(state: BoardState, playerId: string, value: number, now: number, random: () => number = Math.random): BoardState {
+  const player = clearOnRoll(findPlayer(state, playerId), now);
   const from = player.pos;
   const rolledTo = Math.min(FINISH, from + value);
   const landed = applyLanding(rolledTo);
   const finished = markFinish({ ...player, lastRoll: value }, landed.pos, now);
   let nextPlayer = finished.player;
   if (landed.skip) nextPlayer = { ...nextPlayer, skip: nextPlayer.skip + 1 };
+  if (landed.gift === "snowball") nextPlayer = { ...nextPlayer, snowball: true };
+  if (landed.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now);
+  if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, "You reached the Pole!", now);
   let players = state.players.map((p) => (p.id === playerId ? nextPlayer : p));
   const mid: BoardState = { ...state, players };
   const bumpHit = applyBump(mid, playerId, nextPlayer.pos);
   players = bumpHit.players;
+  if (bumpHit.cards[0] && bumpHit.moves[0]) {
+    const vid = bumpHit.moves[0].id;
+    players = players.map((p) => (p.id === vid ? remember(p, bumpHit.cards[0].title, bumpHit.cards[0].line, now) : p));
+  }
   const cards = [landed.card, finished.card, ...bumpHit.cards].filter((c): c is RevealCard => !!c);
   const moves: RoundResult["moves"] = [
     { id: playerId, from, to: nextPlayer.pos, boosted: landed.card?.kind === "present" || landed.card?.kind === "shortcut" || undefined },
     ...bumpHit.moves,
   ];
+  const items: FeedItem[] = [];
+  if (landed.card) items.push(feedItem(nextPlayer, landingFeed(nextPlayer.name, landed.card), landed.card.kind, now));
+  if (finished.card) items.push(feedItem(nextPlayer, `${nextPlayer.name} finished`, "win", now));
+  if (bumpHit.cards[0] && bumpHit.moves[0]) {
+    const victim = players.find((p) => p.id === bumpHit.moves[0].id);
+    if (victim) items.push(feedItem(victim, `${victim.name} got bumped back ${BUMP_BACK}`, "ram", now));
+  }
   const rolls = { ...state.rolls, [playerId]: value };
-  const result = cards.length ? queueCards({ ...state, players }, now, cards, moves) : queueCards({ ...state, players }, now, [], moves);
+  const result = queueCards({ ...state, players }, now, cards, moves);
   const showUntil = now + (cards.length ? showMsFor(result) : MOVE_MS);
-  const next = bump(state, { players, rolls, result, showUntil, autoRollAt: state.autoRollAt });
-  if (groupDone(next, now)) return advanceAfterGroup(next, now);
+  const next = bump(state, { players, rolls, result, showUntil, autoRollAt: state.autoRollAt, feed: pushFeed(state, items) });
+  if (someoneFinished(next)) return finishRace(next, now, "pole");
+  if (groupDone(next, now)) return advanceAfterGroup(next, now, random);
   return next;
 }
 
 export type ActBody = Record<string, unknown>;
 
 export function applyPlayerMove(current: BoardState, playerId: string, body: ActBody, options: ActOptions = {}): BoardState {
+  if (body.throw === true || body.choice === "throw") return throwSnowball(current, playerId, options);
   if (body.roll === true || body.roll === 1 || body.choice === "roll") return roll(current, playerId, body.round, options);
   throw new BoardError("Click Roll when it's your turn.");
 }
@@ -464,7 +656,7 @@ export function tick(state: BoardState, now: number, random: () => number = Math
   let current = state;
   for (let guard = 0; guard < 12 && needsTick(current, now); guard += 1) {
     if (current.phase !== "roll") break;
-    if (clockExpired(current, now) && currentGroup(current).every((p) => current.rolls[p.id] != null)) {
+    if (clockExpired(current, now)) {
       current = finishRace(current, now, someoneFinished(current) ? "pole" : "time");
       break;
     }
@@ -473,11 +665,11 @@ export function tick(state: BoardState, now: number, random: () => number = Math
       for (const p of pending) {
         if (current.phase !== "roll") break;
         if (current.rolls[p.id] != null) continue;
-        current = applyRoll(current, p.id, die(random), now);
+        current = applyRoll(current, p.id, die(random), now, random);
       }
       continue;
     }
-    if (groupDone(current, now)) current = advanceAfterGroup(current, now);
+    if (groupDone(current, now)) current = advanceAfterGroup(current, now, random);
   }
   return current;
 }
@@ -521,6 +713,9 @@ export function restart(state: BoardState): BoardState {
       skip: 0,
       finishedAt: null,
       lastRoll: null,
+      snowball: false,
+      story: [],
+      personal: null,
     })),
   };
 }
@@ -568,7 +763,7 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
   const random = options.random ?? Math.random;
   switch (action.action) {
     case "start":
-      return startRace(state, now);
+      return startRace(state, now, random);
     case "go":
       // Host can hurry the auto-roll: leftover rollers in this group are rolled now.
       if (state.phase !== "roll") throw new BoardError("There is no group to roll right now.", 409);
@@ -584,8 +779,8 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
   }
 }
 
-export type TestWhat = "present" | "hazard" | "shortcut" | "bump" | "finish" | "snowball";
-export const TEST_WHATS: readonly TestWhat[] = ["present", "hazard", "shortcut", "bump", "finish", "snowball"];
+export type TestWhat = "present" | "hazard" | "shortcut" | "bump" | "finish" | "snowball" | "trap" | "elf" | "joke" | "throw";
+export const TEST_WHATS: readonly TestWhat[] = ["present", "hazard", "shortcut", "bump", "finish", "snowball", "trap", "elf", "joke", "throw"];
 
 export function applyTest(state: BoardState, what: unknown, options: ActOptions & { allowed: boolean; targetId?: unknown }): BoardState {
   if (!options.allowed) throw new BoardError("Test mode is off on the live site.", 403);
@@ -601,11 +796,50 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: cards[0]?.title ?? "TEST", line: cards[0]?.line ?? "", until: now + NOTICE_MS } });
   };
   switch (what) {
-    case "present":
-    case "snowball": {
+    case "present": {
       const at = PRESENTS[0]?.at ?? 5;
       const to = Math.min(FINISH, at + PRESENT_BONUS);
       return force(to, {}, [{ kind: "present", title: "PRESENT!", line: `Open it: ahead ${spaces(PRESENT_BONUS)}.` }]);
+    }
+    case "snowball": {
+      const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
+      const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }];
+      let players = state.players.map((p) => (p.id === id ? remember({ ...p, snowball: true }, cards[0].title, cards[0].line, now) : p));
+      if (other && other.pos <= player.pos) {
+        const ahead = Math.min(FINISH - 1, player.pos + 4);
+        players = players.map((p) => (p.id === other.id ? { ...p, pos: ahead } : p));
+      }
+      const result = queueCards({ ...state, players }, now, cards, []);
+      return bump(state, {
+        players,
+        result,
+        showUntil: now + showMsFor(result),
+        notice: { title: cards[0].title, line: cards[0].line, until: now + NOTICE_MS },
+        feed: pushFeed(state, [feedItem(player, `${player.name} picked up a snowball`, "snowball", now)]),
+      });
+    }
+    case "trap": {
+      const to = Math.max(0, player.pos - TRAP_BACK);
+      return force(to, {}, [{ kind: "trap", title: "TRAP!", line: `Snared. Back ${spaces(TRAP_BACK)}.` }]);
+    }
+    case "elf":
+      return applyElf(state, now, options.random ?? Math.random);
+    case "joke": {
+      const drawn = drawJoke(state.jokeDeck ?? [], options.random ?? Math.random);
+      const line = `${drawn.joke.q} ${drawn.joke.a}`;
+      return bump(state, {
+        jokeDeck: drawn.deck,
+        joke: drawn.joke,
+        notice: { title: "DAD JOKE", line, until: now + NOTICE_MS },
+      });
+    }
+    case "throw": {
+      const armed = bump(state, { players: state.players.map((p) => (p.id === id ? { ...p, snowball: true } : p)) });
+      const other = armed.players.find((p) => p.id !== id && p.finishedAt == null);
+      const staged = other && other.pos <= player.pos
+        ? bump(armed, { players: armed.players.map((p) => (p.id === other.id ? { ...p, pos: Math.min(FINISH - 1, player.pos + 4) } : p)) })
+        : armed;
+      return throwSnowball(staged, id, options);
     }
     case "hazard": {
       const ice = HAZARDS.find((h) => h.kind === "ice")?.at ?? 8;
@@ -631,7 +865,8 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS } });
     }
     case "finish": {
-      return force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` }]);
+      const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` }]);
+      return finishRace(next, now, "pole");
     }
     default:
       throw new BoardError("Unknown test.");
@@ -642,7 +877,7 @@ export function isBoardState(value: unknown): value is BoardState {
   if (!value || typeof value !== "object") return false;
   const r = value as Partial<BoardState>;
   return (
-    r.v === 4 &&
+    r.v === 5 &&
     typeof r.revision === "number" &&
     typeof r.phase === "string" &&
     Array.isArray(r.players) &&
@@ -660,7 +895,7 @@ export const isUnsaved = (state: BoardState): boolean => unsaved.has(state);
 /** Anything that isn't a Sleigh Kart state (an empty key, or an older board) starts fresh. */
 export function loadBoard(raw: unknown, now = Date.now()): BoardState {
   const value = typeof raw === "string" ? safeParse(raw) : raw;
-  if (isBoardState(value)) return { ...freshBoard(), ...value, v: 4 };
+  if (isBoardState(value)) return { ...freshBoard(), ...value, v: 5 };
   const old = value && typeof value === "object" ? (value as { revision?: unknown; epoch?: unknown }) : {};
   const after = Math.max(now, typeof old.revision === "number" ? old.revision + 1 : 0);
   const fresh: BoardState = { ...freshBoard(), revision: after, epoch: Math.max(now, typeof old.epoch === "number" ? old.epoch + 1 : 0) };
@@ -676,11 +911,10 @@ function safeParse(raw: string): unknown {
   }
 }
 
-export type PlayerView = PieceRef & { pos: number; lane: Lane; rolled: boolean; picked: boolean; roll: number | null; finished: boolean };
+export type PlayerView = PieceRef & { pos: number; lane: Lane; rolled: boolean; picked: boolean; roll: number | null; finished: boolean; snowball?: boolean };
 export type Throw = { id: number; at: number; until: number; from: PieceRef; to: PieceRef; ducked: boolean; settled: boolean; shielded?: boolean };
 export type ElfStrike = { id: number; at: number; voteEndsAt: number; endsAt: number; votes: Record<string, string>; eligible: string[]; target: PieceRef | null; from: number; to: number; delta: number; text: string };
 export const LATE_VOTE_MS = 0;
-export const SNOWBALL_HIT = 2;
 export const THROW_HOLD_MS = 1500;
 export function lossLine(names: string[], amount: number, everyone = false): string {
   return names.length ? `${names.join(" and ")} ${everyone ? "all " : ""}lose ${amount} speed.` : "";
@@ -721,7 +955,15 @@ export type BoardView = {
     finished: boolean;
     placeLine: string;
     waitLine: string | null;
+    snowball: boolean;
+    canThrow: boolean;
+    personal: PersonalResult | null;
+    story: string[];
+    spacesLine: string;
   } | null;
+  feed: FeedItem[];
+  joke: Joke | null;
+  podium: PlayerView[];
   rolling: PlayerView[];
   upNext: PlayerView[];
   racingGroupCount: number;
@@ -741,6 +983,7 @@ function toView(state: BoardState, p: BoardPlayer): PlayerView {
     picked: state.rolls[p.id] != null,
     roll: state.rolls[p.id] ?? p.lastRoll,
     finished: p.finishedAt != null,
+    snowball: p.snowball,
   };
 }
 
@@ -795,8 +1038,18 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
           finished: me.finishedAt != null,
           placeLine: `You're in ${ordinal(rank)}.`,
           waitLine,
+          snowball: !!me.snowball,
+          canThrow: state.phase === "roll" && me.finishedAt == null && !!me.snowball && currentGroup(state).some((p) => p.id === me.id) && !!racerAhead(state, me.pos, me.id),
+          personal: visiblePersonal(me, now),
+          story: (me.story ?? []).slice(-3),
+          spacesLine: me.finishedAt != null ? "You finished." : `${spaces(Math.max(0, FINISH - me.pos))} to the finish`,
         }
       : null,
+    feed: me
+      ? (state.feed ?? []).filter((item) => item.name !== me.name && !item.text.includes(me.name))
+      : (state.feed ?? []),
+    joke: state.joke,
+    podium: order.slice(0, 3).map((p) => toView(state, p)),
     rolling,
     upNext: upcoming,
     racingGroupCount: racingGroupCount(state),

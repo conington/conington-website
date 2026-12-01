@@ -282,10 +282,10 @@ const tests: Record<string, () => void> = {
     const me = state.players[0]!;
     assert.equal(me.pos, trapAt - TRAP_BACK);
     assert.equal(me.personal?.title, "TRAP!");
-    assert.ok((me.story ?? []).some((line) => line.includes("Snared")));
+    assert.ok((me.story ?? []).some((line) => line.includes("Hit a trap")));
     const held = boardView(state, P(1), now0 + 10 + 1000);
     assert.equal(held.you?.personal?.title, "TRAP!");
-    assert.ok((held.you?.story ?? []).length >= 1);
+    assert.equal((held.you?.story ?? []).length, 0, "one event stays on the card, not as a duplicate last-3 line");
     const still = boardView(state, P(1), now0 + 10 + RESULT_HOLD_MS + 100);
     assert.equal(still.you?.personal?.title, "TRAP!", "stays until the next roll even after 6s");
   },
@@ -295,8 +295,13 @@ const tests: Record<string, () => void> = {
     assert.equal(state.players[0]!.snowball, true);
     const view = boardView(state, P(1), now0 + 10);
     assert.equal(view.you?.canThrow, true);
+    assert.equal(view.you?.personal?.title, "SNOWBALL!");
+    assert.equal((view.you?.story ?? []).length, 0, "do not repeat the snowball card body in last-3");
     const ahead = state.players[1]!;
     assert.ok(ahead.pos > state.players[0]!.pos);
+    state = roll(state, P(1), 1, { now: now0 + 15, random: () => 0 });
+    const afterRoll = boardView(state, P(1), now0 + 15);
+    assert.equal(afterRoll.you?.canThrow, true, "throw stays available after you have rolled in this group turn");
     state = applyPlayerMove(state, P(1), { throw: true }, { now: now0 + 20 });
     const hit = state.players[1]!;
     assert.equal(hit.pos, ahead.pos - SNOWBALL_HIT);
@@ -343,9 +348,15 @@ const tests: Record<string, () => void> = {
     const fox = state.players[0]!;
     assert.equal(fox.personal?.title, "PRESENT!");
     assert.ok((fox.story ?? []).length >= 3, "last-3 story keeps each forced landing");
-    assert.ok((fox.story ?? []).some((line) => line.includes("Snared")));
-    assert.ok((fox.story ?? []).some((line) => /slide back/i.test(line)));
-    assert.ok((fox.story ?? []).some((line) => /ahead/i.test(line)));
+    assert.ok((fox.story ?? []).some((line) => line.includes("Hit a trap")));
+    assert.ok((fox.story ?? []).some((line) => /Hit ice/i.test(line)));
+    assert.ok((fox.story ?? []).some((line) => /Opened a present/i.test(line)));
+    const seen = boardView(state, P(1), now0 + 30);
+    assert.equal(seen.you?.personal?.title, "PRESENT!");
+    assert.ok(!(seen.you?.story ?? []).some((line) => line === seen.you?.personal?.line), "last-3 does not repeat the card body");
+    assert.ok((seen.you?.story ?? []).some((line) => line.includes("Hit a trap")));
+    assert.ok((seen.you?.story ?? []).some((line) => /Hit ice/i.test(line)));
+    assert.equal((seen.you?.story ?? []).some((line) => /Opened a present/i.test(line)), false, "current card event is not also in last-3");
     const owl = boardView(state, P(2), now0 + 30);
     assert.ok((owl.feed ?? []).some((f) => f.text.includes("Snow Fox") && f.text.includes("trap")));
     assert.ok((owl.feed ?? []).some((f) => f.text.includes("Snow Fox") && (f.text.includes("ice") || f.text.includes("present"))));

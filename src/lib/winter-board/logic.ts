@@ -437,9 +437,43 @@ function markFinish(player: BoardPlayer, pos: number, now: number): { player: Bo
 }
 
 
-function remember(player: BoardPlayer, title: string, line: string, now: number): BoardPlayer {
-  const story = [...(player.story ?? []), line].slice(-5);
+function storyFor(card: RevealCard): string {
+  switch (card.kind) {
+    case "present":
+      return `Opened a present, ahead ${PRESENT_BONUS}`;
+    case "shortcut":
+      return `Took a shortcut, ahead ${SHORTCUT_BONUS}`;
+    case "ice":
+      return `Hit ice, back ${ICE_BACK}`;
+    case "drift":
+      return `Hit a snowdrift, skipped a turn`;
+    case "coal":
+      return `Hit coal, back ${COAL_BACK}`;
+    case "trap":
+      return `Hit a trap, back ${TRAP_BACK}`;
+    case "snowball":
+      return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball, back ${SNOWBALL_HIT}` : "Picked up a snowball";
+    case "win":
+      return "Reached the Pole";
+    case "ram":
+      return `Got bumped back ${BUMP_BACK}`;
+    case "elf":
+      return card.line.replace(/\.$/, "");
+    default:
+      return card.line.replace(/\.$/, "");
+  }
+}
+
+function remember(player: BoardPlayer, title: string, line: string, now: number, event?: string): BoardPlayer {
+  const story = [...(player.story ?? []), event ?? line].slice(-5);
   return { ...player, story, personal: { title, line, at: now } };
+}
+
+function pastStory(player: BoardPlayer, now: number): string[] {
+  const all = player.story ?? [];
+  const held = visiblePersonal(player, now);
+  const past = held ? all.slice(0, -1) : all;
+  return past.filter((entry) => !held || (entry !== held.line && entry !== held.title)).slice(-3);
 }
 
 function feedItem(player: Pick<BoardPlayer, "tree" | "name">, text: string, kind: RevealKind, now: number): FeedItem {
@@ -524,8 +558,8 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
     const vPos = victim.pos;
     const bPos = behind.pos;
     players = players.map((p) => {
-      if (p.id === victim.id) return remember({ ...p, pos: bPos }, "ELF THIEF!", `An elf swapped you with ${behind.name}.`, now);
-      if (p.id === behind.id) return remember({ ...p, pos: vPos }, "ELF THIEF!", `An elf swapped you with ${victim.name}.`, now);
+      if (p.id === victim.id) return remember({ ...p, pos: bPos }, "ELF THIEF!", `An elf swapped you with ${behind.name}.`, now, `An elf swapped you with ${behind.name}`);
+      if (p.id === behind.id) return remember({ ...p, pos: vPos }, "ELF THIEF!", `An elf swapped you with ${victim.name}.`, now, `An elf swapped you with ${victim.name}`);
       return p;
     });
     cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh and swapped them with ${behind.name}.` }];
@@ -536,7 +570,7 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
     text = `Elf stole ${victim.name}'s sleigh, swapped with ${behind.name}`;
   } else {
     const to = Math.max(0, victim.pos - ELF_BACK);
-    players = players.map((p) => (p.id === victim.id ? remember({ ...p, pos: to }, "ELF THIEF!", `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`, now) : p));
+    players = players.map((p) => (p.id === victim.id ? remember({ ...p, pos: to }, "ELF THIEF!", `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`, now, `An elf stole your sleigh, back ${ELF_BACK}`) : p));
     cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh, back ${ELF_BACK}.` }];
     moves = [{ id: victim.id, from: victim.pos, to }];
     text = `Elf stole ${victim.name}'s sleigh, back ${ELF_BACK}`;
@@ -565,7 +599,7 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
   const to = Math.max(0, target.pos - SNOWBALL_HIT);
   const players = state.players.map((p) => {
     if (p.id === player.id) return { ...p, snowball: false };
-    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now);
+    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now, `Got hit by a snowball, back ${SNOWBALL_HIT}`);
     return p;
   });
   const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.` }];
@@ -602,15 +636,15 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   let nextPlayer = finished.player;
   if (landed.skip) nextPlayer = { ...nextPlayer, skip: nextPlayer.skip + 1 };
   if (landed.gift === "snowball") nextPlayer = { ...nextPlayer, snowball: true };
-  if (landed.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now);
-  if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, "You reached the Pole!", now);
+  if (landed.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now, storyFor(landed.card));
+  if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, "You reached the Pole!", now, storyFor(finished.card));
   let players = state.players.map((p) => (p.id === playerId ? nextPlayer : p));
   const mid: BoardState = { ...state, players };
   const bumpHit = applyBump(mid, playerId, nextPlayer.pos);
   players = bumpHit.players;
   if (bumpHit.cards[0] && bumpHit.moves[0]) {
     const vid = bumpHit.moves[0].id;
-    players = players.map((p) => (p.id === vid ? remember(p, bumpHit.cards[0].title, bumpHit.cards[0].line, now) : p));
+    players = players.map((p) => (p.id === vid ? remember(p, bumpHit.cards[0].title, bumpHit.cards[0].line, now, storyFor(bumpHit.cards[0])) : p));
   }
   const cards = [landed.card, finished.card, ...bumpHit.cards].filter((c): c is RevealCard => !!c);
   const moves: RoundResult["moves"] = [
@@ -791,7 +825,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
   const player = findPlayer(state, id);
   const force = (pos: number, extra?: Partial<BoardPlayer>, cards: RevealCard[] = [], moves: RoundResult["moves"] = []): BoardState => {
     const card = cards[0];
-    const nextP = card ? remember({ ...player, pos, ...extra }, card.title, card.line, now) : { ...player, pos, ...extra };
+    const nextP = card ? remember({ ...player, pos, ...extra }, card.title, card.line, now, storyFor(card)) : { ...player, pos, ...extra };
     const players = state.players.map((p) => (p.id === id ? nextP : p));
     const result = queueCards({ ...state, players }, now, cards, [{ id, from: player.pos, to: pos }, ...moves]);
     const items = card ? [feedItem(nextP, landingFeed(player.name, card), card.kind, now)] : [];
@@ -806,7 +840,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     case "snowball": {
       const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
       const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }];
-      let players = state.players.map((p) => (p.id === id ? remember({ ...p, snowball: true }, cards[0].title, cards[0].line, now) : p));
+      let players = state.players.map((p) => (p.id === id ? remember({ ...p, snowball: true }, cards[0].title, cards[0].line, now, storyFor(cards[0])) : p));
       if (other && other.pos <= player.pos) {
         const ahead = Math.min(FINISH - 1, player.pos + 4);
         players = players.map((p) => (p.id === other.id ? { ...p, pos: ahead } : p));
@@ -861,7 +895,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} gets bumped back ${spaces(BUMP_BACK)}.` }];
       const players = state.players.map((p) => {
         if (p.id === id) return { ...p, pos: at };
-        if (p.id === other.id) return remember({ ...p, pos: otherTo }, cards[0].title, cards[0].line, now);
+        if (p.id === other.id) return remember({ ...p, pos: otherTo }, cards[0].title, cards[0].line, now, storyFor(cards[0]));
         return p;
       });
       const result = queueCards({ ...state, players }, now, cards, [
@@ -1048,7 +1082,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
           snowball: !!me.snowball,
           canThrow: state.phase === "roll" && me.finishedAt == null && !!me.snowball && currentGroup(state).some((p) => p.id === me.id) && !!racerAhead(state, me.pos, me.id),
           personal: visiblePersonal(me, now),
-          story: (me.story ?? []).slice(-3),
+          story: pastStory(me, now),
           spacesLine: me.finishedAt != null ? "You finished." : `${spaces(Math.max(0, FINISH - me.pos))} to the finish`,
         }
       : null,

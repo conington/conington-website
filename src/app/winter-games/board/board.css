@@ -1262,6 +1262,8 @@
     gap: 6px;
     min-width: 0;
     max-height: 100%;
+    /* Lights sit over the track sky; keep the feed and card below the bulbs. */
+    padding-top: 52px;
   }
   .wb-feed { width: 100%; margin: 0; padding: 0; }
   .wb-feed-line { font-size: 14px; min-height: 20px; }

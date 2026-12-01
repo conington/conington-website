@@ -368,8 +368,8 @@
 }
 /* On a short laptop, shrink only enough that the place line, event line, die and Roll stay on screen.
    Keep this in calc() so the bundler cannot emit "170dvh - 374px", which browsers drop (SVG then stays 300px wide). */
-@media (max-height: 850px) {
-  .wb-phone-track { width: calc(min(100%, (100dvh - 220px) * 1.7 + 0px)); }
+@media (max-width: 719px) and (max-height: 850px) {
+  .wb-phone-track { width: calc(min(100%, (100dvh - 300px) * 1.7 + 0px)); }
 }
 .wb-mini-track { position: relative; border-radius: 18px; overflow: hidden; border: 3px solid #bfe3ff; background: #0f2c66; }
 /* The player's own view: a tall window onto the road, with place, steering and speed beside it. */
@@ -1209,6 +1209,81 @@
 .wb-podium-place.is-1 .wb-podium-rank { color: #ff6fb5; }
 .wb-finish-word { fill: #ffffff; font-size: 28px; letter-spacing: .08em; }
 
-@media (max-height: 850px) {
-  .wb-phone-track { width: calc(min(100%, (100dvh - 300px) * 1.7 + 0px)); }
+
+/* Laptop: board + compact key on the left, feed/card/Roll on the right, no vertical scroll at 768-900. */
+@media (min-width: 720px) {
+  .wb-player.is-game {
+    box-sizing: border-box;
+    min-height: 0;
+    padding: 8px 12px 10px;
+  }
+  .wb-cockpit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 14px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .wb-phone-track {
+    grid-column: 1;
+    grid-row: 1;
+    width: calc(min(100%, (100dvh - 64px) * 1.7 + 0px));
+    max-width: 100%;
+    margin: 0;
+    align-self: start;
+  }
+  .wb-track-key {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 0 2px;
+  }
+  .wb-track-key-title {
+    margin: 0 0 2px;
+    font-size: 16px;
+  }
+  .wb-track-key-row {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 4px 8px;
+    overflow-x: auto;
+  }
+  .wb-track-key-icon { width: 24px; height: 22px; }
+  .wb-track-key-copy strong { font-size: 12px; }
+  .wb-track-key-copy em { font-size: 11px; }
+  .wb-hud {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 0;
+    max-height: 100%;
+  }
+  .wb-feed { width: 100%; margin: 0; padding: 0; }
+  .wb-feed-line { font-size: 14px; min-height: 20px; }
+  .wb-place-block { margin: 0; }
+  .wb-place { margin: 0; font-size: 24px; }
+  .wb-spaces { font-size: 15px; }
+  .wb-personal {
+    width: 100%;
+    margin: 0;
+    padding: 6px 10px 8px;
+  }
+  .wb-personal-title { font-size: 28px; }
+  .wb-personal-line { font-size: 16px; }
+  .wb-story { margin: 4px 0 0; font-size: 12px; }
+  .wb-roll-wrap, .wb-wait-turn {
+    width: 100%;
+    padding: 4px 0 0;
+    gap: 8px;
+  }
+  .wg-root .wb-roll-btn,
+  .wg-root .wb-throw-btn {
+    min-width: 0;
+    width: 100%;
+  }
 }

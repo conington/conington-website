@@ -626,7 +626,7 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   }
   const rolls = { ...state.rolls, [playerId]: value };
   const result = queueCards({ ...state, players }, now, cards, moves);
-  const showUntil = now + (cards.length ? showMsFor(result) : MOVE_MS);
+  const showUntil = now + (cards.length ? Math.min(showMsFor(result), MOVE_MS + REVEAL_MS) : MOVE_MS);
   const next = bump(state, { players, rolls, result, showUntil, autoRollAt: state.autoRollAt, feed: pushFeed(state, items) });
   if (someoneFinished(next)) return finishRace(next, now, "pole");
   if (groupDone(next, now)) return advanceAfterGroup(next, now, random);
@@ -790,10 +790,12 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
   if (!id) throw new BoardError("Nobody is racing.");
   const player = findPlayer(state, id);
   const force = (pos: number, extra?: Partial<BoardPlayer>, cards: RevealCard[] = [], moves: RoundResult["moves"] = []): BoardState => {
-    const nextP = { ...player, pos, ...extra };
+    const card = cards[0];
+    const nextP = card ? remember({ ...player, pos, ...extra }, card.title, card.line, now) : { ...player, pos, ...extra };
     const players = state.players.map((p) => (p.id === id ? nextP : p));
     const result = queueCards({ ...state, players }, now, cards, [{ id, from: player.pos, to: pos }, ...moves]);
-    return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: cards[0]?.title ?? "TEST", line: cards[0]?.line ?? "", until: now + NOTICE_MS } });
+    const items = card ? [feedItem(nextP, landingFeed(player.name, card), card.kind, now)] : [];
+    return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: card?.title ?? "TEST", line: card?.line ?? "", until: now + NOTICE_MS }, feed: pushFeed(state, items) });
   };
   switch (what) {
     case "present": {
@@ -856,13 +858,18 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       if (!other) throw new BoardError("Need two racers to bump.");
       const at = Math.max(other.pos, 1);
       const otherTo = Math.max(0, at - BUMP_BACK);
-      const players = state.players.map((p) => (p.id === id ? { ...p, pos: at } : p.id === other.id ? { ...p, pos: otherTo } : p));
       const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} gets bumped back ${spaces(BUMP_BACK)}.` }];
+      const players = state.players.map((p) => {
+        if (p.id === id) return { ...p, pos: at };
+        if (p.id === other.id) return remember({ ...p, pos: otherTo }, cards[0].title, cards[0].line, now);
+        return p;
+      });
       const result = queueCards({ ...state, players }, now, cards, [
         { id, from: player.pos, to: at },
         { id: other.id, from: other.pos, to: otherTo, rammed: true },
       ]);
-      return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS } });
+      const bumped = players.find((p) => p.id === other.id) ?? other;
+      return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS }, feed: pushFeed(state, [feedItem(bumped, `${other.name} got bumped back ${BUMP_BACK}`, "ram", now)]) });
     }
     case "finish": {
       const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` }]);

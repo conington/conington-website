@@ -335,7 +335,25 @@ const tests: Record<string, () => void> = {
     assert.ok(joked.joke?.q);
     assert.ok(boardView(joked, null, now0 + 20).joke?.q);
   },
+  "test-forced ice, trap and present write a story and a feed line"() {
+    let state = startRace(room(2), now0);
+    state = applyTest(state, "trap", { now: now0 + 10, allowed: true, targetId: P(1) });
+    state = applyTest(state, "hazard", { now: now0 + 20, allowed: true, targetId: P(1) });
+    state = applyTest(state, "present", { now: now0 + 30, allowed: true, targetId: P(1) });
+    const fox = state.players[0]!;
+    assert.equal(fox.personal?.title, "PRESENT!");
+    assert.ok((fox.story ?? []).length >= 3, "last-3 story keeps each forced landing");
+    assert.ok((fox.story ?? []).some((line) => line.includes("Snared")));
+    assert.ok((fox.story ?? []).some((line) => /slide back/i.test(line)));
+    assert.ok((fox.story ?? []).some((line) => /ahead/i.test(line)));
+    const owl = boardView(state, P(2), now0 + 30);
+    assert.ok((owl.feed ?? []).some((f) => f.text.includes("Snow Fox") && f.text.includes("trap")));
+    assert.ok((owl.feed ?? []).some((f) => f.text.includes("Snow Fox") && (f.text.includes("ice") || f.text.includes("present"))));
+    const self = boardView(state, P(1), now0 + 30);
+    assert.equal((self.feed ?? []).filter((f) => f.name === "Snow Fox" || f.text.includes("Snow Fox")).length, 0);
+  },
 };
+
 
 
 for (const [name, fn] of Object.entries(tests)) test(name, fn);

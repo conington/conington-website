@@ -10,7 +10,7 @@ export const TRACK_LENGTH = 30;
 /** How many laps to the Pole. Tuned in simulate.ts so a 12-player game lands near 30 minutes. */
 export const LAPS = 3;
 /** Tuned in simulate.ts: 3 laps plus a short run, so 12-player games finish around 25-30 minutes. */
-export const FINISH = TRACK_LENGTH * LAPS + 18;
+export const FINISH = TRACK_LENGTH * LAPS + 24;
 /** Room drawn past the Pole so a finisher can sit on the line. */
 export const OVERSHOOT = 2;
 

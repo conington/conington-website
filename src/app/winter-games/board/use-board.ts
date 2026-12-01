@@ -11,7 +11,8 @@ function pollDelay(view: BoardView | null, host = false): number {
   // main thread is falling back because a worker could not start).
   if (host) return 400;
   if (!view) return POLL_MS;
-  const busy = view.phase === "pick" || view.phase === "lobby" || view.throws.some((t) => !t.settled && !t.ducked);
+  const racing = view.phase === "roll" || view.phase === "pick" || view.phase === "show" || view.phase === "elf";
+  const busy = racing || view.phase === "lobby" || view.throws.some((t) => !t.settled && !t.ducked);
   return busy ? FAST_POLL_MS : POLL_MS;
 }
 

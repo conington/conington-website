@@ -179,6 +179,7 @@ function Cockpit({
         <TrackSvg view={view} now={now} className="wb-track-player" />
       </div>
       <TrackKey />
+      <div className="wb-hud">
       <NewsFeed items={view.feed ?? []} now={now} youName={you ? me.name : null} />
       <div className="wb-place-block">
         <p className="wb-place">{you?.placeLine ?? ""}</p>
@@ -233,6 +234,7 @@ function Cockpit({
           ) : null}
         </div>
       )}
+      </div>
     </div>
   );
 }

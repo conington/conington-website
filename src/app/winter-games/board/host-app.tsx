@@ -7,7 +7,7 @@ import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { Reveal } from "./reveal";
 import { JokeLine, NewsFeed, RaceOver } from "./hud";
-import { Coal, Hazard, Present, TrackSvg } from "./track";
+import { Coal, ElfThief, Hazard, Present, ShortcutIcon, SnowballIcon, TrackSvg, Trap } from "./track";
 import { Leaders, RaceBanner } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
@@ -95,8 +95,8 @@ export function BoardHostApp() {
       </header>
       <Rotation view={view} />
       <Reveal view={view} now={now} elf={null} placement="sidebar" />
-      <JokeLine view={view} />
       <NewsFeed items={view.feed ?? []} now={now} />
+      <JokeLine view={view} />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
@@ -115,7 +115,11 @@ export function BoardHostApp() {
           <li><LegendIcon><Hazard kind="ice" x={0} y={0} /></LegendIcon>Ice</li>
           <li><LegendIcon><Hazard kind="drift" x={0} y={0} /></LegendIcon>Snowdrift</li>
           <li><LegendIcon><Present x={0} y={0} /></LegendIcon>Present</li>
+          <li><LegendIcon><ShortcutIcon x={0} y={0} /></LegendIcon>Shortcut</li>
           <li><LegendIcon><Coal x={0} y={0} /></LegendIcon>Coal</li>
+          <li><LegendIcon><Trap x={0} y={0} /></LegendIcon>Trap</li>
+          <li><LegendIcon><SnowballIcon x={0} y={0} /></LegendIcon>Snowball</li>
+          <li><LegendIcon><ElfThief x={0} y={0} /></LegendIcon>Elf thief</li>
         </ul>
       </div>
       <HostTools view={view} busy={busy} act={act} />

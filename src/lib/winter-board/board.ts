@@ -58,7 +58,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Click Roll on your turn. Land on presents and shortcuts, dodge ice, snowdrifts, coal and traps.";
+export const RULE_LINE = "Click Roll on your turn. Land on presents, shortcuts, and snowballs. Dodge ice, snowdrifts, coal, and traps. Watch for the elf thief.";
 
 /* ---------- Drawing the road ---------- */
 
@@ -226,14 +226,14 @@ export function isSnowballSquare(square: number): boolean {
 
 /** Labels for the "What's on the track" strip. Words stay short. */
 export const TRACK_KEY: readonly { kind: string; label: string; words: string }[] = [
-  { kind: "present", label: "Present", words: "bonus move" },
-  { kind: "shortcut", label: "Shortcut", words: "jump ahead" },
-  { kind: "ice", label: "Ice", words: "slide back" },
+  { kind: "present", label: "Present", words: "ahead 2" },
+  { kind: "shortcut", label: "Shortcut", words: "ahead 3" },
+  { kind: "ice", label: "Ice", words: "slide back 2" },
   { kind: "drift", label: "Snowdrift", words: "skip a turn" },
   { kind: "coal", label: "Coal", words: "back 3" },
   { kind: "trap", label: "Trap", words: "back 2" },
   { kind: "snowball", label: "Snowball", words: "throw it ahead" },
-  { kind: "elf", label: "Elf thief", words: "steals your sleigh" },
+  { kind: "elf", label: "Elf thief", words: "swaps you or sends you back 3 spaces." },
   { kind: "finish", label: "Finish line", words: "" },
 ];
 

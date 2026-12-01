@@ -340,7 +340,7 @@ function finishRace(state: BoardState, now: number, reason: "pole" | "time"): Bo
   const name = winner?.name ?? "The lead sleigh";
   const line = reason === "time"
     ? `Time's up, and ${name} made it the farthest. Merry Christmas!`
-    : "Farthest past the North Pole. Merry Christmas!";
+    : `${name} reached the North Pole! Merry Christmas!`;
   const result = queueCards({ ...state, result: null, showUntil: null }, now, [{ kind: reason === "time" ? "time" : "win", title: reason === "time" ? "TIME!" : "WINNER!", line }], []);
   return bump(state, {
     phase: "won",
@@ -392,23 +392,23 @@ function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip
   const sq = landSquare(pos);
   if (!sq) return { pos, card: null, skip: false };
   if (isPresent(sq)) {
-    return { pos: Math.min(FINISH, pos + PRESENT_BONUS), card: { kind: "present", title: "PRESENT!", line: `Open it: ahead ${spaces(PRESENT_BONUS)}.` }, skip: false };
+    return { pos: Math.min(FINISH, pos + PRESENT_BONUS), card: { kind: "present", title: "PRESENT!", line: `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.` }, skip: false };
   }
   if (isShortcut(sq)) {
-    return { pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card: { kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.` }, skip: false };
+    return { pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card: { kind: "shortcut", title: "SHORTCUT!", line: `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.` }, skip: false };
   }
   const hazard = hazardAt(sq);
   if (hazard === "ice") {
-    return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `A slide back ${spaces(ICE_BACK)}.` }, skip: false };
+    return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `You slide back ${spaces(ICE_BACK)}.` }, skip: false };
   }
   if (hazard === "drift") {
-    return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Stuck. Skip your next roll." }, skip: true };
+    return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Hit a snowdrift. Skipped a turn." }, skip: true };
   }
   if (COALS.some((c) => c.at === sq)) {
-    return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Ugh. Back ${spaces(COAL_BACK)}.` }, skip: false };
+    return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Hit coal. Back ${spaces(COAL_BACK)}.` }, skip: false };
   }
   if (isTrap(sq)) {
-    return { pos: Math.max(0, pos - TRAP_BACK), card: { kind: "trap", title: "TRAP!", line: `Snared. Back ${spaces(TRAP_BACK)}.` }, skip: false };
+    return { pos: Math.max(0, pos - TRAP_BACK), card: { kind: "trap", title: "TRAP!", line: `Hit a trap. Back ${spaces(TRAP_BACK)}.` }, skip: false };
   }
   if (isSnowballSquare(sq)) {
     return { pos, card: { kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }, skip: false, gift: "snowball" };
@@ -423,7 +423,7 @@ function applyBump(state: BoardState, moverId: string, at: number): { players: B
   const players = state.players.map((p) => (p.id === victim.id ? { ...p, pos: to } : p));
   return {
     players,
-    cards: [{ kind: "ram", title: "BUMP!", line: `${victim.name} gets bumped back ${spaces(BUMP_BACK)}.` }],
+    cards: [{ kind: "ram", title: "BUMP!", line: `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.` }],
     moves: [{ id: victim.id, from: victim.pos, to, rammed: true }],
   };
 }
@@ -440,27 +440,26 @@ function markFinish(player: BoardPlayer, pos: number, now: number): { player: Bo
 function storyFor(card: RevealCard): string {
   switch (card.kind) {
     case "present":
-      return `Opened a present, ahead ${PRESENT_BONUS}`;
+      return `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.`;
     case "shortcut":
-      return `Took a shortcut, ahead ${SHORTCUT_BONUS}`;
+      return `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`;
     case "ice":
-      return `Hit ice, back ${ICE_BACK}`;
+      return `You slide back ${spaces(ICE_BACK)}.`;
     case "drift":
-      return `Hit a snowdrift, skipped a turn`;
+      return `Hit a snowdrift. Skipped a turn.`;
     case "coal":
-      return `Hit coal, back ${COAL_BACK}`;
+      return `Hit coal. Back ${spaces(COAL_BACK)}.`;
     case "trap":
-      return `Hit a trap, back ${TRAP_BACK}`;
+      return `Hit a trap. Back ${spaces(TRAP_BACK)}.`;
     case "snowball":
-      return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball, back ${SNOWBALL_HIT}` : "Picked up a snowball";
+      return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.` : "Picked up a snowball.";
     case "win":
-      return "Reached the Pole";
+      return "Reached the Pole.";
     case "ram":
-      return `Got bumped back ${BUMP_BACK}`;
+      return `Got bumped. Back ${spaces(BUMP_BACK)}.`;
     case "elf":
-      return card.line.replace(/\.$/, "");
     default:
-      return card.line.replace(/\.$/, "");
+      return /[.!?]$/.test(card.line) ? card.line : `${card.line}.`;
   }
 }
 
@@ -532,21 +531,21 @@ function racerAhead(state: BoardState, pos: number, id: string): BoardPlayer | n
 function landingFeed(name: string, card: RevealCard): string {
   switch (card.kind) {
     case "present":
-      return `${name} opened a present, ahead ${PRESENT_BONUS}`;
+      return `${name} opened a present. Ahead ${spaces(PRESENT_BONUS)}.`;
     case "shortcut":
-      return `${name} took a shortcut, ahead ${SHORTCUT_BONUS}`;
+      return `${name} took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`;
     case "ice":
-      return `${name} hit ice, back ${ICE_BACK}`;
+      return `${name} hit ice. Back ${spaces(ICE_BACK)}.`;
     case "drift":
-      return `${name} hit a snowdrift, skips a turn`;
+      return `${name} hit a snowdrift. Skipped a turn.`;
     case "coal":
-      return `${name} hit coal, back ${COAL_BACK}`;
+      return `${name} hit coal. Back ${spaces(COAL_BACK)}.`;
     case "trap":
-      return `${name} hit a trap, back ${TRAP_BACK}`;
+      return `${name} hit a trap. Back ${spaces(TRAP_BACK)}.`;
     case "snowball":
-      return `${name} picked up a snowball`;
+      return `${name} picked up a snowball.`;
     case "win":
-      return `${name} finished`;
+      return `${name} finished.`;
     default:
       return `${name}: ${card.line}`;
   }
@@ -566,8 +565,8 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
     const vPos = victim.pos;
     const bPos = behind.pos;
     players = players.map((p) => {
-      if (p.id === victim.id) return remember({ ...p, pos: bPos }, "ELF THIEF!", `An elf swapped you with ${behind.name}.`, now, `An elf swapped you with ${behind.name}`);
-      if (p.id === behind.id) return remember({ ...p, pos: vPos }, "ELF THIEF!", `An elf swapped you with ${victim.name}.`, now, `An elf swapped you with ${victim.name}`);
+      if (p.id === victim.id) return remember({ ...p, pos: bPos }, "ELF THIEF!", `An elf swapped you with ${behind.name}.`, now, `An elf swapped you with ${behind.name}.`);
+      if (p.id === behind.id) return remember({ ...p, pos: vPos }, "ELF THIEF!", `An elf swapped you with ${victim.name}.`, now, `An elf swapped you with ${victim.name}.`);
       return p;
     });
     cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh and swapped them with ${behind.name}.` }];
@@ -575,13 +574,13 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
       { id: victim.id, from: vPos, to: bPos },
       { id: behind.id, from: bPos, to: vPos },
     ];
-    text = `Elf stole ${victim.name}'s sleigh, swapped with ${behind.name}`;
+    text = `An elf stole ${victim.name}'s sleigh and swapped them with ${behind.name}.`;
   } else {
     const to = Math.max(0, victim.pos - ELF_BACK);
-    players = players.map((p) => (p.id === victim.id ? remember({ ...p, pos: to }, "ELF THIEF!", `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`, now, `An elf stole your sleigh, back ${ELF_BACK}`) : p));
-    cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh, back ${ELF_BACK}.` }];
+    players = players.map((p) => (p.id === victim.id ? remember({ ...p, pos: to }, "ELF THIEF!", `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`, now, `An elf stole your sleigh. Back ${spaces(ELF_BACK)}.`) : p));
+    cards = [{ kind: "elf", title: "ELF THIEF!", line: `An elf stole ${victim.name}'s sleigh. Back ${spaces(ELF_BACK)}.` }];
     moves = [{ id: victim.id, from: victim.pos, to }];
-    text = `Elf stole ${victim.name}'s sleigh, back ${ELF_BACK}`;
+    text = `An elf stole ${victim.name}'s sleigh. Back ${spaces(ELF_BACK)}.`;
   }
   const result = queueCards({ ...state, players }, now, cards, moves);
   return bump(state, {
@@ -606,10 +605,10 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
   const target = racerAhead(state, player.pos, player.id);
   if (!target) throw new BoardError("Nobody is ahead of you.");
   const to = Math.max(0, target.pos - SNOWBALL_HIT);
-  const throwLine = `Snowball hit ${target.name}, back ${SNOWBALL_HIT}`;
+  const throwLine = `You hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`;
   const players = state.players.map((p) => {
     if (p.id === player.id) return remember({ ...p, snowball: false }, "SNOWBALL!", throwLine, now, throwLine);
-    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now, `Got hit by a snowball, back ${SNOWBALL_HIT}`);
+    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now, `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.`);
     return p;
   });
   const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.` }];
@@ -619,7 +618,7 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
     result,
     showUntil: now + showMsFor(result),
     notice: { title: "SNOWBALL!", line: cards[0].line, until: now + NOTICE_MS },
-    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball, back ${SNOWBALL_HIT}`, "snowball", now, [target])]),
+    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, "snowball", now, [target])]),
   });
 }
 
@@ -663,10 +662,10 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   ];
   const items: FeedItem[] = [];
   if (landed.card) items.push(feedItem(nextPlayer, landingFeed(nextPlayer.name, landed.card), landed.card.kind, now));
-  if (finished.card) items.push(feedItem(nextPlayer, `${nextPlayer.name} finished`, "win", now));
+  if (finished.card) items.push(feedItem(nextPlayer, `${nextPlayer.name} finished.`, "win", now));
   if (bumpHit.cards[0] && bumpHit.moves[0]) {
     const victim = players.find((p) => p.id === bumpHit.moves[0].id);
-    if (victim) items.push(feedItem(victim, `${victim.name} got bumped back ${BUMP_BACK}`, "ram", now));
+    if (victim) items.push(feedItem(victim, `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now));
   }
   const rolls = { ...state.rolls, [playerId]: value };
   const result = queueCards({ ...state, players }, now, cards, moves);
@@ -845,7 +844,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     case "present": {
       const at = PRESENTS[0]?.at ?? 5;
       const to = Math.min(FINISH, at + PRESENT_BONUS);
-      return force(to, {}, [{ kind: "present", title: "PRESENT!", line: `Open it: ahead ${spaces(PRESENT_BONUS)}.` }]);
+      return force(to, {}, [{ kind: "present", title: "PRESENT!", line: `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.` }]);
     }
     case "snowball": {
       const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
@@ -861,12 +860,12 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
         result,
         showUntil: now + showMsFor(result),
         notice: { title: cards[0].title, line: cards[0].line, until: now + NOTICE_MS },
-        feed: pushFeed(state, [feedItem(player, `${player.name} picked up a snowball`, "snowball", now)]),
+        feed: pushFeed(state, [feedItem(player, `${player.name} picked up a snowball.`, "snowball", now)]),
       });
     }
     case "trap": {
       const to = Math.max(0, player.pos - TRAP_BACK);
-      return force(to, {}, [{ kind: "trap", title: "TRAP!", line: `Snared. Back ${spaces(TRAP_BACK)}.` }]);
+      return force(to, {}, [{ kind: "trap", title: "TRAP!", line: `Hit a trap. Back ${spaces(TRAP_BACK)}.` }]);
     }
     case "elf":
       return applyElf(state, now, options.random ?? Math.random);
@@ -890,19 +889,19 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     case "hazard": {
       const ice = HAZARDS.find((h) => h.kind === "ice")?.at ?? 8;
       const to = Math.max(0, ice - ICE_BACK);
-      return force(to, {}, [{ kind: "ice", title: "ICE!", line: `A slide back ${spaces(ICE_BACK)}.` }]);
+      return force(to, {}, [{ kind: "ice", title: "ICE!", line: `You slide back ${spaces(ICE_BACK)}.` }]);
     }
     case "shortcut": {
       const at = SHORTCUTS[0]?.at ?? 11;
       const to = Math.min(FINISH, at + SHORTCUT_BONUS);
-      return force(to, {}, [{ kind: "shortcut", title: "SHORTCUT!", line: `A quick cut: ahead ${spaces(SHORTCUT_BONUS)}.` }]);
+      return force(to, {}, [{ kind: "shortcut", title: "SHORTCUT!", line: `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.` }]);
     }
     case "bump": {
       const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
       if (!other) throw new BoardError("Need two racers to bump.");
       const at = Math.max(other.pos, 1);
       const otherTo = Math.max(0, at - BUMP_BACK);
-      const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} gets bumped back ${spaces(BUMP_BACK)}.` }];
+      const cards: RevealCard[] = [{ kind: "ram", title: "BUMP!", line: `${other.name} got bumped. Back ${spaces(BUMP_BACK)}.` }];
       const players = state.players.map((p) => {
         if (p.id === id) return { ...p, pos: at };
         if (p.id === other.id) return remember({ ...p, pos: otherTo }, cards[0].title, cards[0].line, now, storyFor(cards[0]));
@@ -913,7 +912,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
         { id: other.id, from: other.pos, to: otherTo, rammed: true },
       ]);
       const bumped = players.find((p) => p.id === other.id) ?? other;
-      return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS }, feed: pushFeed(state, [feedItem(bumped, `${other.name} got bumped back ${BUMP_BACK}`, "ram", now)]) });
+      return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS }, feed: pushFeed(state, [feedItem(bumped, `${other.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now)]) });
     }
     case "finish": {
       const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: `${player.name} reaches the Pole!` }]);

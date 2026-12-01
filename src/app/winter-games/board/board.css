@@ -325,12 +325,12 @@
     gap: 16px;
     text-align: center;
     font-size: 17px;
-    white-space: nowrap;
+    white-space: normal;
   }
-  .wb-ruleline p { white-space: nowrap; }
-  .wb-legend { margin: 0; flex-wrap: nowrap; }
-  .wb-track-host { max-height: calc(100dvh - 140px); }
-  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 195px); }
+  .wb-ruleline p { white-space: normal; }
+  .wb-legend { margin: 0; flex-wrap: wrap; justify-content: center; }
+  .wb-track-host { max-height: calc(100dvh - 220px); }
+  .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 280px); }
 }
 @media (min-width: 701px) and (max-width: 1099px) {
   .wg-stage:has(.wg-nowplaying) .wb-track-host { max-height: calc(100dvh - 400px); }
@@ -703,7 +703,7 @@
 }
 .wb-leaders li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .wb-leaders-rank { min-width: 2.2em; color: #bfe3ff; }
-.wb-leaders-dot { width: .8em; height: .8em; border-radius: 50%; border: 2px solid #ffffff; flex: none; }
+.wb-leaders-dot { width: .8em; height: .8em; border-radius: 50%; border: 2px solid #f2ede2; box-sizing: border-box; flex: none; }
 .wb-crown { width: 2em; height: 1.45em; flex: none; }
 @media (max-width: 700px) {
   .wb-leaders { position: static; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 4px; }
@@ -1084,8 +1084,8 @@
   height: 12px;
   border-radius: 50%;
   flex: 0 0 auto;
-  border: 2px solid #0a1f4a;
-  box-shadow: 0 0 0 1px #ffffff;
+  border: 2px solid #f2ede2;
+  box-sizing: border-box;
 }
 .wb-feed-phone { display: none; }
 @media (max-width: 719px) {
@@ -1288,4 +1288,16 @@
     min-width: 0;
     width: 100%;
   }
+}
+
+@media (min-width: 1100px) and (max-height: 900px) {
+  .wb-host { gap: 4px; padding-bottom: 4px; }
+  .wb-hostbar { gap: 2px 12px; }
+  .wb-title { font-size: 38px; }
+  .wb-round { font-size: 28px; }
+  .wb-now-rolling, .wb-up-next, .wb-joke { padding: 5px 8px 6px; }
+  .wb-now-rolling h2, .wb-up-next h2 { margin-bottom: 2px; font-size: 18px; }
+  .wb-joke-q, .wb-joke-a { font-size: 13px; }
+  .wb-feed-line { font-size: 13px; min-height: 18px; }
+  .wb-ruleline { padding: 4px 8px; }
 }

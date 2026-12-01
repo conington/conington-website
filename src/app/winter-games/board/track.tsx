@@ -606,7 +606,7 @@ export function Present({ x, y }: { x: number; y: number }) {
 export function Coal({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="wb-coal">
-      <path d="M-14 6 C-16 -6 -6 -12 2 -10 C12 -12 16 -2 13 6 C10 12 -10 12 -14 6 Z" fill="#26232e" stroke="#0a0a10" strokeWidth="2.5" />
+      <path d="M-14 6 C-16 -6 -6 -12 2 -10 C12 -12 16 -2 13 6 C10 12 -10 12 -14 6 Z" fill="#26232e" stroke="#f2ede2" strokeWidth="2" />
       <path d="M-5 -5 L1 -7" stroke="#6d6a78" strokeWidth="2.5" strokeLinecap="round" />
     </g>
   );

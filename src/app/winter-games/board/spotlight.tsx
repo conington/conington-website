@@ -127,27 +127,30 @@ const ITEM_LABEL: Record<ItemKind, { name: string; does: string }> = {
   shield: { name: "Shield", does: "Blocks the next bad space or snowball" },
 };
 
-export function ItemBar({ items, shield, canUse, busy, onUse }: { items: ItemKind[]; shield: boolean; canUse: boolean; busy: boolean; onUse: (kind: ItemKind) => void }) {
+export function ItemBar({ items, shield, canUse, canThrow, busy, onUse }: { items: ItemKind[]; shield: boolean; canUse: boolean; canThrow: boolean; busy: boolean; onUse: (kind: ItemKind) => void }) {
   return (
     <div className="wb-items" data-testid="wb-items">
       <p className="wb-items-title">
         Your items {items.length}/2{shield ? <span className="wb-shield-up"> Shield up</span> : null}
       </p>
       {items.length === 0 ? <p className="wb-items-empty">None yet. Presents can give you one.</p> : null}
-      {items.map((kind, i) => (
+      {items.map((kind, i) => {
+        const blocked = kind === "shield" && shield ? "Your shield is already up." : kind === "snowball" && canUse && !canThrow ? "Nobody is ahead of you." : null;
+        return (
         <div key={`${kind}-${i}`} className="wb-item">
           <svg viewBox="-24 -22 48 44" className="wb-item-icon" aria-hidden="true">
             <ItemIcon kind={kind} />
           </svg>
           <span className="wb-item-copy">
             <strong>{ITEM_LABEL[kind].name}</strong>
-            <em>{ITEM_LABEL[kind].does}</em>
+            <em>{blocked ?? ITEM_LABEL[kind].does}</em>
           </span>
-          <button type="button" className="wb-btn wb-use-btn" data-use={kind} disabled={!canUse || busy || (kind === "shield" && shield)} onClick={() => onUse(kind)}>
+          <button type="button" className="wb-btn wb-use-btn" data-use={kind} disabled={!canUse || busy || !!blocked} title={blocked ?? "Use"} onClick={() => onUse(kind)}>
             Use
           </button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

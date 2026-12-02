@@ -89,7 +89,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function useDeliver(playerId: string, onView: (view: BoardView) => void, refresh: () => Promise<BoardView>) {
   return useCallback(
-    async (body: RollBody): Promise<"ok" | "later"> => {
+    async (body: RollBody): Promise<"ok"> => {
       let payload = body;
       for (let attempt = 0; attempt < 7; attempt += 1) {
         try {
@@ -104,7 +104,7 @@ function useDeliver(playerId: string, onView: (view: BoardView) => void, refresh
               payload = { ...payload, round: fresh.round };
               continue;
             }
-            return "later";
+            throw err;
           }
           if (status === 0 || status >= 500) {
             await sleep(Math.min(1600, 120 * 2 ** attempt));
@@ -150,11 +150,13 @@ function Cockpit({
   const deliver = useDeliver(playerId, onView, refresh);
   const [spinning, setSpinning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const inflight = useRef(false);
   const shownRoll = you?.roll ?? me.roll;
   const canRoll = !!you?.canRoll && !busy && !spinning;
 
   const onRoll = () => {
-    if (!canRoll) return;
+    if (!canRoll || inflight.current) return;
+    inflight.current = true;
     setBusy(true);
     setSpinning(true);
     onError(null);
@@ -162,6 +164,7 @@ function Cockpit({
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't work. Click Roll again."))
       .finally(() => {
         window.setTimeout(() => {
+          inflight.current = false;
           setSpinning(false);
           setBusy(false);
         }, 600);
@@ -169,12 +172,16 @@ function Cockpit({
   };
 
   const onUse = (kind: string) => {
-    if (!you?.canUse || busy) return;
+    if (!you?.canUse || busy || inflight.current) return;
+    inflight.current = true;
     setBusy(true);
     onError(null);
     void deliver({ use: kind })
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't work. Click Use again."))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        inflight.current = false;
+        setBusy(false);
+      });
   };
 
   return (
@@ -209,7 +216,7 @@ function Cockpit({
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
         </div>
       )}
-      {you ? <ItemBar items={you.items ?? []} shield={!!you.shield} canUse={!!you.canUse} busy={busy || spinning} onUse={onUse} /> : null}
+      {you ? <ItemBar items={you.items ?? []} shield={!!you.shield} canUse={!!you.canUse} canThrow={!!you.canThrow} busy={busy || spinning} onUse={onUse} /> : null}
       {you ? <History entries={you.history ?? []} now={now} /> : null}
       </div>
     </div>

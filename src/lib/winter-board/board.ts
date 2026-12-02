@@ -9,8 +9,8 @@ export type Joke = { q: string; a: string; fakes: readonly [string, string] };
 export const TRACK_LENGTH = 30;
 /** How many laps to the Pole. Tuned in simulate.ts so a 12-player game lands near 30 minutes. */
 export const LAPS = 3;
-/** Tuned in simulate.ts with items and spotlight cards: 3 laps plus a short run, so 12-player games finish around 25-30 minutes. */
-export const FINISH = TRACK_LENGTH * LAPS + 16;
+/** Tuned in simulate.ts with 4 s cards and items: 3 laps plus a short run, so 12-player games finish around 25-27 minutes. */
+export const FINISH = TRACK_LENGTH * LAPS + 4;
 /** Room drawn past the Pole so a finisher can sit on the line. */
 export const OVERSHOOT = 2;
 

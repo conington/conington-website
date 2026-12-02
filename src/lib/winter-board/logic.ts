@@ -40,11 +40,9 @@ export const MAX_ITEMS = 2;
 export const BOOST_AHEAD = 3;
 /** Spotlight cards: one at a time on every screen, from server timestamps. */
 export const SPOT_MS = 4_500;
-/** A card that has to wait behind another one is shorter, so the queue catches up. */
-export const SPOT_SHORT_MS = 3_000;
-export const SPOT_MIN_MS = 2_000;
-/** The next group may start while up to this much of the card queue is still waiting. */
-export const SPOT_GATE_SLACK_MS = 3_000;
+/** A waiting card is a little shorter, but never under 4 s. */
+export const SPOT_SHORT_MS = 4_000;
+export const SPOT_MIN_MS = 4_000;
 /** Cards start a beat after the event so every screen has polled before the card begins. */
 export const SPOT_LEAD_MS = 700;
 /** The sleigh hops on the board during the first part of its card. */
@@ -355,13 +353,14 @@ function startGroup(state: BoardState, index: number, now: number, random: () =>
 }
 
 /**
- * When the next group may start: after the move beat, and not before the last queued card has
- * begun. That keeps the board at most one card behind, while the 10 s roll window of the next
- * group overlaps the last card (so cards do not stretch the race).
+ * When the next group may start: after the move beat, and only once at most one card is still
+ * waiting. The 10 s roll window then overlaps that last card, so a long queue does not stretch
+ * the race, and two groups never roll with a pile of unplayed cards still in front of them.
  */
 export function readyAt(state: BoardState): number {
-  const last = (state.spots ?? [])[(state.spots ?? []).length - 1];
-  return Math.max(state.showUntil ?? 0, last ? last.at - SPOT_GATE_SLACK_MS : 0);
+  const spots = state.spots ?? [];
+  const gate = spots.length >= 2 ? spots[spots.length - 2]!.at : 0;
+  return Math.max(state.showUntil ?? 0, gate);
 }
 
 function groupDone(state: BoardState, now: number): boolean {
@@ -635,13 +634,12 @@ export type BoardEvent = {
 
 function spotLength(lag: number): number {
   if (lag <= 0) return SPOT_MS;
-  if (lag <= SPOT_MS) return SPOT_SHORT_MS;
-  return SPOT_MIN_MS;
+  return Math.max(SPOT_MIN_MS, SPOT_SHORT_MS);
 }
 
 /**
  * Queues events one after another (never overlapping, never dropped). A card that has to wait
- * is shorter, so a backed-up queue catches up. The feed line shows after the card has played;
+ * is a little shorter, but never under 4 s. The feed line shows after the card has played;
  * the player's own history line shows when the card starts.
  */
 export function publish(state: BoardState, players: BoardPlayer[], now: number, events: BoardEvent[]): Pick<BoardState, "spots" | "spotSeq" | "feed" | "players"> {

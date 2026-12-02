@@ -5,7 +5,7 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { RULE_LINE } from "@/lib/winter-board/board";
 import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
-import { Reveal } from "./reveal";
+import { Spotlight } from "./spotlight";
 import { JokeLine, NewsFeed, RaceOver } from "./hud";
 import { Coal, ElfThief, Hazard, Present, ShortcutIcon, SnowballIcon, TrackSvg, Trap } from "./track";
 import { Leaders, RaceBanner } from "./host-overlays";
@@ -97,7 +97,6 @@ export function BoardHostApp() {
       <Rotation view={view} />
       <NewsFeed items={view.feed ?? []} now={now} />
       <JokeLine view={view} />
-      <Reveal view={view} now={now} elf={null} placement="sidebar" />
       {error ? (
         <p className="wb-error" role="alert">
           {error}
@@ -108,6 +107,7 @@ export function BoardHostApp() {
       </div>
       <div className="wb-stage">
         <TrackSvg view={view} now={now} className="wb-track-host" />
+        <Spotlight view={view} now={now} place="host" />
         {view.phase !== "won" ? <Leaders view={view} /> : null}
         <RaceBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
@@ -328,6 +328,7 @@ function useTestFlag(): boolean {
 
 const TESTS: { what: TestWhat; label: string }[] = [
   { what: "present", label: "Present" },
+  { what: "gift", label: "Gift item" },
   { what: "hazard", label: "Hazard" },
   { what: "shortcut", label: "Shortcut" },
   { what: "bump", label: "Bump" },

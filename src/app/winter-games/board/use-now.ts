@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
+import { HOP_MS, MOVE_MS, type BoardView } from "@/lib/winter-board/logic";
 
 /** True while something on screen is in motion (a sleigh gliding, a snowball in the air). */
 function inMotion(view: BoardView | null, now: number): boolean {
   if (!view) return false;
   const r = view.result;
   if (r && now >= r.at - 50 && now < r.at + MOVE_MS + 250) return true;
+  if ((view.spots ?? []).some((s) => !!s.moves && now >= s.at - 50 && now < s.at + HOP_MS + 100)) return true;
   return view.throws.some((t) => now >= t.at - 50 && now < t.until + 700);
 }
 

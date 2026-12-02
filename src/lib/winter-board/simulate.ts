@@ -2,7 +2,7 @@
  * 12-player Sleigh Kart, dice rules. Run: npx tsx src/lib/winter-board/simulate.ts
  */
 import { FINISH, LAPS, TRACK_LENGTH } from "./board";
-import { AUTO_ROLL_MS, freshBoard, joinBoard, roll, startRace, tick, type BoardState } from "./logic";
+import { AUTO_ROLL_MS, applyPlayerMove, currentGroup, freshBoard, joinBoard, readyAt, roll, SPOT_LEAD_MS, SPOT_MS, startRace, tick, type BoardState } from "./logic";
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -39,6 +39,12 @@ export function playGame(players: number, seed: number) {
   const lastAct = new Map<string, number>(state.players.map((p) => [p.id, now]));
   let longestWait = 0;
   let guard = 0;
+  let lastSpot = 0;
+  let cards = 0;
+  let shortened = 0;
+  let maxLag = 0;
+  let lagSum = 0;
+  let itemUses = 0;
   while (state.phase !== "won" && guard < 20_000) {
     guard += 1;
     if (state.phase !== "roll") {
@@ -51,7 +57,7 @@ export function playGame(players: number, seed: number) {
       .map((id) => state.players.find((p) => p.id === id))
       .filter((p): p is NonNullable<typeof p> => !!p && p.finishedAt == null && state.rolls[p.id] == null);
     if (!pending.length) {
-      const jump = Math.max(now, state.showUntil ?? now);
+      const jump = Math.max(now, readyAt(state));
       now = jump;
       state = tick(state, now, random);
       if (state.phase === "roll") {
@@ -74,14 +80,34 @@ export function playGame(players: number, seed: number) {
     state = tick(state, now, random);
     if (state.phase === "won") break;
     if (state.rolls[when[0].id] == null && state.phase === "roll" && state.round === beforeRound && now < (state.autoRollAt ?? now + 1)) {
-      state = roll(state, when[0].id, state.round, { now, random });
+      // Players use what they hold before rolling (boost and shield always; a snowball if someone is ahead).
+      const me = state.players.find((p) => p.id === when[0].id);
+      for (const kind of [...(me?.items ?? [])]) {
+        if (state.phase !== "roll" || !currentGroup(state).some((p) => p.id === when[0].id)) break;
+        try {
+          state = applyPlayerMove(state, when[0].id, { use: kind }, { now, random });
+          itemUses += 1;
+        } catch {
+          /* nobody ahead, or shield already up: keep it */
+        }
+      }
+      if (state.phase === "roll" && state.rolls[when[0].id] == null) state = roll(state, when[0].id, state.round, { now, random });
+    }
+    for (const s of state.spots ?? []) {
+      if (s.id <= lastSpot) continue;
+      lastSpot = s.id;
+      cards += 1;
+      const lag = s.at - (now + SPOT_LEAD_MS);
+      if (lag > maxLag) maxLag = lag;
+      lagSum += Math.max(0, lag);
+      if (s.until - s.at < SPOT_MS) shortened += 1;
     }
     for (const p of state.players) {
       if (state.rolls[p.id] != null) lastAct.set(p.id, now);
     }
   }
   const minutes = (now - t0) / 60_000;
-  return { minutes, rounds: state.round, longestWaitMs: longestWait, reason: state.endReason, winner: state.winnerId, laps: LAPS, finish: FINISH };
+  return { minutes, rounds: state.round, longestWaitMs: longestWait, reason: state.endReason, winner: state.winnerId, laps: LAPS, finish: FINISH, cards, shortened, maxLagMs: maxLag, meanLagMs: cards ? lagSum / cards : 0, itemUses };
 }
 
 function pct(sorted: number[], p: number) {
@@ -108,6 +134,11 @@ function run(players: number, games: number, seed0: number) {
     waitMaxS: +waits[waits.length - 1].toFixed(1),
     byClock,
     byFinish: results.filter((r) => r.reason === "pole").length,
+    cardsMedian: pct(results.map((r) => r.cards).sort((a, b) => a - b), 50),
+    shortenedPct: +((100 * results.reduce((a, r) => a + r.shortened, 0)) / Math.max(1, results.reduce((a, r) => a + r.cards, 0))).toFixed(0),
+    meanLagS: +(results.reduce((a, r) => a + r.meanLagMs, 0) / results.length / 1000).toFixed(1),
+    maxLagS: +(Math.max(...results.map((r) => r.maxLagMs)) / 1000).toFixed(1),
+    itemUsesMedian: pct(results.map((r) => r.itemUses).sort((a, b) => a - b), 50),
   };
 }
 
@@ -121,5 +152,6 @@ console.log(`Group turns (rounds): median ${summary.roundsMedian}, p90 ${summary
 console.log(`Longest wait between a player's turns: median ${summary.waitMedianS}s, p90 ${summary.waitP90S}s, max ${summary.waitMaxS}s`);
 console.log(`Ended by the finish line: ${summary.byFinish} of ${summary.games}`);
 console.log(`Ended by the 30 minute clock: ${summary.byClock} of ${summary.games}`);
+console.log(`Spotlight cards per game: median ${summary.cardsMedian}; shortened ${summary.shortenedPct}%; wait before a card starts: mean ${summary.meanLagS}s, max ${summary.maxLagS}s; item uses per game: median ${summary.itemUsesMedian}`);
 
 export { run };

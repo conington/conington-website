@@ -35,6 +35,16 @@ import {
   RESULT_HOLD_MS,
   TRAP_BACK,
   SNOWBALL_HIT,
+  BOOST_AHEAD,
+  HOP_MS,
+  MAX_ITEMS,
+  readyAt,
+  SPOT_GATE_SLACK_MS,
+  SPOT_LEAD_MS,
+  SPOT_MIN_MS,
+  SPOT_MS,
+  SPOT_SHORT_MS,
+  spendItem,
 } from "./logic";
 
 const P = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -137,8 +147,9 @@ const tests: Record<string, () => void> = {
     state = roll(state, P(1), 1, { now: now0 + 10, random: () => (9 - 1) / 6 });
     assert.equal(state.players.find((p) => p.id === P(1))!.pos, 9);
     assert.equal(state.players.find((p) => p.id === P(2))!.pos, 9 - BUMP_BACK);
-    const text = (state.result?.title ?? "") + (state.result?.more ?? []).map((c) => c.title).join();
-    assert.ok(/BUMP/i.test(text));
+    // Bumps are a feed line and a history line, not a spotlight card.
+    assert.ok(state.feed.some((f) => f.kind === "ram" && f.actorId === P(2)));
+    assert.equal(state.spots.some((x) => x.kind === "ram"), false);
   },
   "the group's turn ends as soon as all have rolled and their moves finish"() {
     let state = startRace(room(3), now0);
@@ -152,7 +163,7 @@ const tests: Record<string, () => void> = {
     assert.equal(state.phase, "roll");
     assert.ok(state.showUntil && state.showUntil > t + 20);
     assert.equal(needsTick(state, t + 20), false);
-    state = tick(state, state.showUntil);
+    state = tick(state, readyAt(state));
     // One group of 3, so the same three are up again.
     assert.equal(state.phase, "roll");
     assert.equal(state.round, 2);
@@ -197,7 +208,7 @@ const tests: Record<string, () => void> = {
     for (const what of ["present", "hazard", "shortcut", "bump", "finish"] as const) {
       const next = applyTest(state, what, { now: now0 + 100, allowed: true, targetId: P(1) });
       assert.ok(next.result, what);
-      assert.ok(next.notice, what);
+      assert.ok(next.spots.length > state.spots.length, `${what} queues a spotlight card`);
     }
     assert.throws(() => applyTest(state, "present", { now: now0, allowed: false }), BoardError);
   },
@@ -259,7 +270,7 @@ const tests: Record<string, () => void> = {
     const at = 9;
     const parked = { ...two, players: two.players.map((p) => (p.id === victim.id ? { ...p, pos: at } : p)) };
     const bumped = landOn(parked, at);
-    assert.ok(lineOf(bumped).includes(`${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`));
+    assert.ok(bumped.feed.some((f) => f.text === `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`));
     const state = applyTest(startRace(room(2), now0), "finish", { now: now0 + 50, allowed: true, targetId: P(1) });
     assert.equal(state.phase, "won");
     assert.equal(state.result?.title, "WINNER!");
@@ -329,7 +340,7 @@ const tests: Record<string, () => void> = {
   "snowball: pick up, throw hits the sleigh ahead, auto-roll never throws"() {
     let state = startRace(room(2), now0);
     state = applyTest(state, "snowball", { now: now0 + 10, allowed: true, targetId: P(1) });
-    assert.equal(state.players[0]!.snowball, true);
+    assert.equal(state.players[0]!.items.includes("snowball"), true);
     const view = boardView(state, P(1), now0 + 10);
     assert.equal(view.you?.canThrow, true);
     assert.equal(view.you?.personal?.title, "SNOWBALL!");
@@ -339,7 +350,7 @@ const tests: Record<string, () => void> = {
     state = applyPlayerMove(state, P(1), { throw: true }, { now: now0 + 20 });
     const hit = state.players[1]!;
     assert.equal(hit.pos, ahead.pos - SNOWBALL_HIT);
-    assert.equal(state.players[0]!.snowball, false);
+    assert.equal(state.players[0]!.items.includes("snowball"), false);
     assert.equal(state.players[0]!.personal?.line, `You hit ${ahead.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`);
     const throwerView = boardView(state, P(1), now0 + 20);
     assert.equal(throwerView.you?.personal?.line, `You hit ${ahead.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`);
@@ -358,11 +369,11 @@ const tests: Record<string, () => void> = {
     // Auto-roll never throws: a racer who still holds one just gets rolled.
     let armed = startRace(room(2), now0 + 100);
     armed = applyTest(armed, "snowball", { now: now0 + 110, allowed: true, targetId: P(1) });
-    assert.equal(armed.players[0]!.snowball, true);
+    assert.equal(armed.players[0]!.items.includes("snowball"), true);
     const beforePos = armed.players[1]!.pos;
     const throwFeeds = (armed.feed ?? []).filter((f) => f.text.includes("hit") && f.text.includes("snowball")).length;
     armed = tick(armed, (armed.autoRollAt ?? now0) + 1, () => 0);
-    assert.equal(armed.players[0]!.snowball, true, "auto-roll leaves the snowball unused");
+    assert.equal(armed.players[0]!.items.includes("snowball"), true, "auto-roll leaves the snowball unused");
     const laterHits = (armed.feed ?? []).filter((f) => f.text.includes("hit") && f.text.includes("snowball")).length;
     assert.equal(laterHits, throwFeeds, "auto-roll does not throw at the sleigh ahead");
     void beforePos;
@@ -435,6 +446,104 @@ const tests: Record<string, () => void> = {
     assert.equal((alice.feed ?? []).filter((f) => f.actorId === P(2) || (f.targetIds ?? []).includes(P(2))).length, 0, "Alice does not see her own present");
     assert.ok((p1.feed ?? []).some((f) => f.actorId === P(4) && f.text.includes("P10") && f.text.includes("trap")), "P1 still sees P10's trap");
     assert.equal((p10.feed ?? []).filter((f) => f.actorId === P(4) || (f.targetIds ?? []).includes(P(4))).length, 0, "P10 does not see their own trap");
+  },
+  "spotlight: one card at a time, in order, never dropped, shorter when backed up"() {
+    let state = startRace(room(3), now0);
+    state = applyTest(state, "trap", { now: now0 + 10, allowed: true, targetId: P(1) });
+    state = applyTest(state, "present", { now: now0 + 11, allowed: true, targetId: P(2) });
+    state = applyTest(state, "hazard", { now: now0 + 12, allowed: true, targetId: P(3) });
+    const spots = state.spots;
+    assert.equal(spots.length, 3);
+    assert.equal(spots[0]!.at, now0 + 10 + SPOT_LEAD_MS);
+    assert.equal(spots[0]!.until - spots[0]!.at, SPOT_MS);
+    for (let i = 1; i < spots.length; i += 1) {
+      assert.equal(spots[i]!.at, spots[i - 1]!.until, "back to back, no overlap");
+      assert.ok(spots[i]!.id > spots[i - 1]!.id);
+    }
+    assert.equal(spots[1]!.until - spots[1]!.at, SPOT_SHORT_MS);
+    assert.equal(spots[2]!.until - spots[2]!.at, SPOT_MIN_MS);
+    assert.deepEqual(spots.map((x) => x.actorId), [P(1), P(2), P(3)]);
+    assert.equal(spots[0]!.result, `Snow Fox hit a TRAP, back ${TRAP_BACK}`);
+    assert.equal(spots[1]!.result, `Ice Owl got a PRESENT, ahead ${PRESENT_BONUS}`);
+    assert.equal(spots[2]!.result, `Elf Nine hit ICE, back ${ICE_BACK}`);
+    // The sleigh moves with its card, not before.
+    const iceAt = HAZARDS.find((h) => h.kind === "ice")!.at;
+    assert.deepEqual(spots[2]!.moves, [{ id: P(3), from: 0, to: iceAt - ICE_BACK }]);
+    // Feed lines wait for their card to finish; history waits for the card to start.
+    const feed = state.feed.filter((f) => f.actorId === P(2));
+    assert.equal(feed[0]!.showAt, spots[1]!.until);
+    const owl = boardView(state, P(2), now0 + 12);
+    assert.equal(owl.you?.history[0]?.showAt, spots[1]!.at);
+    assert.equal(owl.spots.length, 3, "every screen gets the same queue");
+    assert.deepEqual(boardView(state, null, now0 + 12).spots.map((x) => x.id), owl.spots.map((x) => x.id));
+  },
+  "next group waits for the last card to start, not for the whole queue"() {
+    let state = startRace(room(4), now0);
+    state = roll(state, P(1), state.round, { now: now0 + 100, random: () => 0.6 });
+    state = roll(state, P(2), state.round, { now: now0 + 110, random: () => 0.6 });
+    state = roll(state, P(3), state.round, { now: now0 + 120, random: () => 0.6 });
+    const last = state.spots[state.spots.length - 1];
+    if (last && state.groupIndex === 0) {
+      assert.ok(readyAt(state) >= last.at - SPOT_GATE_SLACK_MS);
+      const ticked = tick(state, readyAt(state) + 1, () => 0.6);
+      assert.equal(ticked.groupIndex, 1);
+    }
+  },
+  "items: presents can give one, max 2 held, Use before rolling only"() {
+    let state = startRace(room(2), now0);
+    state = applyTest(state, "gift", { now: now0 + 10, allowed: true, targetId: P(1) });
+    state = applyTest(state, "gift", { now: now0 + 20, allowed: true, targetId: P(1) });
+    state = applyTest(state, "gift", { now: now0 + 30, allowed: true, targetId: P(1) });
+    assert.equal(state.players[0]!.items.length, MAX_ITEMS);
+    const gifted = state.spots.filter((x) => x.kind === "present");
+    assert.ok(gifted.every((x) => x.gift && x.gift !== "move"));
+    // Boost: ahead 3 with a card.
+    state = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["boost", "shield"], pos: 10 } : p)) };
+    state = spendItem(state, P(1), "boost", { now: now0 + 40 });
+    assert.equal(state.players[0]!.pos, 10 + BOOST_AHEAD);
+    const boost = state.spots[state.spots.length - 1]!;
+    assert.equal(boost.result, `Snow Fox used a BOOST, ahead ${BOOST_AHEAD}`);
+    assert.deepEqual(boost.moves, [{ id: P(1), from: 10, to: 10 + BOOST_AHEAD }]);
+    // Shield blocks the next bad space.
+    state = spendItem(state, P(1), "shield", { now: now0 + 50 });
+    assert.equal(state.players[0]!.shield, true);
+    assert.throws(() => spendItem(state, P(1), "shield", { now: now0 + 55 }), /don't have a shield/i);
+    const trapAt = 5;
+    state = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, pos: trapAt - 1 } : p)) };
+    state = roll(state, P(1), state.round, { now: now0 + 60, random: () => 0 });
+    assert.equal(state.players[0]!.pos, trapAt, "shield kept the sleigh on the trap square");
+    assert.equal(state.players[0]!.shield, false);
+    assert.ok(state.spots.some((x) => x.result === "Snow Fox's SHIELD held, no loss"));
+    // After a roll, items wait for the next turn (server enforces).
+    const again = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["boost" as const] } : p)) };
+    if (again.rolls[P(1)] != null) {
+      assert.throws(() => spendItem(again, P(1), "boost", { now: now0 + 70 }), /before you roll/i);
+    }
+  },
+  "shield blocks a snowball hit"() {
+    let state = startRace(room(2), now0);
+    state = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["snowball"], pos: 3 } : { ...p, shield: true, pos: 9 })) };
+    state = applyPlayerMove(state, P(1), { use: "snowball" }, { now: now0 + 10 });
+    assert.equal(state.players[1]!.pos, 9);
+    assert.equal(state.players[1]!.shield, false);
+    assert.equal(state.players[0]!.items.length, 0);
+    assert.equal(state.spots[state.spots.length - 1]!.result, "Ice Owl's SHIELD held, no loss");
+  },
+  "old saved boards get items, shield, and spotlight fields"() {
+    const saved = { ...startRace(room(2), now0) } as unknown as Record<string, unknown>;
+    delete saved.spots;
+    delete saved.spotSeq;
+    saved.players = (saved.players as Record<string, unknown>[]).map((p, i) => {
+      const { items: _i, shield: _s, log: _l, ...rest } = p;
+      void _i; void _s; void _l;
+      return { ...rest, snowball: i === 0 };
+    });
+    const loaded = loadBoard(JSON.stringify(saved), now0 + 1);
+    assert.equal(isUnsaved(loaded), false);
+    assert.deepEqual(loaded.players[0]!.items, ["snowball"]);
+    assert.deepEqual(loaded.players[1]!.items, []);
+    assert.deepEqual(loaded.spots, []);
+    void HOP_MS;
   },
 };
 

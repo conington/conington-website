@@ -66,13 +66,15 @@ export function NewsFeed({
   now: number;
   youId?: string | null;
 }) {
-  const others = items.filter((item) => !isAbout(item, youId));
+  // A line joins the feed only after its spotlight card has played, so it never spoils the card.
+  const others = items.filter((item) => !isAbout(item, youId) && now >= (item.showAt ?? item.at));
   if (!others.length) return null;
   const queue = others.slice(-8);
   const newest = queue[queue.length - 1]!;
   let phoneItem = newest;
-  if (now - newest.at >= FEED_HOLD_MS && queue.length > 1) {
-    const idx = Math.floor((now - newest.at) / FEED_HOLD_MS) % queue.length;
+  const since = now - (newest.showAt ?? newest.at);
+  if (since >= FEED_HOLD_MS && queue.length > 1) {
+    const idx = Math.floor(since / FEED_HOLD_MS) % queue.length;
     phoneItem = queue[queue.length - 1 - idx] ?? newest;
   }
   return (

@@ -10,6 +10,7 @@ import { postJson, readJoinedEpoch, readPlayerId, RequestError, useHydrated, use
 import { joinErrorMessage } from "./join-error";
 import { useLowFx } from "./low-fx";
 import { NewsFeed, TrackKey } from "./hud";
+import { History, ItemBar, MiniTrack, Spotlight } from "./spotlight";
 import { SleighArt, TrackSvg } from "./track";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
@@ -66,7 +67,7 @@ export function BoardPlayerApp({ autoJoin = false }: { autoJoin?: boolean } = {}
 }
 
 
-type RollBody = { round?: number; roll?: true; throw?: true };
+type RollBody = { round?: number; roll?: true; throw?: true; use?: string };
 
 function pressDown(e: PointerEvent<HTMLButtonElement>, act: () => void) {
   const button = e.currentTarget;
@@ -151,7 +152,6 @@ function Cockpit({
   const [busy, setBusy] = useState(false);
   const shownRoll = you?.roll ?? me.roll;
   const canRoll = !!you?.canRoll && !busy && !spinning;
-  const canThrow = !!you?.canThrow && !busy && !spinning;
 
   const onRoll = () => {
     if (!canRoll) return;
@@ -168,19 +168,20 @@ function Cockpit({
       });
   };
 
-  const onThrow = () => {
-    if (!canThrow) return;
+  const onUse = (kind: string) => {
+    if (!you?.canUse || busy) return;
     setBusy(true);
     onError(null);
-    void deliver({ throw: true })
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't work. Click Throw snowball again."))
+    void deliver({ use: kind })
+      .catch((err: unknown) => onError(err instanceof Error ? err.message : "That didn't work. Click Use again."))
       .finally(() => setBusy(false));
   };
 
   return (
     <div className="wb-cockpit">
-      <div className="wb-phone-track" aria-hidden="true">
+      <div className="wb-phone-track">
         <TrackSvg view={view} now={now} className="wb-track-player" />
+        <Spotlight view={view} now={now} youId={me.id} place="player" />
       </div>
       <TrackKey />
       <div className="wb-hud">
@@ -189,15 +190,7 @@ function Cockpit({
         <p className="wb-place">{you?.placeLine ?? ""}</p>
         {you?.spacesLine ? <p className="wb-spaces">{you.spacesLine}</p> : null}
       </div>
-      {you?.personal ? (
-        <div className="wb-personal" role="status" aria-live="polite">
-          <p className="wb-personal-title">{you.personal.title}</p>
-          <p className="wb-personal-line">{you.personal.line}</p>
-          {you.story.length ? <p className="wb-story">{you.story.join(" · ")}</p> : null}
-        </div>
-      ) : you?.story.length ? (
-        <p className="wb-story">{you.story.join(" · ")}</p>
-      ) : null}
+      <MiniTrack players={view.players} youId={me.id} />
       {canRoll || spinning ? (
         <div className="wb-roll-wrap">
           <Die value={spinning ? null : shownRoll} spinning={spinning} />
@@ -210,32 +203,14 @@ function Cockpit({
           >
             Roll
           </button>
-          {canThrow ? (
-            <button
-              type="button"
-              className="wb-btn wb-throw-btn"
-              onPointerDown={(e) => pressDown(e, onThrow)}
-              onClick={(e) => pressClick(e, onThrow)}
-            >
-              Throw snowball
-            </button>
-          ) : null}
         </div>
       ) : (
         <div className="wb-wait-turn">
           <p className="wb-wait-line">{you?.waitLine ?? (view.phase === "lobby" ? "Waiting for the host to start the race." : "Not your turn yet.")}</p>
-          {canThrow ? (
-            <button
-              type="button"
-              className="wb-btn wb-throw-btn"
-              onPointerDown={(e) => pressDown(e, onThrow)}
-              onClick={(e) => pressClick(e, onThrow)}
-            >
-              Throw snowball
-            </button>
-          ) : null}
         </div>
       )}
+      {you ? <ItemBar items={you.items ?? []} shield={!!you.shield} canUse={!!you.canUse} busy={busy || spinning} onUse={onUse} /> : null}
+      {you ? <History entries={you.history ?? []} now={now} /> : null}
       </div>
     </div>
   );

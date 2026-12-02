@@ -3,7 +3,7 @@
 import { memo, useId, useMemo } from "react";
 
 import { BOTTOM, displaySquare, FORKS, HAZARDS, LANE_COUNT, LEFT, PRESENTS, SNOWBALLS, TRAPS, rowSquares, PX_PER_SQUARE, pointAt, pointAtPx, RIGHT, ROAD_PX, ROW_GAP, ROWS, squareToPx, TOP, TRACK_LENGTH, VIEW_H, VIEW_W, ZONE_PX, ZONES, type ZoneId } from "@/lib/winter-board/board";
-import { MOVE_MS, REVEAL_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
+import { HOP_MS, MOVE_MS, REVEAL_MS, showMsFor, type BoardView } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 
 const LANES = LANE_COUNT;
@@ -57,8 +57,22 @@ export function animatedSquares(view: BoardView, now: number): Map<string, Sq> {
   const r = view.result;
   const t = r ? (now - r.at) / MOVE_MS : 2;
   const easing = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  const spots = view.spots ?? [];
   for (const p of view.players) {
     const move = r && t < 1 && view.phase !== "lobby" ? r.moves.find((m) => m.id === p.id) : undefined;
+    // A sleigh moved by a spotlight card waits for its card, then hops (same moment on every screen).
+    const spot = spots.find((s) => now < s.at + HOP_MS && s.moves?.some((m) => m.id === p.id));
+    const hop = spot?.moves?.find((m) => m.id === p.id);
+    if (spot && hop && view.phase !== "lobby") {
+      if (now < spot.at) {
+        if (move && move.to === hop.from) out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false, moving: t < 0.85 && move.to - move.from > 0.5, boosted: false });
+        else out.set(p.id, { pos: hop.from, spun: false });
+      } else {
+        const k = (now - spot.at) / HOP_MS;
+        out.set(p.id, { pos: hop.from + (hop.to - hop.from) * easing(k), spun: false, moving: k < 0.85, boosted: hop.to > hop.from && k < 0.95 });
+      }
+      continue;
+    }
     if (move && view.phase !== "elf") out.set(p.id, { pos: move.from + (move.to - move.from) * easing(t), spun: false, moving: t < 0.85 && move.to - move.from > 0.5, boosted: !!move.boosted && t < 0.95 });
     else out.set(p.id, { pos: p.pos, spun: !!(r && r.moves.find((m) => m.id === p.id)?.spun && t < 2.4) });
   }

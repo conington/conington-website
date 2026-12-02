@@ -33,6 +33,23 @@ export const FEED_HOLD_MS = 4_000;
 const ELF_EVERY = 3;
 const ELF_BACK = 3;
 
+/** Items, like Dungeon Kart spells: a present can give one instead of moving you. Hold up to 2. */
+export type ItemKind = "snowball" | "boost" | "shield";
+export const ITEM_KINDS: readonly ItemKind[] = ["snowball", "boost", "shield"];
+export const MAX_ITEMS = 2;
+export const BOOST_AHEAD = 3;
+/** Spotlight cards: one at a time on every screen, from server timestamps. */
+export const SPOT_MS = 4_500;
+/** A card that has to wait behind another one is shorter, so the queue catches up. */
+export const SPOT_SHORT_MS = 3_000;
+export const SPOT_MIN_MS = 2_000;
+/** The next group may start while up to this much of the card queue is still waiting. */
+export const SPOT_GATE_SLACK_MS = 3_000;
+/** Cards start a beat after the event so every screen has polled before the card begins. */
+export const SPOT_LEAD_MS = 700;
+/** The sleigh hops on the board during the first part of its card. */
+export const HOP_MS = 700;
+
 /** "1 space" or "3 spaces": the one unit in every line a player reads. */
 export function spaces(n: number): string {
   return `${n} ${n === 1 ? "space" : "spaces"}`;
@@ -52,7 +69,7 @@ export class BoardError extends Error {
 
 export type PieceRef = { id: string; name: string; tree: string };
 
-export type RevealKind = "win" | "present" | "ice" | "drift" | "coal" | "trap" | "snowball" | "shortcut" | "ram" | "skip" | "time" | "lead" | "final" | "elf" | "joke";
+export type RevealKind = "win" | "present" | "ice" | "drift" | "coal" | "trap" | "snowball" | "shortcut" | "ram" | "skip" | "time" | "lead" | "final" | "elf" | "joke" | "boost" | "shield";
 export type RevealCard = { kind: RevealKind; title: string; line: string };
 export type RoundResult = RevealCard & {
   round: number;
@@ -82,13 +99,39 @@ export type BoardPlayer = {
   /** Clock time they reached the Pole; still shown, but their group shrinks. */
   finishedAt: number | null;
   lastRoll: number | null;
-  snowball: boolean;
+  /** Held items, oldest first, at most MAX_ITEMS. */
+  items: ItemKind[];
+  /** A raised shield blocks the next bad space or snowball hit. */
+  shield: boolean;
   story: string[];
   personal: PersonalResult | null;
+  /** "What happened to you": kept for the whole race, each line shows when its card starts. */
+  log: LogEntry[];
+};
+
+export type LogEntry = { text: string; showAt: number };
+export type SpotMove = { id: string; from: number; to: number };
+/** One spotlight card. `at`/`until` are server times, so every screen plays it together. */
+export type Spot = {
+  id: number;
+  at: number;
+  until: number;
+  kind: RevealKind;
+  title: string;
+  /** The news-feed sentence. */
+  line: string;
+  /** The big result line the card ends on, e.g. "Maya got a SHORTCUT, ahead 3". */
+  result: string;
+  actorId: string;
+  name: string;
+  tree: string;
+  gift?: ItemKind | "move";
+  /** Sleighs that move when this card shows (not before). */
+  moves?: SpotMove[];
 };
 
 export type PersonalResult = { title: string; line: string; at: number; rolled?: boolean };
-export type FeedItem = { at: number; text: string; tree: string; name: string; kind: RevealKind; actorId: string; targetIds: string[] };
+export type FeedItem = { at: number; text: string; tree: string; name: string; kind: RevealKind; actorId: string; targetIds: string[]; /** Shown in the feed only after its card has played. */ showAt?: number };
 
 export type BoardState = {
   v: 5;
@@ -114,6 +157,8 @@ export type BoardState = {
   jokeDeck: number[];
   joke: Joke | null;
   feed: FeedItem[];
+  spots: Spot[];
+  spotSeq: number;
 };
 
 export function freshBoard(): BoardState {
@@ -139,6 +184,8 @@ export function freshBoard(): BoardState {
     jokeDeck: [],
     joke: null,
     feed: [],
+    spots: [],
+    spotSeq: 0,
   };
 }
 
@@ -239,7 +286,7 @@ export function joinBoard(state: BoardState, input: { playerId: string; name: un
   }
   const tree = assignTree(input.tree, state.players.map((entry) => entry.tree));
   const lane = ([1, 0, 2] as const)[state.players.length % LANE_COUNT];
-  const player: BoardPlayer = { id: input.playerId, name, tree, pos: 0, lane, joinedAt: now, skip: 0, finishedAt: null, lastRoll: null, snowball: false, story: [], personal: null };
+  const player: BoardPlayer = { id: input.playerId, name, tree, pos: 0, lane, joinedAt: now, skip: 0, finishedAt: null, lastRoll: null, items: [], shield: false, story: [], personal: null, log: [] };
   return bump(state, { players: [...state.players, player] });
 }
 
@@ -250,7 +297,7 @@ export function startRace(state: BoardState, now: number, random: () => number =
   if (state.players.length === 0) throw new BoardError("Nobody has joined yet.", 409);
   const groups = splitGroups(state.players.map((p) => p.id));
   return startGroup(
-    bump(state, { groups, groupIndex: 0, round: 0, rolls: {}, result: null, notice: null, winnerId: null, endReason: null, clockStart: now, jokeDeck: [], joke: null, feed: [] }),
+    bump(state, { groups, groupIndex: 0, round: 0, rolls: {}, result: null, notice: null, winnerId: null, endReason: null, clockStart: now, jokeDeck: [], joke: null, feed: [], spots: [], spotSeq: 0 }),
     0,
     now,
     random,
@@ -307,11 +354,21 @@ function startGroup(state: BoardState, index: number, now: number, random: () =>
   return finishRace(state, now, state.winnerId ? "pole" : "time");
 }
 
+/**
+ * When the next group may start: after the move beat, and not before the last queued card has
+ * begun. That keeps the board at most one card behind, while the 10 s roll window of the next
+ * group overlaps the last card (so cards do not stretch the race).
+ */
+export function readyAt(state: BoardState): number {
+  const last = (state.spots ?? [])[(state.spots ?? []).length - 1];
+  return Math.max(state.showUntil ?? 0, last ? last.at - SPOT_GATE_SLACK_MS : 0);
+}
+
 function groupDone(state: BoardState, now: number): boolean {
   const people = currentGroup(state);
   if (!people.length) return true;
   if (!people.every((p) => state.rolls[p.id] != null)) return false;
-  return state.showUntil == null || now >= state.showUntil;
+  return now >= readyAt(state);
 }
 
 function someoneFinished(state: BoardState): boolean {
@@ -392,32 +449,102 @@ function landSquare(pos: number): number {
   return sq === 0 ? 0 : sq;
 }
 
-function applyLanding(pos: number): { pos: number; card: RevealCard | null; skip: boolean; gift?: "snowball" } {
+type Landing = {
+  pos: number;
+  skip: boolean;
+  items: ItemKind[];
+  shield: boolean;
+  card: RevealCard | null;
+  /** News-feed sentence, result line, and the player's own history line. */
+  feed: string;
+  result: string;
+  story: string;
+  gift?: ItemKind | "move";
+};
+
+const BAD_WORD: Partial<Record<RevealKind, string>> = { ice: "ice", drift: "snowdrift", coal: "coal", trap: "trap" };
+
+/** The big result line each card ends on. */
+export function resultFor(kind: RevealKind, name: string): string {
+  switch (kind) {
+    case "present":
+      return `${name} got a PRESENT, ahead ${PRESENT_BONUS}`;
+    case "shortcut":
+      return `${name} got a SHORTCUT, ahead ${SHORTCUT_BONUS}`;
+    case "ice":
+      return `${name} hit ICE, back ${ICE_BACK}`;
+    case "drift":
+      return `${name} hit a SNOWDRIFT, skips a turn`;
+    case "coal":
+      return `${name} hit COAL, back ${COAL_BACK}`;
+    case "trap":
+      return `${name} hit a TRAP, back ${TRAP_BACK}`;
+    case "ram":
+      return `${name} got BUMPED, back ${BUMP_BACK}`;
+    case "win":
+      return `${name} reached the NORTH POLE`;
+    case "snowball":
+      return `${name} got a SNOWBALL`;
+    case "boost":
+      return `${name} used a BOOST, ahead ${BOOST_AHEAD}`;
+    case "shield":
+      return `${name} raised a SHIELD`;
+    default:
+      return name;
+  }
+}
+
+function applyLanding(pos: number, player: BoardPlayer, random: () => number = Math.random): Landing {
+  const items = player.items ?? [];
+  const base: Landing = { pos, skip: false, items, shield: !!player.shield, card: null, feed: "", result: "", story: "" };
   const sq = landSquare(pos);
-  if (!sq) return { pos, card: null, skip: false };
+  if (!sq) return base;
+  const n = player.name;
   if (isPresent(sq)) {
-    return { pos: Math.min(FINISH, pos + PRESENT_BONUS), card: { kind: "present", title: "PRESENT!", line: `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.` }, skip: false };
+    if (items.length < MAX_ITEMS && random() >= 0.5) {
+      const gift = ITEM_KINDS[Math.min(ITEM_KINDS.length - 1, Math.floor(random() * ITEM_KINDS.length))];
+      const line = `Opened a present: a ${gift}. Click Use before you roll.`;
+      return { ...base, items: [...items, gift], gift, card: { kind: "present", title: "PRESENT!", line }, feed: `${n} opened a present and got a ${gift}.`, result: `${n} got a ${gift.toUpperCase()}`, story: line };
+    }
+    const card: RevealCard = { kind: "present", title: "PRESENT!", line: `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.` };
+    return { ...base, pos: Math.min(FINISH, pos + PRESENT_BONUS), gift: "move", card, feed: landingFeed(n, card), result: resultFor("present", n), story: storyFor(card) };
   }
   if (isShortcut(sq)) {
-    return { pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card: { kind: "shortcut", title: "SHORTCUT!", line: `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.` }, skip: false };
-  }
-  const hazard = hazardAt(sq);
-  if (hazard === "ice") {
-    return { pos: Math.max(0, pos - ICE_BACK), card: { kind: "ice", title: "ICE!", line: `You slide back ${spaces(ICE_BACK)}.` }, skip: false };
-  }
-  if (hazard === "drift") {
-    return { pos, card: { kind: "drift", title: "SNOWDRIFT!", line: "Stuck in a snowdrift. Skip your next roll." }, skip: true };
-  }
-  if (COALS.some((c) => c.at === sq)) {
-    return { pos: Math.max(0, pos - COAL_BACK), card: { kind: "coal", title: "COAL!", line: `Hit coal. Back ${spaces(COAL_BACK)}.` }, skip: false };
-  }
-  if (isTrap(sq)) {
-    return { pos: Math.max(0, pos - TRAP_BACK), card: { kind: "trap", title: "TRAP!", line: `Hit a trap. Back ${spaces(TRAP_BACK)}.` }, skip: false };
+    const card: RevealCard = { kind: "shortcut", title: "SHORTCUT!", line: `Took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.` };
+    return { ...base, pos: Math.min(FINISH, pos + SHORTCUT_BONUS), card, feed: landingFeed(n, card), result: resultFor("shortcut", n), story: storyFor(card) };
   }
   if (isSnowballSquare(sq)) {
-    return { pos, card: { kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }, skip: false, gift: "snowball" };
+    if (items.length >= MAX_ITEMS) {
+      const line = "Found a snowball, but your hands are full.";
+      return { ...base, card: { kind: "snowball", title: "SNOWBALL!", line }, feed: `${n} found a snowball, but their hands are full.`, result: `${n} found a SNOWBALL, hands full`, story: line };
+    }
+    const line = "Picked up a snowball. Click Use before you roll.";
+    return { ...base, items: [...items, "snowball"], gift: "snowball", card: { kind: "snowball", title: "SNOWBALL!", line }, feed: `${n} picked up a snowball.`, result: resultFor("snowball", n), story: line };
   }
-  return { pos, card: null, skip: false };
+  const hazard = hazardAt(sq);
+  let bad: RevealCard | null = null;
+  let to = pos;
+  let skip = false;
+  if (hazard === "ice") {
+    bad = { kind: "ice", title: "ICE!", line: `You slide back ${spaces(ICE_BACK)}.` };
+    to = Math.max(0, pos - ICE_BACK);
+  } else if (hazard === "drift") {
+    bad = { kind: "drift", title: "SNOWDRIFT!", line: "Stuck in a snowdrift. Skip your next roll." };
+    skip = true;
+  } else if (COALS.some((c) => c.at === sq)) {
+    bad = { kind: "coal", title: "COAL!", line: `Hit coal. Back ${spaces(COAL_BACK)}.` };
+    to = Math.max(0, pos - COAL_BACK);
+  } else if (isTrap(sq)) {
+    bad = { kind: "trap", title: "TRAP!", line: `Hit a trap. Back ${spaces(TRAP_BACK)}.` };
+    to = Math.max(0, pos - TRAP_BACK);
+  }
+  if (!bad) return base;
+  if (player.shield) {
+    const word = BAD_WORD[bad.kind] ?? "hit";
+    const line = `Your shield blocked the ${word}.`;
+    return { ...base, shield: false, card: { kind: "shield", title: "SHIELD!", line }, feed: `${n}'s shield blocked the ${word}.`, result: `${n}'s SHIELD held, no loss`, story: line };
+  }
+  return { ...base, pos: to, skip, card: bad, feed: landingFeed(n, bad), result: resultFor(bad.kind, n), story: storyFor(bad) };
 }
 
 function applyBump(state: BoardState, moverId: string, at: number): { players: BoardPlayer[]; cards: RevealCard[]; moves: RoundResult["moves"] } {
@@ -456,7 +583,7 @@ function storyFor(card: RevealCard): string {
     case "trap":
       return `Hit a trap. Back ${spaces(TRAP_BACK)}.`;
     case "snowball":
-      return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.` : "Picked up a snowball.";
+      return /hit .+ with a snowball/i.test(card.line) ? `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.` : card.line;
     case "win":
       return card.line;
     case "ram":
@@ -492,9 +619,64 @@ export function isFeedAbout(item: FeedItem, playerId: string | null | undefined)
   return (item.targetIds ?? []).includes(playerId);
 }
 
-function pushFeed(state: BoardState, items: FeedItem[]): FeedItem[] {
-  if (!items.length) return state.feed ?? [];
-  return [...(state.feed ?? []), ...items].slice(-20);
+type Actor = Pick<BoardPlayer, "id" | "tree" | "name">;
+/** One thing that happened: a spotlight card, a feed line after it, and history lines. */
+export type BoardEvent = {
+  actor: Actor;
+  targets?: Actor[];
+  kind: RevealKind;
+  title: string;
+  line: string;
+  result: string;
+  gift?: ItemKind | "move";
+  moves?: SpotMove[];
+  mine?: { id: string; text: string }[];
+};
+
+function spotLength(lag: number): number {
+  if (lag <= 0) return SPOT_MS;
+  if (lag <= SPOT_MS) return SPOT_SHORT_MS;
+  return SPOT_MIN_MS;
+}
+
+/**
+ * Queues events one after another (never overlapping, never dropped). A card that has to wait
+ * is shorter, so a backed-up queue catches up. The feed line shows after the card has played;
+ * the player's own history line shows when the card starts.
+ */
+export function publish(state: BoardState, players: BoardPlayer[], now: number, events: BoardEvent[]): Pick<BoardState, "spots" | "spotSeq" | "feed" | "players"> {
+  let spots = (state.spots ?? []).filter((x) => x.until > now - 15_000);
+  let seq = state.spotSeq ?? 0;
+  let feed = state.feed ?? [];
+  let out = players;
+  for (const ev of events) {
+    const last = spots[spots.length - 1];
+    const free = now + SPOT_LEAD_MS;
+    const at = Math.max(free, last ? last.until : 0);
+    const until = at + spotLength(at - free);
+    seq += 1;
+    spots = [
+      ...spots,
+      { id: seq, at, until, kind: ev.kind, title: ev.title, line: ev.line, result: ev.result, actorId: ev.actor.id, name: ev.actor.name, tree: ev.actor.tree, ...(ev.gift ? { gift: ev.gift } : {}), ...(ev.moves?.length ? { moves: ev.moves } : {}) },
+    ];
+    feed = [...feed, { ...feedItem(ev.actor, ev.line, ev.kind, now, ev.targets ?? []), showAt: until }].slice(-20);
+    for (const m of ev.mine ?? []) {
+      out = out.map((p) => (p.id === m.id ? { ...p, log: [...(p.log ?? []), { text: m.text, showAt: at }].slice(-12) } : p));
+    }
+  }
+  return { spots: spots.slice(-40), spotSeq: seq, feed, players: out };
+}
+
+function cardEvent(player: Actor, card: RevealCard, from: number, to: number): BoardEvent {
+  return {
+    actor: player,
+    kind: card.kind,
+    title: card.title,
+    line: landingFeed(player.name, card),
+    result: resultFor(card.kind, player.name),
+    moves: from !== to ? [{ id: player.id, from, to }] : undefined,
+    mine: [{ id: player.id, text: storyFor(card) }],
+  };
 }
 
 function clearOnRoll(player: BoardPlayer, now: number): BoardPlayer {
@@ -588,16 +770,34 @@ function applyElf(state: BoardState, now: number, random: () => number): BoardSt
     text = `An elf stole ${victim.name}'s sleigh. Back ${spaces(ELF_BACK)}.`;
   }
   const result = queueCards({ ...state, players }, now, cards, moves);
+  const mine = players
+    .filter((p) => moves.some((m) => m.id === p.id))
+    .map((p) => ({ id: p.id, text: p.story[p.story.length - 1] ?? text }));
+  const ev: BoardEvent = {
+    actor: victim,
+    targets: behind && swap ? [behind] : [],
+    kind: "elf",
+    title: "ELF THIEF!",
+    line: text,
+    result: swap && behind ? `The ELF THIEF swapped ${victim.name} and ${behind.name}` : `The ELF THIEF got ${victim.name}, back ${ELF_BACK}`,
+    moves: moves.map((m) => ({ id: m.id, from: m.from, to: m.to })),
+    mine,
+  };
   return bump(state, {
-    players,
     result,
     showUntil: now + showMsFor(result),
-    notice: { title: "ELF THIEF!", line: cards[0].line, until: now + NOTICE_MS },
-    feed: pushFeed(state, [feedItem(victim, text, "elf", now, behind && swap ? [behind] : [])]),
+    notice: null,
+    ...publish(state, players, now, [ev]),
   });
 }
 
-function throwSnowball(input: BoardState, playerId: string, options: ActOptions = {}): BoardState {
+function takeItem(items: ItemKind[], kind: ItemKind): ItemKind[] {
+  const i = items.indexOf(kind);
+  return i < 0 ? items : [...items.slice(0, i), ...items.slice(i + 1)];
+}
+
+/** Use a held item. Only before you roll, on your group's turn. Auto-roll never uses items. */
+export function spendItem(input: BoardState, playerId: string, kind: ItemKind, options: ActOptions = {}): BoardState {
   const now = options.now ?? Date.now();
   const random = options.random ?? Math.random;
   const state = tick(input, now, random);
@@ -605,26 +805,74 @@ function throwSnowball(input: BoardState, playerId: string, options: ActOptions 
   const player = findPlayer(state, playerId);
   if (player.finishedAt != null) throw new BoardError("You already finished.");
   if (!currentGroup(state).some((p) => p.id === playerId)) throw new BoardError("Not your turn yet.", 409, "round");
-  if (state.rolls[playerId] != null) throw new BoardError("You already rolled this turn.");
-  if (!player.snowball) throw new BoardError("You don't have a snowball.");
-  const target = racerAhead(state, player.pos, player.id);
-  if (!target) throw new BoardError("Nobody is ahead of you.");
-  const to = Math.max(0, target.pos - SNOWBALL_HIT);
-  const throwLine = `You hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`;
-  const players = state.players.map((p) => {
-    if (p.id === player.id) return remember({ ...p, snowball: false }, "SNOWBALL!", throwLine, now, throwLine);
-    if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", `${player.name} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, now, `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.`);
-    return p;
-  });
-  const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.` }];
-  const result = queueCards({ ...state, players }, now, cards, [{ id: target.id, from: target.pos, to, rammed: true }]);
-  return bump(state, {
-    players,
-    result,
-    showUntil: now + showMsFor(result),
-    notice: { title: "SNOWBALL!", line: cards[0].line, until: now + NOTICE_MS },
-    feed: pushFeed(state, [feedItem(player, `${player.name} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`, "snowball", now, [target])]),
-  });
+  if (state.rolls[playerId] != null) throw new BoardError("You already rolled this turn. Use items before you roll.");
+  if (!(player.items ?? []).includes(kind)) throw new BoardError(`You don't have a ${kind}.`);
+  const items = takeItem(player.items ?? [], kind);
+  const n = player.name;
+  if (kind === "snowball") {
+    const target = racerAhead(state, player.pos, player.id);
+    if (!target) throw new BoardError("Nobody is ahead of you.");
+    if (target.shield) {
+      const players = state.players.map((p) => {
+        if (p.id === player.id) return remember({ ...p, items }, "SHIELD!", `${target.name}'s shield blocked your snowball.`, now);
+        if (p.id === target.id) return remember({ ...p, shield: false }, "SHIELD!", `Your shield blocked ${n}'s snowball.`, now);
+        return p;
+      });
+      const ev: BoardEvent = {
+        actor: player,
+        targets: [target],
+        kind: "shield",
+        title: "SHIELD!",
+        line: `${target.name}'s shield blocked ${n}'s snowball.`,
+        result: `${target.name}'s SHIELD held, no loss`,
+        mine: [
+          { id: player.id, text: `${target.name}'s shield blocked your snowball.` },
+          { id: target.id, text: `Your shield blocked ${n}'s snowball.` },
+        ],
+      };
+      return bump(state, publish(state, players, now, [ev]));
+    }
+    const to = Math.max(0, target.pos - SNOWBALL_HIT);
+    const throwLine = `You hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`;
+    const hitLine = `${n} hit you with a snowball. Back ${spaces(SNOWBALL_HIT)}.`;
+    const players = state.players.map((p) => {
+      if (p.id === player.id) return remember({ ...p, items }, "SNOWBALL!", throwLine, now, throwLine);
+      if (p.id === target.id) return remember({ ...p, pos: to }, "SNOWBALL!", hitLine, now, `Got hit by a snowball. Back ${spaces(SNOWBALL_HIT)}.`);
+      return p;
+    });
+    const ev: BoardEvent = {
+      actor: player,
+      targets: [target],
+      kind: "snowball",
+      title: "SNOWBALL!",
+      line: `${n} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`,
+      result: `${target.name} got SNOWBALLED, back ${SNOWBALL_HIT}`,
+      moves: [{ id: target.id, from: target.pos, to }],
+      mine: [
+        { id: player.id, text: throwLine },
+        { id: target.id, text: hitLine },
+      ],
+    };
+    return bump(state, publish(state, players, now, [ev]));
+  }
+  if (kind === "shield") {
+    if (player.shield) throw new BoardError("Your shield is already up.");
+    const players = state.players.map((p) => (p.id === player.id ? remember({ ...p, items, shield: true }, "SHIELD!", "You raised a shield.", now) : p));
+    const ev: BoardEvent = { actor: player, kind: "shield", title: "SHIELD!", line: `${n} raised a shield.`, result: resultFor("shield", n), mine: [{ id: player.id, text: "You raised a shield." }] };
+    return bump(state, publish(state, players, now, [ev]));
+  }
+  // Boost: ahead 3 right away (no landing effect), and it can cross the finish line.
+  const line = `You used a boost. Ahead ${spaces(BOOST_AHEAD)}.`;
+  const finished = markFinish({ ...player, items }, Math.min(FINISH, player.pos + BOOST_AHEAD), now);
+  const moved = remember(finished.player, "BOOST!", line, now);
+  const players = state.players.map((p) => (p.id === player.id ? moved : p));
+  const events: BoardEvent[] = [
+    { actor: player, kind: "boost", title: "BOOST!", line: `${n} used a boost. Ahead ${spaces(BOOST_AHEAD)}.`, result: resultFor("boost", n), moves: [{ id: player.id, from: player.pos, to: moved.pos }], mine: [{ id: player.id, text: line }] },
+  ];
+  if (finished.card) events.push({ actor: player, kind: "win", title: "FINISHED!", line: poleLine(n), result: resultFor("win", n), mine: [{ id: player.id, text: poleLine(n) }] });
+  const next = bump(state, publish(state, players, now, events));
+  if (someoneFinished(next)) return finishRace(next, now, "pole");
+  return next;
 }
 
 /** One player rolls (or is rolled for). Their sleigh moves at once. */
@@ -645,12 +893,11 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
   const player = clearOnRoll(findPlayer(state, playerId), now);
   const from = player.pos;
   const rolledTo = Math.min(FINISH, from + value);
-  const landed = applyLanding(rolledTo);
-  const finished = markFinish({ ...player, lastRoll: value }, landed.pos, now);
+  const landed = applyLanding(rolledTo, player, random);
+  const finished = markFinish({ ...player, lastRoll: value, items: landed.items, shield: landed.shield }, landed.pos, now);
   let nextPlayer = finished.player;
   if (landed.skip) nextPlayer = { ...nextPlayer, skip: nextPlayer.skip + 1 };
-  if (landed.gift === "snowball") nextPlayer = { ...nextPlayer, snowball: true };
-  if (landed.card && !finished.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now, storyFor(landed.card));
+  if (landed.card && !finished.card) nextPlayer = remember(nextPlayer, landed.card.title, landed.card.line, now, landed.story);
   if (finished.card) nextPlayer = remember(nextPlayer, finished.card.title, finished.card.line, now, storyFor(finished.card));
   let players = state.players.map((p) => (p.id === playerId ? nextPlayer : p));
   const mid: BoardState = { ...state, players };
@@ -660,22 +907,43 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
     const vid = bumpHit.moves[0].id;
     players = players.map((p) => (p.id === vid ? remember(p, bumpHit.cards[0].title, bumpHit.cards[0].line, now, storyFor(bumpHit.cards[0])) : p));
   }
-  const cards = [landed.card, finished.card, ...bumpHit.cards].filter((c): c is RevealCard => !!c);
+  const cards = [landed.card, finished.card].filter((c): c is RevealCard => !!c);
+  // The die move plays now; any extra move (present, shortcut, ice...) plays with its card.
   const moves: RoundResult["moves"] = [
-    { id: playerId, from, to: nextPlayer.pos, boosted: landed.card?.kind === "present" || landed.card?.kind === "shortcut" || undefined },
-    ...bumpHit.moves,
+    { id: playerId, from, to: landed.card ? rolledTo : nextPlayer.pos },
   ];
-  const items: FeedItem[] = [];
-  if (landed.card) items.push(feedItem(nextPlayer, landingFeed(nextPlayer.name, landed.card), landed.card.kind, now));
-  if (finished.card) items.push(feedItem(nextPlayer, poleLine(nextPlayer.name), "win", now));
+  const events: BoardEvent[] = [];
+  if (landed.card) {
+    events.push({
+      actor: nextPlayer,
+      kind: landed.card.kind,
+      title: landed.card.title,
+      line: landed.feed,
+      result: landed.result,
+      gift: landed.gift,
+      moves: nextPlayer.pos !== rolledTo ? [{ id: playerId, from: rolledTo, to: nextPlayer.pos }] : undefined,
+      mine: [{ id: playerId, text: landed.story }],
+    });
+  }
+  if (finished.card) {
+    events.push({ actor: nextPlayer, kind: "win", title: "FINISHED!", line: poleLine(nextPlayer.name), result: resultFor("win", nextPlayer.name), mine: [{ id: playerId, text: poleLine(nextPlayer.name) }] });
+  }
+  let bumpFeed: FeedItem | null = null;
   if (bumpHit.cards[0] && bumpHit.moves[0]) {
+    // Bumps are frequent with 12 sleighs: a feed line and a history line, no spotlight card.
     const victim = players.find((p) => p.id === bumpHit.moves[0].id);
-    if (victim) items.push(feedItem(victim, `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now));
+    if (victim) {
+      moves.push(bumpHit.moves[0]);
+      bumpFeed = feedItem(victim, `${victim.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now);
+      players = players.map((p) => (p.id === victim.id ? { ...p, log: [...(p.log ?? []), { text: storyFor(bumpHit.cards[0]), showAt: now }].slice(-12) } : p));
+    }
   }
   const rolls = { ...state.rolls, [playerId]: value };
   const result = queueCards({ ...state, players }, now, cards, moves);
   const showUntil = now + (cards.length ? Math.min(showMsFor(result), MOVE_MS + REVEAL_MS) : MOVE_MS);
-  const next = bump(state, { players, rolls, result, showUntil, autoRollAt: state.autoRollAt, feed: pushFeed(state, items) });
+  const pub = publish(state, players, now, events);
+  if (bumpFeed) pub.feed = [...pub.feed, bumpFeed].slice(-20);
+  const next = bump(state, { rolls, result, showUntil, autoRollAt: state.autoRollAt, ...pub });
   if (someoneFinished(next)) return finishRace(next, now, "pole");
   if (groupDone(next, now)) return advanceAfterGroup(next, now, random);
   return next;
@@ -684,7 +952,11 @@ function applyRoll(state: BoardState, playerId: string, value: number, now: numb
 export type ActBody = Record<string, unknown>;
 
 export function applyPlayerMove(current: BoardState, playerId: string, body: ActBody, options: ActOptions = {}): BoardState {
-  if (body.throw === true || body.choice === "throw") return throwSnowball(current, playerId, options);
+  if (body.throw === true || body.choice === "throw") return spendItem(current, playerId, "snowball", options);
+  if (body.use !== undefined) {
+    if (typeof body.use !== "string" || !(ITEM_KINDS as readonly string[]).includes(body.use)) throw new BoardError("Pick an item to use.");
+    return spendItem(current, playerId, body.use as ItemKind, options);
+  }
   if (body.roll === true || body.roll === 1 || body.choice === "roll") return roll(current, playerId, body.round, options);
   throw new BoardError("Click Roll when it's your turn.");
 }
@@ -695,7 +967,7 @@ export function needsTick(state: BoardState, now: number): boolean {
   const people = currentGroup(state);
   const pending = people.filter((p) => state.rolls[p.id] == null);
   if (pending.length && state.autoRollAt != null && now >= state.autoRollAt) return true;
-  if (people.length && people.every((p) => state.rolls[p.id] != null) && state.showUntil != null && now >= state.showUntil) return true;
+  if (people.length && people.every((p) => state.rolls[p.id] != null) && now >= readyAt(state)) return true;
   if (!people.length) return true;
   return false;
 }
@@ -761,9 +1033,11 @@ export function restart(state: BoardState): BoardState {
       skip: 0,
       finishedAt: null,
       lastRoll: null,
-      snowball: false,
+      items: [],
+      shield: false,
       story: [],
       personal: null,
+      log: [],
     })),
   };
 }
@@ -827,8 +1101,8 @@ export function applyHost(state: BoardState, action: HostAction, options: ActOpt
   }
 }
 
-export type TestWhat = "present" | "hazard" | "shortcut" | "bump" | "finish" | "snowball" | "trap" | "elf" | "joke" | "throw";
-export const TEST_WHATS: readonly TestWhat[] = ["present", "hazard", "shortcut", "bump", "finish", "snowball", "trap", "elf", "joke", "throw"];
+export type TestWhat = "present" | "gift" | "hazard" | "shortcut" | "bump" | "finish" | "snowball" | "trap" | "elf" | "joke" | "throw";
+export const TEST_WHATS: readonly TestWhat[] = ["present", "gift", "hazard", "shortcut", "bump", "finish", "snowball", "trap", "elf", "joke", "throw"];
 
 export function applyTest(state: BoardState, what: unknown, options: ActOptions & { allowed: boolean; targetId?: unknown }): BoardState {
   if (!options.allowed) throw new BoardError("Test mode is off on the live site.", 403);
@@ -841,9 +1115,9 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     const card = cards[0];
     const nextP = card ? remember({ ...player, pos, ...extra }, card.title, card.line, now, storyFor(card)) : { ...player, pos, ...extra };
     const players = state.players.map((p) => (p.id === id ? nextP : p));
-    const result = queueCards({ ...state, players }, now, cards, [{ id, from: player.pos, to: pos }, ...moves]);
-    const items = card ? [feedItem(nextP, landingFeed(player.name, card), card.kind, now)] : [];
-    return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: card?.title ?? "TEST", line: card?.line ?? "", until: now + NOTICE_MS }, feed: pushFeed(state, items) });
+    const result = queueCards({ ...state, players }, now, cards, moves);
+    const events = card ? [cardEvent(nextP, card, player.pos, pos)] : [];
+    return bump(state, { result, showUntil: now + showMsFor(result), notice: null, ...publish(state, players, now, events) });
   };
   switch (what) {
     case "present": {
@@ -853,20 +1127,25 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
     }
     case "snowball": {
       const other = state.players.find((p) => p.id !== id && p.finishedAt == null);
-      const cards: RevealCard[] = [{ kind: "snowball", title: "SNOWBALL!", line: "Click Throw snowball to hit the sleigh ahead." }];
-      let players = state.players.map((p) => (p.id === id ? remember({ ...p, snowball: true }, cards[0].title, cards[0].line, now, storyFor(cards[0])) : p));
+      const line = "Picked up a snowball. Click Use before you roll.";
+      const held = player.items ?? [];
+      const items: ItemKind[] = held.includes("snowball") ? held : [...held.slice(-(MAX_ITEMS - 1)), "snowball"];
+      let players = state.players.map((p) => (p.id === id ? remember({ ...p, items }, "SNOWBALL!", line, now, line) : p));
       if (other && other.pos <= player.pos) {
         const ahead = Math.min(FINISH - 1, player.pos + 4);
         players = players.map((p) => (p.id === other.id ? { ...p, pos: ahead } : p));
       }
-      const result = queueCards({ ...state, players }, now, cards, []);
-      return bump(state, {
-        players,
-        result,
-        showUntil: now + showMsFor(result),
-        notice: { title: cards[0].title, line: cards[0].line, until: now + NOTICE_MS },
-        feed: pushFeed(state, [feedItem(player, `${player.name} picked up a snowball.`, "snowball", now)]),
-      });
+      const ev: BoardEvent = { actor: player, kind: "snowball", title: "SNOWBALL!", line: `${player.name} picked up a snowball.`, result: resultFor("snowball", player.name), gift: "snowball", mine: [{ id, text: line }] };
+      return bump(state, { notice: null, ...publish(state, players, now, [ev]) });
+    }
+    case "gift": {
+      const held = player.items ?? [];
+      const gift = ITEM_KINDS[(state.spotSeq ?? 0) % ITEM_KINDS.length];
+      const items: ItemKind[] = held.length >= MAX_ITEMS ? [...held.slice(1), gift] : [...held, gift];
+      const line = `Opened a present: a ${gift}. Click Use before you roll.`;
+      const players = state.players.map((p) => (p.id === id ? remember({ ...p, items }, "PRESENT!", line, now, line) : p));
+      const ev: BoardEvent = { actor: player, kind: "present", title: "PRESENT!", line: `${player.name} opened a present and got a ${gift}.`, result: `${player.name} got a ${gift.toUpperCase()}`, gift, mine: [{ id, text: line }] };
+      return bump(state, { notice: null, ...publish(state, players, now, [ev]) });
     }
     case "trap": {
       const to = Math.max(0, player.pos - TRAP_BACK);
@@ -884,12 +1163,12 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       });
     }
     case "throw": {
-      const armed = bump(state, { players: state.players.map((p) => (p.id === id ? { ...p, snowball: true } : p)) });
+      const armed = bump(state, { players: state.players.map((p) => (p.id === id ? { ...p, items: (p.items ?? []).includes("snowball") ? p.items : [...(p.items ?? []).slice(-(MAX_ITEMS - 1)), "snowball" as ItemKind] } : p)) });
       const other = armed.players.find((p) => p.id !== id && p.finishedAt == null);
       const staged = other && other.pos <= player.pos
         ? bump(armed, { players: armed.players.map((p) => (p.id === other.id ? { ...p, pos: Math.min(FINISH - 1, player.pos + 4) } : p)) })
         : armed;
-      return throwSnowball(staged, id, options);
+      return spendItem(staged, id, "snowball", options);
     }
     case "hazard": {
       const ice = HAZARDS.find((h) => h.kind === "ice")?.at ?? 8;
@@ -912,12 +1191,10 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
         if (p.id === other.id) return remember({ ...p, pos: otherTo }, cards[0].title, cards[0].line, now, storyFor(cards[0]));
         return p;
       });
-      const result = queueCards({ ...state, players }, now, cards, [
-        { id, from: player.pos, to: at },
-        { id: other.id, from: other.pos, to: otherTo, rammed: true },
-      ]);
+      const result = queueCards({ ...state, players }, now, cards, [{ id, from: player.pos, to: at }]);
       const bumped = players.find((p) => p.id === other.id) ?? other;
-      return bump(state, { players, result, showUntil: now + showMsFor(result), notice: { title: "BUMP!", line: cards[0].line, until: now + NOTICE_MS }, feed: pushFeed(state, [feedItem(bumped, `${other.name} got bumped. Back ${spaces(BUMP_BACK)}.`, "ram", now)]) });
+      const ev: BoardEvent = { actor: bumped, kind: "ram", title: "BUMP!", line: `${other.name} got bumped. Back ${spaces(BUMP_BACK)}.`, result: resultFor("ram", other.name), moves: [{ id: other.id, from: other.pos, to: otherTo }], mine: [{ id: other.id, text: storyFor(cards[0]) }] };
+      return bump(state, { result, showUntil: now + showMsFor(result), notice: null, ...publish(state, players, now, [ev]) });
     }
     case "finish": {
       const next = force(FINISH, { finishedAt: now, pos: FINISH }, [{ kind: "win", title: "FINISHED!", line: poleLine(player.name) }]);
@@ -950,7 +1227,17 @@ export const isUnsaved = (state: BoardState): boolean => unsaved.has(state);
 /** Anything that isn't a Sleigh Kart state (an empty key, or an older board) starts fresh. */
 export function loadBoard(raw: unknown, now = Date.now()): BoardState {
   const value = typeof raw === "string" ? safeParse(raw) : raw;
-  if (isBoardState(value)) return { ...freshBoard(), ...value, v: 5 };
+  if (isBoardState(value)) {
+    const merged = { ...freshBoard(), ...value, v: 5 as const };
+    // Boards saved before items and spotlight cards: fill the new fields, keep the race.
+    merged.players = merged.players.map((p) => {
+      const old = p as BoardPlayer & { snowball?: boolean };
+      return { ...p, items: Array.isArray(old.items) ? old.items : old.snowball ? ["snowball"] : [], shield: !!old.shield, log: Array.isArray(old.log) ? old.log : [] };
+    });
+    merged.spots = Array.isArray(merged.spots) ? merged.spots : [];
+    merged.spotSeq = typeof merged.spotSeq === "number" ? merged.spotSeq : 0;
+    return merged;
+  }
   const old = value && typeof value === "object" ? (value as { revision?: unknown; epoch?: unknown }) : {};
   const after = Math.max(now, typeof old.revision === "number" ? old.revision + 1 : 0);
   const fresh: BoardState = { ...freshBoard(), revision: after, epoch: Math.max(now, typeof old.epoch === "number" ? old.epoch + 1 : 0) };
@@ -966,7 +1253,7 @@ function safeParse(raw: string): unknown {
   }
 }
 
-export type PlayerView = PieceRef & { pos: number; lane: Lane; rolled: boolean; picked: boolean; roll: number | null; finished: boolean; snowball?: boolean };
+export type PlayerView = PieceRef & { pos: number; lane: Lane; rolled: boolean; picked: boolean; roll: number | null; finished: boolean; snowball?: boolean; shield?: boolean };
 export type Throw = { id: number; at: number; until: number; from: PieceRef; to: PieceRef; ducked: boolean; settled: boolean; shielded?: boolean };
 export type ElfStrike = { id: number; at: number; voteEndsAt: number; endsAt: number; votes: Record<string, string>; eligible: string[]; target: PieceRef | null; from: number; to: number; delta: number; text: string };
 export const LATE_VOTE_MS = 0;
@@ -1012,10 +1299,18 @@ export type BoardView = {
     waitLine: string | null;
     snowball: boolean;
     canThrow: boolean;
+    /** Items can be used now (your group's turn, before you roll). */
+    canUse: boolean;
+    items: ItemKind[];
+    shield: boolean;
     personal: PersonalResult | null;
     story: string[];
+    /** "What happened to you", newest first; each line shows from its showAt. */
+    history: LogEntry[];
     spacesLine: string;
   } | null;
+  /** Spotlight cards still playing or about to play. */
+  spots: Spot[];
   feed: FeedItem[];
   joke: Joke | null;
   podium: PlayerView[];
@@ -1038,7 +1333,8 @@ function toView(state: BoardState, p: BoardPlayer): PlayerView {
     picked: state.rolls[p.id] != null,
     roll: state.rolls[p.id] ?? p.lastRoll,
     finished: p.finishedAt != null,
-    snowball: p.snowball,
+    snowball: (p.items ?? []).includes("snowball"),
+    shield: !!p.shield,
   };
 }
 
@@ -1049,6 +1345,7 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
   const upcoming = nextGroup(state).map((p) => toView(state, p));
   const rank = me ? order.findIndex((p) => p.id === me.id) + 1 : 0;
   const canRoll = !!me && state.phase === "roll" && me.finishedAt == null && currentGroup(state).some((p) => p.id === me.id) && state.rolls[me.id] == null;
+  const canUse = canRoll && !!me && (me.items ?? []).length > 0;
   let waitLine: string | null = null;
   if (me && state.phase === "roll" && !canRoll && me.finishedAt == null) {
     if (currentGroup(state).some((p) => p.id === me.id) && state.rolls[me.id] != null) {
@@ -1093,16 +1390,21 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
           finished: me.finishedAt != null,
           placeLine: `You're in ${ordinal(rank)}.`,
           waitLine,
-          snowball: !!me.snowball,
-          canThrow: state.phase === "roll" && me.finishedAt == null && !!me.snowball && state.rolls[me.id] == null && currentGroup(state).some((p) => p.id === me.id) && !!racerAhead(state, me.pos, me.id),
+          snowball: (me.items ?? []).includes("snowball"),
+          canThrow: canUse && (me.items ?? []).includes("snowball") && !!racerAhead(state, me.pos, me.id),
+          canUse,
+          items: me.items ?? [],
+          shield: !!me.shield,
           personal: visiblePersonal(me, now),
           story: pastStory(me, now),
+          history: [...(me.log ?? [])].reverse(),
           spacesLine: me.finishedAt != null ? "You finished." : `${spaces(Math.max(0, FINISH - me.pos))} to the finish`,
         }
       : null,
     feed: me
       ? (state.feed ?? []).filter((item) => !isFeedAbout(item, me.id))
       : (state.feed ?? []),
+    spots: (state.spots ?? []).filter((x) => x.until > now - 1_000),
     joke: state.joke,
     podium: order.slice(0, 3).map((p) => toView(state, p)),
     rolling,

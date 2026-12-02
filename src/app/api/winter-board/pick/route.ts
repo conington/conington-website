@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const body = await readRecord(request);
     const playerId = playerIdFrom(body.playerId);
     if (!playerId) throw new BoardError("Join the game first.");
-    if (body.throw === true || body.choice === "throw") {
+    if (body.throw === true || body.choice === "throw" || body.use !== undefined) {
       const now = Date.now();
       const state = await mutateBoard((current) => applyPlayerMove(current, playerId, body, { now }));
       return boardView(state, playerId, now);

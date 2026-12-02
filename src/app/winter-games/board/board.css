@@ -1407,8 +1407,8 @@
 .wb-spot-who { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; font-weight: 800; }
 .wb-spot-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--sleigh, #8ecae6); border: 2px solid #f2ede2; flex: 0 0 auto; }
 .wb-spot-title { margin: 2px 0 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 34px; letter-spacing: .06em; line-height: 1; color: #ff6fb5; }
-.wb-spot-art { display: grid; place-items: center; height: 96px; }
-.wb-spot-art svg { height: 100%; width: auto; overflow: visible; }
+.wb-spot-art { --art: 96px; display: flex; justify-content: center; align-items: center; height: var(--art); flex: none; }
+.wb-spot-art svg { display: block; height: var(--art); width: var(--art); max-width: 100%; overflow: visible; }
 .wb-spot-result {
   margin: 6px 0 0;
   font-size: 28px;
@@ -1419,7 +1419,7 @@
 }
 .wb-spot.is-host .wb-spot-who { font-size: 28px; }
 .wb-spot.is-host .wb-spot-title { font-size: 52px; }
-.wb-spot.is-host .wb-spot-art { height: 150px; }
+.wb-spot.is-host .wb-spot-art { --art: 150px; }
 .wb-spot.is-host .wb-spot-result { font-size: 42px; }
 .wb-spot.is-present .wb-spot-card { border-color: #ea4383; }
 .wb-spot.is-shield .wb-spot-card, .wb-spot.is-boost .wb-spot-card { border-color: #8ecae6; }
@@ -1492,7 +1492,7 @@
 @media (max-width: 719px) {
   .wb-spot { position: fixed; inset: 8px 8px auto 8px; place-items: start center; }
   .wb-spot-card { width: 100%; padding: 8px 10px 10px; }
-  .wb-spot-art { height: 80px; }
+  .wb-spot-art { --art: 80px; }
   .wb-spot-title { font-size: 28px; }
   .wb-spot-result { font-size: 22px; }
   .wb-items, .wb-history, .wb-mini { width: min(100%, 24rem); margin: 0 auto; }

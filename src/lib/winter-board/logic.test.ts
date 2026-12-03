@@ -536,6 +536,29 @@ const tests: Record<string, () => void> = {
       assert.throws(() => spendItem(again, P(1), "boost", { now: now0 + 70 }), /before you roll/i);
     }
   },
+  "Use works on your turn while a spotlight card is showing"() {
+    let state = startRace(room(2), now0);
+    state = { ...state, players: state.players.map((p) => (p.id === P(2) ? { ...p, pos: 8 } : p)) };
+    state = applyTest(state, "gift", { now: now0 + 10, allowed: true, targetId: P(1) });
+    state = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["snowball" as const, "boost" as const] } : p)) };
+    const card = state.spots[state.spots.length - 1]!;
+    const mid = card.at + 200;
+    assert.ok(mid < card.until, "test now is during the card");
+    const view = boardView(state, P(1), mid);
+    assert.equal(view.you?.canUse, true);
+    assert.equal(view.you?.canThrow, true);
+    assert.equal(view.you?.canRoll, true);
+    const foxPos = state.players[0]!.pos;
+    const owlPos = state.players[1]!.pos;
+    state = spendItem(state, P(1), "snowball", { now: mid });
+    assert.equal(state.players[1]!.pos, owlPos - SNOWBALL_HIT);
+    assert.deepEqual(state.players[0]!.items, ["boost"]);
+    const still = boardView(state, P(1), mid + 50);
+    assert.equal(still.you?.canUse, true, "boost still usable while a card is up");
+    state = spendItem(state, P(1), "boost", { now: mid + 50 });
+    assert.equal(state.players[0]!.pos, foxPos + BOOST_AHEAD);
+    assert.equal(state.players[0]!.items.length, 0);
+  },
   "snowball Use is rejected when nobody is ahead"() {
     let state = startRace(room(2), now0);
     state = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["snowball" as const], pos: 9 } : { ...p, pos: 3 })) };

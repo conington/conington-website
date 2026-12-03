@@ -1297,7 +1297,7 @@ export type BoardView = {
     waitLine: string | null;
     snowball: boolean;
     canThrow: boolean;
-    /** Items can be used now (your group's turn, before you roll). */
+    /** Items can be used now (your group's turn, before you roll). Cards on screen do not block this. */
     canUse: boolean;
     items: ItemKind[];
     shield: boolean;
@@ -1342,8 +1342,10 @@ export function boardView(state: BoardState, youId: string | null, now = Date.no
   const rolling = currentGroup(state).map((p) => toView(state, p));
   const upcoming = nextGroup(state).map((p) => toView(state, p));
   const rank = me ? order.findIndex((p) => p.id === me.id) + 1 : 0;
-  const canRoll = !!me && state.phase === "roll" && me.finishedAt == null && currentGroup(state).some((p) => p.id === me.id) && state.rolls[me.id] == null;
-  const canUse = canRoll && !!me && (me.items ?? []).length > 0;
+  // Your group's turn, before you roll. A card on screen does not block this (and must not block Use).
+  const yourTurn = !!me && state.phase === "roll" && me.finishedAt == null && currentGroup(state).some((p) => p.id === me.id) && state.rolls[me.id] == null;
+  const canRoll = yourTurn;
+  const canUse = yourTurn && (me.items ?? []).length > 0;
   let waitLine: string | null = null;
   if (me && state.phase === "roll" && !canRoll && me.finishedAt == null) {
     if (currentGroup(state).some((p) => p.id === me.id) && state.rolls[me.id] != null) {

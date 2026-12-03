@@ -258,6 +258,7 @@ const tests: Record<string, () => void> = {
     assert.equal(resultFor("shortcut", "Maya"), `Maya took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`);
     assert.equal(resultFor("trap", "Maya"), `Maya hit a trap. Back ${spaces(TRAP_BACK)}.`);
     assert.equal(resultFor("snowball", "Maya"), "Maya got a snowball.");
+    assert.equal(resultFor("drift", "Maya"), "Maya hit a snowdrift. Skips the next roll.");
     const lineOf = (state: ReturnType<typeof startRace>) =>
       [state.result?.line, ...(state.result?.more ?? []).map((c) => c.line)].filter(Boolean).join(" | ");
     const landOn = (started: ReturnType<typeof startRace>, at: number) => {

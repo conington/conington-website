@@ -473,7 +473,7 @@ export function resultFor(kind: RevealKind, name: string): string {
     case "ice":
       return `${name} hit ice. Back ${spaces(ICE_BACK)}.`;
     case "drift":
-      return `${name} hit a snowdrift. Skip your next roll.`;
+      return `${name} hit a snowdrift. Skips the next roll.`;
     case "coal":
       return `${name} hit coal. Back ${spaces(COAL_BACK)}.`;
     case "trap":

@@ -233,7 +233,7 @@ export const TRACK_KEY: readonly { kind: string; label: string; words: string }[
   { kind: "coal", label: "Coal", words: "back 3" },
   { kind: "trap", label: "Trap", words: "back 2" },
   { kind: "snowball", label: "Snowball", words: "an item to throw" },
-  { kind: "elf", label: "Elf thief", words: "swaps you or sends you back 3 spaces." },
+  { kind: "elf", label: "Elf thief", words: "swaps you or sends you back 3 spaces" },
   { kind: "finish", label: "Finish line", words: "" },
 ];
 

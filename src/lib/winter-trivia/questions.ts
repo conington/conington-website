@@ -33,7 +33,7 @@ export const QUESTIONS: readonly TriviaQuestion[] = [
   },
   {
     category: "Holiday books",
-    prompt: "How many spirits visit Scrooge in Dickens' A Christmas Carol?",
+    prompt: "Counting Marley, how many ghosts visit Scrooge in Dickens' A Christmas Carol?",
     options: ["3", "4", "2", "5"],
     correctIndex: 1,
     funFact: "Marley comes first, then the Spirits of Christmas Past, Present, and Yet to Come.",
@@ -89,7 +89,7 @@ export const QUESTIONS: readonly TriviaQuestion[] = [
   },
   {
     category: "Holiday movies",
-    prompt: "Irving Berlin's White Christmas was introduced in which film?",
+    prompt: "Irving Berlin's \"White Christmas\" was introduced in which film?",
     options: ["Holiday Inn", "White Christmas", "It's a Wonderful Life", "Miracle on 34th Street"],
     correctIndex: 0,
     funFact: "Bing Crosby sang it in the 1942 film Holiday Inn. The film titled White Christmas came out in 1954.",

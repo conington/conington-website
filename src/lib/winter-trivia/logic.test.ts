@@ -89,7 +89,11 @@ function testQuestions() {
     assert.equal(prompts.has(question.prompt), false);
     prompts.add(question.prompt);
     const text = [question.category, question.prompt, question.funFact, ...question.options].join(" ");
-    assert.equal(/halloween|pumpkin|monster|ghost/i.test(text), false, "fall content left in winter trivia");
+    // Brand's Scrooge prompt uses "ghosts"; strip only that wording so the check still
+    // catches Halloween leftovers (and "ghost") in every other trivia string.
+    const scroogeGhosts = "Counting Marley, how many ghosts visit Scrooge in Dickens' A Christmas Carol?";
+    const screened = text.replaceAll(scroogeGhosts, "");
+    assert.equal(/halloween|pumpkin|monster|ghost/i.test(screened), false, "fall content left in winter trivia");
   }
 }
 

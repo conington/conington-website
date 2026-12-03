@@ -276,14 +276,15 @@ async function testFullGame() {
   state = await act((current) => applyHostAction(current, "open-wager", now + 2_000));
   assert.equal(state.phase, "wager");
   const wagerView = playerView(state, ADA, now + 2_000);
-  assert.equal(wagerView.question?.category, "Holiday lights");
+  assert.equal(wagerView.question?.category, "Holiday movies");
   assert.equal(wagerView.question?.prompt, null);
   assert.equal(wagerView.question?.options, null);
   const wagerJson = JSON.stringify(wagerView);
-  assert.equal(wagerJson.includes("Rockefeller Center"), false);
+  assert.equal(wagerJson.includes("Holiday Inn"), false);
+  assert.equal(wagerJson.includes("Irving Berlin"), false);
   assert.equal(wagerJson.includes("jack-o'-lanterns"), false);
   assert.equal(wagerJson.includes(QUESTIONS[9].funFact), false);
-  assert.equal(JSON.stringify(hostView(state, now + 2_000)).includes("Rockefeller Center"), false);
+  assert.equal(JSON.stringify(hostView(state, now + 2_000)).includes("Holiday Inn"), false);
 
   await rejects(
     () => act((current) => submitWager(current, CY, 7001)),

@@ -188,8 +188,8 @@ function Cockpit({
     <div className="wb-cockpit">
       <div className="wb-phone-track">
         <TrackSvg view={view} now={now} className="wb-track-player" />
-        <Spotlight view={view} now={now} youId={me.id} place="player" />
       </div>
+      <Spotlight view={view} now={now} youId={me.id} place="player" />
       <TrackKey />
       <div className="wb-hud">
       <NewsFeed items={view.feed ?? []} now={now} youId={you ? me.id : null} />

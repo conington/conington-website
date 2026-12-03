@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 
 import { FINISH, TRACK_LENGTH } from "@/lib/winter-board/board";
-import type { BoardView, ItemKind, LogEntry, PlayerView, Spot } from "@/lib/winter-board/logic";
+import { BOOST_AHEAD, SNOWBALL_HIT, spaces, type BoardView, type ItemKind, type LogEntry, type PlayerView, type Spot } from "@/lib/winter-board/logic";
 import { treeById } from "@/lib/winter-board/trees";
 import { Coal, ElfThief, Hazard, ShortcutIcon, SnowballIcon, Trap } from "./track";
 
@@ -94,12 +94,6 @@ function SpotCard({ spot, now, you, place }: { spot: Spot; now: number; you: boo
   return (
     <div className={`wb-spot is-${place} is-${spot.kind}`} style={style} role="status" aria-live="polite" data-spot={spot.id} data-kind={spot.kind}>
       <div className="wb-spot-card">
-        <p className="wb-spot-who">
-          <span className="wb-spot-dot" aria-hidden="true" />
-          {spot.name}
-          {you ? " (you)" : ""}
-        </p>
-        <p className="wb-spot-title">{spot.title}</p>
         <div className="wb-spot-art">
           {spot.kind === "present" ? (
             <Unwrap gift={spot.gift} />
@@ -109,7 +103,14 @@ function SpotCard({ spot, now, you, place }: { spot: Spot; now: number; you: boo
             </svg>
           )}
         </div>
-        <p className="wb-spot-result">{spot.result}</p>
+        <div className="wb-spot-copy">
+          <p className="wb-spot-result">{spot.result}</p>
+          <p className="wb-spot-sub">
+            <span className="wb-spot-dot" aria-hidden="true" />
+            {spot.title}
+            {you ? " (you)" : ""}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -117,14 +118,17 @@ function SpotCard({ spot, now, you, place }: { spot: Spot; now: number; you: boo
 
 export function Spotlight({ view, now, youId = null, place }: { view: BoardView; now: number; youId?: string | null; place: "host" | "player" }) {
   const spot = activeSpot(view.spots, now);
-  if (!spot) return null;
-  return <SpotCard key={spot.id} spot={spot} now={now} you={!!youId && spot.actorId === youId} place={place} />;
+  return (
+    <div className={`wb-spot-slot is-${place}`}>
+      {spot ? <SpotCard key={spot.id} spot={spot} now={now} you={!!youId && spot.actorId === youId} place={place} /> : null}
+    </div>
+  );
 }
 
 const ITEM_LABEL: Record<ItemKind, { name: string; does: string }> = {
-  snowball: { name: "Snowball", does: "Hit the sleigh ahead, back 2" },
-  boost: { name: "Boost", does: "Ahead 3" },
-  shield: { name: "Shield", does: "Blocks the next bad space or snowball" },
+  snowball: { name: "Snowball", does: `Hits the sleigh ahead. They go back ${spaces(SNOWBALL_HIT)}.` },
+  boost: { name: "Boost", does: `Move ahead ${spaces(BOOST_AHEAD)}.` },
+  shield: { name: "Shield", does: "Blocks the next bad space or snowball." },
 };
 
 export function ItemBar({ items, shield, canUse, canThrow, busy, onUse }: { items: ItemKind[]; shield: boolean; canUse: boolean; canThrow: boolean; busy: boolean; onUse: (kind: ItemKind) => void }) {

@@ -39,6 +39,7 @@ import {
   HOP_MS,
   MAX_ITEMS,
   readyAt,
+  resultFor,
   SPOT_LEAD_MS,
   SPOT_MIN_MS,
   SPOT_MS,
@@ -248,8 +249,15 @@ const tests: Record<string, () => void> = {
     assert.equal(isPresent(PRESENTS[0].at), true);
     assert.equal(spaces(1), "1 space");
     assert.equal(spaces(2), "2 spaces");
+    assert.equal(
+      RULE_LINE,
+      "Click Roll on your turn. Presents move you ahead or give you an item. To use an item, click Use before you roll. Dodge ice, snowdrifts, coal, and traps. Watch for the elf thief.",
+    );
     assert.ok(RULE_LINE.toLowerCase().includes("click"));
     assert.equal(/tap/i.test(RULE_LINE), false);
+    assert.equal(resultFor("shortcut", "Maya"), `Maya took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`);
+    assert.equal(resultFor("trap", "Maya"), `Maya hit a trap. Back ${spaces(TRAP_BACK)}.`);
+    assert.equal(resultFor("snowball", "Maya"), "Maya got a snowball.");
     const lineOf = (state: ReturnType<typeof startRace>) =>
       [state.result?.line, ...(state.result?.more ?? []).map((c) => c.line)].filter(Boolean).join(" | ");
     const landOn = (started: ReturnType<typeof startRace>, at: number) => {
@@ -464,9 +472,9 @@ const tests: Record<string, () => void> = {
     assert.ok(SPOT_SHORT_MS >= 4_000 && SPOT_MIN_MS >= 4_000);
     assert.ok(spots.every((x) => x.until - x.at >= 4_000));
     assert.deepEqual(spots.map((x) => x.actorId), [P(1), P(2), P(3)]);
-    assert.equal(spots[0]!.result, `Snow Fox hit a TRAP, back ${TRAP_BACK}`);
-    assert.equal(spots[1]!.result, `Ice Owl got a PRESENT, ahead ${PRESENT_BONUS}`);
-    assert.equal(spots[2]!.result, `Elf Nine hit ICE, back ${ICE_BACK}`);
+    assert.equal(spots[0]!.result, `Snow Fox hit a trap. Back ${spaces(TRAP_BACK)}.`);
+    assert.equal(spots[1]!.result, `Ice Owl opened a present. Ahead ${spaces(PRESENT_BONUS)}.`);
+    assert.equal(spots[2]!.result, `Elf Nine hit ice. Back ${spaces(ICE_BACK)}.`);
     // The sleigh moves with its card, not before.
     const iceAt = HAZARDS.find((h) => h.kind === "ice")!.at;
     assert.deepEqual(spots[2]!.moves, [{ id: P(3), from: 0, to: iceAt - ICE_BACK }]);
@@ -509,7 +517,7 @@ const tests: Record<string, () => void> = {
     state = spendItem(state, P(1), "boost", { now: now0 + 40 });
     assert.equal(state.players[0]!.pos, 10 + BOOST_AHEAD);
     const boost = state.spots[state.spots.length - 1]!;
-    assert.equal(boost.result, `Snow Fox used a BOOST, ahead ${BOOST_AHEAD}`);
+    assert.equal(boost.result, `Snow Fox used a boost. Ahead ${spaces(BOOST_AHEAD)}.`);
     assert.deepEqual(boost.moves, [{ id: P(1), from: 10, to: 10 + BOOST_AHEAD }]);
     // Shield blocks the next bad space.
     state = spendItem(state, P(1), "shield", { now: now0 + 50 });
@@ -520,7 +528,7 @@ const tests: Record<string, () => void> = {
     state = roll(state, P(1), state.round, { now: now0 + 60, random: () => 0 });
     assert.equal(state.players[0]!.pos, trapAt, "shield kept the sleigh on the trap square");
     assert.equal(state.players[0]!.shield, false);
-    assert.ok(state.spots.some((x) => x.result === "Snow Fox's SHIELD held, no loss"));
+    assert.ok(state.spots.some((x) => x.result === "Snow Fox's shield held. No loss."));
     // After a roll, items wait for the next turn (server enforces).
     const again = { ...state, players: state.players.map((p) => (p.id === P(1) ? { ...p, items: ["boost" as const] } : p)) };
     if (again.rolls[P(1)] != null) {
@@ -541,7 +549,7 @@ const tests: Record<string, () => void> = {
     assert.equal(state.players[1]!.pos, 9);
     assert.equal(state.players[1]!.shield, false);
     assert.equal(state.players[0]!.items.length, 0);
-    assert.equal(state.spots[state.spots.length - 1]!.result, "Ice Owl's SHIELD held, no loss");
+    assert.equal(state.spots[state.spots.length - 1]!.result, "Ice Owl's shield held. No loss.");
   },
   "old saved boards get items, shield, and spotlight fields"() {
     const saved = { ...startRace(room(2), now0) } as unknown as Record<string, unknown>;

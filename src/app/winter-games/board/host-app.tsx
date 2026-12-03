@@ -107,12 +107,12 @@ export function BoardHostApp() {
       </div>
       <div className="wb-stage">
         <TrackSvg view={view} now={now} className="wb-track-host" />
-        <Spotlight view={view} now={now} place="host" />
         {view.phase !== "won" ? <Leaders view={view} /> : null}
         <RaceBanner view={view} now={now} />
         {view.phase === "lobby" ? <Lobby view={view} busy={busy} active={active} onStart={() => act({ action: "start" })} onReset={() => act({ action: "clear" })} /> : null}
         {view.phase === "won" ? <RaceOver view={view} /> : null}
       </div>
+      <Spotlight view={view} now={now} place="host" />
       <div className="wb-ruleline">
         <p>{RULE_LINE}</p>
         <ul className="wb-legend" aria-label="What's on the road">

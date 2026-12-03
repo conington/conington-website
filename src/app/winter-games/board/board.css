@@ -1243,7 +1243,7 @@
   .wb-cockpit {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) 88px auto;
     align-items: start;
     gap: 6px 14px;
     width: 100%;
@@ -1253,14 +1253,19 @@
   .wb-phone-track {
     grid-column: 1;
     grid-row: 1;
-    width: calc(min(100%, (100dvh - 64px) * 1.7 + 0px));
+    width: calc(min(100%, (100dvh - 168px) * 1.7 + 0px));
     max-width: 100%;
     margin: 0;
     align-self: start;
   }
-  .wb-track-key {
+  .wb-spot-slot {
     grid-column: 1;
     grid-row: 2;
+    height: 88px;
+  }
+  .wb-track-key {
+    grid-column: 1;
+    grid-row: 3;
     padding: 0 0 2px;
   }
   .wb-track-key-title {
@@ -1368,6 +1373,11 @@
     min-height: 0;
     max-height: none;
   }
+  .wb-host > .wb-spot-slot {
+    grid-column: 2;
+    grid-row: 2;
+    height: 88px;
+  }
   .wb-track-host,
   .wg-stage:has(.wg-nowplaying) .wb-track-host {
     max-height: 100%;
@@ -1376,51 +1386,70 @@
   }
   .wb-host > .wb-ruleline {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
   }
 }
 
-/* Spotlight cards: one at a time on every screen. No yellow. */
-.wb-stage, .wb-phone-track { position: relative; }
+/* Spotlight banner: reserved slot under the board (or under the mini track on a phone). Never covers the board. No yellow. */
+.wb-spot-slot {
+  box-sizing: border-box;
+  width: 100%;
+  height: 88px;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
 .wb-spot {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: stretch;
 }
 .wb-spot-card {
-  width: min(420px, 92%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
   box-sizing: border-box;
-  padding: 12px 16px 14px;
-  border-radius: 20px;
+  padding: 6px 14px;
+  border-radius: 16px;
   background: #0b1f45;
-  border: 5px solid #5ad7c8;
-  box-shadow: 0 10px 0 rgba(5, 14, 35, .55), 0 0 0 3px rgba(242, 237, 226, .35);
-  text-align: center;
+  border: 4px solid #5ad7c8;
+  box-shadow: 0 4px 0 rgba(5, 14, 35, .45);
   color: #f4fbff;
+  text-align: left;
   animation: wb-spot-in 260ms ease-out var(--spot-delay, 0ms) both;
 }
-@keyframes wb-spot-in { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
-.wb-spot.is-host .wb-spot-card { width: min(600px, 70%); padding: 16px 24px 20px; }
-.wb-spot-who { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; font-weight: 800; }
-.wb-spot-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--sleigh, #8ecae6); border: 2px solid #f2ede2; flex: 0 0 auto; }
-.wb-spot-title { margin: 2px 0 0; font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 34px; letter-spacing: .06em; line-height: 1; color: #ff6fb5; }
-.wb-spot-art { --art: 96px; display: flex; justify-content: center; align-items: center; height: var(--art); flex: none; }
-.wb-spot-art svg { display: block; height: var(--art); width: var(--art); max-width: 100%; overflow: visible; }
+@keyframes wb-spot-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wb-spot-art { --art: 72px; display: flex; justify-content: center; align-items: center; width: var(--art); height: var(--art); flex: 0 0 auto; overflow: hidden; }
+.wb-spot-art svg { display: block; height: var(--art); width: var(--art); max-width: 100%; }
+.wb-spot-copy { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .wb-spot-result {
-  margin: 6px 0 0;
-  font-size: 28px;
+  margin: 0;
+  font-size: 26px;
   font-weight: 900;
   line-height: 1.15;
   color: #ffffff;
   animation: wb-spot-in 300ms ease-out calc(var(--spot-delay, 0ms) + var(--result-at, 300ms)) both;
 }
-.wb-spot.is-host .wb-spot-who { font-size: 28px; }
-.wb-spot.is-host .wb-spot-title { font-size: 52px; }
-.wb-spot.is-host .wb-spot-art { --art: 150px; }
-.wb-spot.is-host .wb-spot-result { font-size: 42px; }
+.wb-spot-sub {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
+  font-size: 18px;
+  letter-spacing: .06em;
+  line-height: 1;
+  color: #ff6fb5;
+}
+.wb-spot-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--sleigh, #8ecae6); border: 2px solid #f2ede2; flex: 0 0 auto; }
+.wb-spot.is-host .wb-spot-result { font-size: 30px; }
+.wb-spot.is-host .wb-spot-sub { font-size: 20px; }
+.wb-spot.is-host .wb-spot-art { --art: 76px; }
 .wb-spot.is-present .wb-spot-card { border-color: #ea4383; }
 .wb-spot.is-shield .wb-spot-card, .wb-spot.is-boost .wb-spot-card { border-color: #8ecae6; }
 /* Trap: its own red striped card. */
@@ -1428,13 +1457,13 @@
   background: repeating-linear-gradient(135deg, #6e0f1d 0 18px, #430914 18px 36px);
   border-color: #ff5a5a;
 }
-.wb-spot.is-trap .wb-spot-title { color: #ffd0d0; }
+.wb-spot.is-trap .wb-spot-sub { color: #ffd0d0; }
 /* Elf thief: its own purple card with a green dashed edge. */
 .wb-spot.is-elf .wb-spot-card {
   background: radial-gradient(circle at 50% 30%, #4a1d7a, #22093d 70%);
-  border: 5px dashed #2a9d3f;
+  border: 4px dashed #2a9d3f;
 }
-.wb-spot.is-elf .wb-spot-title { color: #7ee08a; }
+.wb-spot.is-elf .wb-spot-sub { color: #7ee08a; }
 
 /* Present unwrap: shake, lid pops, gift rises. */
 .wb-unwrap g { transform-box: fill-box; }
@@ -1451,14 +1480,14 @@
 .wb-unwrap-lid { transform-origin: 50% 100%; animation: wb-lid var(--unwrap, 1600ms) ease-out var(--spot-delay, 0ms) both; }
 @keyframes wb-lid {
   0%, 48% { transform: none; opacity: 1; }
-  70% { transform: translate(-28px, -52px) rotate(-35deg); opacity: 1; }
-  100% { transform: translate(-44px, -64px) rotate(-55deg); opacity: 0; }
+  70% { transform: translate(-10px, -16px) rotate(-28deg); opacity: 1; }
+  100% { transform: translate(-16px, -22px) rotate(-40deg); opacity: 0; }
 }
 .wb-unwrap-gift { transform-origin: 50% 50%; animation: wb-gift var(--unwrap, 1600ms) ease-out var(--spot-delay, 0ms) both; }
 @keyframes wb-gift {
-  0%, 52% { transform: translateY(18px) scale(.2); opacity: 0; }
-  80% { transform: translateY(-62px) scale(1.15); opacity: 1; }
-  100% { transform: translateY(-54px) scale(1); opacity: 1; }
+  0%, 52% { transform: translateY(10px) scale(.2); opacity: 0; }
+  80% { transform: translateY(-8px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-4px) scale(1); opacity: 1; }
 }
 .wb-unwrap-plus { font-family: var(--font-bebas), Impact, "Arial Narrow", sans-serif; font-size: 44px; fill: #f2ede2; stroke: #0b1f45; stroke-width: 2px; paint-order: stroke; }
 @media (prefers-reduced-motion: reduce) {
@@ -1490,12 +1519,24 @@
 .wb-history li:first-child { color: #ffffff; font-weight: 900; }
 
 @media (max-width: 719px) {
-  .wb-spot { position: fixed; inset: 8px 8px auto 8px; place-items: start center; }
-  .wb-spot-card { width: 100%; padding: 8px 10px 10px; }
-  .wb-spot-art { --art: 80px; }
-  .wb-spot-title { font-size: 28px; }
-  .wb-spot-result { font-size: 22px; }
+  .wb-spot-slot { height: 72px; }
+  .wb-spot-card { padding: 4px 10px; border-width: 3px; gap: 8px; }
+  .wb-spot-art { --art: 56px; }
+  .wb-spot-result { font-size: 18px; }
+  .wb-spot-sub { font-size: 15px; }
   .wb-items, .wb-history, .wb-mini { width: min(100%, 24rem); margin: 0 auto; }
+  /* Phone: board, mini track, banner, then the key; reserved slot so the key does not jump. */
+  .wb-cockpit { display: flex; flex-direction: column; }
+  .wb-hud { display: contents; }
+  .wb-phone-track { order: 1; }
+  .wb-mini { order: 2; width: 100%; }
+  .wb-spot-slot { order: 3; }
+  .wb-track-key { order: 4; }
+  .wb-feed { order: 5; }
+  .wb-place-block { order: 6; }
+  .wb-roll-wrap, .wb-wait-turn { order: 7; }
+  .wb-items { order: 8; }
+  .wb-history { order: 9; }
 }
 @media (min-width: 720px) {
   .wb-hud { height: calc(100dvh - 20px); box-sizing: border-box; }

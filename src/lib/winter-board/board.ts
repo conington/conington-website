@@ -58,7 +58,7 @@ export function validateTrack(): string[] {
 }
 
 /** The one rules line on the host screen. */
-export const RULE_LINE = "Click Roll on your turn. Presents move you ahead or give an item; click Use before you roll. Dodge ice, snowdrifts, coal, and traps. Watch for the elf thief.";
+export const RULE_LINE = "Click Roll on your turn. Presents move you ahead or give you an item. To use an item, click Use before you roll. Dodge ice, snowdrifts, coal, and traps. Watch for the elf thief.";
 
 /* ---------- Drawing the road ---------- */
 

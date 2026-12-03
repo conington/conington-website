@@ -118,7 +118,7 @@ export type Spot = {
   title: string;
   /** The news-feed sentence. */
   line: string;
-  /** The big result line the card ends on, e.g. "Maya got a SHORTCUT, ahead 3". */
+  /** The big result line, e.g. "Maya took a shortcut. Ahead 3 spaces.". */
   result: string;
   actorId: string;
   name: string;
@@ -467,27 +467,27 @@ const BAD_WORD: Partial<Record<RevealKind, string>> = { ice: "ice", drift: "snow
 export function resultFor(kind: RevealKind, name: string): string {
   switch (kind) {
     case "present":
-      return `${name} got a PRESENT, ahead ${PRESENT_BONUS}`;
+      return `${name} opened a present. Ahead ${spaces(PRESENT_BONUS)}.`;
     case "shortcut":
-      return `${name} got a SHORTCUT, ahead ${SHORTCUT_BONUS}`;
+      return `${name} took a shortcut. Ahead ${spaces(SHORTCUT_BONUS)}.`;
     case "ice":
-      return `${name} hit ICE, back ${ICE_BACK}`;
+      return `${name} hit ice. Back ${spaces(ICE_BACK)}.`;
     case "drift":
-      return `${name} hit a SNOWDRIFT, skips a turn`;
+      return `${name} hit a snowdrift. Skip your next roll.`;
     case "coal":
-      return `${name} hit COAL, back ${COAL_BACK}`;
+      return `${name} hit coal. Back ${spaces(COAL_BACK)}.`;
     case "trap":
-      return `${name} hit a TRAP, back ${TRAP_BACK}`;
+      return `${name} hit a trap. Back ${spaces(TRAP_BACK)}.`;
     case "ram":
-      return `${name} got BUMPED, back ${BUMP_BACK}`;
+      return `${name} got bumped. Back ${spaces(BUMP_BACK)}.`;
     case "win":
-      return `${name} reached the NORTH POLE`;
+      return poleLine(name);
     case "snowball":
-      return `${name} got a SNOWBALL`;
+      return `${name} got a snowball.`;
     case "boost":
-      return `${name} used a BOOST, ahead ${BOOST_AHEAD}`;
+      return `${name} used a boost. Ahead ${spaces(BOOST_AHEAD)}.`;
     case "shield":
-      return `${name} raised a SHIELD`;
+      return `${name} raised a shield.`;
     default:
       return name;
   }
@@ -503,7 +503,7 @@ function applyLanding(pos: number, player: BoardPlayer, random: () => number = M
     if (items.length < MAX_ITEMS && random() >= 0.5) {
       const gift = ITEM_KINDS[Math.min(ITEM_KINDS.length - 1, Math.floor(random() * ITEM_KINDS.length))];
       const line = `Opened a present: a ${gift}. Click Use before you roll.`;
-      return { ...base, items: [...items, gift], gift, card: { kind: "present", title: "PRESENT!", line }, feed: `${n} opened a present and got a ${gift}.`, result: `${n} got a ${gift.toUpperCase()}`, story: line };
+      return { ...base, items: [...items, gift], gift, card: { kind: "present", title: "PRESENT!", line }, feed: `${n} opened a present and got a ${gift}.`, result: `${n} got a ${gift}.`, story: line };
     }
     const card: RevealCard = { kind: "present", title: "PRESENT!", line: `Opened a present. Ahead ${spaces(PRESENT_BONUS)}.` };
     return { ...base, pos: Math.min(FINISH, pos + PRESENT_BONUS), gift: "move", card, feed: landingFeed(n, card), result: resultFor("present", n), story: storyFor(card) };
@@ -515,7 +515,7 @@ function applyLanding(pos: number, player: BoardPlayer, random: () => number = M
   if (isSnowballSquare(sq)) {
     if (items.length >= MAX_ITEMS) {
       const line = "Found a snowball, but your hands are full.";
-      return { ...base, card: { kind: "snowball", title: "SNOWBALL!", line }, feed: `${n} found a snowball, but their hands are full.`, result: `${n} found a SNOWBALL, hands full`, story: line };
+      return { ...base, card: { kind: "snowball", title: "SNOWBALL!", line }, feed: `${n} found a snowball, but their hands are full.`, result: `${n} found a snowball, but their hands are full.`, story: line };
     }
     const line = "Picked up a snowball. Click Use before you roll.";
     return { ...base, items: [...items, "snowball"], gift: "snowball", card: { kind: "snowball", title: "SNOWBALL!", line }, feed: `${n} picked up a snowball.`, result: resultFor("snowball", n), story: line };
@@ -541,7 +541,7 @@ function applyLanding(pos: number, player: BoardPlayer, random: () => number = M
   if (player.shield) {
     const word = BAD_WORD[bad.kind] ?? "hit";
     const line = `Your shield blocked the ${word}.`;
-    return { ...base, shield: false, card: { kind: "shield", title: "SHIELD!", line }, feed: `${n}'s shield blocked the ${word}.`, result: `${n}'s SHIELD held, no loss`, story: line };
+    return { ...base, shield: false, card: { kind: "shield", title: "SHIELD!", line }, feed: `${n}'s shield blocked the ${word}.`, result: `${n}'s shield held. No loss.`, story: line };
   }
   return { ...base, pos: to, skip, card: bad, feed: landingFeed(n, bad), result: resultFor(bad.kind, n), story: storyFor(bad) };
 }
@@ -822,7 +822,7 @@ export function spendItem(input: BoardState, playerId: string, kind: ItemKind, o
         kind: "shield",
         title: "SHIELD!",
         line: `${target.name}'s shield blocked ${n}'s snowball.`,
-        result: `${target.name}'s SHIELD held, no loss`,
+        result: `${target.name}'s shield held. No loss.`,
         mine: [
           { id: player.id, text: `${target.name}'s shield blocked your snowball.` },
           { id: target.id, text: `Your shield blocked ${n}'s snowball.` },
@@ -844,7 +844,7 @@ export function spendItem(input: BoardState, playerId: string, kind: ItemKind, o
       kind: "snowball",
       title: "SNOWBALL!",
       line: `${n} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`,
-      result: `${target.name} got SNOWBALLED, back ${SNOWBALL_HIT}`,
+      result: `${n} hit ${target.name} with a snowball. Back ${spaces(SNOWBALL_HIT)}.`,
       moves: [{ id: target.id, from: target.pos, to }],
       mine: [
         { id: player.id, text: throwLine },
@@ -879,7 +879,7 @@ export function roll(input: BoardState, playerId: string, round: unknown, option
   const random = options.random ?? Math.random;
   const state = tick(input, now, random);
   if (state.phase !== "roll") throw new BoardError("Hang on, it is not your turn yet.", 409, "round");
-  if (round !== undefined && round !== state.round) throw new BoardError("That turn is over. Try again.", 409, "round");
+  if (round !== undefined && round !== state.round) throw new BoardError("That turn is over. Wait for your next turn.", 409, "round");
   const player = findPlayer(state, playerId);
   if (player.finishedAt != null) throw new BoardError("You already finished.");
   if (!currentGroup(state).some((p) => p.id === playerId)) throw new BoardError("Not your turn yet.", 409, "round");
@@ -1142,7 +1142,7 @@ export function applyTest(state: BoardState, what: unknown, options: ActOptions 
       const items: ItemKind[] = held.length >= MAX_ITEMS ? [...held.slice(1), gift] : [...held, gift];
       const line = `Opened a present: a ${gift}. Click Use before you roll.`;
       const players = state.players.map((p) => (p.id === id ? remember({ ...p, items }, "PRESENT!", line, now, line) : p));
-      const ev: BoardEvent = { actor: player, kind: "present", title: "PRESENT!", line: `${player.name} opened a present and got a ${gift}.`, result: `${player.name} got a ${gift.toUpperCase()}`, gift, mine: [{ id, text: line }] };
+      const ev: BoardEvent = { actor: player, kind: "present", title: "PRESENT!", line: `${player.name} opened a present and got a ${gift}.`, result: `${player.name} got a ${gift}.`, gift, mine: [{ id, text: line }] };
       return bump(state, { notice: null, ...publish(state, players, now, [ev]) });
     }
     case "trap": {

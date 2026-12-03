@@ -1601,7 +1601,7 @@
   .wb-mini { order: 2; width: 100%; flex: 0 0 auto; padding: 0 8px; }
   .wb-mini-road { margin: 6px 4px 0; }
   .wb-spot-slot { order: 3; }
-  .wb-track-key { order: 4; flex: 0 1 auto; min-height: 0; padding: 0 6px 2px; }
+  .wb-track-key { order: 4; flex: 0 0 auto; min-height: auto; overflow: visible; padding: 0 6px 2px; }
   .wb-track-key-title { font-size: 16px; margin: 0 0 2px; }
   .wb-track-key-row { row-gap: 4px; column-gap: 8px; }
   .wb-track-key-icon { width: 24px; height: 24px; }

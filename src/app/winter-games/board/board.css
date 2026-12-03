@@ -1064,26 +1064,26 @@
 }
 @media (max-width: 719px) {
   .wb-track-key { padding: 2px 8px 4px; }
+  .wb-track-key-title { font-size: 18px; margin: 0 0 4px; }
   .wb-track-key-row {
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     column-gap: 10px;
-    row-gap: 6px;
+    row-gap: 8px;
     overflow: visible;
     padding: 0;
+    align-items: start;
   }
   .wb-track-key-item {
-    flex: 1 1 calc(33.33% - 10px);
     min-width: 0;
-    max-width: calc(33.33% - 8px);
+    max-width: none;
     align-items: flex-start;
     box-sizing: border-box;
   }
-  .wb-track-key-icon { width: 22px; height: 20px; flex: 0 0 auto; }
+  .wb-track-key-icon { width: 28px; height: 28px; flex: 0 0 auto; }
   .wb-track-key-copy { min-width: 0; }
-  .wb-track-key-copy strong { font-size: 11px; }
-  .wb-track-key-copy em { font-size: 10px; }
+  .wb-track-key-copy strong { font-size: 16px; font-weight: 700; }
+  .wb-track-key-copy em { font-size: 14px; }
 }
 .wb-feed {
   width: min(100%, 36rem);
@@ -1238,6 +1238,8 @@
   .wb-player.is-game {
     box-sizing: border-box;
     min-height: 0;
+    max-height: 100dvh;
+    overflow: hidden;
     padding: 8px 12px 10px;
   }
   .wb-cockpit {
@@ -1253,10 +1255,11 @@
   .wb-phone-track {
     grid-column: 1;
     grid-row: 1;
-    width: calc(min(100%, (100dvh - 168px) * 1.7 + 0px));
+    width: calc(min(100%, (100dvh - 280px) * 1.7 + 0px));
     max-width: 100%;
     margin: 0;
     align-self: start;
+    min-height: 0;
   }
   .wb-spot-slot {
     grid-column: 1;
@@ -1269,20 +1272,21 @@
     padding: 0 0 2px;
   }
   .wb-track-key-title {
-    margin: 0 0 2px;
-    font-size: 16px;
+    margin: 0 0 6px;
+    font-size: 22px;
   }
   .wb-track-key-row {
-    flex-wrap: wrap;
-    justify-content: center;
-    column-gap: 20px;
-    row-gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 24px;
     overflow: visible;
+    justify-items: start;
   }
-  .wb-track-key-item { flex: 0 0 auto; }
-  .wb-track-key-icon { width: 24px; height: 22px; }
-  .wb-track-key-copy strong { font-size: 12px; }
-  .wb-track-key-copy em { font-size: 11px; }
+  .wb-track-key-item { flex: 0 0 auto; min-width: 0; width: 100%; }
+  .wb-track-key-icon { width: 32px; height: 32px; }
+  .wb-track-key-copy strong { font-size: 18px; font-weight: 700; }
+  .wb-track-key-copy em { font-size: 15px; }
   .wb-hud {
     grid-column: 2;
     grid-row: 1 / -1;
@@ -1320,6 +1324,11 @@
   }
 }
 
+@media (min-width: 1200px) {
+  .wb-cockpit .wb-track-key-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
 @media (min-width: 1100px) and (max-height: 900px) {
   .wb-host { gap: 4px; padding-bottom: 4px; }
   .wb-hostbar { gap: 2px 12px; }

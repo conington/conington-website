@@ -125,7 +125,9 @@ export function layoutSleighs(view: BoardView, squares: Map<string, Sq>, withLab
 }
 
 /** Hazards are drawn big, so a sleigh parks farther back from one than from a present. */
-const HAZARD_SCALE = 1.75;
+const HAZARD_SCALE = 2;
+/** Presents, traps, coal, and snowballs: clearly bigger than the old 1:1 art. */
+const SPACE_ICON_SCALE = 1.5;
 const HAZARD_REACH = SLEIGH_LEN / 2 + 22 * HAZARD_SCALE + 4;
 const PRESENT_REACH = SLEIGH_LEN / 2 + 20;
 
@@ -606,9 +608,9 @@ export function Hazard({ kind, x, y, s = 1 }: { kind: "ice" | "drift"; x: number
   );
 }
 
-export function Present({ x, y }: { x: number; y: number }) {
+export function Present({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-present">
+    <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-present">
       <rect x="-12" y="-10" width="24" height="21" rx="3" fill="#e0103a" stroke="#0a1f4a" strokeWidth="2.5" />
       <rect x="-2.5" y="-10" width="5" height="21" fill="#1f8a4c" />
       <rect x="-12" y="-2" width="24" height="5" fill="#1f8a4c" />
@@ -617,9 +619,9 @@ export function Present({ x, y }: { x: number; y: number }) {
   );
 }
 
-export function Coal({ x, y }: { x: number; y: number }) {
+export function Coal({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-coal">
+    <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-coal">
       <path d="M-14 6 C-16 -6 -6 -12 2 -10 C12 -12 16 -2 13 6 C10 12 -10 12 -14 6 Z" fill="#26232e" stroke="#f2ede2" strokeWidth="2" />
       <path d="M-5 -5 L1 -7" stroke="#6d6a78" strokeWidth="2.5" strokeLinecap="round" />
     </g>
@@ -628,18 +630,18 @@ export function Coal({ x, y }: { x: number; y: number }) {
 
 
 
-export function ShortcutIcon({ x, y }: { x: number; y: number }) {
+export function ShortcutIcon({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-shortcut-icon">
+    <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-shortcut-icon">
       <path d="M-12 6 C-2 6 2 -6 14 -6" fill="none" stroke="#dff3ff" strokeWidth="5" strokeLinecap="round" strokeDasharray="6 4" />
       <path d="M8 -11 L16 -6 L8 -1 Z" fill="#ff6fb5" stroke="#0a1f4a" strokeWidth="1.5" strokeLinejoin="round" />
     </g>
   );
 }
 
-export function Trap({ x, y }: { x: number; y: number }) {
+export function Trap({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-trap">
+    <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-trap">
       <ellipse cx="0" cy="7" rx="15" ry="5" fill="#2a2420" />
       <path d="M-15 5 L-5 -9 L0 3 L5 -9 L15 5 Z" fill="#6a5f58" stroke="#1a1614" strokeWidth="2.5" strokeLinejoin="round" />
       <path d="M-9 5 L-3 -3 M9 5 L3 -3" stroke="#c5b8ae" strokeWidth="1.8" strokeLinecap="round" />
@@ -647,9 +649,9 @@ export function Trap({ x, y }: { x: number; y: number }) {
   );
 }
 
-export function SnowballIcon({ x, y }: { x: number; y: number }) {
+export function SnowballIcon({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} className="wb-snowball">
+    <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-snowball">
       <circle r="11" fill="#f4f8fc" stroke="#2f6fa8" strokeWidth="2.5" />
       <path d="M-4 -4 C-1 -7 3 -5 4 -2" fill="none" stroke="#9cc4e6" strokeWidth="2" strokeLinecap="round" />
     </g>
@@ -761,17 +763,17 @@ const StaticTrack = memo(function StaticTrack({ wide, turned }: { wide: boolean;
       {PRESENTS.map((pr) => {
         const p = pointAt(pr.at);
         const q = inLane(p.x, p.y, p.angle, pr.lane);
-        return <Present key={`p${pr.at}`} x={q.x} y={q.y} />;
+        return <Present key={`p${pr.at}`} x={q.x} y={q.y} s={SPACE_ICON_SCALE} />;
       })}
       {TRAPS.map((t) => {
         const p = pointAt(t.at);
         const q = inLane(p.x, p.y, p.angle, 1);
-        return <Trap key={`t${t.at}`} x={q.x} y={q.y} />;
+        return <Trap key={`t${t.at}`} x={q.x} y={q.y} s={SPACE_ICON_SCALE} />;
       })}
       {SNOWBALLS.map((b) => {
         const p = pointAt(b.at);
         const q = inLane(p.x, p.y, p.angle, b.lane);
-        return <SnowballIcon key={`b${b.at}`} x={q.x} y={q.y} />;
+        return <SnowballIcon key={`b${b.at}`} x={q.x} y={q.y} s={SPACE_ICON_SCALE} />;
       })}
     </>
   );
@@ -838,7 +840,7 @@ export function TrackSvg({
             const q = inLane(p.x, p.y, p.angle, pr.lane);
             return (
               <g key={`x${pr.at}-${pr.lane}`} className="wb-candy-present">
-                <Present x={q.x} y={q.y} />
+                <Present x={q.x} y={q.y} s={SPACE_ICON_SCALE} />
               </g>
             );
           })
@@ -846,7 +848,7 @@ export function TrackSvg({
       {view.coal.map((c) => {
         const p = pointAt(c.at);
         const q = inLane(p.x, p.y, p.angle, c.lane);
-        return <Coal key={`c${c.at}-${c.lane}`} x={q.x} y={q.y} />;
+        return <Coal key={`c${c.at}-${c.lane}`} x={q.x} y={q.y} s={SPACE_ICON_SCALE} />;
       })}
       <Across square={TRACK_LENGTH}>
         {(x, y) => (

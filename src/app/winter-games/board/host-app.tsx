@@ -1,13 +1,13 @@
 "use client";
 
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { RULE_LINE } from "@/lib/winter-board/board";
 import { type BoardView, type TestWhat } from "@/lib/winter-board/logic";
 import { postJson, useHydrated } from "./client";
 import { Spotlight } from "./spotlight";
-import { JokeLine, NewsFeed, RaceOver } from "./hud";
-import { Coal, ElfThief, Hazard, Present, ShortcutIcon, SnowballIcon, TrackSvg, Trap } from "./track";
+import { JokeLine, NewsFeed, RaceOver, TrackKey } from "./hud";
+import { TrackSvg } from "./track";
 import { Leaders, RaceBanner } from "./host-overlays";
 import { setMuted, unlockSound, useHostSounds, useMuted } from "./host-sound";
 import { useLowFx } from "./low-fx";
@@ -113,18 +113,9 @@ export function BoardHostApp() {
         {view.phase === "won" ? <RaceOver view={view} /> : null}
       </div>
       <Spotlight view={view} now={now} place="host" />
+      <TrackKey />
       <div className="wb-ruleline">
         <p>{RULE_LINE}</p>
-        <ul className="wb-legend" aria-label="What's on the road">
-          <li><LegendIcon><Hazard kind="ice" x={0} y={0} /></LegendIcon>Ice</li>
-          <li><LegendIcon><Hazard kind="drift" x={0} y={0} /></LegendIcon>Snowdrift</li>
-          <li><LegendIcon><Present x={0} y={0} /></LegendIcon>Present</li>
-          <li><LegendIcon><ShortcutIcon x={0} y={0} /></LegendIcon>Shortcut</li>
-          <li><LegendIcon><Coal x={0} y={0} /></LegendIcon>Coal</li>
-          <li><LegendIcon><Trap x={0} y={0} /></LegendIcon>Trap</li>
-          <li><LegendIcon><SnowballIcon x={0} y={0} /></LegendIcon>Snowball</li>
-          <li><LegendIcon><ElfThief x={0} y={0} /></LegendIcon>Elf thief</li>
-        </ul>
       </div>
     </main>
   );
@@ -305,14 +296,6 @@ function CopyLink({ link }: { link: string }) {
     <button type="button" className="wb-copy-btn" onClick={copy}>
       {copied ? "Copied!" : "Copy link"}
     </button>
-  );
-}
-
-function LegendIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg viewBox="-26 -18 52 36" width="34" height="24" aria-hidden="true">
-      {children}
-    </svg>
   );
 }
 

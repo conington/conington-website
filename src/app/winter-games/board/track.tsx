@@ -643,7 +643,7 @@ export function Trap({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ""}`} className="wb-trap">
       <ellipse cx="0" cy="7" rx="15" ry="5" fill="#2a2420" />
-      <path d="M-15 5 L-5 -9 L0 3 L5 -9 L15 5 Z" fill="#6a5f58" stroke="#1a1614" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M-15 5 L-5 -9 L0 3 L5 -9 L15 5 Z" fill="#6a5f58" stroke="#f2ede2" strokeWidth="2.5" strokeLinejoin="round" />
       <path d="M-9 5 L-3 -3 M9 5 L3 -3" stroke="#c5b8ae" strokeWidth="1.8" strokeLinecap="round" />
     </g>
   );

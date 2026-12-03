@@ -1137,7 +1137,7 @@ export const LISTINGS: Listing[] = [
     category: "convention",
     city: "Louisville, KY",
     venue: "Marriott East Hurstbourne (Hwy 64, exit 15)",
-    schedule: "January 29-31, 2027 (opens 10am Friday)",
+    schedule: "January 29-31, 2027 (opens 10am Friday) -- Marriott East Hurstbourne (Hwy 64, exit 15)",
     date: "2027-01-29T10:00:00",
     endDate: "2027-01-31T23:59:59",
     cost: "See website",

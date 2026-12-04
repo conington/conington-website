@@ -21,6 +21,11 @@ type Issue = {
 // flipbook; everything else falls into the "Past Issues" archive below.
 const ISSUES: Issue[] = [
   {
+    label: "Vol. I, Issue V",
+    heyzineUrl: "https://heyzine.com/flip-book/c7bd056672.html",
+    pdfPath: "/conington-post/V1.I5.pdf",
+  },
+  {
     label: "Vol. I, Issue IV",
     heyzineUrl: "https://heyzine.com/flip-book/3a51c31a32.html",
     pdfPath: "/conington-post/V1.I4.pdf",

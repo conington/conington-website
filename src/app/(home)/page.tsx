@@ -12,6 +12,7 @@ import { postSignupEnabled } from "@/lib/post-signup";
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
 const SHOW_VENDOR_CARD = false;
+const DOLMENWOOD_REEL = "https://www.facebook.com/reel/1944446343188513/";
 const DARKSPACE_REEL = "https://www.facebook.com/reel/4458793867597421/";
 const SAVAGE_WORLDS_REEL = "https://www.facebook.com/reel/1126353820013495/";
 const SAVAGE_WORLDS_URL = "https://peginc.com/savage-settings/savage-worlds/";
@@ -30,7 +31,7 @@ const COMMUNITY_EVENTS_HREF = "/community-events";
 const CRYPTMAS_URL = "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/";
 const CRYPTMAS_END = "2026-12-26";
 
-const DARKSPACE_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(DARKSPACE_REEL)}&show_text=false&width=267&t=0`;
+const DOLMENWOOD_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(DOLMENWOOD_REEL)}&show_text=false&width=267&t=0`;
 
 const CITY_ORDER = [
   "Covington, KY",
@@ -318,37 +319,45 @@ export default async function Home() {
                 <div className="reel-frame">
                   <img
                     className="reel-still"
-                    alt="A person holding up a black and white booklet."
+                    alt="A person holding a Dolmenwood book."
                     width={270}
                     height={480}
-                    src="/home/reel-still-darkspace.jpg"
+                    src="/home/reel-still-dolmenwood.jpg"
                     fetchPriority="high"
                   />
-                  <ExternalLink className="reel-fallback" href={DARKSPACE_REEL}>
+                  <ExternalLink className="reel-fallback" href={DOLMENWOOD_REEL}>
                     <span className="play" aria-hidden="true" />
                     <span className="reel-fallback-label">Watch The Face on Facebook</span>
                   </ExternalLink>
                   <iframe
-                    src={DARKSPACE_PLUGIN}
+                    src={DOLMENWOOD_PLUGIN}
                     width={267}
                     height={476}
                     style={{ border: "none", overflow: "hidden" }}
                     scrolling="no"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    title="Face Time, Darkspace"
+                    title="Face Time, Dolmenwood"
                   />
                 </div>
               </div>
-              <ExternalLink className="watch-fb" href={DARKSPACE_REEL}>
+              <ExternalLink className="watch-fb" href={DOLMENWOOD_REEL}>
                 Watch on Facebook
               </ExternalLink>
             </div>
             <div className="ft-notes">
-              <h3 id="ft-title">Darkspace</h3>
+              <h3 id="ft-title">Dolmenwood</h3>
               <div className="ft-prev" id="ft-prev">
                 <h3>Previous episodes</h3>
                 <ul>
+                  <li>
+                    <a href={DARKSPACE_REEL} target="_blank" rel="noopener noreferrer">
+                      <span className="ep-title">
+                        Darkspace
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                    </a>
+                  </li>
                   <li>
                     <a href={SAVAGE_WORLDS_REEL} target="_blank" rel="noopener noreferrer">
                       <span className="ep-title">

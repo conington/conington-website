@@ -46,7 +46,7 @@ export const generalTermsMarkdown = `## Part 1: General Terms (all vendors)
 
 - **What you need.** You must carry commercial general liability insurance that covers you and your activities at the Event, with limits of at least $1,000,000 per occurrence and $2,000,000 aggregate. The policy must be in effect for the full Event, including load-in and load-out.
 - **Additional insured.** Your policy must name CONington, LLC as an additional insured.
-- **Certificate of insurance (COI).** Please send us a certificate of insurance showing your coverage, limits, policy dates, and the additional insured by September 24, 2027. If we do not have a valid COI by then, you may not set up at the Event, and we will treat it as if you canceled on September 24, 2027.
+- **Certificate of insurance (COI).** Please send us a certificate of insurance showing your coverage, limits, policy dates, and the additional insured by September 24, 2027. If we do not have a valid COI by then, you may not set up at the Event, and we will treat it as if you canceled on September 24, 2027. Email your COI to [shaunsmith@conington.org](mailto:shaunsmith@conington.org).
 - **Small vendors.** If you don't already carry business insurance, one-day or event-only general liability policies are widely available and are often an affordable option for small vendors. Any licensed insurer that meets the requirements above is fine. We do not recommend a specific company.
 - **Your goods and equipment.** CONington does not insure your goods, equipment, tents, or displays. We strongly recommend that you also carry property or inventory insurance.
 - **Insurance and your other responsibilities.** Your insurance does not limit what you owe under section 10 (Indemnification).

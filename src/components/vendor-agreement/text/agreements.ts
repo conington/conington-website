@@ -7,19 +7,19 @@ export const agreementAMarkdown = `## Part 2: Agreement A, Promenade Vendor
 
 This agreement covers vendors selling outdoors at the Promenade market for the full Event weekend. Applications are open to the public, and there are about 60 spots. This agreement and the General Terms are the entire agreement.
 
-**1. An application is not a reservation.** Apply at vendors.conington.org. Sending an application does not reserve a space. We review every application and may approve or decline it at our discretion. Your space is held only after we approve you and you pay.
+**1. An application is not a reservation.** Apply at [conington.org/promenade-vendor-application](/promenade-vendor-application). Sending an application does not reserve a space. We review every application and may approve or decline it at our discretion. Your space is held only after we approve you and you pay.
 
-**2. Booth fee.** The booth fee is $186.50 for the full Event weekend and includes 2 badges. The fee includes payment processing costs, so there is no separate processing fee. We do not charge you sales tax on the booth fee.
+**2. Booth fee.** The booth fee is $180 for one spot (includes 2 vendor badges) or $360 for two spots side by side (includes 4 vendor badges). Cardboard Connect's processing and badge fees are added at checkout and are paid by you. We do not charge you sales tax on the booth fee.
 
-**3. Invoice and payment.** After we approve you, we email you an automated invoice. Payment is due within 14 days of the invoice date. If the invoice is not paid on time, we may cancel your approval and give the space to another vendor.
+**3. Invoice and payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, or once 50 spots are filled, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
 
 **4. If you cancel.** To cancel, email [shaunsmith@conington.org](mailto:shaunsmith@conington.org). Days are counted back from the first day of the Event, October 8, 2027.
 
-- 60 or more days before the Event: we refund your full fee minus the $6.50 non-refundable portion ($180.00).
-- 30 to 59 days before the Event: we refund 50% of your fee after the $6.50 non-refundable portion is taken out ($90.00).
-- Fewer than 30 days before the Event: no refund.
+- 60 or more days before the Event: full booth fee refunded.
+- 30 to 59 days: 50% of the booth fee refunded.
+- Fewer than 30 days: no refund.
 
-$6.50 of the booth fee is non-refundable and is kept back from every refund.
+Checkout fees are not refundable.
 
 Refunds go back to your original payment method.
 
@@ -41,17 +41,17 @@ This agreement covers vendors selling indoors at a CONington venue for the full 
 
 **1. Invitation and approval.** You may apply only after we invite you. We review each application and may approve or decline it at our discretion. Your space is held only after we approve you and you pay.
 
-**2. Booth fee.** The booth fee is $186.50 for the full Event weekend and includes 2 badges. The fee includes payment processing costs, so there is no separate processing fee. We do not charge you sales tax on the booth fee.
+**2. Booth fee.** The booth fee is $180 for one spot (includes 2 vendor badges) or $360 for two spots side by side (includes 4 vendor badges). Cardboard Connect's processing and badge fees are added at checkout and are paid by you. We do not charge you sales tax on the booth fee.
 
-**3. Invoice and payment.** After we approve you, we email you an automated invoice. Payment is due within 14 days of the invoice date. If the invoice is not paid on time, we may cancel your approval and give the space to another vendor.
+**3. Invoice and payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
 
 **4. If you cancel.** To cancel, email [shaunsmith@conington.org](mailto:shaunsmith@conington.org). Days are counted back from the first day of the Event, October 8, 2027.
 
-- 60 or more days before the Event: we refund your full fee minus the $6.50 non-refundable portion ($180.00).
-- 30 to 59 days before the Event: we refund 50% of your fee after the $6.50 non-refundable portion is taken out ($90.00).
-- Fewer than 30 days before the Event: no refund.
+- 60 or more days before the Event: full booth fee refunded.
+- 30 to 59 days: 50% of the booth fee refunded.
+- Fewer than 30 days: no refund.
 
-$6.50 of the booth fee is non-refundable and is kept back from every refund.
+Checkout fees are not refundable.
 
 Refunds go back to your original payment method.
 
@@ -73,7 +73,7 @@ This agreement covers vendors we invite to have a space at no cost. This agreeme
 
 **3. Your space is a courtesy.** Your free space is a courtesy from CONington. It is not a sponsorship, partnership, employment, or agency relationship. It does not entitle you to payment, exclusivity, or any particular location, size, or neighbors. We set the size and placement of your space.
 
-**4. Licenses, taxes, and insurance still apply.** If you sell goods, section 6 of the General Terms applies in full, even though there is no booth fee. Insurance is required for every vendor, including Free Vendors: you must carry the insurance described in section 8 (Vendor Insurance) of the General Terms and send us your certificate of insurance by September 1, 2027, whether or not you sell goods.
+**4. Licenses, taxes, and insurance still apply.** If you sell goods, section 6 of the General Terms applies in full, even though there is no booth fee. Insurance is required for every vendor, including Free Vendors: you must carry the insurance described in section 8 (Vendor Insurance) of the General Terms and send us your certificate of insurance by September 24, 2027, whether or not you sell goods.
 
 **5. If you cancel.** Because no fee is paid, no refund applies. Please email [shaunsmith@conington.org](mailto:shaunsmith@conington.org) as early as you can if you can no longer attend, so we can offer the space to another vendor.
 

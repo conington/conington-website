@@ -4,6 +4,7 @@ export type Inline =
   | { type: "text"; text: string }
   | { type: "strong"; text: string }
   | { type: "mailto"; label: string; href: string }
+  | { type: "link"; label: string; href: string }
   | { type: "section"; label: string; href: string };
 
 // Longer citations first. Alternation uses the first match, not the longest.
@@ -99,7 +100,7 @@ export type PartBlock = {
 export type LegalBlock = PartBlock | ParagraphBlock | ListBlock;
 
 const INLINE =
-  /(\*\*[^*]+\*\*|\[[^\]]+\]\(mailto:[^)\s]+\))/g;
+  /(\*\*[^*]+\*\*|\[[^\]]+\]\((?:mailto:|\/)[^)\s]*\))/g;
 const NUMBERED_SECTION =
   /^\*\*(\d+\.\s+[^*]+)\*\*(?:\s+([\s\S]+))?$/;
 
@@ -117,11 +118,15 @@ function parseInlines(text: string): Inline[] {
     if (token.startsWith("**")) {
       inlines.push({ type: "strong", text: token.slice(2, -2) });
     } else {
-      const link = /^\[([^\]]+)\]\((mailto:[^)\s]+)\)$/.exec(token);
+      const link = /^\[([^\]]+)\]\(((?:mailto:|\/)[^)\s]*)\)$/.exec(token);
       if (!link) {
         throw new Error(`Unrecognized vendor-agreement link: ${token}`);
       }
-      inlines.push({ type: "mailto", label: link[1], href: link[2] });
+      inlines.push({
+        type: link[2].startsWith("mailto:") ? "mailto" : "link",
+        label: link[1],
+        href: link[2],
+      });
     }
 
     last = start + token.length;
@@ -133,7 +138,7 @@ function parseInlines(text: string): Inline[] {
 
   for (const inline of inlines) {
     if (inline.type !== "text") continue;
-    if (inline.text.includes("**") || inline.text.includes("](mailto:")) {
+    if (inline.text.includes("**") || inline.text.includes("](")) {
       throw new Error(
         `Unparsed markdown left in vendor agreement text: ${inline.text.slice(0, 120)}`,
       );

@@ -11,7 +11,7 @@ This agreement covers vendors selling outdoors at the Promenade market for the f
 
 **2. Booth fee.** The booth fee is $180 for one spot (includes 2 vendor badges) or $360 for two spots side by side (includes 4 vendor badges). Cardboard Connect's processing and badge fees are added at checkout and are paid by you. We do not charge you sales tax on the booth fee.
 
-**3. Invoice and payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, or once 50 spots are filled, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
+**3. Payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, or once 50 spots are filled, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
 
 **4. If you cancel.** To cancel, email [shaunsmith@conington.org](mailto:shaunsmith@conington.org). Days are counted back from the first day of the Event, October 8, 2027.
 
@@ -43,7 +43,7 @@ This agreement covers vendors selling indoors at a CONington venue for the full 
 
 **2. Booth fee.** The booth fee is $180 for one spot (includes 2 vendor badges) or $360 for two spots side by side (includes 4 vendor badges). Cardboard Connect's processing and badge fees are added at checkout and are paid by you. We do not charge you sales tax on the booth fee.
 
-**3. Invoice and payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
+**3. Payment.** After we approve you, we email you a payment link. Payment is due within 7 days of approval. Starting August 1, 2027, payment is due within 4 days. If you don't pay on time, we may release your space to another vendor.
 
 **4. If you cancel.** To cancel, email [shaunsmith@conington.org](mailto:shaunsmith@conington.org). Days are counted back from the first day of the Event, October 8, 2027.
 

@@ -34,5 +34,5 @@ Owner: Shaun. Keep replies short and plain. This is the public site for CONingto
 - Calendar listings: verify details on the event's own page before adding, and leave out events whose links fail
 
 ## Related
-- Vendor registration is a separate repo and site: conington/conington-vendors (vendors.conington.org)
+- The Promenade vendor application and vendor agreement pages live in this site. The vendor application page must stay out of the navigation until January 1, 2027. The older conington-vendors repo is a separate earlier project, so don't use it unless Shaun asks.
 - Marketing copy: no emojis in social posts; Facebook is @CONingtonKY, Instagram is @coningtoncov

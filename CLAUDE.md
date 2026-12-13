@@ -26,7 +26,9 @@ Owner: Shaun. Keep replies short and plain. This is the public site for CONingto
 
 ## How we ship
 - Work on a branch, open a PR. Vercel builds a preview for each PR; merging to `main` deploys to conington.org
-- Never merge, push to `main`, or deploy without Shaun saying so. Leave PRs as drafts for her review
+- Claude opens PRs itself (push the branch, open the PR); Shaun should not have to
+- Small routine updates (Face Time video swaps, gaming calendar listings, similar content-only edits) can be merged without Shaun's review once lint passes and the change is checked locally
+- New pages, layout changes, and anything else: open a draft PR and wait for Shaun to say so in chat before merging. Never push straight to `main`
 - Batch related changes into one build rather than many small pushes
 - Do one code-review pass and fix only real bugs. No rebuild loops for style nitpicks
 - Run a UX review only for new pages or layout changes

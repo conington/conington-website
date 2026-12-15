@@ -8,10 +8,10 @@ import { QuestVote } from "@/components/home/QuestVote";
 import { PostSignupForm } from "@/components/PostSignupForm";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 import { postSignupEnabled } from "@/lib/post-signup";
+import { promenadeLaunched } from "@/lib/vendor-launch";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
-const SHOW_VENDOR_CARD = false;
 const FRONTIER_SCUM_REEL = "https://www.facebook.com/reel/1185054894006775/";
 const DOLMENWOOD_REEL = "https://www.facebook.com/reel/1944446343188513/";
 const DARKSPACE_REEL = "https://www.facebook.com/reel/4458793867597421/";
@@ -166,6 +166,7 @@ const STAR_B = "M18 2l3 10 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1z";
 export default async function Home() {
   await connection();
   const today = easternCalendarDay();
+  const vendorAppsOpen = promenadeLaunched();
   const upcoming = CALENDAR.filter((event) => datedEventIsCurrent(event.end, today));
 
   return (
@@ -205,7 +206,7 @@ export default async function Home() {
             </div>
             <div className="con-side">
               <HeroStatusCard />
-              {SHOW_VENDOR_CARD ? (
+              {vendorAppsOpen ? (
                 <article className="vendor-card" id="vendor-card">
                   <p className="eyebrow">Vendors</p>
                   <h3>
@@ -216,7 +217,22 @@ export default async function Home() {
                     Apply for a vendor booth
                   </Link>
                 </article>
-              ) : null}
+              ) : (
+                <article className="vendor-card" id="vendor-card">
+                  <p className="eyebrow">Vendors</p>
+                  <h3>
+                    Promenade vendor applications open <span className="epic">Jan 1</span>
+                  </h3>
+                  <p>
+                    Makers, designers, and shops: about 60 booths on the outdoor Promenade, open to the
+                    whole public, Oct 8-10, 2027. $180 a spot. Get the Post and you&apos;ll hear the minute
+                    it opens.
+                  </p>
+                  <Link id="vendor-notify" className="btn-ks dark-shadow" href="/the-conington-post#signup">
+                    Get the Post
+                  </Link>
+                </article>
+              )}
             </div>
           </div>
         </div>

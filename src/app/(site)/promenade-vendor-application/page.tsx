@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { connection } from "next/server";
 
 import { PromenadeApplicationForm } from "@/components/PromenadeApplicationForm";
 import { PROMENADE_AGREEMENT_URL } from "@/lib/promenade-fields";
 import { promenadeApplicationsOpen } from "@/lib/promenade-application";
+import { promenadeLaunched } from "@/lib/vendor-launch";
 
-// Unlisted draft. Not in the header, footer, or sitemap.
-export const metadata: Metadata = {
-  title: "Promenade Vendor Application | CONington",
-  description:
-    "Apply for an outdoor Promenade vendor spot at CONington 2027. This is an application, not a purchase.",
-  robots: { index: false, follow: false },
-};
+// Not in the header or footer. Linked from the home page vendor card and
+// open to search engines from Jan 1, 2027 (see lib/vendor-launch).
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const launched = promenadeLaunched();
+  return {
+    title: "Promenade Vendor Application | CONington",
+    description:
+      "Apply for an outdoor Promenade vendor spot at CONington 2027. This is an application, not a purchase.",
+    robots: launched ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
 
 export const dynamic = "force-dynamic";
 

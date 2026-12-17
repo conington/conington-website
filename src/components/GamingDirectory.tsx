@@ -745,9 +745,18 @@ export function ConventionCard({
         )}
         {listing.name}
       </h3>
-      <p className="mt-0.5 truncate font-mono text-[10px] tracking-wide text-ink/60 uppercase">
-        {listing.city}
-      </p>
+      {/* LexiCon 2027 shows its full address on the grey location line (it
+          wraps instead of truncating). Every other convention card keeps
+          showing just the city. */}
+      {listing.id === "lexicon-2027" && listing.venue ? (
+        <p className="mt-0.5 font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+          {listing.venue}, {listing.city}
+        </p>
+      ) : (
+        <p className="mt-0.5 truncate font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+          {listing.city}
+        </p>
+      )}
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
         <CostLine cost={listing.cost} />

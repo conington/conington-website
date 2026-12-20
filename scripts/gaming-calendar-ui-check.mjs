@@ -296,6 +296,12 @@ try {
       check((await cp.getByText(/details checked|live from their calendar/i).count()) > 0, `${label}: listings say when they were last checked`);
       const options = await cp.locator("#claim-listing-names option").count();
       check(options > 50, `${label}: fix-or-claim form lists the listings (${options})`);
+      // The forms start folded; the top "Add your game" link opens its form.
+      check((await cp.locator("details#add-listing[open]").count()) === 0, `${label}: forms start folded`);
+      await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
+      await cp.waitForTimeout(400);
+      check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens the add form`);
+      await claimHeading.click();
       await claimHeading.scrollIntoViewIfNeeded();
       await cp.screenshot({ path: `${OUT}/${label}-claim.png` });
     } else {

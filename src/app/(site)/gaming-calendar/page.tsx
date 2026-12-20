@@ -10,6 +10,7 @@ import { CALENDAR_APP } from "@/lib/gaming-calendar-app";
 import { SuggestListingForm } from "@/components/SuggestListingForm";
 import { ClaimListingForm } from "@/components/ClaimListingForm";
 import { PromoteEventForm } from "@/components/PromoteEventForm";
+import { FormFold, OpenDetailsOnHash } from "@/components/FormFold";
 import { LISTINGS } from "@/data/gaming-listings";
 import { getCalendarListings } from "@/lib/calendar-listings";
 import { parseCalendarParams } from "@/lib/calendar-url";
@@ -131,60 +132,40 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
         </p>
       </div>
 
-      <div className="mx-auto mt-10 max-w-5xl border-t-4 border-paper pt-8">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <div id="add-listing" className="scroll-mt-6">
-            <h2 className="font-display text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
-              Add Your Store, Group, or Con
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-paper/70">
-              Running a game night, club, or convention within about 50
-              miles of Covington? Tell us about it below and we&rsquo;ll
-              review and add it by hand -- that keeps the list accurate and
-              spam-free.
-            </p>
-            <div className="mt-6 max-w-2xl">
-              <SuggestListingForm />
-            </div>
-
-            <div id="fix-listing" className="mt-12 max-w-2xl scroll-mt-6">
-              <h3 className="font-display text-xl tracking-[0.15em] text-pink uppercase md:text-2xl">
-                Already listed? Fix or claim it
-              </h3>
-              <p className="mt-2 text-sm text-paper/70">
-                Run one of these games, or spotted a change? Tell us and
-                we&rsquo;ll update it. We check every change by hand before
-                it goes on the calendar.
-              </p>
-              <div className="mt-4">
-                <ClaimListingForm
-                  listings={LISTINGS.filter(
-                    (l) => !l.coningtonHosted && datedEventIsCurrent(l.endDate ?? l.date, today),
-                  ).map((l) => ({
-                    id: l.id,
-                    name: l.name,
-                    city: l.city,
-                    schedule: l.schedule,
-                  }))}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="font-display text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
-              Promote or Spotlight Your Event
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-paper/70">
-              Want extra visibility for your event, store, or Kickstarter
-              &mdash; a feature, a shoutout, an ad? Submit this form to get
-              in touch with CONington directly.
-            </p>
-            <div className="mt-6 max-w-2xl">
-              <PromoteEventForm />
-            </div>
-          </div>
-        </div>
+      {/* The forms stay folded so the page ends quickly. A link to one of
+          them (like "Add your game") opens it. */}
+      <OpenDetailsOnHash />
+      <div className="mx-auto mt-10 flex max-w-5xl flex-col gap-4 border-t-4 border-paper pt-8">
+        <FormFold
+          id="add-listing"
+          title="Add your store, group, or con"
+          blurb="Running a game night, club, or convention near one of our cities? Tell us about it and we'll review and add it by hand. That keeps the list accurate and spam-free."
+        >
+          <SuggestListingForm />
+        </FormFold>
+        <FormFold
+          id="fix-listing"
+          title="Already listed? Fix or claim it"
+          blurb="Run one of these games, or spotted a change? Tell us and we'll update it. We check every change by hand before it goes on the calendar."
+        >
+          <ClaimListingForm
+            listings={LISTINGS.filter(
+              (l) => !l.coningtonHosted && datedEventIsCurrent(l.endDate ?? l.date, today),
+            ).map((l) => ({
+              id: l.id,
+              name: l.name,
+              city: l.city,
+              schedule: l.schedule,
+            }))}
+          />
+        </FormFold>
+        <FormFold
+          id="promote"
+          title="Promote or spotlight your event"
+          blurb="Want extra visibility for your event, store, or Kickstarter: a feature, a shoutout, an ad? Send this and you'll reach CONington directly."
+        >
+          <PromoteEventForm />
+        </FormFold>
       </div>
     </div>
   );

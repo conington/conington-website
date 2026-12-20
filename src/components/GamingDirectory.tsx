@@ -6,8 +6,30 @@ import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
 import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
 import { ListingActions } from "@/components/ListingActions";
+import dynamic from "next/dynamic";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
+
+// The map only loads (with its library and tiles) when someone opens it.
+// If the map's code can't load (offline, or an old page after a new
+// release), say so instead of breaking the calendar.
+const CalendarMap = dynamic(
+  () =>
+    import("@/components/CalendarMap")
+      .then((m) => m.CalendarMap)
+      .catch(() => function MapOffline() {
+        return (
+          <p className="text-paper/70">
+            The map needs a connection. Try again once you have signal, or use
+            Week or Month view.
+          </p>
+        );
+      }),
+  {
+    ssr: false,
+    loading: () => <p className="text-paper/60">Loading the map...</p>,
+  },
+);
 
 // The point distances are measured from: the searched town or ZIP, or the
 // visitor's own location after "Near me". Null hides the distance line.
@@ -101,7 +123,7 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
 }
 
 export function GamingDirectory({ listings, initial = {}, allListings }: GamingDirectoryProps) {
-  const [view, setView] = useState<"week" | "month">(initial.view ?? "week");
+  const [view, setView] = useState<"week" | "month" | "map">(initial.view ?? "week");
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
   const [gameType, setGameType] = useState<GameType | "all">(initial.gameType ?? "all");
   const [larpType, setLarpType] = useState<LarpType | "all">(initial.larpType ?? "all");
@@ -262,7 +284,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // empty calendar in that case and show a plain message instead.
   const hasScheduledItems = useMemo(() => {
     const now = new Date();
-    return filtered.some((l) => occursInCurrentView(l, view, now));
+    return filtered.some((l) => occursInCurrentView(l, view === "map" ? "month" : view, now));
   }, [filtered, view]);
 
   return (
@@ -468,6 +490,15 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             >
               Month
             </button>
+            <button
+              type="button"
+              onClick={() => setView("map")}
+              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+                view === "map" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
+              }`}
+            >
+              Map
+            </button>
           </div>
           </div>
         </div>
@@ -522,7 +553,11 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </p>
         )}
 
-        {mode === "calendar" && filtered.length > 0 && !hasScheduledItems && (
+        {mode === "calendar" && view === "map" && filtered.length > 0 && (
+          <CalendarMap listings={filtered} origin={origin} />
+        )}
+
+        {mode === "calendar" && view !== "map" && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
             Nothing here has a set day on the{" "}
             {view === "month" ? "Month" : "Week"} calendar right now.
@@ -533,6 +568,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         )}
 
         {mode === "calendar" &&
+          view !== "map" &&
           hasScheduledItems &&
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
@@ -540,7 +576,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
 
-        {mode === "calendar" && unscheduled.length > 0 && <OngoingList listings={unscheduled} />}
+        {mode === "calendar" && view !== "map" && unscheduled.length > 0 && (
+          <OngoingList listings={unscheduled} />
+        )}
       </div>
     </div>
   );

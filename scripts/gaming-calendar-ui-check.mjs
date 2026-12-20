@@ -224,6 +224,23 @@ try {
     }
     await sv.close();
 
+    // Last checked dates and the fix-or-claim form (never submitted here).
+    const ck = await browser.newContext({ ...vp });
+    const cp = await ck.newPage();
+    watchErrors(cp, `${label} claim`);
+    await cp.goto(CALENDAR, { waitUntil: "networkidle" });
+    const claimHeading = cp.getByRole("heading", { name: /fix or claim/i });
+    if ((await claimHeading.count()) > 0) {
+      check((await cp.getByText(/details checked|live from their calendar/i).count()) > 0, `${label}: listings say when they were last checked`);
+      const options = await cp.locator("#claim-listing-names option").count();
+      check(options > 50, `${label}: fix-or-claim form lists the listings (${options})`);
+      await claimHeading.scrollIntoViewIfNeeded();
+      await cp.screenshot({ path: `${OUT}/${label}-claim.png` });
+    } else {
+      skip(`${label}: last checked and fix-or-claim (not on the page yet)`);
+    }
+    await ck.close();
+
     // Tonight and New players welcome.
     const tn = await browser.newContext({ ...vp });
     const tp = await tn.newPage();

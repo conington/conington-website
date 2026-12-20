@@ -67,6 +67,12 @@ export type Listing = {
   /** Set only to override the beginner-friendly guess made from the
    *  listing's own words (see src/lib/listing-tags.ts). */
   beginnerFriendly?: boolean;
+  /** Set by the calendar page: when the listing's details were last
+   *  changed (src/data/listing-checked.ts), shown as "Details checked". */
+  checkedOn?: string;
+  /** Set by the calendar page for items pulled live from a store's or
+   *  group's own calendar. */
+  live?: boolean;
   /** What kind of game(s) this is, for the game-type filter. `undefined`
    *  means not yet classified (still shows under any game-type filter, so
    *  we never wrongly hide something) -- an empty array means "confirmed

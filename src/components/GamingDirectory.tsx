@@ -1004,6 +1004,7 @@ export function ListingRow({
       <p className="mt-2 font-mono text-xs font-bold tracking-wide text-pink">
         {listing.cost}
       </p>
+      <CheckedLine listing={listing} />
       {isBeginnerFriendly(listing) && (
         <p className="mt-2 self-start border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
           New players welcome
@@ -1015,6 +1016,22 @@ export function ListingRow({
     </div>
     </div>
   );
+}
+
+function CheckedLine({ listing }: { listing: Listing }) {
+  let text: string | null = null;
+  if (listing.live) text = "Live from their calendar";
+  else if (listing.checkedOn) {
+    const [y, m] = listing.checkedOn.split("-").map(Number);
+    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    text = `Details checked ${month}`;
+  }
+  if (!text) return null;
+  return <p className="mt-1 font-mono text-[10px] tracking-wide text-ink/50 uppercase">{text}</p>;
 }
 
 const POST_LINK = "join The CONington Post";

@@ -10,7 +10,7 @@ const CONTACT_EMAIL = "shaunsmith@conington.org";
 // FIRST submission after this goes live triggers a one-time "confirm this
 // form" email to shaunsmith@conington.org; click the link in that email
 // once and every submission after that lands in the inbox automatically.
-const FORMSUBMIT_URL = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+export const FORMSUBMIT_URL = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 
 type Status = "idle" | "submitting" | "success" | "error";
 

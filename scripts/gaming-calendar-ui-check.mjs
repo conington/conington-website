@@ -350,6 +350,17 @@ try {
     await page.close();
   }
   await ctx.close();
+
+  // Weekly email: the preview renders, and the send job stays off by default.
+  const preview = await fetch(`${BASE}/api/weekly-digest/preview?town=cincinnati`);
+  if (preview.status !== 404) {
+    const html = await preview.text();
+    check(preview.status === 200 && /this week near cincinnati/i.test(html), "weekly email preview renders");
+    const run = await fetch(`${BASE}/api/weekly-digest/run`);
+    check(run.status === 503 || run.status === 401, `weekly email job is off (${run.status})`);
+  } else {
+    skip("weekly email preview (not on the site yet)");
+  }
 } finally {
   await browser.close();
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { haversineMiles } from "@/lib/geo";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
@@ -364,7 +364,7 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
           ) : (
-            <WeekCalendar listings={filtered} />
+            <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
       </div>
     </div>
@@ -431,7 +431,20 @@ function startOfWeek(date: Date) {
   return d;
 }
 
-function WeekCalendar({ listings }: { listings: Listing[] }) {
+const noopSubscribe = () => () => {};
+
+function WeekCalendar({
+  listings,
+  foldPastDays,
+}: {
+  listings: Listing[];
+  /** Off while a day filter is on, so a past day picked on purpose still shows. */
+  foldPastDays: boolean;
+}) {
+  // Which days count as "already gone" depends on the visitor's own clock,
+  // not the server's (UTC on Vercel), so folding waits until the page has
+  // loaded in the browser.
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const now = new Date();
   const currentWeekStart = startOfWeek(now);
 
@@ -465,7 +478,8 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
   }, [listings, weekStart]);
 
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const pastDayCount = isCurrentWeek ? days.filter(({ date }) => date < todayStart).length : 0;
+  const canFold = inBrowser && foldPastDays && isCurrentWeek;
+  const pastDayCount = canFold ? days.filter(({ date }) => date < todayStart).length : 0;
 
   const rangeLabel = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 
@@ -491,7 +505,7 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
         </button>
       </div>
 
-      {isCurrentWeek && pastDayCount > 0 && (
+      {canFold && pastDayCount > 0 && (
         <button
           type="button"
           onClick={() => setShowPastDays((show) => !show)}
@@ -506,7 +520,7 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
       <div className="flex flex-col gap-10">
         {days.map(({ date, items }) => {
           const isToday = isSameLocalDay(date, now);
-          const folded = isCurrentWeek && !showPastDays && date < todayStart;
+          const folded = canFold && !showPastDays && date < todayStart;
           return (
             <div key={date.toISOString()} className={folded ? "hidden sm:block" : undefined}>
               <div className="mb-4 flex items-baseline gap-3 border-b-2 border-paper/30 pb-2">

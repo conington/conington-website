@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, type FormEvent } from "react";
+import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { GamingDirectory, ConventionCard, DistanceOriginContext } from "@/components/GamingDirectory";
@@ -141,10 +141,15 @@ export function GamingSearchExperience({
   const [locating, setLocating] = useState(false);
   const [nearMeError, setNearMeError] = useState<string | null>(null);
   const [showAllConventions, setShowAllConventions] = useState(false);
+  // Each search, Near me, or Reset bumps this. A lookup that finishes after
+  // a newer one started is ignored, so the label and results always match.
+  const requestId = useRef(0);
 
   const now = new Date(nowIso);
 
   async function runSearch(loc: string, radius: number) {
+    const id = ++requestId.current;
+    setLocating(false);
     setLoading(true);
 
     let coords: { lat: number; lng: number } | null = null;
@@ -155,6 +160,7 @@ export function GamingSearchExperience({
     } catch {
       // geocoding failed -- fall through with coords = null
     }
+    if (id !== requestId.current) return;
     setGeo(coords);
 
     // "Local" means we actually have real hand-researched listings near the
@@ -190,9 +196,12 @@ export function GamingSearchExperience({
       setNearMeError("This browser can't share your location. Type a town or ZIP instead.");
       return;
     }
+    const id = ++requestId.current;
+    setLoading(false);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (id !== requestId.current) return;
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setGeo(coords);
         setLocationInput("");
@@ -202,6 +211,7 @@ export function GamingSearchExperience({
         setLocating(false);
       },
       () => {
+        if (id !== requestId.current) return;
         setNearMeError("Couldn't get your location. Type a town or ZIP instead.");
         setLocating(false);
       },
@@ -221,6 +231,9 @@ export function GamingSearchExperience({
   }
 
   function handleReset() {
+    requestId.current++;
+    setLoading(false);
+    setLocating(false);
     setLocationInput(DEFAULT_LOCATION);
     setSubmitted(DEFAULT_LOCATION);
     setRadiusMiles(50);
@@ -350,7 +363,7 @@ export function GamingSearchExperience({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || locating}
             className="cut-corners font-display border-4 border-pink bg-pink px-6 py-3 text-sm tracking-widest text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:bg-ink hover:text-pink disabled:opacity-60"
           >
             {loading ? "Searching..." : justUpdated ? "Updated ✓" : "Search"}
@@ -359,7 +372,7 @@ export function GamingSearchExperience({
           <button
             type="button"
             onClick={handleNearMe}
-            disabled={locating}
+            disabled={locating || loading}
             className="cut-corners font-display border-4 border-ink bg-paper px-4 py-3 text-sm tracking-widest text-ink uppercase transition-colors hover:border-pink hover:text-pink disabled:opacity-60"
           >
             {locating ? "Finding you..." : "Near me"}

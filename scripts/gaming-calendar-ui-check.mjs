@@ -66,6 +66,31 @@ async function loadCalendar(page, label) {
     const weekBox = await page.getByRole("button", { name: "Week", exact: true }).boundingBox();
     const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
     check(Boolean(mapBox && weekBox), `${label}: map and Week button show`);
+    const bar = page.getByRole("navigation", { name: "Calendar sections" });
+    if ((await bar.count()) > 0) {
+      const barBox = await bar.boundingBox();
+      const vh = page.viewportSize()?.height ?? 0;
+      check(Boolean(barBox && Math.abs(barBox.y + barBox.height - vh) <= 2), `${label}: tab bar sits at the bottom of the screen`);
+      // Scrolled to the very end, the footer's last line clears the bar.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const footerBottom = await page.evaluate(() => {
+        const f = document.querySelector("footer");
+        // Bottom of the footer's content, above its own bottom padding.
+        return f ? f.getBoundingClientRect().bottom - parseFloat(getComputedStyle(f).paddingBottom) : null;
+      });
+      const barTop = (await bar.boundingBox())?.y ?? 0;
+      if (footerBottom != null) check(footerBottom <= barTop + 1, `${label}: tab bar doesn't cover the footer`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await bar.getByRole("button", { name: "Show tonight" }).click();
+      await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: Tonight tab opens tonight's games`);
+      await bar.getByRole("button", { name: "Show week" }).click();
+      await page.waitForTimeout(300);
+      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
+    } else {
+      skip(`${label}: tab bar (not on the page yet)`);
+    }
     if (mapBox && weekBox && consBox) check(mapBox.y < consBox.y && weekBox.y < consBox.y, `${label}: map and calendar sit above the conventions list`);
   }
 }

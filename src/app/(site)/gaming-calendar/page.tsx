@@ -8,6 +8,7 @@ import { SuggestListingForm } from "@/components/SuggestListingForm";
 import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { getScrapedEvents } from "@/lib/scraped-events";
+import { getMeetupFeedListings } from "@/lib/meetup-feeds";
 import { parseCalendarParams } from "@/lib/calendar-url";
 import { COMMUNITY_EVENTS, type EventItem } from "@/lib/community-events";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
@@ -131,12 +132,18 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
   await connection();
   // Search and filters from a shared link, so it opens on the same view.
   const initial = parseCalendarParams(await searchParams);
-  const scrapedEvents = await getScrapedEvents();
+  const [scrapedEvents, meetup] = await Promise.all([
+    getScrapedEvents(),
+    getMeetupFeedListings(LISTINGS),
+  ]);
   const today = easternCalendarDay();
   const listings = [
     ...COMMUNITY_EVENTS.map(communityEventToListing),
     ...scrapedEvents.map(scrapedEventToListing),
-    ...LISTINGS,
+    ...meetup.listings,
+    // A group whose Meetup dates came through is shown by those dates
+    // instead of a "check their calendar" link.
+    ...LISTINGS.filter((listing) => !meetup.coveredIds.has(listing.id)),
   ].filter((listing) => datedEventIsCurrent(listing.endDate ?? listing.date, today));
 
   const now = new Date();
@@ -144,7 +151,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
     timeZone: "America/New_York",
     dateStyle: "long",
     timeStyle: "short",
-  })} ET. Tabletop Cincy, Free Parking Bar, and Woodburn Games listings refresh automatically at least once a day.`;
+  })} ET. Tabletop Cincy, Free Parking Bar, Woodburn Games, and Meetup group listings refresh automatically at least once a day.`;
 
   return (
     <div className="flex-1 bg-ink px-6 py-14 text-paper md:px-12 md:py-16">

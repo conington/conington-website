@@ -37,12 +37,16 @@ const VIEWPORTS = [
 // Errors from Vercel's analytics script are expected off Vercel.
 const ignorable = (text) => /_vercel\/(insights|speed-insights)/.test(text);
 
-function watchErrors(page, label) {
+// Script crashes always count. Console errors count only for this site's
+// own files while online: a third-party image or a request made offline
+// failing is not a bug in the calendar.
+function watchErrors(page, label, { offline = false } = {}) {
   page.on("pageerror", (err) => failures.push(`${label}: page error: ${err.message}`));
   page.on("console", (msg) => {
-    if (msg.type() !== "error") return;
+    if (msg.type() !== "error" || offline) return;
     const where = msg.location()?.url ?? "";
     if (ignorable(msg.text()) || ignorable(where)) return;
+    if (where && !where.startsWith(BASE)) return;
     failures.push(`${label}: console error: ${msg.text()}`);
   });
 }
@@ -67,6 +71,11 @@ try {
     const ctx = await browser.newContext({ ...vp });
     const page = await ctx.newPage();
     watchErrors(page, label);
+    // The town search looks places up on OpenStreetMap. Answer that here so
+    // a slow or rate-limited outside service can't fail the check.
+    await page.route("**/api/geocode*", (route) =>
+      route.fulfill({ json: { found: true, lat: 39.1031, lng: -84.512 } }),
+    );
     await loadCalendar(page, label);
     await page.screenshot({ path: `${OUT}/${label}-top.png`, fullPage: false });
 
@@ -158,7 +167,7 @@ try {
       );
       await off.setOffline(true);
       const o2 = await off.newPage();
-      watchErrors(o2, `${label} offline`);
+      watchErrors(o2, `${label} offline`, { offline: true });
       await o2.goto(CALENDAR, { waitUntil: "load" });
       await o2.waitForTimeout(1500);
       check((await o2.locator("h3").count()) >= 5, `${label}: offline shows the saved calendar`);

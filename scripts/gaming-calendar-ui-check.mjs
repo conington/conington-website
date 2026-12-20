@@ -241,6 +241,26 @@ try {
     }
     await ck.close();
 
+    // City guide pages.
+    const cg = await browser.newContext({ ...vp });
+    const gp = await cg.newPage();
+    watchErrors(gp, `${label} guide`);
+    const guideRes = await gp.goto(`${BASE}/gaming-calendar/cincinnati`, { waitUntil: "networkidle" });
+    if (guideRes && guideRes.status() === 200) {
+      check((await gp.getByRole("heading", { level: 1, name: /tabletop gaming in cincinnati/i }).count()) > 0, `${label}: Cincinnati guide has its heading`);
+      check((await gp.locator("h3").count()) > 5, `${label}: Cincinnati guide lists game nights`);
+      const guideOverflow = await gp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(guideOverflow <= 1, `${label}: city guide fits the screen (${guideOverflow}px)`);
+      await gp.screenshot({ path: `${OUT}/${label}-city-guide.png` });
+      // A separate page, so its expected 404 isn't counted as an error.
+      const np = await cg.newPage();
+      const missing = await np.goto(`${BASE}/gaming-calendar/not-a-city`, { waitUntil: "domcontentloaded" });
+      check(missing?.status() === 404, `${label}: unknown city guide is a 404`);
+    } else {
+      skip(`${label}: city guides (not on the site yet)`);
+    }
+    await cg.close();
+
     // Tonight and New players welcome.
     const tn = await browser.newContext({ ...vp });
     const tp = await tn.newPage();

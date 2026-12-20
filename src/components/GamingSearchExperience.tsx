@@ -9,24 +9,11 @@ import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
+import { COVERED_AREAS } from "@/lib/covered-areas";
 
 const DEFAULT_LOCATION = "Covington, KY";
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
-// Centers of the areas with hand-researched listings, for pointing someone
-// in an uncovered town at the closest one.
-const COVERED_AREAS = [
-  { city: "Covington, KY", lat: 39.0837, lng: -84.5086 },
-  { city: "Cincinnati, OH", lat: 39.1031, lng: -84.512 },
-  { city: "Columbus, OH", lat: 39.9612, lng: -82.9988 },
-  { city: "Indianapolis, IN", lat: 39.7684, lng: -86.1581 },
-  { city: "Louisville, KY", lat: 38.2527, lng: -85.7585 },
-  { city: "Dayton, OH", lat: 39.7589, lng: -84.1916 },
-  { city: "Lexington, KY", lat: 38.0406, lng: -84.5037 },
-  { city: "Nashville, TN", lat: 36.1627, lng: -86.7816 },
-  { city: "Little Rock, AR", lat: 34.7465, lng: -92.2896 },
-  { city: "Pittsburgh, PA", lat: 40.4406, lng: -79.9959 },
-];
 const NEAREST_AREA_MAX_MILES = 300;
 // Phones show this many conventions before a "Show all" button, so the
 // weekly calendar isn't pushed a dozen cards down the screen.

@@ -214,7 +214,7 @@ export function meetupEventsToListings(
         note: `${group.name} on Meetup. Check the event page for the venue.`,
         // A group that welcomes new players says so on its listing, not
         // on every event title.
-        beginnerFriendly: isBeginnerFriendly(group) || undefined,
+        beginnerFriendly: group.beginnerFriendly ?? (isBeginnerFriendly(group) || undefined),
         gameTypes: group.gameTypes,
         larpTypes: group.larpTypes,
         lat: group.lat,

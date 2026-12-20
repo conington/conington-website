@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { useSavedListings } from "@/lib/calendar-saved";
 import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
-import { isBeginnerFriendly, startMinutes } from "@/lib/listing-tags";
+import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
 import { ListingActions } from "@/components/ListingActions";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
@@ -158,20 +158,36 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     });
   }, [listings, category, gameType, larpType, dayFilter, beginnerOnly]);
 
-  // "Tonight" uses the visitor's own clock, so it waits for the browser.
-  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  // "Tonight" uses the visitor's own clock, so it waits for the browser,
+  // and it moves on by itself while the page stays open.
+  const clockTick = useSyncExternalStore(subscribeClock, getClockTick, () => 0);
+  const inBrowser = clockTick > 0;
   const tonightListings = useMemo(() => {
     if (!inBrowser) return [];
-    const now = new Date();
+    const now = new Date(clockTick * 60000);
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
-    return filtered
-      .filter((l) => occursOnDate(l, now))
-      .map((l) => ({ listing: l, start: startMinutes(l) }))
-      // Still on: started under two hours ago, or no start time given.
-      .filter(({ start }) => start == null || start >= nowMinutes - 120)
-      .sort((a, b) => (a.start ?? 24 * 60) - (b.start ?? 24 * 60) || byConingtonThenName(a.listing, b.listing))
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const rows: { listing: Listing; start: number }[] = [];
+    for (const l of filtered) {
+      const times = listingTimes(l);
+      const crossesMidnight = times?.end != null && times.end <= times.start;
+      if (occursOnDate(l, now)) {
+        let stillOn: boolean;
+        if (!times) stillOn = true;
+        else if (times.end != null) stillOn = (crossesMidnight ? times.end + 24 * 60 : times.end) > nowMinutes;
+        // No end time: count it as on for two hours after the start.
+        else stillOn = times.start >= nowMinutes - 120;
+        if (stillOn) rows.push({ listing: l, start: times?.start ?? 24 * 60 });
+      } else if (crossesMidnight && times && times.end! > nowMinutes && occursOnDate(l, yesterday)) {
+        // Last night's game that runs past midnight.
+        rows.push({ listing: l, start: times.start - 24 * 60 });
+      }
+    }
+    return rows
+      .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
       .map(({ listing }) => listing);
-  }, [filtered, inBrowser]);
+  }, [filtered, inBrowser, clockTick]);
 
   // Stores and groups with no fixed day ("see store calendar") never land
   // on the Week or Month grid, which made thin areas look empty. List them
@@ -636,6 +652,20 @@ function startOfWeek(date: Date) {
 }
 
 const noopSubscribe = () => () => {};
+
+// A clock that ticks every minute (and when the tab comes back into view),
+// for views that depend on the time of day.
+function subscribeClock(onChange: () => void) {
+  const timer = window.setInterval(onChange, 60 * 1000);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", onChange);
+  };
+}
+function getClockTick() {
+  return Math.floor(Date.now() / 60000);
+}
 
 function WeekCalendar({
   listings,

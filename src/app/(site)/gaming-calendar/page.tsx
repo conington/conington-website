@@ -12,7 +12,7 @@ import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 export const metadata: Metadata = {
   title: "Gaming Calendar | CONington",
   description:
-    "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, and Little Rock.",
+    "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, Little Rock, and Pittsburgh.",
 };
 
 // Dated events are filtered on each request in America/New_York, so a
@@ -165,8 +165,9 @@ export default async function GamingCalendarPage() {
             <strong className="text-pink">Louisville</strong>,{" "}
             <strong className="text-pink">Dayton</strong>,{" "}
             <strong className="text-pink">Lexington</strong>,{" "}
-            <strong className="text-pink">Nashville</strong>, and{" "}
-            <strong className="text-pink">Little Rock</strong> areas --
+            <strong className="text-pink">Nashville</strong>,{" "}
+            <strong className="text-pink">Little Rock</strong>, and{" "}
+            <strong className="text-pink">Pittsburgh</strong> areas --
             conventions, game stores, and community groups.
           </p>
         </div>

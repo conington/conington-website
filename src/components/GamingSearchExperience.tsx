@@ -46,6 +46,9 @@ const LOCAL_TERMS = [
   "bryant",
   "sherwood",
   "hot springs",
+  "pittsburgh",
+  "monroeville",
+  "squirrel hill",
 ];
 
 function isLocalByKeyword(raw: string): boolean {
@@ -58,7 +61,10 @@ function isLocalByKeyword(raw: string): boolean {
       zip.startsWith("45") ||
       zip.startsWith("37") ||
       zip.startsWith("71") ||
-      zip.startsWith("72"))
+      zip.startsWith("72") ||
+      zip.startsWith("150") ||
+      zip.startsWith("151") ||
+      zip.startsWith("152"))
   )
     return true;
   return LOCAL_TERMS.some((t) => q.includes(t));
@@ -78,6 +84,7 @@ const KNOWN_CITIES = [
   "Lexington",
   "Nashville",
   "Little Rock",
+  "Pittsburgh",
 ];
 
 function levenshtein(a: string, b: string): number {
@@ -427,7 +434,7 @@ export function GamingSearchExperience({
               We haven&rsquo;t researched gaming listings for {submitted} yet
               -- check back soon. Right now we cover Covington, Cincinnati,
               Columbus, Indianapolis, Louisville, Dayton, Lexington,
-              Nashville, and Little Rock.
+              Nashville, Little Rock, and Pittsburgh.
             </p>
           </div>
         )}

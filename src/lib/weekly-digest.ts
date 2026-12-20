@@ -37,12 +37,17 @@ function nthWeekdayMatches(ymd: string, monthlyOn: NonNullable<Listing["monthlyO
   return Math.ceil(dayOfMonth / 7) === monthlyOn.nth;
 }
 
+// UTC timestamps (ending in Z) become the Eastern day; venue-local times keep their own day.
+function easternDay(iso: string): string {
+  return iso.endsWith("Z")
+    ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+    : iso.slice(0, 10);
+}
+
 function onDate(l: Listing, ymd: string): boolean {
   if (l.date) {
-    const start = l.date.endsWith("Z")
-      ? new Date(l.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
-      : l.date.slice(0, 10);
-    const end = (l.endDate ?? l.date).slice(0, 10);
+    const start = easternDay(l.date);
+    const end = easternDay(l.endDate ?? l.date);
     return ymd >= start && ymd <= (end < start ? start : end);
   }
   if (l.monthlyOn) return nthWeekdayMatches(ymd, l.monthlyOn);

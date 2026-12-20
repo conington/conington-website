@@ -5,9 +5,12 @@
 // link. Groups that already have hand-written weekly or monthly listings
 // are left alone so the calendar never shows the same night twice.
 
+import { unstable_cache } from "next/cache";
 import type { Listing } from "@/data/gaming-listings";
 
-const REVALIDATE_SECONDS = 86400; // same daily refresh as the store feeds
+// Parsed results are cached, including a failed fetch (as no events), so a
+// slow or blocked Meetup costs one wait every few hours, not one per visit.
+const REVALIDATE_SECONDS = 6 * 60 * 60;
 const WINDOW_DAYS = 30;
 const MAX_EVENTS_PER_GROUP = 10;
 const FETCH_TIMEOUT_MS = 5000;
@@ -52,7 +55,8 @@ function parseIcsDate(value: string): string | null {
   const m = value.trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, z] = m;
-  if (!h) return `${y}-${mo}-${d}`;
+  // All-day: local midnight, so the calendar puts it on the right day.
+  if (!h) return `${y}-${mo}-${d}T00:00:00`;
   return `${y}-${mo}-${d}T${h}:${mi}:${s}${z ? "Z" : ""}`;
 }
 
@@ -87,53 +91,85 @@ export function parseIcs(text: string): IcsEvent[] {
 function scheduleText(start: string): string {
   // Venue-local times have no zone: show the clock time as written.
   const zoned = start.endsWith("Z");
-  const when = new Date(zoned ? start : `${start.length === 10 ? `${start}T00:00:00` : start}Z`);
+  const when = new Date(zoned ? start : `${start}Z`);
   const options: Intl.DateTimeFormatOptions = {
     weekday: "short",
     month: "short",
     day: "numeric",
     timeZone: zoned ? "America/New_York" : "UTC",
   };
-  if (start.length > 10) {
+  if (!start.includes("T00:00:00")) {
     options.hour = "numeric";
     options.minute = "2-digit";
   }
   return when.toLocaleString("en-US", options);
 }
 
-function inWindow(start: string, now: number): boolean {
-  // Same rough window as the store feeds: from an hour ago to 30 days out.
-  const t = new Date(start).getTime();
-  return !Number.isNaN(t) && t >= now - 60 * 60 * 1000 && t <= now + WINDOW_DAYS * 86400000;
+// The current Eastern wall-clock time, read as if it were UTC, so it can be
+// compared with venue-local feed times (which have no zone).
+function easternWallClockMs(now: number): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(now));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
 }
 
-async function fetchGroupIcs(slug: string): Promise<IcsEvent[]> {
-  try {
-    const res = await fetch(`https://www.meetup.com/${slug}/events/ical/`, {
-      next: { revalidate: REVALIDATE_SECONDS },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!res.ok) return [];
-    const text = await res.text();
-    if (!text.includes("BEGIN:VCALENDAR")) return [];
-    return parseIcs(text);
-  } catch {
-    return [];
-  }
+function inWindow(start: string, now: number): boolean {
+  // From an hour ago (a day ago for all-day events) to 30 days out.
+  const zoned = start.endsWith("Z");
+  const t = new Date(zoned ? start : `${start}Z`).getTime();
+  const ref = zoned ? now : easternWallClockMs(now);
+  const grace = start.includes("T00:00:00") ? 86400000 : 60 * 60 * 1000;
+  return !Number.isNaN(t) && t >= ref - grace && t <= ref + WINDOW_DAYS * 86400000;
 }
+
+// Only the parsed events are cached (the raw feed can be large).
+const fetchGroupIcs = unstable_cache(
+  async (slug: string): Promise<IcsEvent[]> => {
+    try {
+      const res = await fetch(`https://www.meetup.com/${slug}/events/ical/`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return [];
+      const text = await res.text();
+      if (!text.includes("BEGIN:VCALENDAR")) return [];
+      return parseIcs(text);
+    } catch {
+      return [];
+    }
+  },
+  ["meetup-group-ics-v1"],
+  { revalidate: REVALIDATE_SECONDS },
+);
 
 /** Which listings get a Meetup feed: one no-set-day listing per group, and
- *  only when no other listing already gives that group a regular night. */
+ *  only when no other listing covers that group already. A group with
+ *  hand-picked event listings (Cincinnati Adventurers Guild) is curated on
+ *  purpose, for example leaving out holiday sessions, so it is skipped. */
 export function meetupFeedTargets(listings: Listing[]): Map<string, Listing> {
   const rootsBySlug = new Map<string, Listing[]>();
+  const curated = new Set<string>();
   for (const listing of listings) {
     const slug = meetupGroupSlug(listing.link);
-    if (!slug) continue;
-    rootsBySlug.set(slug, [...(rootsBySlug.get(slug) ?? []), listing]);
+    if (slug) {
+      rootsBySlug.set(slug, [...(rootsBySlug.get(slug) ?? []), listing]);
+      continue;
+    }
+    const eventGroup = listing.link.match(/meetup\.com\/([^/?#]+)\/events\/[^/?#]+/i);
+    if (eventGroup) curated.add(eventGroup[1].toLowerCase());
   }
   const targets = new Map<string, Listing>();
   for (const [slug, roots] of rootsBySlug) {
-    if (roots.length !== 1 || hasSetDay(roots[0])) continue;
+    if (curated.has(slug) || roots.length !== 1 || hasSetDay(roots[0])) continue;
     targets.set(slug, roots[0]);
   }
   return targets;
@@ -151,16 +187,15 @@ export function meetupEventsToListings(
   events: IcsEvent[],
   knownEventIds: Set<string>,
   now: number,
-): Listing[] {
-  return events
+): { items: Listing[]; complete: boolean } {
+  const upcoming = events
     .filter((e) => !e.cancelled && inWindow(e.start, now))
     .filter((e) => {
       const id = e.url ? meetupEventId(e.url) : null;
       return !id || !knownEventIds.has(id);
     })
-    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
-    .slice(0, MAX_EVENTS_PER_GROUP)
-    .map((e) => {
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const items = upcoming.slice(0, MAX_EVENTS_PER_GROUP).map((e) => {
       const eventId = (e.url && meetupEventId(e.url)) || e.uid.replace(/[^a-z0-9]/gi, "").slice(0, 40);
       return {
         id: `mu-${slug}-${eventId}`,
@@ -181,6 +216,7 @@ export function meetupEventsToListings(
         lng: group.lng,
       } satisfies Listing;
     });
+  return { items, complete: upcoming.length <= MAX_EVENTS_PER_GROUP };
 }
 
 export async function getMeetupFeedListings(listings: Listing[]): Promise<MeetupFeedResult> {
@@ -195,14 +231,16 @@ export async function getMeetupFeedListings(listings: Listing[]): Promise<Meetup
   const results = await Promise.all(
     [...targets].map(async ([slug, group]) => {
       const events = await fetchGroupIcs(slug);
-      return { group, items: meetupEventsToListings(group, slug, events, knownEventIds, now) };
+      return { group, ...meetupEventsToListings(group, slug, events, knownEventIds, now) };
     }),
   );
   const coveredIds = new Set<string>();
   const out: Listing[] = [];
-  for (const { group, items } of results) {
+  for (const { group, items, complete } of results) {
     if (items.length === 0) continue;
-    coveredIds.add(group.id);
+    // Keep the group's own "see Meetup" listing when it has more dates
+    // than we show, so it never looks like the group stops meeting.
+    if (complete) coveredIds.add(group.id);
     out.push(...items);
   }
   return { listings: out, coveredIds };

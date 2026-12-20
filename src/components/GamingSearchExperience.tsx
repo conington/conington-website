@@ -324,13 +324,16 @@ export function GamingSearchExperience({
     if (isLocal || !geo) return null;
     let best: { city: string; miles: number } | null = null;
     for (const area of COVERED_AREAS) {
+      // Only offer an area that actually shows listings at this radius,
+      // so "Show X" never lands on this same screen again.
+      if (!listingsNear(localListings, area, radiusMiles)) continue;
       const miles = haversineMiles(geo.lat, geo.lng, area.lat, area.lng);
       if (!best || miles < best.miles) best = { city: area.city, miles };
     }
     return best && best.miles <= NEAREST_AREA_MAX_MILES
       ? { city: best.city, miles: Math.round(best.miles) }
       : null;
-  }, [isLocal, geo]);
+  }, [isLocal, geo, localListings, radiusMiles]);
 
   const sharedListing = sharedId ? localListings.find((l) => l.id === sharedId) : undefined;
   const sharedRef = useRef<HTMLDivElement>(null);

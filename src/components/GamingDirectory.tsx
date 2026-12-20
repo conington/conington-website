@@ -441,9 +441,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           <p className="text-paper/70">
             Nothing here has a set day on the{" "}
             {view === "month" ? "Month" : "Week"} calendar right now.
-            {unscheduled.length > 0
-              ? " These stores and groups post their own schedules -- check their calendars below."
-              : ` Try ${view === "month" ? "Week" : "Month"} view, a different day, or check back later.`}
+            {` Try ${view === "month" ? "Week" : "Month"} view, a different day, or check back later.`}
+            {unscheduled.length > 0 &&
+              " Some stores and groups post their own schedules, so check their calendars below."}
           </p>
         )}
 

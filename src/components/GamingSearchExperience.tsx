@@ -581,9 +581,11 @@ export function GamingSearchExperience({
       >
         {/* Kept mounted while hidden, so filters the visitor set survive a
             search for an area we don't cover yet. */}
-        <div hidden={!isLocal}>
+        {/* Phones show the calendar and its buttons first and the conventions
+            after it; wider screens keep conventions on top. */}
+        <div hidden={!isLocal} className="flex flex-col">
             {localConventions.length > 0 && (
-              <div className="mb-10">
+              <div className="order-2 mt-10 sm:order-1 sm:mt-0 sm:mb-10">
                 <h2 className="font-display mb-4 text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
                   Conventions
                 </h2>
@@ -622,13 +624,15 @@ export function GamingSearchExperience({
               </div>
             )}
 
-            <GamingDirectory
-              listings={storeAndCommunityListings}
-              initial={initial}
-              allListings={localListings}
-            />
+            <div className="order-1 sm:order-2">
+              <GamingDirectory
+                listings={storeAndCommunityListings}
+                initial={initial}
+                allListings={localListings}
+              />
+            </div>
 
-            <p className="mt-6 font-mono text-xs text-paper/40">
+            <p className="order-3 mt-6 font-mono text-xs text-paper/40">
               {lastUpdatedText}
             </p>
         </div>

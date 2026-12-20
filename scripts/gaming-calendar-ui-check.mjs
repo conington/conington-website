@@ -60,6 +60,13 @@ async function loadCalendar(page, label) {
   check(cards >= 5, `${label}: listings render (${cards} found)`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, `${label}: nothing spills off the side (${overflow}px)`);
+  // Phones: the Week / Month / Map buttons come before the conventions list.
+  if (label === "phone") {
+    const mapBox = await page.getByRole("button", { name: "Map", exact: true }).boundingBox();
+    const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
+    if (mapBox && consBox) check(mapBox.y < consBox.y, `${label}: Map button sits above the conventions list`);
+    else check(Boolean(mapBox), `${label}: Map button shows`);
+  }
 }
 
 const browser = await chromium.launch();

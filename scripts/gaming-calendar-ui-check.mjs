@@ -146,6 +146,53 @@ try {
       skip(`${label}: Near me (not on the page yet)`);
     }
 
+    // Save, Add to calendar, Share, and filters kept in the link.
+    const sv = await browser.newContext({ ...vp, permissions: ["clipboard-read", "clipboard-write"], acceptDownloads: true });
+    const sp = await sv.newPage();
+    watchErrors(sp, `${label} saved`);
+    await sp.goto(CALENDAR, { waitUntil: "networkidle" });
+    const saveButtons = sp.getByRole("button", { name: "Save", exact: true });
+    if ((await saveButtons.count()) > 0) {
+      await saveButtons.first().click();
+      const savedToggle = sp.getByRole("button", { name: /^Saved \(\d+\)$/ });
+      check((await savedToggle.textContent())?.includes("(1)"), `${label}: Save adds to the Saved count`);
+      await sp.reload({ waitUntil: "networkidle" });
+      check((await savedToggle.textContent())?.includes("(1)"), `${label}: saved listings survive a reload`);
+      await savedToggle.click();
+      check((await sp.getByText(/your saved listings/i).count()) > 0, `${label}: Saved view lists them`);
+      check(/[?&]saved=1/.test(sp.url()), `${label}: Saved view is in the link`);
+      await sp.screenshot({ path: `${OUT}/${label}-saved.png` });
+
+      const addButton = sp.getByRole("button", { name: /add to calendar/i }).first();
+      await sp.goto(CALENDAR, { waitUntil: "networkidle" });
+      if (await addButton.count()) {
+        const [download] = await Promise.all([sp.waitForEvent("download"), addButton.click()]);
+        const body = await (await download.createReadStream()).toArray();
+        const text = Buffer.concat(body).toString("utf8");
+        check(download.suggestedFilename().endsWith(".ics") && /BEGIN:VEVENT[\s\S]*DTSTART/.test(text), `${label}: Add to calendar downloads a calendar file`);
+      } else {
+        skip(`${label}: Add to calendar (no dated listing showing)`);
+      }
+
+      const game = sp.locator("#game-type-filter");
+      if (vp.isMobile) await sp.getByRole("button", { name: /^filters/i }).click();
+      await game.selectOption("board");
+      await sp.waitForURL(/[?&]game=board/);
+      await sp.reload({ waitUntil: "networkidle" });
+      check((await game.inputValue()) === "board", `${label}: a shared link keeps its filters`);
+
+      const firstId = await sp.evaluate(() => {
+        const ids = JSON.parse(localStorage.getItem("conington-calendar-saved") || "[]");
+        return ids[0];
+      });
+      await sp.goto(`${CALENDAR}?listing=${encodeURIComponent(firstId)}`, { waitUntil: "networkidle" });
+      check((await sp.getByText(/shared with you/i).count()) > 0, `${label}: a shared listing link shows that listing`);
+      await sp.screenshot({ path: `${OUT}/${label}-shared-listing.png` });
+    } else {
+      skip(`${label}: Save, Add to calendar, Share (not on the page yet)`);
+    }
+    await sv.close();
+
     // Offline, once the app manifest and service worker are in.
     const off = await browser.newContext({ ...vp });
     const o = await off.newPage();

@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { GamingDirectory, ConventionCard, DistanceOriginContext } from "@/components/GamingDirectory";
+import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
+import { shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
@@ -123,21 +124,45 @@ type Props = {
   nowIso: string;
   asOfDay: string;
   lastUpdatedText: string;
+  /** Search, filters and shared listing read from the page URL. */
+  initial?: CalendarUrlState;
 };
+
+function listingsNear(
+  listings: Listing[],
+  coords: { lat: number; lng: number },
+  radius: number,
+): boolean {
+  return listings.some(
+    (l) =>
+      l.lat != null &&
+      l.lng != null &&
+      haversineMiles(coords.lat, coords.lng, l.lat, l.lng) <= radius,
+  );
+}
 
 export function GamingSearchExperience({
   localListings,
   nowIso,
   asOfDay,
   lastUpdatedText,
+  initial = {},
 }: Props) {
-  const [locationInput, setLocationInput] = useState(DEFAULT_LOCATION);
-  const [submitted, setSubmitted] = useState(DEFAULT_LOCATION);
-  const [radiusMiles, setRadiusMiles] = useState<number>(50);
+  const startLabel = initial.location?.label ?? DEFAULT_LOCATION;
+  const startRadius = initial.radius ?? 50;
+  const [locationInput, setLocationInput] = useState(startLabel);
+  const [submitted, setSubmitted] = useState(startLabel);
+  const [radiusMiles, setRadiusMiles] = useState<number>(startRadius);
   const [justUpdated, setJustUpdated] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(COVINGTON_KY);
-  const [isLocal, setIsLocal] = useState(true);
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(
+    initial.location ? { lat: initial.location.lat, lng: initial.location.lng } : COVINGTON_KY,
+  );
+  const [isLocal, setIsLocal] = useState(() =>
+    initial.location ? listingsNear(localListings, initial.location, startRadius) : true,
+  );
+  const [sharedId, setSharedId] = useState(initial.listing ?? null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [nearMeError, setNearMeError] = useState<string | null>(null);
   const [showAllConventions, setShowAllConventions] = useState(false);
@@ -162,6 +187,11 @@ export function GamingSearchExperience({
     }
     if (id !== requestId.current) return;
     setGeo(coords);
+    updateCalendarUrl(
+      coords && loc !== DEFAULT_LOCATION
+        ? { loc, lat: coords.lat.toFixed(4), lng: coords.lng.toFixed(4) }
+        : { loc: null, lat: null, lng: null },
+    );
 
     // "Local" means we actually have real hand-researched listings near the
     // searched point -- not a fixed radius around one city. This is what
@@ -178,14 +208,7 @@ export function GamingSearchExperience({
     radius: number,
     loc: string,
   ): boolean {
-    return coords
-      ? localListings.some(
-          (l) =>
-            l.lat != null &&
-            l.lng != null &&
-            haversineMiles(coords.lat, coords.lng, l.lat, l.lng) <= radius,
-        )
-      : isLocalByKeyword(loc);
+    return coords ? listingsNear(localListings, coords, radius) : isLocalByKeyword(loc);
   }
 
   // Uses the phone's own location instead of a typed town. Nothing is sent
@@ -204,6 +227,8 @@ export function GamingSearchExperience({
         if (id !== requestId.current) return;
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setGeo(coords);
+        // A visitor's own location never goes into the address bar.
+        updateCalendarUrl({ loc: null, lat: null, lng: null });
         setLocationInput("");
         setSubmitted(NEAR_ME_LABEL);
         setIsLocal(computeIsLocal(coords, radiusMiles, ""));
@@ -232,6 +257,7 @@ export function GamingSearchExperience({
 
   function handleReset() {
     requestId.current++;
+    updateCalendarUrl({ loc: null, lat: null, lng: null, r: null });
     setLoading(false);
     setLocating(false);
     setLocationInput(DEFAULT_LOCATION);
@@ -242,6 +268,28 @@ export function GamingSearchExperience({
     setNearMeError(null);
     setJustUpdated(true);
   }
+
+  useEffect(() => {
+    updateCalendarUrl({ r: radiusMiles === 50 ? null : String(radiusMiles) });
+  }, [radiusMiles]);
+
+  async function shareSearch() {
+    const result = await shareLink("CONington Gaming Calendar", window.location.href);
+    setShareNote(result === "copied" ? "Link copied" : result === "failed" ? "Couldn't share" : null);
+    setTimeout(() => setShareNote(null), 2500);
+  }
+
+  function closeShared() {
+    setSharedId(null);
+    updateCalendarUrl({ listing: null });
+  }
+
+  const sharedListing = sharedId ? localListings.find((l) => l.id === sharedId) : undefined;
+  const sharedRef = useRef<HTMLDivElement>(null);
+  // Someone opened a link to one listing: bring it into view.
+  useEffect(() => {
+    sharedRef.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   useEffect(() => {
     if (!justUpdated) return;
@@ -407,6 +455,38 @@ export function GamingSearchExperience({
             ? `Showing the local calendar within ${radiusMiles} miles of ${submitted}.`
             : `No listings yet near ${submitted}.`}
       </p>
+      <div className="mt-2 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={shareSearch}
+          className="font-mono text-xs tracking-widest text-paper/60 uppercase underline underline-offset-4 hover:text-pink"
+        >
+          Share this search
+        </button>
+        {shareNote && (
+          <span role="status" className="font-mono text-xs text-paper/60 uppercase">
+            {shareNote}
+          </span>
+        )}
+      </div>
+
+      {sharedListing && (
+        <div ref={sharedRef} className="mt-6 scroll-mt-4 border-4 border-pink p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="font-display text-lg tracking-[0.1em] text-pink uppercase">
+              Shared with you
+            </p>
+            <button
+              type="button"
+              onClick={closeShared}
+              className="font-mono text-xs tracking-widest text-paper/60 uppercase underline underline-offset-4 hover:text-pink"
+            >
+              Close
+            </button>
+          </div>
+          <ListingRow listing={sharedListing} isToday={false} />
+        </div>
+      )}
 
       {promoBanners.length > 0 && (
         <div
@@ -474,8 +554,8 @@ export function GamingSearchExperience({
                       key={listing.id}
                       className={
                         !showAllConventions && i >= PHONE_CONVENTION_LIMIT
-                          ? "hidden sm:flex sm:flex-col [&>a]:flex-1"
-                          : "flex flex-col [&>a]:flex-1"
+                          ? "hidden sm:flex sm:flex-col [&>div]:flex-1"
+                          : "flex flex-col [&>div]:flex-1"
                       }
                     >
                     <ConventionCard
@@ -503,7 +583,11 @@ export function GamingSearchExperience({
               </div>
             )}
 
-            <GamingDirectory listings={storeAndCommunityListings} />
+            <GamingDirectory
+              listings={storeAndCommunityListings}
+              initial={initial}
+              allListings={localListings}
+            />
 
             <p className="mt-6 font-mono text-xs text-paper/40">
               {lastUpdatedText}

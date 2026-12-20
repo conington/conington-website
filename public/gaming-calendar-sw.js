@@ -10,7 +10,7 @@
 //   background.
 // - Everything else (API routes, other sites, form posts): left alone.
 
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGE_CACHE = `calendar-page-${VERSION}`;
 // The offline page and icons live in their own cache that is never trimmed.
 const SHELL_CACHE = `calendar-shell-${VERSION}`;
@@ -84,8 +84,11 @@ async function trimAssets() {
 async function pageNetworkFirst(request) {
   const cache = await caches.open(PAGE_CACHE);
   const cached = await cache.match(PAGE_KEY);
+  // Only the plain calendar is saved for offline. A shared link with a
+  // search or filters in it is server-rendered for that view.
+  const plain = new URL(request.url).search === "";
   const network = fetch(request).then(async (response) => {
-    if (response.ok) await cache.put(PAGE_KEY, response.clone());
+    if (response.ok && plain) await cache.put(PAGE_KEY, response.clone());
     return response;
   });
   try {

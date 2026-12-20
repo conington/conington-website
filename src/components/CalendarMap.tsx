@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, LayerGroup } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Listing } from "@/data/gaming-listings";
@@ -16,7 +16,7 @@ function escapeHtml(text: string): string {
 }
 
 function safeHref(link: string): string | null {
-  if (link.startsWith("/")) return link;
+  if (/^\/(?!\/)/.test(link)) return link;
   return /^https:\/\//i.test(link) ? link : null;
 }
 
@@ -62,6 +62,7 @@ export function CalendarMap({
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
   const leaflet = useRef<typeof import("leaflet") | null>(null);
+  const [failed, setFailed] = useState(false);
 
   // Create the map once.
   useEffect(() => {
@@ -78,6 +79,8 @@ export function CalendarMap({
       map.current = m;
       // Draw the pins now that the map exists.
       box.current.dispatchEvent(new Event("calendar-map-ready"));
+    }).catch(() => {
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
@@ -133,6 +136,8 @@ export function CalendarMap({
 
   const pinned = listings.filter((l) => l.lat != null && l.lng != null).length;
 
+  if (failed) return <MapUnavailable />;
+
   return (
     <div>
       <div
@@ -146,5 +151,14 @@ export function CalendarMap({
         {pinned < listings.length && ` ${listings.length - pinned} more have no exact address yet.`}
       </p>
     </div>
+  );
+}
+
+export function MapUnavailable() {
+  return (
+    <p className="text-paper/70">
+      The map needs a connection. Try again once you have signal, or use Week
+      or Month view.
+    </p>
   );
 }

@@ -11,10 +11,25 @@ import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
 
 // The map only loads (with its library and tiles) when someone opens it.
-const CalendarMap = dynamic(() => import("@/components/CalendarMap").then((m) => m.CalendarMap), {
-  ssr: false,
-  loading: () => <p className="text-paper/60">Loading the map...</p>,
-});
+// If the map's code can't load (offline, or an old page after a new
+// release), say so instead of breaking the calendar.
+const CalendarMap = dynamic(
+  () =>
+    import("@/components/CalendarMap")
+      .then((m) => m.CalendarMap)
+      .catch(() => function MapOffline() {
+        return (
+          <p className="text-paper/70">
+            The map needs a connection. Try again once you have signal, or use
+            Week or Month view.
+          </p>
+        );
+      }),
+  {
+    ssr: false,
+    loading: () => <p className="text-paper/60">Loading the map...</p>,
+  },
+);
 
 // The point distances are measured from: the searched town or ZIP, or the
 // visitor's own location after "Near me". Null hides the distance line.

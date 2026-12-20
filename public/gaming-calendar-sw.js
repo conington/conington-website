@@ -12,6 +12,8 @@
 
 const VERSION = "v1";
 const PAGE_CACHE = `calendar-page-${VERSION}`;
+// The offline page and icons live in their own cache that is never trimmed.
+const SHELL_CACHE = `calendar-shell-${VERSION}`;
 const ASSET_CACHE = `calendar-assets-${VERSION}`;
 const PAGE_KEY = "/gaming-calendar";
 const OFFLINE_URL = "/gaming-calendar-app/offline.html";
@@ -21,7 +23,7 @@ const MAX_ASSETS = 150;
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(ASSET_CACHE)
+      .open(SHELL_CACHE)
       .then((cache) =>
         cache.addAll([
           OFFLINE_URL,
@@ -40,7 +42,10 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("calendar-") && k !== PAGE_CACHE && k !== ASSET_CACHE)
+            .filter(
+              (k) =>
+                k.startsWith("calendar-") && k !== PAGE_CACHE && k !== ASSET_CACHE && k !== SHELL_CACHE,
+            )
             .map((k) => caches.delete(k)),
         ),
       )
@@ -56,23 +61,45 @@ function isCacheFirstAsset(url) {
   return url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/gaming-calendar-app/");
 }
 
+// Keeps the asset cache under MAX_ASSETS, oldest first, but never drops a
+// file the saved calendar page itself uses, so the offline copy always has
+// its scripts, styles and images.
 async function trimAssets() {
   const cache = await caches.open(ASSET_CACHE);
   const keys = await cache.keys();
-  for (let i = 0; i < keys.length - MAX_ASSETS; i++) await cache.delete(keys[i]);
+  if (keys.length <= MAX_ASSETS) return;
+  let pageHtml = "";
+  const page = await (await caches.open(PAGE_CACHE)).match(PAGE_KEY);
+  if (page) pageHtml = (await page.text()).replace(/&amp;/g, "&");
+  let excess = keys.length - MAX_ASSETS;
+  for (const request of keys) {
+    if (excess <= 0) break;
+    const url = new URL(request.url);
+    if (pageHtml && pageHtml.includes(url.pathname + url.search)) continue;
+    await cache.delete(request);
+    excess--;
+  }
 }
 
 async function pageNetworkFirst(request) {
   const cache = await caches.open(PAGE_CACHE);
-  try {
-    const response = await Promise.race([
-      fetch(request),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), NETWORK_TIMEOUT_MS)),
-    ]);
+  const cached = await cache.match(PAGE_KEY);
+  const network = fetch(request).then(async (response) => {
     if (response.ok) await cache.put(PAGE_KEY, response.clone());
     return response;
+  });
+  try {
+    // With no saved copy, wait as long as the network takes: a slow
+    // connection is not the same as no connection.
+    if (!cached) return await network;
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS);
+    });
+    const response = await Promise.race([network, timeout]);
+    clearTimeout(timer);
+    return response || cached;
   } catch {
-    const cached = await cache.match(PAGE_KEY);
     if (cached) return cached;
     const offline = await caches.match(OFFLINE_URL);
     return offline || Response.error();

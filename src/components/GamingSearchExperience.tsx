@@ -50,6 +50,9 @@ const LOCAL_TERMS = [
   "bryant",
   "sherwood",
   "hot springs",
+  "pittsburgh",
+  "monroeville",
+  "squirrel hill",
 ];
 
 function isLocalByKeyword(raw: string): boolean {
@@ -62,7 +65,10 @@ function isLocalByKeyword(raw: string): boolean {
       zip.startsWith("45") ||
       zip.startsWith("37") ||
       zip.startsWith("71") ||
-      zip.startsWith("72"))
+      zip.startsWith("72") ||
+      zip.startsWith("150") ||
+      zip.startsWith("151") ||
+      zip.startsWith("152"))
   )
     return true;
   return LOCAL_TERMS.some((t) => q.includes(t));
@@ -82,7 +88,10 @@ const KNOWN_CITIES = [
   "Lexington",
   "Nashville",
   "Little Rock",
+  "Pittsburgh",
 ];
+
+const REAL_NEAR_MISSES = new Set(["pittsburg"]);
 
 function levenshtein(a: string, b: string): number {
   const dp: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
@@ -108,6 +117,9 @@ function correctCityTypo(raw: string): string {
   const [firstPart, ...rest] = trimmed.split(",");
   const candidate = firstPart.trim();
   if (!candidate || /^\d/.test(candidate)) return trimmed; // skip ZIPs
+  // Real towns one letter off a covered city (Pittsburg, KS/CA/TX) are
+  // not typos.
+  if (REAL_NEAR_MISSES.has(candidate.toLowerCase())) return trimmed;
 
   let best: { city: string; dist: number } | null = null;
   for (const city of KNOWN_CITIES) {
@@ -518,7 +530,7 @@ export function GamingSearchExperience({
               We haven&rsquo;t researched gaming listings for {submitted} yet
               -- check back soon. Right now we cover Covington, Cincinnati,
               Columbus, Indianapolis, Louisville, Dayton, Lexington,
-              Nashville, and Little Rock.
+              Nashville, Little Rock, and Pittsburgh.
             </p>
           </div>
         )}

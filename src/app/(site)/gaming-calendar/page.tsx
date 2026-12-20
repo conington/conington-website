@@ -255,9 +255,13 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
               </p>
               <div className="mt-4">
                 <ClaimListingForm
-                  listings={LISTINGS.filter((l) => !l.coningtonHosted).map((l) => ({
+                  listings={LISTINGS.filter(
+                    (l) => !l.coningtonHosted && datedEventIsCurrent(l.endDate ?? l.date, today),
+                  ).map((l) => ({
                     id: l.id,
-                    label: `${l.name} (${l.city})`,
+                    name: l.name,
+                    city: l.city,
+                    schedule: l.schedule,
                   }))}
                 />
               </div>

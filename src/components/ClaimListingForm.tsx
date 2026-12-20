@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { FORMSUBMIT_URL } from "@/components/SuggestListingForm";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -12,8 +12,29 @@ const LABEL = "font-display uppercase tracking-wide text-paper/70";
 // For a host to claim their listing, or anyone to report a change (new
 // night, new venue, closed). Goes to the same inbox as new listings, and
 // is checked by hand before anything on the calendar changes.
-export function ClaimListingForm({ listings }: { listings: { id: string; label: string }[] }) {
+type ClaimOption = { id: string; name: string; city: string; schedule: string };
+
+// "Name (City)", plus the schedule when two listings share that, plus the
+// id if they still match, so every option names exactly one listing.
+export function claimLabels(listings: ClaimOption[]): { id: string; label: string }[] {
+  const base = (l: ClaimOption) => `${l.name} (${l.city})`;
+  const count = (labels: string[]) =>
+    labels.reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<string, number>());
+  const first = listings.map(base);
+  const firstCounts = count(first);
+  const second = listings.map((l, i) =>
+    firstCounts.get(first[i])! > 1 ? `${first[i]} -- ${l.schedule.slice(0, 60)}` : first[i],
+  );
+  const secondCounts = count(second);
+  return listings.map((l, i) => ({
+    id: l.id,
+    label: secondCounts.get(second[i])! > 1 ? `${second[i]} [${l.id}]` : second[i],
+  }));
+}
+
+export function ClaimListingForm({ listings: options }: { listings: ClaimOption[] }) {
   const [status, setStatus] = useState<Status>("idle");
+  const listings = useMemo(() => claimLabels(options), [options]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

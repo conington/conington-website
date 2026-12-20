@@ -15,12 +15,12 @@ type QuickLink = {
 const QUICK_LINKS: QuickLink[] = [
   { label: "On tonight", kind: "tonight", param: ["tonight", "1"], href: "/gaming-calendar?tonight=1#calendar", primary: true },
   { label: "New players welcome", kind: "new", param: ["new", "1"], href: "/gaming-calendar?new=1#calendar" },
-  { label: "Map", kind: "map", param: ["view", "map"], href: "/gaming-calendar?view=map#calendar" },
+  { label: "Map", kind: "map", href: "/gaming-calendar#calendar-map" },
   { label: "Add your game", href: "#add-listing" },
 ];
 
 function openQuick(event: MouseEvent<HTMLAnchorElement>, link: QuickLink) {
-  if (!link.kind || !link.param) return;
+  if (!link.kind) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
   event.preventDefault();
   // The calendar keeps the visitor's search and switches in place. It
@@ -36,8 +36,8 @@ function openQuick(event: MouseEvent<HTMLAnchorElement>, link: QuickLink) {
   }
   // No calendar on screen: reload with the filter added to the current search.
   const url = new URL(window.location.href);
-  url.searchParams.set(link.param[0], link.param[1]);
-  url.hash = "calendar";
+  if (link.param) url.searchParams.set(link.param[0], link.param[1]);
+  url.hash = link.kind === "map" ? "calendar-map" : "calendar";
   window.location.assign(url.toString());
 }
 

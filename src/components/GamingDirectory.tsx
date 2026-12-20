@@ -299,8 +299,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   const shownListings = mode === "saved" ? savedListings : mode === "tonight" ? tonightListings : filtered;
   const mapFallback = !shownListings.some((l) => l.lat != null && l.lng != null);
   const mapListings = useMemo(
-    () => (mapFallback ? (allListings ?? listings) : shownListings),
-    [mapFallback, allListings, listings, shownListings],
+    // Conventions have their own list on the page, so the fallback leaves them out.
+    () => (mapFallback ? listings : shownListings),
+    [mapFallback, listings, shownListings],
   );
   const inMapView = useMemo(() => {
     if (!mapIds) return [];

@@ -142,6 +142,35 @@ try {
     await fp.screenshot({ path: `${OUT}/${label}-uncovered.png` });
     await far.close();
 
+    // Opened on an uncovered city, then switched to a covered one: the map
+    // was built while hidden and must still size itself and show its pins.
+    const hid = await browser.newContext({ ...vp });
+    const hp = await hid.newPage();
+    watchErrors(hp, `${label} hidden map`);
+    await hp.goto(`${CALENDAR}?loc=Chicago%2C%20IL&lat=41.8781&lng=-87.6298`, { waitUntil: "networkidle" });
+    const showNearest = hp.getByRole("button", { name: /^show /i }).first();
+    if ((await showNearest.count()) > 0 && (await showNearest.isVisible())) {
+      await hp.route("**/api/geocode*", (route) =>
+        route.fulfill({ json: { found: true, lat: 39.7684, lng: -86.1581 } }),
+      );
+      await showNearest.click();
+      await hp.waitForTimeout(2500);
+      const ok = await hp.evaluate(() => {
+        const box = document.querySelector("#calendar-map .leaflet-container")?.getBoundingClientRect();
+        if (!box || box.width < 100) return false;
+        const pins = [...document.querySelectorAll("#calendar-map path.leaflet-interactive")];
+        const inside = pins.filter((p) => {
+          const r = p.getBoundingClientRect();
+          return r.left >= box.left - 2 && r.right <= box.right + 2 && r.top >= box.top - 2 && r.bottom <= box.bottom + 2;
+        });
+        return pins.length > 0 && inside.length >= Math.ceil(pins.length / 2);
+      });
+      check(ok, `${label}: map built while hidden still shows its pins`);
+    } else {
+      skip(`${label}: hidden map (no closest-area button)`);
+    }
+    await hid.close();
+
     // Near me, with location allowed and refused.
     const nearMeProbe = await browser.newContext({ ...vp });
     const probe = await nearMeProbe.newPage();

@@ -36,10 +36,11 @@ export async function generateMetadata({ params }: PageProps<"/gaming-calendar/[
   };
 }
 
-function milesFrom(area: CoveredArea, l: Listing): number {
-  return l.lat == null || l.lng == null
-    ? Number.POSITIVE_INFINITY
-    : haversineMiles(area.lat, area.lng, l.lat, l.lng);
+// Within range of the city, by distance when the listing has coordinates.
+// One with no exact address counts when its own city is this city.
+function isNear(area: CoveredArea, l: Listing, miles: number): boolean {
+  if (l.lat != null && l.lng != null) return haversineMiles(area.lat, area.lng, l.lat, l.lng) <= miles;
+  return l.city.trim().toLowerCase().startsWith(area.city.toLowerCase());
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -68,7 +69,7 @@ export default async function CityGuidePage({ params }: PageProps<"/gaming-calen
 
   const all = await getCalendarListings();
   const byName = (a: Listing, b: Listing) => a.name.localeCompare(b.name);
-  const local = all.filter((l) => l.category !== "convention" && milesFrom(area, l) <= LOCAL_MILES);
+  const local = all.filter((l) => l.category !== "convention" && isNear(area, l, LOCAL_MILES));
 
   const weekly = DAYS.map((day) => ({
     day,
@@ -88,7 +89,7 @@ export default async function CityGuidePage({ params }: PageProps<"/gaming-calen
     .slice(0, 12);
   const ongoing = local.filter((l) => !l.date && !l.monthlyOn && !l.days?.length).sort(byName);
   const conventions = all
-    .filter((l) => l.category === "convention" && milesFrom(area, l) <= CONVENTION_MILES)
+    .filter((l) => l.category === "convention" && isNear(area, l, CONVENTION_MILES))
     .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 
   const placeCount = new Set(local.map((l) => l.venue ?? l.name)).size;

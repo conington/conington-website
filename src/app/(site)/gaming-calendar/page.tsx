@@ -8,6 +8,7 @@ import { SuggestListingForm } from "@/components/SuggestListingForm";
 import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { getScrapedEvents } from "@/lib/scraped-events";
+import { parseCalendarParams } from "@/lib/calendar-url";
 import { COMMUNITY_EVENTS, type EventItem } from "@/lib/community-events";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
@@ -126,8 +127,10 @@ function communityEventToListing(event: EventItem): Listing {
   };
 }
 
-export default async function GamingCalendarPage() {
+export default async function GamingCalendarPage({ searchParams }: PageProps<"/gaming-calendar">) {
   await connection();
+  // Search and filters from a shared link, so it opens on the same view.
+  const initial = parseCalendarParams(await searchParams);
   const scrapedEvents = await getScrapedEvents();
   const today = easternCalendarDay();
   const listings = [
@@ -195,6 +198,7 @@ export default async function GamingCalendarPage() {
           nowIso={now.toISOString()}
           asOfDay={today}
           lastUpdatedText={lastUpdatedText}
+          initial={initial}
         />
       </div>
 

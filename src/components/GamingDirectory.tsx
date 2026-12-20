@@ -1,7 +1,10 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useSavedListings } from "@/lib/calendar-saved";
+import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
+import { ListingActions } from "@/components/ListingActions";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
 
@@ -18,6 +21,11 @@ function useDistanceLabel(listing: Listing): string | null {
 
 type GamingDirectoryProps = {
   listings: Listing[];
+  /** Filters read from the page URL, so a shared link opens the same view. */
+  initial?: CalendarUrlState;
+  /** Everything on the page, conventions included, for the Saved list --
+   *  saved listings show regardless of distance or filters. */
+  allListings?: Listing[];
 };
 
 // No "Conventions" option here -- conventions get their own always-visible
@@ -91,12 +99,34 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
   return Boolean(listing.days?.includes(day));
 }
 
-export function GamingDirectory({ listings }: GamingDirectoryProps) {
-  const [view, setView] = useState<"week" | "month">("week");
-  const [category, setCategory] = useState<ListingCategory | "all">("all");
-  const [gameType, setGameType] = useState<GameType | "all">("all");
-  const [larpType, setLarpType] = useState<LarpType | "all">("all");
-  const [dayFilter, setDayFilter] = useState<Day | "all">("all");
+export function GamingDirectory({ listings, initial = {}, allListings }: GamingDirectoryProps) {
+  const [view, setView] = useState<"week" | "month">(initial.view ?? "week");
+  const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
+  const [gameType, setGameType] = useState<GameType | "all">(initial.gameType ?? "all");
+  const [larpType, setLarpType] = useState<LarpType | "all">(initial.larpType ?? "all");
+  const [dayFilter, setDayFilter] = useState<Day | "all">(initial.day ?? "all");
+  const [savedOnly, setSavedOnly] = useState(initial.savedOnly ?? false);
+  const { ids: savedIds } = useSavedListings();
+
+  // Keep the filters in the address bar so "Share this search" and the
+  // browser's own share button send the same view.
+  // Skip the first run: a saved offline copy served for a shared link
+  // starts from defaults, and must not wipe the link's filters.
+  const filtersSynced = useRef(false);
+  useEffect(() => {
+    if (!filtersSynced.current) {
+      filtersSynced.current = true;
+      return;
+    }
+    updateCalendarUrl({
+      type: category === "all" ? null : category,
+      game: gameType === "all" ? null : gameType,
+      larp: larpType === "all" ? null : larpType,
+      day: dayFilter === "all" ? null : dayFilter.toLowerCase(),
+      view: view === "week" ? null : view,
+      saved: savedOnly ? "1" : null,
+    });
+  }, [category, gameType, larpType, dayFilter, view, savedOnly]);
   // Phones start with the filters folded away so the calendar is the first
   // thing on screen. Tablet and up always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -119,6 +149,11 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
       return true;
     });
   }, [listings, category, gameType, larpType, dayFilter]);
+
+  const savedListings = useMemo(
+    () => (allListings ?? listings).filter((l) => savedIds.includes(l.id)).sort(byConingtonThenName),
+    [allListings, listings, savedIds],
+  );
 
   // Whether a listing actually lands somewhere on the calendar grid AS
   // CURRENTLY SHOWN (this specific week, or this specific month) --
@@ -319,6 +354,17 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
             })}
           </div>
 
+          <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSavedOnly((on) => !on)}
+            aria-pressed={savedOnly}
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+              savedOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            }`}
+          >
+            Saved ({savedListings.length})
+          </button>
           <div className="flex gap-1 border-2 border-ink">
             <button
               type="button"
@@ -339,19 +385,40 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
               Month
             </button>
           </div>
+          </div>
         </div>
       </div>
 
       {/* Results */}
       <div className="mt-10">
-        {filtered.length === 0 && (
+        {savedOnly && savedListings.length === 0 && (
+          <p className="text-paper/70">
+            Nothing saved yet. Tap Save on any listing and it will show up
+            here on this device.
+          </p>
+        )}
+
+        {savedOnly && savedListings.length > 0 && (
+          <div>
+            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+              Your saved listings
+            </h2>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              {savedListings.map((item) => (
+                <ListingRow key={item.id} listing={item} isToday={false} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!savedOnly && filtered.length === 0 && (
           <p className="text-paper/60">
             Nothing matches those filters. Try clearing the search or picking
             a different day.
           </p>
         )}
 
-        {filtered.length > 0 && !hasScheduledItems && (
+        {!savedOnly && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
             None of these have a set day on the{" "}
             {view === "month" ? "Month" : "Week"} calendar right now -- try{" "}
@@ -360,7 +427,8 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
           </p>
         )}
 
-        {hasScheduledItems &&
+        {!savedOnly &&
+          hasScheduledItems &&
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
           ) : (
@@ -727,12 +795,13 @@ export function ListingRow({
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
   return (
+    <div className="relative flex flex-col">
     <a
       href={listing.link}
       {...(listing.link.startsWith("/")
         ? {}
         : { target: "_blank" as const, rel: "noopener noreferrer" })}
-      className={`cut-corners group relative flex flex-col border-2 bg-paper p-4 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
+      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper p-4 pb-14 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
         isToday ? "pr-20" : ""
       } ${spotlighted ? "border-pink border-l-8" : "border-ink"}`}
     >
@@ -770,6 +839,10 @@ export function ListingRow({
         {listing.cost}
       </p>
     </a>
+    <div className="absolute right-4 bottom-4 left-4">
+      <ListingActions listing={listing} />
+    </div>
+    </div>
   );
 }
 
@@ -801,12 +874,13 @@ export function ConventionCard({
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
   return (
+    <div className="relative flex flex-col">
     <a
       href={listing.link}
       {...(listing.link.startsWith("/")
         ? {}
         : { target: "_blank" as const, rel: "noopener noreferrer" })}
-      className={`cut-corners group relative flex flex-col border-2 bg-paper p-3 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
+      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper p-3 pb-12 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
         isToday ? "pr-14" : ""
       } ${spotlighted ? "border-pink border-l-6" : "border-ink"}`}
     >
@@ -840,5 +914,9 @@ export function ConventionCard({
         <CostLine cost={listing.cost} />
       </p>
     </a>
+    <div className="absolute right-3 bottom-3 left-3">
+      <ListingActions listing={listing} compact />
+    </div>
+    </div>
   );
 }

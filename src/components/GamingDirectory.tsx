@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSavedListings } from "@/lib/calendar-saved";
-import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
+import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
 import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
 import { ListingActions } from "@/components/ListingActions";
@@ -155,6 +155,25 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       new: beginnerOnly ? "1" : null,
     });
   }, [category, gameType, larpType, dayFilter, view, savedOnly, tonightOnly, beginnerOnly]);
+  // The quick links at the top of the page switch the view in place, so the
+  // visitor's location and other filters stay as they are.
+  useEffect(() => {
+    const onQuick = (event: Event) => {
+      const kind = (event as CustomEvent<CalendarQuickKind>).detail;
+      if (kind === "tonight") {
+        setTonightOnly(true);
+        setSavedOnly(false);
+      } else if (kind === "new") setBeginnerOnly(true);
+      else if (kind === "map") {
+        setView("map");
+        setTonightOnly(false);
+        setSavedOnly(false);
+      } else return;
+      event.preventDefault();
+    };
+    window.addEventListener(CALENDAR_QUICK_EVENT, onQuick);
+    return () => window.removeEventListener(CALENDAR_QUICK_EVENT, onQuick);
+  }, []);
   // Phones start with the filters folded away so the calendar is the first
   // thing on screen. Tablet and up always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false);

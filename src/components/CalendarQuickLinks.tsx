@@ -1,0 +1,61 @@
+"use client";
+
+import type { MouseEvent } from "react";
+import { CALENDAR_QUICK_EVENT, type CalendarQuickKind } from "@/lib/calendar-url";
+
+type QuickLink = {
+  label: string;
+  /** Turns this filter on in the calendar below. Missing for plain links. */
+  kind?: CalendarQuickKind;
+  param?: [string, string];
+  href: string;
+  primary?: boolean;
+};
+
+const QUICK_LINKS: QuickLink[] = [
+  { label: "On tonight", kind: "tonight", param: ["tonight", "1"], href: "/gaming-calendar?tonight=1#calendar", primary: true },
+  { label: "New players welcome", kind: "new", param: ["new", "1"], href: "/gaming-calendar?new=1#calendar" },
+  { label: "Map", kind: "map", param: ["view", "map"], href: "/gaming-calendar?view=map#calendar" },
+  { label: "Add your game", href: "#add-listing" },
+];
+
+function openQuick(event: MouseEvent<HTMLAnchorElement>, link: QuickLink) {
+  if (!link.kind || !link.param) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  // The calendar keeps the visitor's search and switches in place. It
+  // cancels the event to say it handled it.
+  const handled = !window.dispatchEvent(
+    new CustomEvent(CALENDAR_QUICK_EVENT, { detail: link.kind, cancelable: true }),
+  );
+  if (handled) {
+    document.getElementById("calendar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  // No calendar on screen: reload with the filter added to the current search.
+  const url = new URL(window.location.href);
+  url.searchParams.set(link.param[0], link.param[1]);
+  url.hash = "calendar";
+  window.location.assign(url.toString());
+}
+
+export function CalendarQuickLinks() {
+  return (
+    <nav aria-label="Jump to" className="mt-5 flex flex-wrap gap-3">
+      {QUICK_LINKS.map((link) => (
+        <a
+          key={link.label}
+          href={link.href}
+          onClick={(event) => openQuick(event, link)}
+          className={
+            link.primary
+              ? "border-2 border-pink bg-pink px-3 py-1.5 font-display text-lg tracking-[0.12em] text-ink uppercase hover:border-paper hover:bg-paper sm:px-4 sm:py-2 sm:text-xl"
+              : "border-2 border-paper px-3 py-1.5 font-display text-lg tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink sm:px-4 sm:py-2 sm:text-xl"
+          }
+        >
+          {link.label}
+        </a>
+      ))}
+    </nav>
+  );
+}

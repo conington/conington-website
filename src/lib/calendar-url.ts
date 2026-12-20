@@ -94,3 +94,7 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
     return "failed";
   }
 }
+
+/** Quick links at the top of the calendar page ask the calendar below to switch views. */
+export const CALENDAR_QUICK_EVENT = "gaming-calendar:quick";
+export type CalendarQuickKind = "tonight" | "new" | "map";

@@ -10,7 +10,7 @@ import dynamic from "next/dynamic";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
 
-// The map only loads (with its library and tiles) when someone opens it.
+// The map sits at the top of the calendar and loads in the browser only.
 // If the map's code can't load (offline, or an old page after a new
 // release), say so instead of breaking the calendar.
 const CalendarMap = dynamic(
@@ -123,7 +123,10 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
 }
 
 export function GamingDirectory({ listings, initial = {}, allListings }: GamingDirectoryProps) {
-  const [view, setView] = useState<"week" | "month" | "map">(initial.view ?? "week");
+  // The map is always on top now, so an old "view=map" link opens the week.
+  const [view, setView] = useState<"week" | "month">(initial.view === "month" ? "month" : "week");
+  const [mapIds, setMapIds] = useState<string[] | null>(null);
+  const [mapListOpen, setMapListOpen] = useState(false);
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
   const [gameType, setGameType] = useState<GameType | "all">(initial.gameType ?? "all");
   const [larpType, setLarpType] = useState<LarpType | "all">(initial.larpType ?? "all");
@@ -164,11 +167,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         setTonightOnly(true);
         setSavedOnly(false);
       } else if (kind === "new") setBeginnerOnly(true);
-      else if (kind === "map") {
-        setView("map");
-        setTonightOnly(false);
-        setSavedOnly(false);
-      } else return;
+      else if (kind !== "map") return;
       event.preventDefault();
     };
     window.addEventListener(CALENDAR_QUICK_EVENT, onQuick);
@@ -294,6 +293,23 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     return false;
   }
 
+  // The map shows what the calendar below shows. If that is nothing (a
+  // tight filter, nothing saved yet), it shows every listing in the area
+  // instead, so it is never an empty map.
+  const shownListings = mode === "saved" ? savedListings : mode === "tonight" ? tonightListings : filtered;
+  const mapFallback = !shownListings.some((l) => l.lat != null && l.lng != null);
+  const mapListings = useMemo(
+    () => (mapFallback ? (allListings ?? listings) : shownListings),
+    [mapFallback, allListings, listings, shownListings],
+  );
+  const inMapView = useMemo(() => {
+    if (!mapIds) return [];
+    const ids = new Set(mapIds);
+    const miles = (l: Listing) =>
+      origin && l.lat != null && l.lng != null ? haversineMiles(origin.lat, origin.lng, l.lat, l.lng) : 0;
+    return mapListings.filter((l) => ids.has(l.id)).sort((a, b) => miles(a) - miles(b) || a.name.localeCompare(b.name));
+  }, [mapIds, mapListings, origin]);
+
   // Some filters (LARP, Miniatures/Wargaming, Cosplay especially) can match
   // a set of listings where NONE of them land anywhere on the default
   // Week/Month view -- every venue just says "see store calendar," or the
@@ -303,11 +319,50 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // empty calendar in that case and show a plain message instead.
   const hasScheduledItems = useMemo(() => {
     const now = new Date();
-    return filtered.some((l) => occursInCurrentView(l, view === "map" ? "month" : view, now));
+    return filtered.some((l) => occursInCurrentView(l, view, now));
   }, [filtered, view]);
 
   return (
     <div>
+      {/* Map first: pins for everything below, and a short list that
+          follows the map as it moves. */}
+      <section id="calendar-map" aria-label="Map" className="mb-6 scroll-mt-4">
+        <CalendarMap
+          listings={mapListings}
+          origin={origin}
+          onVisibleChange={setMapIds}
+          className="h-[42vh] min-h-[260px] max-h-[480px]"
+        />
+        {mapFallback && mapListings.length > 0 && (
+          <p className="mt-2 font-mono text-xs text-paper/60">
+            {mode === "saved"
+              ? "Nothing saved yet, so the map shows everything near you."
+              : "Nothing on the map matches that, so it shows everything near you."}
+          </p>
+        )}
+        {inMapView.length > 0 && (
+          <div className="mt-4">
+            <h2 className="font-display text-xl tracking-[0.1em] text-pink uppercase">
+              On this map ({inMapView.length})
+            </h2>
+            <ul className="mt-2 divide-y divide-paper/15 border-y border-paper/15">
+              {(mapListOpen ? inMapView : inMapView.slice(0, MAP_LIST_LIMIT)).map((l) => (
+                <MapListItem key={l.id} listing={l} />
+              ))}
+            </ul>
+            {inMapView.length > MAP_LIST_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setMapListOpen((open) => !open)}
+                className="font-display mt-3 border-2 border-paper px-4 py-1.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+              >
+                {mapListOpen ? "Show fewer" : `Show ${inMapView.length - MAP_LIST_LIMIT} more`}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Controls */}
       <div className="flex flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
@@ -509,15 +564,6 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             >
               Month
             </button>
-            <button
-              type="button"
-              onClick={() => setView("map")}
-              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
-                view === "map" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
-              }`}
-            >
-              Map
-            </button>
           </div>
           </div>
         </div>
@@ -572,11 +618,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </p>
         )}
 
-        {mode === "calendar" && view === "map" && filtered.length > 0 && (
-          <CalendarMap listings={filtered} origin={origin} />
-        )}
-
-        {mode === "calendar" && view !== "map" && filtered.length > 0 && !hasScheduledItems && (
+        {mode === "calendar" && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
             Nothing here has a set day on the{" "}
             {view === "month" ? "Month" : "Week"} calendar right now.
@@ -587,7 +629,6 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         )}
 
         {mode === "calendar" &&
-          view !== "map" &&
           hasScheduledItems &&
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
@@ -595,7 +636,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
 
-        {mode === "calendar" && view !== "map" && unscheduled.length > 0 && (
+        {mode === "calendar" && unscheduled.length > 0 && (
           <OngoingList listings={unscheduled} />
         )}
       </div>
@@ -1005,6 +1046,30 @@ function isSameLocalDay(a: Date, b: Date) {
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
+  );
+}
+
+const MAP_LIST_LIMIT = 5;
+
+function MapListItem({ listing }: { listing: Listing }) {
+  const distance = useDistanceLabel(listing);
+  const external = !listing.link.startsWith("/");
+  return (
+    <li className="py-2">
+      <a
+        href={listing.link}
+        {...(external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {})}
+        className="group block"
+      >
+        <span className="font-display text-lg tracking-wide text-paper uppercase group-hover:text-pink">
+          {listing.name}
+        </span>
+        <span className="block text-sm text-paper/70">
+          {listing.schedule}
+          {distance ? ` · ${distance}` : ` · ${listing.city}`}
+        </span>
+      </a>
+    </li>
   );
 }
 

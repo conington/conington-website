@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import type { Listing } from "@/data/gaming-listings";
 
 // The calendar's map view: one pin per place, on free OpenStreetMap tiles
-// (no key). Loaded only in the browser, and only when someone opens Map.
+// (no key). Loaded only in the browser.
 
 const PINK = "#ea4383";
 const INK = "#000000";
@@ -54,15 +54,37 @@ function popupHtml(items: Listing[]): string {
 export function CalendarMap({
   listings,
   origin,
+  onVisibleChange,
+  className = "h-[60vh] min-h-[320px]",
 }: {
   listings: Listing[];
   origin: { lat: number; lng: number } | null;
+  /** Called with the ids of the listings inside the map's view after each pan or zoom. */
+  onVisibleChange?: (ids: string[]) => void;
+  className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
   const leaflet = useRef<typeof import("leaflet") | null>(null);
   const [failed, setFailed] = useState(false);
+  // The latest listings and callback, for the map's own move handler.
+  const latest = useRef({ listings, onVisibleChange });
+  useEffect(() => {
+    latest.current = { listings, onVisibleChange };
+  });
+
+  function reportVisible() {
+    const m = map.current;
+    const { listings: current, onVisibleChange: report } = latest.current;
+    if (!m || !report) return;
+    const bounds = m.getBounds();
+    report(
+      current
+        .filter((l) => l.lat != null && l.lng != null && bounds.contains([l.lat, l.lng]))
+        .map((l) => l.id),
+    );
+  }
 
   // Create the map once.
   useEffect(() => {
@@ -77,6 +99,7 @@ export function CalendarMap({
       }).addTo(m);
       layer.current = L.layerGroup().addTo(m);
       map.current = m;
+      m.on("moveend", reportVisible);
       // Draw the pins now that the map exists.
       box.current.dispatchEvent(new Event("calendar-map-ready"));
     }).catch(() => {
@@ -128,6 +151,7 @@ export function CalendarMap({
       if (points.length === 0) m.setView([39.0837, -84.5086], 9);
       else if (points.length === 1) m.setView(points[0], 12);
       else m.fitBounds(L.latLngBounds(points), { padding: [24, 24], maxZoom: 13 });
+      reportVisible();
     }
     draw();
     el.addEventListener("calendar-map-ready", draw);
@@ -144,7 +168,7 @@ export function CalendarMap({
         ref={box}
         role="region"
         aria-label="Map of game nights and stores"
-        className="relative z-0 h-[60vh] min-h-[320px] w-full border-2 border-paper"
+        className={`relative z-0 w-full border-2 border-paper ${className}`}
       />
       <p className="mt-2 font-mono text-xs text-paper/60">
         {pinned} {pinned === 1 ? "listing" : "listings"} on the map. Tap a pin for details.

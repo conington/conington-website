@@ -60,12 +60,13 @@ async function loadCalendar(page, label) {
   check(cards >= 5, `${label}: listings render (${cards} found)`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, `${label}: nothing spills off the side (${overflow}px)`);
-  // Phones: the Week / Month / Map buttons come before the conventions list.
+  // Phones: the map and calendar buttons come before the conventions list.
   if (label === "phone") {
-    const mapBox = await page.getByRole("button", { name: "Map", exact: true }).boundingBox();
+    const mapBox = await page.locator("#calendar-map").boundingBox();
+    const weekBox = await page.getByRole("button", { name: "Week", exact: true }).boundingBox();
     const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
-    if (mapBox && consBox) check(mapBox.y < consBox.y, `${label}: Map button sits above the conventions list`);
-    else check(Boolean(mapBox), `${label}: Map button shows`);
+    check(Boolean(mapBox && weekBox), `${label}: map and Week button show`);
+    if (mapBox && weekBox && consBox) check(mapBox.y < consBox.y && weekBox.y < consBox.y, `${label}: map and calendar sit above the conventions list`);
   }
 }
 
@@ -268,25 +269,25 @@ try {
     }
     await cg.close();
 
-    // Map view.
+    // Map on top: it shows pins without any clicks, and a list that follows it.
     const mv = await browser.newContext({ ...vp });
     const mp = await mv.newPage();
     watchErrors(mp, `${label} map`);
     await mp.goto(CALENDAR, { waitUntil: "networkidle" });
-    const mapBtn = mp.getByRole("button", { name: "Map", exact: true });
-    if ((await mapBtn.count()) > 0) {
-      await mapBtn.click();
-      const pins = mp.locator(".leaflet-container path.leaflet-interactive");
-      await pins.first().waitFor({ timeout: 15000 }).catch(() => {});
-      const count = await pins.count();
-      check(count > 5, `${label}: map shows pins (${count})`);
-      check(/[?&]view=map/.test(mp.url()), `${label}: map view is in the link`);
-      const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
-      await mp.screenshot({ path: `${OUT}/${label}-map.png` });
-    } else {
-      skip(`${label}: map view (not on the page yet)`);
-    }
+    const pins = mp.locator("#calendar-map .leaflet-container path.leaflet-interactive");
+    await pins.first().waitFor({ timeout: 15000 }).catch(() => {});
+    const count = await pins.count();
+    check(count > 5, `${label}: map on top shows pins without a click (${count})`);
+    const mapList = mp.getByRole("heading", { level: 2, name: /^on this map \(\d+\)$/i });
+    check((await mapList.count()) > 0, `${label}: list under the map shows what's on it`);
+    check((await mp.locator("#calendar-map li").count()) <= 5, `${label}: map list starts with 5 or fewer`);
+    const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
+    // Saved is empty in a fresh browser: the map still shows pins.
+    await mp.getByRole("button", { name: /^saved \(0\)$/i }).click();
+    await mp.waitForTimeout(500);
+    check((await pins.count()) > 5, `${label}: map is never empty (nothing saved yet)`);
+    await mp.screenshot({ path: `${OUT}/${label}-map.png` });
     await mv.close();
 
     // Tonight and New players welcome.

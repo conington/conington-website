@@ -29,7 +29,9 @@ function openQuick(event: MouseEvent<HTMLAnchorElement>, link: QuickLink) {
     new CustomEvent(CALENDAR_QUICK_EVENT, { detail: link.kind, cancelable: true }),
   );
   if (handled) {
-    document.getElementById("calendar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document
+      .getElementById(link.kind === "map" ? "calendar-map" : "calendar")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
   // No calendar on screen: reload with the filter added to the current search.

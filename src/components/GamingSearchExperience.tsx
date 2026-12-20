@@ -526,9 +526,12 @@ export function GamingSearchExperience({
         </div>
       )}
 
+      {/* Phones put the map and calendar right under the search and the
+          CONington banner after them. */}
+      <div className="flex flex-col">
       {promoBanners.length > 0 && (
         <div
-          className={`mt-6 grid grid-cols-1 gap-4 ${promoBanners.length > 1 ? "sm:grid-cols-2" : ""}`}
+          className={`order-2 mt-6 grid grid-cols-1 gap-4 sm:order-1 ${promoBanners.length > 1 ? "sm:grid-cols-2" : ""}`}
         >
           {promoBanners.map((banner) => {
             const className = `promo-banner group relative block w-full ${
@@ -575,7 +578,7 @@ export function GamingSearchExperience({
       )}
 
       <div
-        className={`mt-6 transition-shadow duration-500 ${
+        className={`order-1 mt-6 transition-shadow duration-500 sm:order-2 ${
           justUpdated ? "ring-4 ring-pink" : "ring-0 ring-transparent"
         }`}
       >
@@ -678,6 +681,7 @@ export function GamingSearchExperience({
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
     </DistanceOriginContext.Provider>

@@ -13,6 +13,21 @@ import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 const DEFAULT_LOCATION = "Covington, KY";
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
+// Centers of the areas with hand-researched listings, for pointing someone
+// in an uncovered town at the closest one.
+const COVERED_AREAS = [
+  { city: "Covington, KY", lat: 39.0837, lng: -84.5086 },
+  { city: "Cincinnati, OH", lat: 39.1031, lng: -84.512 },
+  { city: "Columbus, OH", lat: 39.9612, lng: -82.9988 },
+  { city: "Indianapolis, IN", lat: 39.7684, lng: -86.1581 },
+  { city: "Louisville, KY", lat: 38.2527, lng: -85.7585 },
+  { city: "Dayton, OH", lat: 39.7589, lng: -84.1916 },
+  { city: "Lexington, KY", lat: 38.0406, lng: -84.5037 },
+  { city: "Nashville, TN", lat: 36.1627, lng: -86.7816 },
+  { city: "Little Rock, AR", lat: 34.7465, lng: -92.2896 },
+  { city: "Pittsburgh, PA", lat: 40.4406, lng: -79.9959 },
+];
+const NEAREST_AREA_MAX_MILES = 300;
 // Phones show this many conventions before a "Show all" button, so the
 // weekly calendar isn't pushed a dozen cards down the screen.
 const PHONE_CONVENTION_LIMIT = 3;
@@ -302,6 +317,20 @@ export function GamingSearchExperience({
     setSharedId(null);
     updateCalendarUrl({ listing: null });
   }
+
+  // For the "not covered yet" screen: the closest area we do cover, if
+  // it's within a reasonable drive.
+  const nearestArea = useMemo(() => {
+    if (isLocal || !geo) return null;
+    let best: { city: string; miles: number } | null = null;
+    for (const area of COVERED_AREAS) {
+      const miles = haversineMiles(geo.lat, geo.lng, area.lat, area.lng);
+      if (!best || miles < best.miles) best = { city: area.city, miles };
+    }
+    return best && best.miles <= NEAREST_AREA_MAX_MILES
+      ? { city: best.city, miles: Math.round(best.miles) }
+      : null;
+  }, [isLocal, geo]);
 
   const sharedListing = sharedId ? localListings.find((l) => l.id === sharedId) : undefined;
   const sharedRef = useRef<HTMLDivElement>(null);
@@ -619,11 +648,40 @@ export function GamingSearchExperience({
               Data Not Available Yet
             </p>
             <p className="mt-3 text-paper/70">
-              We haven&rsquo;t researched gaming listings for {submitted} yet
-              -- check back soon. Right now we cover Covington, Cincinnati,
-              Columbus, Indianapolis, Louisville, Dayton, Lexington,
-              Nashville, Little Rock, and Pittsburgh.
+              We haven&rsquo;t researched gaming listings for {submitted} yet.
+              Right now we cover Covington, Cincinnati, Columbus,
+              Indianapolis, Louisville, Dayton, Lexington, Nashville, Little
+              Rock, and Pittsburgh.
             </p>
+            {nearestArea && (
+              <p className="mt-3 text-paper/70">
+                The closest area we cover is{" "}
+                <strong className="text-pink">{nearestArea.city}</strong>, about{" "}
+                {nearestArea.miles} miles away.
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {nearestArea && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocationInput(nearestArea.city);
+                    setSubmitted(nearestArea.city);
+                    setJustUpdated(true);
+                    runSearch(nearestArea.city, radiusMiles);
+                  }}
+                  className="cut-corners font-display border-4 border-pink bg-pink px-5 py-2 text-sm tracking-widest text-paper uppercase hover:bg-ink hover:text-pink"
+                >
+                  Show {nearestArea.city}
+                </button>
+              )}
+              <a
+                href="#add-listing"
+                className="cut-corners font-display border-2 border-paper px-5 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+              >
+                Add a game night near you
+              </a>
+            </div>
           </div>
         )}
       </div>

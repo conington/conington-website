@@ -150,6 +150,25 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     });
   }, [listings, category, gameType, larpType, dayFilter]);
 
+  // Stores and groups with no fixed day ("see store calendar") never land
+  // on the Week or Month grid, which made thin areas look empty. List them
+  // on their own, closest first.
+  const origin = useContext(DistanceOriginContext);
+  const unscheduled = useMemo(() => {
+    const miles = (l: Listing) =>
+      origin && l.lat != null && l.lng != null
+        ? haversineMiles(origin.lat, origin.lng, l.lat, l.lng)
+        : Number.POSITIVE_INFINITY;
+    return filtered
+      .filter((l) => !l.date && !l.days?.length && !l.monthlyOn)
+      .sort((a, b) => {
+        const aSpot = isSpotlighted(a);
+        const bSpot = isSpotlighted(b);
+        if (aSpot !== bSpot) return aSpot ? -1 : 1;
+        return miles(a) - miles(b) || a.name.localeCompare(b.name);
+      });
+  }, [filtered, origin]);
+
   const savedListings = useMemo(
     () => (allListings ?? listings).filter((l) => savedIds.includes(l.id)).sort(byConingtonThenName),
     [allListings, listings, savedIds],
@@ -420,10 +439,11 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {!savedOnly && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
-            None of these have a set day on the{" "}
-            {view === "month" ? "Month" : "Week"} calendar right now -- try{" "}
-            {view === "month" ? "Week" : "Month"} view, a different day, or
-            check back later.
+            Nothing here has a set day on the{" "}
+            {view === "month" ? "Month" : "Week"} calendar right now.
+            {unscheduled.length > 0
+              ? " These stores and groups post their own schedules -- check their calendars below."
+              : ` Try ${view === "month" ? "Week" : "Month"} view, a different day, or check back later.`}
           </p>
         )}
 
@@ -434,8 +454,55 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           ) : (
             <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
+
+        {!savedOnly && unscheduled.length > 0 && <OngoingList listings={unscheduled} />}
       </div>
     </div>
+  );
+}
+
+const ONGOING_PHONE_LIMIT = 6;
+
+function OngoingList({ listings }: { listings: Listing[] }) {
+  const [showAll, setShowAll] = useState(false);
+  return (
+    <section className="mt-12" aria-labelledby="ongoing-heading">
+      <div className="mb-4 border-b-2 border-paper/30 pb-2">
+        <h2
+          id="ongoing-heading"
+          className="font-display text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl"
+        >
+          Check their calendar
+        </h2>
+        <p className="mt-1 text-sm text-paper/60">
+          Stores and groups nearby that post their own schedules. Tap one to
+          see what&rsquo;s on.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {listings.map((item, i) => (
+          <div
+            key={item.id}
+            className={
+              !showAll && i >= ONGOING_PHONE_LIMIT
+                ? "hidden md:flex md:flex-col [&>div]:flex-1"
+                : "flex flex-col [&>div]:flex-1"
+            }
+          >
+            <ListingRow listing={item} isToday={false} />
+          </div>
+        ))}
+      </div>
+      {listings.length > ONGOING_PHONE_LIMIT && (
+        <button
+          type="button"
+          onClick={() => setShowAll((show) => !show)}
+          className="cut-corners font-display mt-4 w-full border-2 border-paper px-4 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink md:hidden"
+        >
+          {showAll ? "Show fewer" : `Show all ${listings.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 

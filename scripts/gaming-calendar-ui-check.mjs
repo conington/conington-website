@@ -88,6 +88,13 @@ try {
       .then(() => check(true, `${label}: search by town updates the results`))
       .catch(() => check(false, `${label}: search by town updates the results`));
 
+    const ongoing = page.getByRole("heading", { name: /check their calendar/i });
+    if (await ongoing.count()) {
+      check(await ongoing.isVisible(), `${label}: no-fixed-day listings show under Check their calendar`);
+    } else {
+      skip(`${label}: Check their calendar list (not on the page yet)`);
+    }
+
     const filtersButton = page.getByRole("button", { name: /^filters/i });
     if (vp.isMobile && (await filtersButton.count())) {
       check(!(await page.locator("#calendar-filters").isVisible()), `${label}: filters start folded`);
@@ -102,6 +109,30 @@ try {
     });
     await page.screenshot({ path: `${OUT}/${label}-calendar.png` });
     await ctx.close();
+
+    // A place we don't cover yet: plain message and the closest covered area.
+    const far = await browser.newContext({ ...vp });
+    const fp = await far.newPage();
+    watchErrors(fp, `${label} uncovered`);
+    await fp.route("**/api/geocode*", (route) =>
+      route.fulfill({ json: { found: true, lat: 41.8781, lng: -87.6298 } }),
+    );
+    await fp.goto(CALENDAR, { waitUntil: "networkidle" });
+    await fp.fill("#location-search", "Chicago, IL");
+    await fp.getByRole("button", { name: "Search", exact: true }).click();
+    await fp
+      .getByText(/data not available yet/i)
+      .first()
+      .waitFor({ timeout: 15000 })
+      .then(() => check(true, `${label}: an uncovered city says so plainly`))
+      .catch(() => check(false, `${label}: an uncovered city says so plainly`));
+    if (await fp.getByText(/closest area we cover/i).count()) {
+      check(true, `${label}: uncovered city points to the closest covered area`);
+    } else {
+      skip(`${label}: closest covered area (not on the page yet)`);
+    }
+    await fp.screenshot({ path: `${OUT}/${label}-uncovered.png` });
+    await far.close();
 
     // Near me, with location allowed and refused.
     const nearMeProbe = await browser.newContext({ ...vp });

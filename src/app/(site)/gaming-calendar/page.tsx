@@ -217,7 +217,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
 
       <div className="mx-auto mt-10 max-w-5xl border-t-4 border-paper pt-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <div>
+          <div id="add-listing" className="scroll-mt-6">
             <h2 className="font-display text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
               Add Your Store, Group, or Con
             </h2>

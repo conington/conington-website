@@ -187,8 +187,9 @@ export function SuggestListingForm() {
 
       {status === "error" && (
         <p className="text-sm text-pink sm:col-span-2">
-          Something went wrong sending that &mdash; please try again in a
-          moment.
+          {typeof navigator !== "undefined" && !navigator.onLine
+            ? "You're offline, so this can't send yet. Try again once you have signal."
+            : "Something went wrong sending that. Please try again in a moment."}
         </p>
       )}
     </form>

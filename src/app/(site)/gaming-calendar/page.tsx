@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { GamingSearchExperience } from "@/components/GamingSearchExperience";
 import { Stamp } from "@/components/Stamp";
+import { CalendarAppSetup } from "@/components/CalendarAppSetup";
+import { CALENDAR_APP } from "@/lib/gaming-calendar-app";
 import { SuggestListingForm } from "@/components/SuggestListingForm";
 import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
@@ -13,6 +15,19 @@ export const metadata: Metadata = {
   title: "Gaming Calendar | CONington",
   description:
     "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, and Little Rock.",
+  manifest: CALENDAR_APP.manifestUrl,
+  appleWebApp: {
+    capable: true,
+    title: CALENDAR_APP.shortName,
+    statusBarStyle: "black",
+  },
+  icons: {
+    apple: `${CALENDAR_APP.iconDir}/apple-touch-icon.png`,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: CALENDAR_APP.themeColor,
 };
 
 // Dated events are filtered on each request in America/New_York, so a
@@ -173,6 +188,7 @@ export default async function GamingCalendarPage() {
       </div>
 
       <div className="mx-auto mt-8 max-w-5xl">
+        <CalendarAppSetup />
         <GamingSearchExperience
           localListings={listings}
           nowIso={now.toISOString()}

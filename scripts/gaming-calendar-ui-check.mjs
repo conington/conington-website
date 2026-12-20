@@ -1,0 +1,193 @@
+// UI check for the Gaming Calendar, run against a production build:
+//   npm run build && npx next start -p 3100
+//   node scripts/gaming-calendar-ui-check.mjs
+//
+// Checks phone and desktop screens: the page loads with listings and no
+// script errors, nothing spills off the side, search works, Near me works
+// with and without location permission, and (once the app manifest is on
+// the page) the calendar still opens offline. Screenshots go to
+// UI_CHECK_OUT (default ./ui-check-shots) for a person to look at.
+//
+// Features that aren't on the page yet are skipped, not failed, so the
+// same check works as the calendar grows.
+
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const BASE = process.env.UI_CHECK_BASE_URL ?? "http://127.0.0.1:3100";
+const OUT = process.env.UI_CHECK_OUT ?? "ui-check-shots";
+const CALENDAR = `${BASE}/gaming-calendar`;
+mkdirSync(OUT, { recursive: true });
+
+const failures = [];
+const notes = [];
+function check(ok, message) {
+  if (ok) notes.push(`ok    ${message}`);
+  else failures.push(message);
+}
+function skip(message) {
+  notes.push(`skip  ${message}`);
+}
+
+const VIEWPORTS = [
+  { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  { name: "desktop", viewport: { width: 1280, height: 900 } },
+];
+
+// Errors from Vercel's analytics script are expected off Vercel.
+const ignorable = (text) => /_vercel\/(insights|speed-insights)/.test(text);
+
+function watchErrors(page, label) {
+  page.on("pageerror", (err) => failures.push(`${label}: page error: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() !== "error") return;
+    const where = msg.location()?.url ?? "";
+    if (ignorable(msg.text()) || ignorable(where)) return;
+    failures.push(`${label}: console error: ${msg.text()}`);
+  });
+}
+
+async function loadCalendar(page, label) {
+  const response = await page.goto(CALENDAR, { waitUntil: "networkidle" });
+  check(response?.status() === 200, `${label}: calendar returns 200`);
+  check(await page.locator("h1", { hasText: /gaming/i }).count() > 0, `${label}: page heading shows`);
+  check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
+  const cards = await page.locator("main h3, h3").count();
+  check(cards >= 5, `${label}: listings render (${cards} found)`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(overflow <= 1, `${label}: nothing spills off the side (${overflow}px)`);
+}
+
+const browser = await chromium.launch();
+try {
+  for (const vp of VIEWPORTS) {
+    const label = vp.name;
+
+    // Plain load, search, and filters.
+    const ctx = await browser.newContext({ ...vp });
+    const page = await ctx.newPage();
+    watchErrors(page, label);
+    await loadCalendar(page, label);
+    await page.screenshot({ path: `${OUT}/${label}-top.png`, fullPage: false });
+
+    await page.fill("#location-search", "Cincinnati, OH");
+    await page.locator("form button[type=submit]").first().click();
+    await page
+      .getByText(/within \d+ miles of Cincinnati/i)
+      .first()
+      .waitFor({ timeout: 15000 })
+      .then(() => check(true, `${label}: search by town updates the results`))
+      .catch(() => check(false, `${label}: search by town updates the results`));
+
+    const filtersButton = page.getByRole("button", { name: /^filters/i });
+    if (vp.isMobile && (await filtersButton.count())) {
+      check(!(await page.locator("#calendar-filters").isVisible()), `${label}: filters start folded`);
+      await filtersButton.click();
+      check(await page.locator("#calendar-filters").isVisible(), `${label}: Filters button opens them`);
+    } else if (vp.isMobile) {
+      skip(`${label}: folding filters (not on the page yet)`);
+    }
+    await page.evaluate(() => {
+      const el = [...document.querySelectorAll("p")].find((p) => p.textContent === "Narrow It Down");
+      el?.scrollIntoView();
+    });
+    await page.screenshot({ path: `${OUT}/${label}-calendar.png` });
+    await ctx.close();
+
+    // Near me, with location allowed and refused.
+    const nearMeProbe = await browser.newContext({ ...vp });
+    const probe = await nearMeProbe.newPage();
+    await probe.goto(CALENDAR, { waitUntil: "domcontentloaded" });
+    const hasNearMe = (await probe.getByRole("button", { name: /near me/i }).count()) > 0;
+    await nearMeProbe.close();
+    if (hasNearMe) {
+      const allowed = await browser.newContext({
+        ...vp,
+        permissions: ["geolocation"],
+        geolocation: { latitude: 39.1031, longitude: -84.512 },
+      });
+      const p = await allowed.newPage();
+      watchErrors(p, `${label} near-me`);
+      await p.goto(CALENDAR, { waitUntil: "networkidle" });
+      await p.getByRole("button", { name: /near me/i }).click();
+      await p
+        .getByText(/of your location/i)
+        .first()
+        .waitFor({ timeout: 10000 })
+        .then(() => check(true, `${label}: Near me uses the device location`))
+        .catch(() => check(false, `${label}: Near me uses the device location`));
+      check((await p.getByText(/mi away/).count()) > 0, `${label}: listings show miles away`);
+      await allowed.close();
+
+      const refused = await browser.newContext({ ...vp, permissions: [] });
+      const r = await refused.newPage();
+      watchErrors(r, `${label} no-location`);
+      await r.goto(CALENDAR, { waitUntil: "networkidle" });
+      await r.getByRole("button", { name: /near me/i }).click();
+      await r
+        .getByRole("alert")
+        .filter({ hasText: /location/i })
+        .first()
+        .waitFor({ timeout: 15000 })
+        .then(() => check(true, `${label}: refused location shows a plain message`))
+        .catch(() => check(false, `${label}: refused location shows a plain message`));
+      await r.screenshot({ path: `${OUT}/${label}-no-location.png` });
+      await refused.close();
+    } else {
+      skip(`${label}: Near me (not on the page yet)`);
+    }
+
+    // Offline, once the app manifest and service worker are in.
+    const off = await browser.newContext({ ...vp });
+    const o = await off.newPage();
+    await o.goto(CALENDAR, { waitUntil: "networkidle" });
+    const hasManifest = (await o.locator('link[rel="manifest"]').count()) > 0;
+    if (hasManifest) {
+      const manifestUrl = await o.locator('link[rel="manifest"]').getAttribute("href");
+      const manifest = await (await o.request.get(new URL(manifestUrl, BASE).toString())).json();
+      check(Boolean(manifest.name && manifest.icons?.length >= 2), `${label}: app manifest has a name and icons`);
+      await o.evaluate(() => navigator.serviceWorker.ready);
+      await o.waitForFunction(
+        async () => {
+          const keys = await caches.keys();
+          for (const k of keys) if (await (await caches.open(k)).match("/gaming-calendar")) return true;
+          return false;
+        },
+        null,
+        { timeout: 15000 },
+      );
+      await off.setOffline(true);
+      const o2 = await off.newPage();
+      watchErrors(o2, `${label} offline`);
+      await o2.goto(CALENDAR, { waitUntil: "load" });
+      await o2.waitForTimeout(1500);
+      check((await o2.locator("h3").count()) >= 5, `${label}: offline shows the saved calendar`);
+      check((await o2.getByText(/you.re offline/i).count()) > 0, `${label}: offline notice shows`);
+      await o2.screenshot({ path: `${OUT}/${label}-offline.png` });
+    } else {
+      skip(`${label}: offline (no app manifest on the page yet)`);
+    }
+    await off.close();
+  }
+
+  // The rest of the site still loads. Only script crashes count here:
+  // these pages embed third-party content that can fail on its own.
+  const ctx = await browser.newContext();
+  for (const path of ["/", "/code-of-conduct", "/community-events"]) {
+    const page = await ctx.newPage();
+    page.on("pageerror", (err) => failures.push(`${path}: page error: ${err.message}`));
+    const res = await page.goto(`${BASE}${path}`, { waitUntil: "load" });
+    check(res?.status() === 200, `${path} returns 200`);
+    await page.close();
+  }
+  await ctx.close();
+} finally {
+  await browser.close();
+}
+
+console.log(notes.join("\n"));
+if (failures.length) {
+  console.error(`\n${failures.length} UI check(s) failed:\n- ${failures.join("\n- ")}`);
+  process.exit(1);
+}
+console.log(`\nAll UI checks passed. Screenshots in ${OUT}/`);

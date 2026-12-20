@@ -1,0 +1,61 @@
+# Code and UI checks for every pull request and every push to main.
+# A PR should only merge when this passes.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      # main has a few older lint errors outside this work, so a PR is
+      # held to a clean lint on the files it changes.
+      - name: Lint changed files
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" -- '*.ts' '*.tsx' '*.js' '*.mjs' | grep -v '^public/' || true)
+          if [ -z "$files" ]; then echo "No lintable files changed."; exit 0; fi
+          echo "$files"
+          npx eslint --max-warnings=0 $files
+
+      - name: Build
+        run: npm run build
+
+      - name: Install browser for UI check
+        run: npx playwright install --with-deps chromium
+
+      - name: UI check (phone and desktop)
+        run: |
+          npx next start -p 3100 > next.log 2>&1 &
+          npx --yes wait-on@8 -t 60000 http://127.0.0.1:3100/gaming-calendar
+          npm run ui-check
+
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-check-shots
+          path: ui-check-shots/
+          if-no-files-found: ignore

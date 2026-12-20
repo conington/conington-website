@@ -98,7 +98,7 @@ function scheduleText(start: string): string {
     day: "numeric",
     timeZone: zoned ? "America/New_York" : "UTC",
   };
-  if (!start.includes("T00:00:00")) {
+  if (zoned || !start.endsWith("T00:00:00")) {
     options.hour = "numeric";
     options.minute = "2-digit";
   }
@@ -127,7 +127,8 @@ function inWindow(start: string, now: number): boolean {
   const zoned = start.endsWith("Z");
   const t = new Date(zoned ? start : `${start}Z`).getTime();
   const ref = zoned ? now : easternWallClockMs(now);
-  const grace = start.includes("T00:00:00") ? 86400000 : 60 * 60 * 1000;
+  const allDay = !zoned && start.endsWith("T00:00:00");
+  const grace = allDay ? 86400000 : 60 * 60 * 1000;
   return !Number.isNaN(t) && t >= ref - grace && t <= ref + WINDOW_DAYS * 86400000;
 }
 

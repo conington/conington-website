@@ -1,8 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { haversineMiles } from "@/lib/geo";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
+
+// The point distances are measured from: the searched town or ZIP, or the
+// visitor's own location after "Near me". Null hides the distance line.
+export const DistanceOriginContext = createContext<{ lat: number; lng: number } | null>(null);
+
+function useDistanceLabel(listing: Listing): string | null {
+  const origin = useContext(DistanceOriginContext);
+  if (!origin || listing.lat == null || listing.lng == null) return null;
+  const miles = haversineMiles(origin.lat, origin.lng, listing.lat, listing.lng);
+  return miles < 10 ? `${miles.toFixed(1)} mi away` : `${Math.round(miles)} mi away`;
+}
 
 type GamingDirectoryProps = {
   listings: Listing[];
@@ -85,6 +97,15 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
   const [gameType, setGameType] = useState<GameType | "all">("all");
   const [larpType, setLarpType] = useState<LarpType | "all">("all");
   const [dayFilter, setDayFilter] = useState<Day | "all">("all");
+  // Phones start with the filters folded away so the calendar is the first
+  // thing on screen. Tablet and up always shows them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = [
+    category !== "all",
+    gameType !== "all",
+    larpType !== "all",
+    dayFilter !== "all",
+  ].filter(Boolean).length;
 
   const today = DAYS[new Date().getDay()];
 
@@ -155,9 +176,25 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
     <div>
       {/* Controls */}
       <div className="flex flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6">
-        <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
-          Narrow It Down
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
+            Narrow It Down
+          </p>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="calendar-filters"
+            className="cut-corners font-display border-2 border-ink px-3 py-1.5 text-sm tracking-widest text-ink uppercase sm:hidden"
+          >
+            {filtersOpen ? "Hide filters" : "Filters"}
+            {activeFilterCount > 0 && ` (${activeFilterCount} on)`}
+          </button>
+        </div>
+        <div
+          id="calendar-filters"
+          className={`${filtersOpen ? "block" : "hidden"} sm:block`}
+        >
         <div
           className={`grid grid-cols-1 gap-3 ${gameType === "larp" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
         >
@@ -230,9 +267,12 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
             </div>
           )}
         </div>
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`${filtersOpen ? "flex" : "hidden"} flex-wrap items-center gap-2 sm:flex`}
+          >
             <span className="font-mono text-xs tracking-widest text-ink/50 uppercase">
               Day:
             </span>
@@ -324,7 +364,7 @@ export function GamingDirectory({ listings }: GamingDirectoryProps) {
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
           ) : (
-            <WeekCalendar listings={filtered} />
+            <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
       </div>
     </div>
@@ -391,7 +431,20 @@ function startOfWeek(date: Date) {
   return d;
 }
 
-function WeekCalendar({ listings }: { listings: Listing[] }) {
+const noopSubscribe = () => () => {};
+
+function WeekCalendar({
+  listings,
+  foldPastDays,
+}: {
+  listings: Listing[];
+  /** Off while a day filter is on, so a past day picked on purpose still shows. */
+  foldPastDays: boolean;
+}) {
+  // Which days count as "already gone" depends on the visitor's own clock,
+  // not the server's (UTC on Vercel), so folding waits until the page has
+  // loaded in the browser.
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const now = new Date();
   const currentWeekStart = startOfWeek(now);
 
@@ -402,6 +455,11 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
   // day. Today is still marked/highlighted below; it's just no longer the
   // reason earlier days vanish.
   const [weekStart, setWeekStart] = useState(() => currentWeekStart);
+  // On phones, days already gone this week are folded behind a button so
+  // the screen opens on today. The week itself still runs Sun-Sat, and
+  // tablet and desktop still show every day.
+  const [showPastDays, setShowPastDays] = useState(false);
+  const isCurrentWeek = isSameLocalDay(weekStart, currentWeekStart);
 
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekStart.getDate() + 6);
@@ -418,6 +476,10 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
       };
     });
   }, [listings, weekStart]);
+
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const canFold = inBrowser && foldPastDays && isCurrentWeek;
+  const pastDayCount = canFold ? days.filter(({ date }) => date < todayStart).length : 0;
 
   const rangeLabel = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 
@@ -443,11 +505,24 @@ function WeekCalendar({ listings }: { listings: Listing[] }) {
         </button>
       </div>
 
+      {canFold && pastDayCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowPastDays((show) => !show)}
+          className="mb-6 font-mono text-xs tracking-widest text-paper/60 uppercase underline underline-offset-4 hover:text-pink sm:hidden"
+        >
+          {showPastDays
+            ? "Hide earlier days this week"
+            : `Show earlier days this week (${pastDayCount})`}
+        </button>
+      )}
+
       <div className="flex flex-col gap-10">
         {days.map(({ date, items }) => {
           const isToday = isSameLocalDay(date, now);
+          const folded = canFold && !showPastDays && date < todayStart;
           return (
-            <div key={date.toISOString()}>
+            <div key={date.toISOString()} className={folded ? "hidden sm:block" : undefined}>
               <div className="mb-4 flex items-baseline gap-3 border-b-2 border-paper/30 pb-2">
                 <h3
                   className={`font-display text-xl tracking-wide uppercase sm:text-2xl ${
@@ -650,6 +725,7 @@ export function ListingRow({
   isToday: boolean;
 }) {
   const spotlighted = isSpotlighted(listing);
+  const distance = useDistanceLabel(listing);
   return (
     <a
       href={listing.link}
@@ -681,6 +757,11 @@ export function ListingRow({
         {listing.venue ? `${listing.venue}, ` : ""}
         {listing.city}
       </p>
+      {distance && (
+        <p className="mt-0.5 font-mono text-xs font-bold tracking-wide text-ink">
+          {distance}
+        </p>
+      )}
       <p className="mt-2 text-sm text-ink/80">{listing.schedule}</p>
       {listing.note && (
         <p className="mt-1 text-xs text-ink/50 italic">{listing.note}</p>
@@ -718,6 +799,7 @@ export function ConventionCard({
   isToday: boolean;
 }) {
   const spotlighted = isSpotlighted(listing);
+  const distance = useDistanceLabel(listing);
   return (
     <a
       href={listing.link}
@@ -748,6 +830,11 @@ export function ConventionCard({
       <p className="mt-0.5 truncate font-mono text-[10px] tracking-wide text-ink/60 uppercase">
         {listing.city}
       </p>
+      {distance && (
+        <p className="mt-0.5 font-mono text-[10px] font-bold tracking-wide text-ink">
+          {distance}
+        </p>
+      )}
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
         <CostLine cost={listing.cost} />

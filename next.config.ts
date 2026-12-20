@@ -5,6 +5,19 @@ const nextConfig: NextConfig = {
     // Shaun's portfolio: plain static files in public/portfolio.
     return [{ source: "/portfolio", destination: "/portfolio/index.html" }];
   },
+  async headers() {
+    // The Gaming Calendar's service worker must never be cached, or phones
+    // would keep running an old copy after a deploy.
+    return [
+      {
+        source: "/gaming-calendar-sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/bingo", destination: "/fall-fest", permanent: true },

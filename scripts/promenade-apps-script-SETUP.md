@@ -13,6 +13,7 @@ The spreadsheet and the photos folder are already in your CONington 2027 Drive f
 5. Under **Script properties**, click **Add script property**.
    - Property: `SCRIPT_SECRET`
    - Value: the secret you were sent. Paste it exactly.
+   - Click **Add script property** again. Property: `REVIEW_TO`. Value: every reviewer's email, separated by commas. Without it, only you get the review emails.
 6. Click **Save script properties**.
 7. Click **Deploy**, then **New deployment**.
 8. Click the gear next to "Select type" and choose **Web app**.

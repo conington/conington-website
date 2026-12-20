@@ -664,3 +664,10 @@ body.wg-no-scratches::after {
   .wg-copylink-url { font-size: 24px; }
   .wg-root button.wg-btn.wg-copylink-btn { width: 100%; }
 }
+
+/* Host code gate */
+.wg-hostcode form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.75rem; }
+.wg-hostcode label { width: 100%; font-weight: 700; }
+.wg-hostcode input { flex: 1 1 12rem; min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; border-radius: 8px; border: 2px solid currentColor; }
+.wg-hostcode-error { margin-top: 0.75rem; font-weight: 700; }
+.wg-hostcode-forget { text-align: center; margin: 1.5rem auto; }

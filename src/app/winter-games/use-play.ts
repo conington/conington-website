@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { PlayGame, PlayState } from "@/lib/winter-play/play";
 
+import { winterHostHeaders } from "./host-code";
+
 // About 2s keeps Redis reads low. The games keep their own faster polls.
 export const PLAY_POLL_MS = 2000;
 
@@ -54,7 +56,7 @@ export function usePlay() {
       const response = await fetch("/api/winter-play", {
         method: "POST",
         cache: "no-store",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...winterHostHeaders() },
         body: JSON.stringify({ active }),
       });
       apply(await readJson<PlayState>(response));

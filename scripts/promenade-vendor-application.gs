@@ -24,7 +24,8 @@
  *
  * A request may send sheetId and photosFolderId. Script properties SHEET_ID
  * and PHOTOS_FOLDER_ID override the constants when set. The secret is only
- * Script property SCRIPT_SECRET.
+ * Script property SCRIPT_SECRET. Script property REVIEW_TO lists the reviewers
+ * who get each application; without it, only Shaun does.
  *
  * Row 1 must be this header (column A through U). If row 1 is empty, the first
  * submission writes it. If it does not match, the script refuses to append.
@@ -64,7 +65,9 @@ var HEADERS = [
   "Photo links",
 ];
 
-var REVIEW_TO = "michaelroark@conington.org,shaunsmith@conington.org";
+// Reviewers. Set Script property REVIEW_TO (comma-separated) to add the rest of the
+// review team, so their addresses stay out of this file.
+var REVIEW_TO = "shaunsmith@conington.org";
 var STAFF_REPLY = "shaunsmith@conington.org";
 var SHEET_ID = "10zDbdQ1SU_mIKqoKydeP9KoIa0OT4y3QI2_Qq5NEUjU";
 var PHOTOS_FOLDER_ID = "1ZusB8geMPphmD0YgJVgS4of2s_ZJ4DAJ";
@@ -338,7 +341,7 @@ function sendMail_(application, photoLinks, submitted) {
     "Status in the sheet was left blank.",
   ];
   MailApp.sendEmail({
-    to: REVIEW_TO,
+    to: prop_("REVIEW_TO") || REVIEW_TO,
     replyTo: application.email,
     name: "CONington",
     subject: oneLine_("Promenade vendor application: " + application.businessName, 180),

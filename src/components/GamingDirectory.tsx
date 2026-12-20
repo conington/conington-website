@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { useSavedListings } from "@/lib/calendar-saved";
 import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
+import { isBeginnerFriendly, startMinutes } from "@/lib/listing-tags";
 import { ListingActions } from "@/components/ListingActions";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
@@ -106,6 +107,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   const [larpType, setLarpType] = useState<LarpType | "all">(initial.larpType ?? "all");
   const [dayFilter, setDayFilter] = useState<Day | "all">(initial.day ?? "all");
   const [savedOnly, setSavedOnly] = useState(initial.savedOnly ?? false);
+  const [tonightOnly, setTonightOnly] = useState(initial.tonight ?? false);
+  const [beginnerOnly, setBeginnerOnly] = useState(initial.beginner ?? false);
+  const mode = savedOnly ? "saved" : tonightOnly ? "tonight" : "calendar";
   const { ids: savedIds } = useSavedListings();
 
   // Keep the filters in the address bar so "Share this search" and the
@@ -125,8 +129,10 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       day: dayFilter === "all" ? null : dayFilter.toLowerCase(),
       view: view === "week" ? null : view,
       saved: savedOnly ? "1" : null,
+      tonight: tonightOnly ? "1" : null,
+      new: beginnerOnly ? "1" : null,
     });
-  }, [category, gameType, larpType, dayFilter, view, savedOnly]);
+  }, [category, gameType, larpType, dayFilter, view, savedOnly, tonightOnly, beginnerOnly]);
   // Phones start with the filters folded away so the calendar is the first
   // thing on screen. Tablet and up always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -135,6 +141,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     gameType !== "all",
     larpType !== "all",
     dayFilter !== "all",
+    beginnerOnly,
   ].filter(Boolean).length;
 
   const today = DAYS[new Date().getDay()];
@@ -146,9 +153,25 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       if (!matchesLarpType(listing, larpType)) return false;
       if (dayFilter !== "all" && !isRecurringOnDay(listing, dayFilter))
         return false;
+      if (beginnerOnly && !isBeginnerFriendly(listing)) return false;
       return true;
     });
-  }, [listings, category, gameType, larpType, dayFilter]);
+  }, [listings, category, gameType, larpType, dayFilter, beginnerOnly]);
+
+  // "Tonight" uses the visitor's own clock, so it waits for the browser.
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const tonightListings = useMemo(() => {
+    if (!inBrowser) return [];
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return filtered
+      .filter((l) => occursOnDate(l, now))
+      .map((l) => ({ listing: l, start: startMinutes(l) }))
+      // Still on: started under two hours ago, or no start time given.
+      .filter(({ start }) => start == null || start >= nowMinutes - 120)
+      .sort((a, b) => (a.start ?? 24 * 60) - (b.start ?? 24 * 60) || byConingtonThenName(a.listing, b.listing))
+      .map(({ listing }) => listing);
+  }, [filtered, inBrowser]);
 
   // Stores and groups with no fixed day ("see store calendar") never land
   // on the Week or Month grid, which made thin areas look empty. List them
@@ -376,7 +399,33 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => setSavedOnly((on) => !on)}
+            onClick={() => {
+              setTonightOnly((on) => !on);
+              setSavedOnly(false);
+            }}
+            aria-pressed={tonightOnly}
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+              tonightOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            }`}
+          >
+            Tonight
+          </button>
+          <button
+            type="button"
+            onClick={() => setBeginnerOnly((on) => !on)}
+            aria-pressed={beginnerOnly}
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+              beginnerOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            }`}
+          >
+            New players welcome
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSavedOnly((on) => !on);
+              setTonightOnly(false);
+            }}
             aria-pressed={savedOnly}
             className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
               savedOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
@@ -430,14 +479,34 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </div>
         )}
 
-        {!savedOnly && filtered.length === 0 && (
+        {mode === "tonight" && inBrowser && (
+          <div>
+            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+              On tonight
+            </h2>
+            {tonightListings.length === 0 ? (
+              <p className="text-paper/70">
+                Nothing else on the calendar today that matches. Try a wider
+                radius, clear a filter, or check the week ahead.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                {tonightListings.map((item) => (
+                  <ListingRow key={item.id} listing={item} isToday={false} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === "calendar" && filtered.length === 0 && (
           <p className="text-paper/60">
             Nothing matches those filters. Try clearing the search or picking
             a different day.
           </p>
         )}
 
-        {!savedOnly && filtered.length > 0 && !hasScheduledItems && (
+        {mode === "calendar" && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
             Nothing here has a set day on the{" "}
             {view === "month" ? "Month" : "Week"} calendar right now.
@@ -447,7 +516,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </p>
         )}
 
-        {!savedOnly &&
+        {mode === "calendar" &&
           hasScheduledItems &&
           (view === "month" ? (
             <MonthCalendar listings={filtered} />
@@ -455,7 +524,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
           ))}
 
-        {!savedOnly && unscheduled.length > 0 && <OngoingList listings={unscheduled} />}
+        {mode === "calendar" && unscheduled.length > 0 && <OngoingList listings={unscheduled} />}
       </div>
     </div>
   );
@@ -905,6 +974,11 @@ export function ListingRow({
       <p className="mt-2 font-mono text-xs font-bold tracking-wide text-pink">
         {listing.cost}
       </p>
+      {isBeginnerFriendly(listing) && (
+        <p className="mt-2 self-start border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
+          New players welcome
+        </p>
+      )}
     </a>
     <div className="absolute right-4 bottom-4 left-4">
       <ListingActions listing={listing} />

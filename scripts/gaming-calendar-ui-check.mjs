@@ -224,6 +224,30 @@ try {
     }
     await sv.close();
 
+    // Tonight and New players welcome.
+    const tn = await browser.newContext({ ...vp });
+    const tp = await tn.newPage();
+    watchErrors(tp, `${label} tonight`);
+    await tp.goto(CALENDAR, { waitUntil: "networkidle" });
+    const tonightBtn = tp.getByRole("button", { name: "Tonight", exact: true });
+    if ((await tonightBtn.count()) > 0) {
+      await tonightBtn.click();
+      check((await tp.getByRole("heading", { name: /on tonight/i }).count()) > 0, `${label}: Tonight shows what's on tonight`);
+      check(/[?&]tonight=1/.test(tp.url()), `${label}: Tonight is in the link`);
+      await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
+      await tonightBtn.click();
+      const newBtn = tp.getByRole("button", { name: /new players welcome/i });
+      await newBtn.click();
+      check(/[?&]new=1/.test(tp.url()), `${label}: New players welcome is in the link`);
+      check((await newBtn.getAttribute("aria-pressed")) === "true", `${label}: New players welcome filter turns on`);
+      await tp.reload({ waitUntil: "networkidle" });
+      check((await newBtn.getAttribute("aria-pressed")) === "true", `${label}: New players welcome survives a reload`);
+      await tp.screenshot({ path: `${OUT}/${label}-new-players.png` });
+    } else {
+      skip(`${label}: Tonight and New players welcome (not on the page yet)`);
+    }
+    await tn.close();
+
     // Offline, once the app manifest and service worker are in.
     const off = await browser.newContext({ ...vp });
     const o = await off.newPage();

@@ -5,6 +5,8 @@ import { Stamp } from "@/components/Stamp";
 import { CalendarAppSetup } from "@/components/CalendarAppSetup";
 import { CALENDAR_APP } from "@/lib/gaming-calendar-app";
 import { SuggestListingForm } from "@/components/SuggestListingForm";
+import { ClaimListingForm } from "@/components/ClaimListingForm";
+import { LISTING_CHECKED } from "@/data/listing-checked";
 import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { getScrapedEvents } from "@/lib/scraped-events";
@@ -77,6 +79,7 @@ function scrapedEventToListing(event: Awaited<ReturnType<typeof getScrapedEvents
     gameTypes: classifyGameTypes(event.title),
     lat: event.lat,
     lng: event.lng,
+    live: true,
   };
 }
 
@@ -140,10 +143,13 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
   const listings = [
     ...COMMUNITY_EVENTS.map(communityEventToListing),
     ...scrapedEvents.map(scrapedEventToListing),
-    ...meetup.listings,
+    ...meetup.listings.map((listing) => ({ ...listing, live: true })),
     // A group whose Meetup dates came through is shown by those dates
     // instead of a "check their calendar" link.
-    ...LISTINGS.filter((listing) => !meetup.coveredIds.has(listing.id)),
+    ...LISTINGS.filter((listing) => !meetup.coveredIds.has(listing.id)).map((listing) => ({
+      ...listing,
+      checkedOn: LISTING_CHECKED[listing.id],
+    })),
   ].filter((listing) => datedEventIsCurrent(listing.endDate ?? listing.date, today));
 
   const now = new Date();
@@ -236,6 +242,29 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
             </p>
             <div className="mt-6 max-w-2xl">
               <SuggestListingForm />
+            </div>
+
+            <div id="fix-listing" className="mt-12 max-w-2xl scroll-mt-6">
+              <h3 className="font-display text-xl tracking-[0.15em] text-pink uppercase md:text-2xl">
+                Already listed? Fix or claim it
+              </h3>
+              <p className="mt-2 text-sm text-paper/70">
+                Run one of these games, or spotted a change? Tell us and
+                we&rsquo;ll update it. We check every change by hand before
+                it goes on the calendar.
+              </p>
+              <div className="mt-4">
+                <ClaimListingForm
+                  listings={LISTINGS.filter(
+                    (l) => !l.coningtonHosted && datedEventIsCurrent(l.endDate ?? l.date, today),
+                  ).map((l) => ({
+                    id: l.id,
+                    name: l.name,
+                    city: l.city,
+                    schedule: l.schedule,
+                  }))}
+                />
+              </div>
             </div>
           </div>
 

@@ -8,14 +8,19 @@ import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
 // link (never inside it, since a button can't live inside a link).
-// Opens Google Maps (the app on phones) with the venue as the destination.
-// A listing with no venue or exact spot gets no button: a city alone is
-// not somewhere to drive to.
+// Opens Google Maps (the app on phones) to the listing's venue. Only for a
+// real, fixed venue: city-only listings, Meetup events (whose pin is the
+// group's home area) and venues that move ("location may vary") get none.
+const NOT_A_FIXED_VENUE = /\b(var(y|ies)|rotat|various|tb[ad]|online|virtual|discord|see )/i;
+
 function directionsUrl(listing: Listing): string | null {
+  const venue = listing.venue?.trim();
+  if (!venue || NOT_A_FIXED_VENUE.test(venue)) return null;
   const params = new URLSearchParams({ api: "1" });
-  if (listing.lat != null && listing.lng != null) params.set("destination", `${listing.lat},${listing.lng}`);
-  else if (listing.venue) params.set("destination", `${listing.venue}, ${listing.city}`);
-  else return null;
+  params.set(
+    "destination",
+    listing.lat != null && listing.lng != null ? `${listing.lat},${listing.lng}` : `${venue}, ${listing.city}`,
+  );
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 

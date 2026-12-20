@@ -14,6 +14,14 @@ import { getCalendarListings } from "@/lib/calendar-listings";
 import { parseCalendarParams } from "@/lib/calendar-url";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
+// Full page loads, so the calendar opens with these filters already on.
+const QUICK_LINKS = [
+  { label: "On tonight", href: "/gaming-calendar?tonight=1#calendar", primary: true },
+  { label: "New players welcome", href: "/gaming-calendar?new=1#calendar" },
+  { label: "Map", href: "/gaming-calendar?view=map#calendar" },
+  { label: "Add your game", href: "#add-listing" },
+];
+
 export const metadata: Metadata = {
   title: "Gaming Calendar | CONington",
   description:
@@ -59,33 +67,55 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
         <div className="relative flex flex-wrap items-start justify-between gap-6">
           <div>
             <p className="font-mono text-xs tracking-[0.35em] text-pink uppercase">
-              Ohio &middot; Kentucky &middot; Indiana
+              The CONington Gaming Calendar
             </p>
-            <h1 className="font-display text-misprint relative z-10 mt-2 text-6xl text-paper uppercase md:text-8xl">
-              <span className="block tracking-tight">Gaming</span>
-              <span className="block text-4xl tracking-[0.3em] md:text-5xl">Calendar</span>
+            <h1 className="font-display text-misprint relative z-10 mt-3 text-5xl leading-[0.9] text-paper uppercase sm:text-6xl md:text-8xl">
+              <span className="block tracking-tight">What&rsquo;s on tonight</span>
+              <span className="block text-pink">near you</span>
             </h1>
           </div>
-          <Stamp
-            tone="pink"
-            rotate={9}
-            size={116}
-            className="relative z-20 hidden shrink-0 sm:flex sm:-ml-10 sm:-mt-2"
-          >
-            Find
-            <br />
-            A Table
-            <br />
-            Near You
-          </Stamp>
+          {/* The stamp sets its own display, so the wrapper hides it on phones. */}
+          <div className="hidden shrink-0 sm:block sm:-mt-2 sm:-ml-10">
+            <Stamp
+              tone="pink"
+              rotate={9}
+              size={116}
+              className="relative z-20"
+            >
+              Free
+              <br />
+              Gaming
+              <br />
+              Guide
+            </Stamp>
+          </div>
         </div>
 
         <div className="mt-6 border-t-4 border-paper pt-6">
-          <p className="max-w-2xl text-paper/70">
-            Listings for{" "}
+          <p className="max-w-2xl text-lg text-paper/80">
+            Game nights, clubs, and conventions across ten cities. Every
+            listing is checked by hand, and it&rsquo;s free to use.
+          </p>
+          <nav aria-label="Jump to" className="mt-5 flex flex-wrap gap-3">
+            {QUICK_LINKS.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className={
+                  link.primary
+                    ? "border-2 border-pink bg-pink px-3 py-1.5 font-display text-lg sm:px-4 sm:py-2 sm:text-xl tracking-[0.12em] text-ink uppercase hover:bg-paper hover:border-paper"
+                    : "border-2 border-paper px-3 py-1.5 font-display text-lg sm:px-4 sm:py-2 sm:text-xl tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink"
+                }
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+          <p className="mt-6 max-w-3xl text-sm text-paper/60">
+            <span className="font-mono text-xs tracking-[0.25em] text-paper/50 uppercase">City guides: </span>
             {COVERED_AREAS.map((area, i) => (
               <span key={area.slug}>
-                {i > 0 && (i === COVERED_AREAS.length - 1 ? ", and " : ", ")}
+                {i > 0 && " / "}
                 <Link
                   href={`/gaming-calendar/${area.slug}`}
                   className="font-bold text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink"
@@ -93,14 +123,12 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
                   {area.city.split(",")[0]}
                 </Link>
               </span>
-            ))}{" "}
-            areas --
-            conventions, game stores, and community groups.
+            ))}
           </p>
         </div>
       </div>
 
-      <div className="mx-auto mt-8 max-w-5xl">
+      <div id="calendar" className="mx-auto mt-8 max-w-5xl scroll-mt-6">
         <CalendarAppSetup />
         <GamingSearchExperience
           localListings={listings}

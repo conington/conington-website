@@ -15,6 +15,8 @@ export type CalendarUrlState = {
   view?: "week" | "month";
   listing?: string;
   savedOnly?: boolean;
+  tonight?: boolean;
+  beginner?: boolean;
 };
 
 const DAYS: Day[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -52,6 +54,8 @@ export function parseCalendarParams(params: Params): CalendarUrlState {
   const listing = one(params, "listing");
   if (listing && /^[\w-]{1,120}$/.test(listing)) state.listing = listing;
   if (one(params, "saved") === "1") state.savedOnly = true;
+  if (one(params, "tonight") === "1") state.tonight = true;
+  if (one(params, "new") === "1") state.beginner = true;
   return state;
 }
 

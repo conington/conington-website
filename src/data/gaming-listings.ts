@@ -64,6 +64,9 @@ export type Listing = {
    *  it -- e.g. cross-promoted partner content like Troll Lord Games'
    *  events. Say who actually runs it in `note`. */
   spotlight?: boolean;
+  /** Set only to override the beginner-friendly guess made from the
+   *  listing's own words (see src/lib/listing-tags.ts). */
+  beginnerFriendly?: boolean;
   /** What kind of game(s) this is, for the game-type filter. `undefined`
    *  means not yet classified (still shows under any game-type filter, so
    *  we never wrongly hide something) -- an empty array means "confirmed

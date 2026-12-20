@@ -13,7 +13,7 @@ export function GET() {
     short_name: CALENDAR_APP.shortName,
     description: CALENDAR_APP.description,
     start_url: CALENDAR_APP.startUrl,
-    scope: "/",
+    scope: CALENDAR_APP.startUrl,
     display: "standalone",
     background_color: CALENDAR_APP.backgroundColor,
     theme_color: CALENDAR_APP.themeColor,

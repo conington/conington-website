@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { CALENDAR_APP } from "@/lib/gaming-calendar-app";
 
 // Chrome/Android's install prompt event. Not in the DOM type library yet.
@@ -32,6 +32,29 @@ function subscribeOnline(onChange: () => void) {
 
 const noopSubscribe = () => () => {};
 
+// Chrome can fire its install prompt event before React has hydrated, and
+// it never fires it again for that page load. Catch it as soon as this
+// file loads and hold on to it.
+let pendingInstallEvent: InstallPromptEvent | null = null;
+const installListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    pendingInstallEvent = e as InstallPromptEvent;
+    installListeners.forEach((l) => l());
+  });
+  window.addEventListener("appinstalled", () => {
+    pendingInstallEvent = null;
+    installListeners.forEach((l) => l());
+  });
+}
+function subscribeInstall(onChange: () => void) {
+  installListeners.add(onChange);
+  return () => {
+    installListeners.delete(onChange);
+  };
+}
+
 // Registers the calendar's service worker (production only, so local dev
 // never serves stale files), shows an offline notice, and offers an
 // "Install the app" button where the browser supports one.
@@ -46,17 +69,13 @@ export function CalendarAppSetup() {
     () => !isStandalone() && isIos(),
     () => false,
   );
-  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
+  const installEvent = useSyncExternalStore(
+    subscribeInstall,
+    () => pendingInstallEvent,
+    () => null,
+  );
 
   useEffect(() => {
-
-    const onInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as InstallPromptEvent);
-    };
-    const onInstalled = () => setInstallEvent(null);
-    window.addEventListener("beforeinstallprompt", onInstallPrompt);
-    window.addEventListener("appinstalled", onInstalled);
 
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker
@@ -73,17 +92,14 @@ export function CalendarAppSetup() {
         });
     }
 
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
   }, []);
 
   async function install() {
     if (!installEvent) return;
     await installEvent.prompt();
     await installEvent.userChoice;
-    setInstallEvent(null);
+    pendingInstallEvent = null;
+    installListeners.forEach((l) => l());
   }
 
   if (!offline && !installEvent && !showIosHint) return null;

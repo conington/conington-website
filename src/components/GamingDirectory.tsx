@@ -336,7 +336,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   }
 
   return (
-    <div className="pb-20 sm:pb-0">
+    <div>
       <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
       {/* Map first: pins for everything below, and a short list that
           follows the map as it moves. */}

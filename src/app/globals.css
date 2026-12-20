@@ -229,3 +229,11 @@ header span.font-blackletter.text-misprint {
   --tilt: 0deg;
   box-shadow: 11px 11px 0 var(--ink);
 }
+
+/* The gaming calendar's phone tab bar is fixed to the bottom of the
+   screen: leave room for it at the end of the footer. */
+@media (max-width: 639px) {
+  html:has(nav[aria-label="Calendar sections"]) footer {
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}

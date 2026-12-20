@@ -281,3 +281,7 @@ dd { margin: 0.2rem 0 0; }
 .ai-item h3 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 0.4rem; }
 .ai-item p { margin: 0; color: var(--text); line-height: 1.55; }
 @media (min-width: 760px) { .ai-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* Screenshot or diagram sits mid-card, full card width */
+.card-media { margin: 1.25rem -1.4rem 0.25rem; border-top: 1px solid var(--line); }
+.card-media img { display: block; }

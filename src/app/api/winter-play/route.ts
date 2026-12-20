@@ -2,13 +2,12 @@ import { connection, NextResponse } from "next/server";
 
 import { PlayError, setActive } from "@/lib/winter-play/play";
 import { readPlay, writePlay } from "@/lib/winter-play/store";
-import { checkWinterHost } from "@/lib/winter-host-code";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 
-// Reading is open (every player screen polls it). Switching games needs the Winter Games host code.
+// No host code, by request. Anyone with the host link can switch games.
 
 function noStore(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
@@ -34,8 +33,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return handle(async () => {
-    const host = checkWinterHost(request);
-    if (!host.ok) throw new PlayError(host.message, host.status);
     let body: unknown;
     try {
       body = await request.json();

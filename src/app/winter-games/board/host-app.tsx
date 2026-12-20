@@ -15,7 +15,6 @@ import { sleighKartLobbyEmptyLine, type PlayGame } from "@/lib/winter-play/play"
 import { usePlay } from "../use-play";
 import { useBoard } from "./use-board";
 import { useServerNow } from "./use-now";
-import { winterHostHeaders } from "../host-code";
 
 /** The join address comes from the page's own host: conington.org on the live site, the preview's address on a preview. */
 function readJoinLink(): string {
@@ -52,7 +51,7 @@ export function BoardHostApp() {
     if (body.action === "start" || body.action === "go" || body.action === "restart") unlockSound();
     setBusy(true);
     setError(null);
-    void postJson<BoardView>("/api/winter-board/host", body, winterHostHeaders())
+    void postJson<BoardView>("/api/winter-board/host", body)
       .then((next) => apply(next, true))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "That didn't work. Try again."))
       .finally(() => setBusy(false));

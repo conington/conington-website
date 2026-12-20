@@ -6,7 +6,6 @@ import type { HostActionName, HostView } from "@/lib/winter-trivia/view-types";
 import { getJson, postJson, useHydrated } from "./client";
 import { ShowMast } from "./decorations";
 import { Chyron, DidYouKnow, FlipReadout, Leaderboard, Options, Podium, useCountdown } from "./widgets";
-import { winterHostHeaders } from "../host-code";
 
 export function HostApp() {
   const hydrated = useHydrated();
@@ -60,7 +59,7 @@ function useHostPoll(enabled: boolean) {
     let timer = 0;
     const pull = async () => {
       try {
-        const next = await getJson<HostView>("/api/winter-trivia/host", winterHostHeaders());
+        const next = await getJson<HostView>("/api/winter-trivia/host");
         if (!cancelled) apply(next);
       } catch (err) {
         if (cancelled) return;
@@ -110,7 +109,7 @@ function HostBoard({
     setPending(action);
     setConfirm(null);
     onError(null);
-    void postJson<{ view: HostView }>("/api/winter-trivia/host", { action }, winterHostHeaders())
+    void postJson<{ view: HostView }>("/api/winter-trivia/host", { action })
       .then((result) => onView(result.view))
       .catch((err: unknown) => {
         onError(err instanceof Error ? err.message : "That didn't work.");

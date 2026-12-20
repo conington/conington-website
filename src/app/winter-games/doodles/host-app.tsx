@@ -7,7 +7,6 @@ import type { HostActionName, HostView } from "@/lib/winter-doodles/view-types";
 import { getJson, postJson, useHydrated } from "./client";
 import { DoodleMark } from "./decorations";
 import { Gallery, Podium, Prompt, Timer, Winners, pagesBesidesWinners, useCountdown } from "./widgets";
-import { winterHostHeaders } from "../host-code";
 
 export function HostApp() {
   const hydrated = useHydrated();
@@ -54,7 +53,7 @@ function useHostPoll(enabled: boolean) {
     let timer = 0;
     const pull = async () => {
       try {
-        const next = await getJson<HostView>("/api/winter-doodles/host", winterHostHeaders());
+        const next = await getJson<HostView>("/api/winter-doodles/host");
         if (!cancelled) apply(next);
       } catch (err) {
         if (cancelled) return;
@@ -94,7 +93,7 @@ function HostBoard({
     setPending(action);
     setConfirmReset(false);
     onError(null);
-    void postJson<{ view: HostView }>("/api/winter-doodles/host", { action }, winterHostHeaders())
+    void postJson<{ view: HostView }>("/api/winter-doodles/host", { action })
       .then((result) => onView(result.view))
       .catch((err: unknown) => {
         onError(err instanceof Error ? err.message : "That didn't work.");

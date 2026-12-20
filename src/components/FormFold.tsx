@@ -37,8 +37,7 @@ export function FormFold({
 /** Opens the folded section a link points at (#add-listing and the like). */
 export function OpenDetailsOnHash() {
   useEffect(() => {
-    function open() {
-      const id = window.location.hash.slice(1);
+    function openId(id: string) {
       if (!id) return;
       const el = document.getElementById(id);
       const details = el instanceof HTMLDetailsElement ? el : el?.closest("details");
@@ -47,9 +46,22 @@ export function OpenDetailsOnHash() {
         el?.scrollIntoView({ block: "start" });
       }
     }
-    open();
-    window.addEventListener("hashchange", open);
-    return () => window.removeEventListener("hashchange", open);
+    const onHash = () => openId(decodeURIComponent(window.location.hash.slice(1)));
+    // A same-page link clicked again fires no hashchange, so watch clicks too.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href*="#"]');
+      if (!(link instanceof HTMLAnchorElement)) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.pathname !== window.location.pathname) return;
+      openId(decodeURIComponent(url.hash.slice(1)));
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
   return null;
 }

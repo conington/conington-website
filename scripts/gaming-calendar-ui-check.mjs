@@ -301,6 +301,10 @@ try {
       await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
       await cp.waitForTimeout(400);
       check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens the add form`);
+      await cp.locator("details#add-listing > summary").click();
+      await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
+      await cp.waitForTimeout(400);
+      check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens it again after closing`);
       await claimHeading.click();
       await claimHeading.scrollIntoViewIfNeeded();
       await cp.screenshot({ path: `${OUT}/${label}-claim.png` });

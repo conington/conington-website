@@ -66,6 +66,20 @@ async function loadCalendar(page, label) {
     const weekBox = await page.getByRole("button", { name: "Week", exact: true }).boundingBox();
     const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
     check(Boolean(mapBox && weekBox), `${label}: map and Week button show`);
+    const bar = page.getByRole("navigation", { name: "Calendar sections" });
+    if ((await bar.count()) > 0) {
+      const barBox = await bar.boundingBox();
+      const vh = page.viewportSize()?.height ?? 0;
+      check(Boolean(barBox && Math.abs(barBox.y + barBox.height - vh) <= 2), `${label}: tab bar sits at the bottom of the screen`);
+      await bar.getByRole("button", { name: "Show tonight" }).click();
+      await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: Tonight tab opens tonight's games`);
+      await bar.getByRole("button", { name: "Show week" }).click();
+      await page.waitForTimeout(300);
+      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
+    } else {
+      skip(`${label}: tab bar (not on the page yet)`);
+    }
     if (mapBox && weekBox && consBox) check(mapBox.y < consBox.y && weekBox.y < consBox.y, `${label}: map and calendar sit above the conventions list`);
   }
 }

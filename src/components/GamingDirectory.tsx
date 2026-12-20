@@ -323,8 +323,21 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     return filtered.some((l) => occursInCurrentView(l, view, now));
   }, [filtered, view]);
 
+  const activeTab: PhoneTab = mode === "saved" ? "saved" : mode === "tonight" ? "tonight" : "week";
+  function goTo(tab: PhoneTab) {
+    if (tab === "map") {
+      document.getElementById("calendar-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setTonightOnly(tab === "tonight");
+    setSavedOnly(tab === "saved");
+    if (tab === "week") setView("week");
+    document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <div>
+    <div className="pb-20 sm:pb-0">
+      <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
       {/* Map first: pins for everything below, and a short list that
           follows the map as it moves. */}
       <section id="calendar-map" aria-label="Map" className="mb-6 scroll-mt-4">
@@ -571,7 +584,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       </div>
 
       {/* Results */}
-      <div className="mt-10">
+      <div id="calendar-results" className="mt-10 scroll-mt-4">
         {savedOnly && savedListings.length === 0 && (
           <p className="text-paper/70">
             Nothing saved yet. Tap Save on any listing and it will show up
@@ -645,7 +658,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   );
 }
 
-const ONGOING_PHONE_LIMIT = 6;
+const ONGOING_PHONE_LIMIT = 5;
 
 function OngoingList({ listings }: { listings: Listing[] }) {
   const [showAll, setShowAll] = useState(false);
@@ -872,17 +885,47 @@ function WeekCalendar({
               {items.length === 0 ? (
                 <p className="text-sm text-paper/40">Nothing scheduled.</p>
               ) : (
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {items.map((item) => (
-                    <ListingRow key={item.id} listing={item} isToday={isToday} />
-                  ))}
-                </div>
+                <DayItems items={items} isToday={isToday} />
               )}
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+// Phones show the first few game nights of a day; the rest are one tap away.
+const DAY_PHONE_LIMIT = 5;
+
+function DayItems({ items, isToday }: { items: Listing[]; isToday: boolean }) {
+  const [showAll, setShowAll] = useState(false);
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {items.map((item, i) => (
+          <div
+            key={item.id}
+            className={
+              !showAll && i >= DAY_PHONE_LIMIT
+                ? "hidden md:flex md:flex-col [&>div]:flex-1"
+                : "flex flex-col [&>div]:flex-1"
+            }
+          >
+            <ListingRow listing={item} isToday={isToday} />
+          </div>
+        ))}
+      </div>
+      {items.length > DAY_PHONE_LIMIT && (
+        <button
+          type="button"
+          onClick={() => setShowAll((show) => !show)}
+          className="cut-corners font-display mt-4 w-full border-2 border-paper px-4 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink md:hidden"
+        >
+          {showAll ? "Show fewer" : `Show ${items.length - DAY_PHONE_LIMIT} more`}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -1051,6 +1094,53 @@ function isSameLocalDay(a: Date, b: Date) {
 }
 
 const MAP_LIST_LIMIT = 5;
+
+type PhoneTab = "tonight" | "map" | "week" | "saved";
+
+// Phones get an app-style bar along the bottom of the screen.
+function PhoneTabBar({
+  active,
+  savedCount,
+  onSelect,
+}: {
+  active: PhoneTab;
+  savedCount: number;
+  onSelect: (tab: PhoneTab) => void;
+}) {
+  const tabs: { id: PhoneTab; label: string }[] = [
+    { id: "tonight", label: "Tonight" },
+    { id: "map", label: "Map" },
+    { id: "week", label: "Week" },
+    { id: "saved", label: savedCount ? `Saved (${savedCount})` : "Saved" },
+  ];
+  return (
+    <nav
+      aria-label="Calendar sections"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-pink bg-ink pb-[env(safe-area-inset-bottom)] sm:hidden"
+    >
+      <ul className="grid grid-cols-4">
+        {tabs.map((tab) => {
+          const on = tab.id === active;
+          return (
+            <li key={tab.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(tab.id)}
+                aria-current={on ? "true" : undefined}
+                aria-label={`Show ${tab.id}`}
+                className={`font-display block w-full py-3 text-base tracking-widest uppercase ${
+                  on ? "bg-pink text-ink" : "text-paper"
+                }`}
+              >
+                {tab.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 function MapListItem({ listing }: { listing: Listing }) {
   const distance = useDistanceLabel(listing);

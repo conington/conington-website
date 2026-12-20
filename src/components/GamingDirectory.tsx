@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSavedListings } from "@/lib/calendar-saved";
 import { updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
@@ -110,7 +110,14 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
   // Keep the filters in the address bar so "Share this search" and the
   // browser's own share button send the same view.
+  // Skip the first run: a saved offline copy served for a shared link
+  // starts from defaults, and must not wipe the link's filters.
+  const filtersSynced = useRef(false);
   useEffect(() => {
+    if (!filtersSynced.current) {
+      filtersSynced.current = true;
+      return;
+    }
     updateCalendarUrl({
       type: category === "all" ? null : category,
       game: gameType === "all" ? null : gameType,

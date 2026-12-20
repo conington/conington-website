@@ -269,7 +269,14 @@ export function GamingSearchExperience({
     setJustUpdated(true);
   }
 
+  // Skip the first run: if a saved offline copy was served for a shared
+  // link, its defaults must not wipe the filters out of the address bar.
+  const radiusSynced = useRef(false);
   useEffect(() => {
+    if (!radiusSynced.current) {
+      radiusSynced.current = true;
+      return;
+    }
     updateCalendarUrl({ r: radiusMiles === 50 ? null : String(radiusMiles) });
   }, [radiusMiles]);
 
@@ -541,8 +548,9 @@ export function GamingSearchExperience({
           justUpdated ? "ring-4 ring-pink" : "ring-0 ring-transparent"
         }`}
       >
-        {isLocal ? (
-          <>
+        {/* Kept mounted while hidden, so filters the visitor set survive a
+            search for an area we don't cover yet. */}
+        <div hidden={!isLocal}>
             {localConventions.length > 0 && (
               <div className="mb-10">
                 <h2 className="font-display mb-4 text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
@@ -592,8 +600,8 @@ export function GamingSearchExperience({
             <p className="mt-6 font-mono text-xs text-paper/40">
               {lastUpdatedText}
             </p>
-          </>
-        ) : (
+        </div>
+        {!isLocal && (
           <div className="cut-corners border-4 border-paper/30 bg-paper/5 p-8 text-center">
             <p className="font-display text-2xl tracking-wide text-paper uppercase">
               Data Not Available Yet

@@ -39,19 +39,34 @@ function fold(line: string) {
 }
 
 export function canAddToCalendar(listing: Listing): boolean {
-  return Boolean(listing.date && parseLocal(listing.date));
+  return Boolean(listing.date && /^\d{4}-\d{2}-\d{2}/.test(listing.date));
+}
+
+// A time with Z or +hh:mm is a real instant (some live feeds send UTC);
+// one without is the venue's own wall-clock time.
+const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/;
+
+function icsUtc(d: Date) {
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 }
 
 export function buildIcs(listing: Listing, siteOrigin: string): string | null {
   if (!listing.date) return null;
-  const start = parseLocal(listing.date);
-  if (!start) return null;
-  const end = listing.endDate ? parseLocal(listing.endDate) : null;
-  const allDay = start.getHours() === 0 && start.getMinutes() === 0;
+  const zoned = HAS_ZONE.test(listing.date);
+  const start = zoned ? new Date(listing.date) : parseLocal(listing.date);
+  if (!start || Number.isNaN(start.getTime())) return null;
+  const endRaw = listing.endDate;
+  const end = endRaw ? (HAS_ZONE.test(endRaw) ? new Date(endRaw) : parseLocal(endRaw)) : null;
+  const allDay =
+    !zoned && (!/T\d/.test(listing.date) || (start.getHours() === 0 && start.getMinutes() === 0));
 
   let dtStart: string;
   let dtEnd: string;
-  if (allDay) {
+  if (zoned) {
+    const finish = end && end > start ? end : new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    dtStart = `DTSTART:${icsUtc(start)}`;
+    dtEnd = `DTEND:${icsUtc(finish)}`;
+  } else if (allDay) {
     const lastDay = end ?? start;
     const dayAfter = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1);
     dtStart = `DTSTART;VALUE=DATE:${icsDate(start)}`;

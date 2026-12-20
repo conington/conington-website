@@ -8,6 +8,22 @@ import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
 // link (never inside it, since a button can't live inside a link).
+// Opens Google Maps (the app on phones) with the venue as the destination.
+// A listing with no venue or exact spot gets no button: a city alone is
+// not somewhere to drive to.
+function directionsUrl(listing: Listing): string | null {
+  const params = new URLSearchParams({ api: "1" });
+  if (listing.lat != null && listing.lng != null) params.set("destination", `${listing.lat},${listing.lng}`);
+  else if (listing.venue) params.set("destination", `${listing.venue}, ${listing.city}`);
+  else return null;
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function discordUrl(listing: Listing): string | null {
+  const link = listing.discord;
+  return link && /^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+\/?$/i.test(link) ? link : null;
+}
+
 export function ListingActions({ listing, compact = false }: { listing: Listing; compact?: boolean }) {
   const { isSaved, toggle } = useSavedListings();
   const [note, setNote] = useState<string | null>(null);
@@ -43,6 +59,26 @@ export function ListingActions({ listing, compact = false }: { listing: Listing;
         >
           Add to calendar
         </button>
+      )}
+      {directionsUrl(listing) && (
+        <a
+          href={directionsUrl(listing)!}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+        >
+          Directions
+        </a>
+      )}
+      {discordUrl(listing) && (
+        <a
+          href={discordUrl(listing)!}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+        >
+          Discord
+        </a>
       )}
       <button
         type="button"

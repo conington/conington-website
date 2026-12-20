@@ -58,6 +58,14 @@ async function loadCalendar(page, label) {
   check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
   const cards = await page.locator("main h3, h3").count();
   check(cards >= 5, `${label}: listings render (${cards} found)`);
+  const dirs = page.getByRole("link", { name: "Directions", exact: true });
+  if ((await dirs.count()) > 0) {
+    const href = (await dirs.first().getAttribute("href")) ?? "";
+    check(href.startsWith("https://www.google.com/maps/dir/?api=1&destination="), `${label}: Directions opens Google Maps`);
+    check((await page.locator('[role="img"][aria-label="Game store"], [role="img"][aria-label="Community group"]').count()) > 5, `${label}: cards show their category badge`);
+  } else {
+    skip(`${label}: Directions buttons (not on the page yet)`);
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, `${label}: nothing spills off the side (${overflow}px)`);
   // Phones: the map and calendar buttons come before the conventions list.

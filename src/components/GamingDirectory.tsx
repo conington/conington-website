@@ -1173,61 +1173,113 @@ export function ListingRow({
 }) {
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
+  const where = `${listing.venue ? `${listing.venue}, ` : ""}${listing.city}`;
   return (
-    <div className="relative flex flex-col">
-    <a
-      href={listing.link}
-      {...(listing.link.startsWith("/")
-        ? {}
-        : { target: "_blank" as const, rel: "noopener noreferrer" })}
-      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper p-4 pb-14 shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
-        isToday ? "pr-20" : ""
-      } ${spotlighted ? "border-pink border-l-8" : "border-ink"}`}
+    <div
+      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
+        spotlighted ? "border-pink border-l-8" : "border-ink"
+      }`}
     >
-      {isToday && (
-        <span className="stamp-tape cut-corners absolute top-2 right-2 border border-ink/20 bg-pink px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-paper uppercase">
-          Today
-        </span>
-      )}
-      <h3
-        className={`font-display text-lg leading-tight tracking-tight uppercase ${
-          spotlighted ? "text-pink" : "text-ink group-hover:text-pink"
-        }`}
+      <a
+        href={listing.link}
+        {...(listing.link.startsWith("/")
+          ? {}
+          : { target: "_blank" as const, rel: "noopener noreferrer" })}
+        className={`flex flex-1 gap-3 p-3 pb-2 sm:p-4 sm:pb-2 ${isToday ? "pr-20" : ""}`}
       >
-        {spotlighted && (
-          <span aria-hidden="true" className="mr-1">
-            &#9733;
+        <CategoryArt listing={listing} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          {isToday && (
+            <span className="stamp-tape cut-corners absolute top-2 right-2 border border-ink/20 bg-pink px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-paper uppercase">
+              Today
+            </span>
+          )}
+          <h3
+            className={`font-display text-lg leading-tight tracking-tight uppercase ${
+              spotlighted ? "text-pink" : "text-ink group-hover:text-pink"
+            }`}
+          >
+            {spotlighted && (
+              <span aria-hidden="true" className="mr-1">
+                &#9733;
+              </span>
+            )}
+            {listing.name}
+          </h3>
+          <span className="mt-0.5 font-mono text-xs tracking-wide text-ink/60 uppercase">
+            {where}
+            {distance && <strong className="font-bold text-ink">{` · ${distance}`}</strong>}
           </span>
+          <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
+          {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono text-xs font-bold tracking-wide text-pink">{listing.cost}</span>
+            {isBeginnerFriendly(listing) && (
+              <span className="border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
+                New players welcome
+              </span>
+            )}
+          </span>
+          <CheckedLine listing={listing} />
+        </span>
+      </a>
+      <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+        <ListingActions listing={listing} />
+      </div>
+    </div>
+  );
+}
+
+// A small drawn badge per kind of listing, in place of photos we don't have
+// permission to use.
+function CategoryArt({ listing }: { listing: Listing }) {
+  const kind = listing.gameTypes?.includes("larp")
+    ? "larp"
+    : listing.category === "convention"
+      ? "con"
+      : listing.category === "store"
+        ? "store"
+        : "group";
+  const label = { larp: "LARP", con: "Convention", store: "Game store", group: "Community group" }[kind];
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-ink bg-ink text-pink shadow-[2px_2px_0_var(--pink)]"
+    >
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+        {kind === "store" && (
+          <>
+            <path d="M3 9l1.5-5h15L21 9" />
+            <path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3" />
+            <path d="M5 12v8h14v-8" />
+            <path d="M10 20v-5h4v5" />
+          </>
         )}
-        {listing.name}
-      </h3>
-      <p className="mt-0.5 font-mono text-xs tracking-wide text-ink/60 uppercase">
-        {listing.venue ? `${listing.venue}, ` : ""}
-        {listing.city}
-      </p>
-      {distance && (
-        <p className="mt-0.5 font-mono text-xs font-bold tracking-wide text-ink">
-          {distance}
-        </p>
-      )}
-      <p className="mt-2 text-sm text-ink/80">{listing.schedule}</p>
-      {listing.note && (
-        <p className="mt-1 text-xs text-ink/50 italic">{listing.note}</p>
-      )}
-      <p className="mt-2 font-mono text-xs font-bold tracking-wide text-pink">
-        {listing.cost}
-      </p>
-      <CheckedLine listing={listing} />
-      {isBeginnerFriendly(listing) && (
-        <p className="mt-2 self-start border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
-          New players welcome
-        </p>
-      )}
-    </a>
-    <div className="absolute right-4 bottom-4 left-4">
-      <ListingActions listing={listing} />
-    </div>
-    </div>
+        {kind === "group" && (
+          <>
+            <circle cx="8" cy="7" r="2.5" />
+            <circle cx="16" cy="7" r="2.5" />
+            <path d="M3.5 20c0-3.5 2-6 4.5-6s4.5 2.5 4.5 6" />
+            <path d="M11.5 20c0-3.5 2-6 4.5-6s4.5 2.5 4.5 6" />
+          </>
+        )}
+        {kind === "con" && (
+          <>
+            <rect x="5" y="5" width="14" height="16" rx="1" />
+            <path d="M9 2v5M15 2v5" />
+            <path d="M8 12h8M8 16h5" />
+          </>
+        )}
+        {kind === "larp" && (
+          <>
+            <path d="M14.5 3H21v6.5L10 20.5 3.5 14z" />
+            <path d="M6 17l-3 3" />
+            <path d="M8.5 12.5l3 3" />
+          </>
+        )}
+      </svg>
+    </span>
   );
 }
 

@@ -261,6 +261,27 @@ try {
     }
     await cg.close();
 
+    // Map view.
+    const mv = await browser.newContext({ ...vp });
+    const mp = await mv.newPage();
+    watchErrors(mp, `${label} map`);
+    await mp.goto(CALENDAR, { waitUntil: "networkidle" });
+    const mapBtn = mp.getByRole("button", { name: "Map", exact: true });
+    if ((await mapBtn.count()) > 0) {
+      await mapBtn.click();
+      const pins = mp.locator(".leaflet-container path.leaflet-interactive");
+      await pins.first().waitFor({ timeout: 15000 }).catch(() => {});
+      const count = await pins.count();
+      check(count > 5, `${label}: map shows pins (${count})`);
+      check(/[?&]view=map/.test(mp.url()), `${label}: map view is in the link`);
+      const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
+      await mp.screenshot({ path: `${OUT}/${label}-map.png` });
+    } else {
+      skip(`${label}: map view (not on the page yet)`);
+    }
+    await mv.close();
+
     // Tonight and New players welcome.
     const tn = await browser.newContext({ ...vp });
     const tp = await tn.newPage();

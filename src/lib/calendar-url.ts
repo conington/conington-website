@@ -12,7 +12,7 @@ export type CalendarUrlState = {
   gameType?: GameType;
   larpType?: LarpType;
   day?: Day;
-  view?: "week" | "month";
+  view?: "week" | "month" | "map";
   listing?: string;
   savedOnly?: boolean;
   tonight?: boolean;
@@ -50,7 +50,7 @@ export function parseCalendarParams(params: Params): CalendarUrlState {
   const matchedDay = DAYS.find((d) => d.toLowerCase() === day?.toLowerCase());
   if (matchedDay) state.day = matchedDay;
   const view = one(params, "view");
-  if (view === "month" || view === "week") state.view = view;
+  if (view === "month" || view === "week" || view === "map") state.view = view;
   const listing = one(params, "listing");
   if (listing && /^[\w-]{1,120}$/.test(listing)) state.listing = listing;
   if (one(params, "saved") === "1") state.savedOnly = true;

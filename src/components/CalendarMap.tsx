@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import type { Listing } from "@/data/gaming-listings";
 
 // The calendar's map view: one pin per place, on free OpenStreetMap tiles
-// (no key). Loaded only in the browser, and only when someone opens Map.
+// (no key). Loaded only in the browser.
 
 const PINK = "#ea4383";
 const INK = "#000000";
@@ -54,43 +54,89 @@ function popupHtml(items: Listing[]): string {
 export function CalendarMap({
   listings,
   origin,
+  onVisibleChange,
+  className = "h-[60vh] min-h-[320px]",
 }: {
   listings: Listing[];
   origin: { lat: number; lng: number } | null;
+  /** Called with the ids of the listings inside the map's view after each pan or zoom. */
+  onVisibleChange?: (ids: string[]) => void;
+  className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
   const leaflet = useRef<typeof import("leaflet") | null>(null);
   const [failed, setFailed] = useState(false);
+  // The latest listings and callback, for the map's own move handler.
+  const latest = useRef({ listings, origin, onVisibleChange });
+  useEffect(() => {
+    latest.current = { listings, origin, onVisibleChange };
+  });
+
+  function reportVisible() {
+    const m = map.current;
+    const { listings: current, onVisibleChange: report } = latest.current;
+    if (!m || !report) return;
+    const bounds = m.getBounds();
+    report(
+      current
+        .filter((l) => l.lat != null && l.lng != null && bounds.contains([l.lat, l.lng]))
+        .map((l) => l.id),
+    );
+  }
 
   // Create the map once.
   useEffect(() => {
     let cancelled = false;
+    let resize: ResizeObserver | null = null;
     import("leaflet").then((L) => {
       if (cancelled || !box.current || map.current) return;
       leaflet.current = L;
-      const m = L.map(box.current, { scrollWheelZoom: false });
+      // On touch screens one finger scrolls the page, not the map, until
+      // the visitor taps the map. Otherwise a map this high traps the swipe.
+      const touch = L.Browser.mobile || L.Browser.touch;
+      const m = L.map(box.current, { scrollWheelZoom: false, dragging: !touch });
+      if (touch) m.once("click", () => m.dragging.enable());
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(m);
       layer.current = L.layerGroup().addTo(m);
       map.current = m;
+      m.on("moveend", reportVisible);
       // Draw the pins now that the map exists.
-      box.current.dispatchEvent(new Event("calendar-map-ready"));
+      const el = box.current;
+      el.dispatchEvent(new Event("calendar-map-ready"));
+      // A map built while hidden (an uncovered search first) has no size.
+      // When it shows, fix its size and draw again so the pins fit.
+      let lastWidth = el.clientWidth;
+      resize = new ResizeObserver(() => {
+        const width = el.clientWidth;
+        if (width === lastWidth) return;
+        const wasHidden = lastWidth === 0;
+        lastWidth = width;
+        m.invalidateSize();
+        if (wasHidden && width > 0) el.dispatchEvent(new Event("calendar-map-ready"));
+      });
+      resize.observe(el);
     }).catch(() => {
       if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
+      resize?.disconnect();
       map.current?.remove();
       map.current = null;
       layer.current = null;
     };
   }, []);
 
-  // Redraw the pins whenever the listings or the search point change.
+  // Redraw (and refit) only when the set of listings or the search point
+  // changes, not on every new array, so a visitor's zoom survives the
+  // Tonight view's once-a-minute refresh.
+  const listingKey = listings.map((l) => l.id).join("|");
+  const originKey = origin ? `${origin.lat},${origin.lng}` : "";
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -100,7 +146,8 @@ export function CalendarMap({
       const group = layer.current;
       if (!L || !m || !group) return;
       group.clearLayers();
-      const places = groupByPlace(listings);
+      const { listings: current, origin } = latest.current;
+      const places = groupByPlace(current);
       for (const place of places) {
         L.circleMarker([place.lat, place.lng], {
           radius: place.items.length > 1 ? 9 : 7,
@@ -128,11 +175,12 @@ export function CalendarMap({
       if (points.length === 0) m.setView([39.0837, -84.5086], 9);
       else if (points.length === 1) m.setView(points[0], 12);
       else m.fitBounds(L.latLngBounds(points), { padding: [24, 24], maxZoom: 13 });
+      reportVisible();
     }
     draw();
     el.addEventListener("calendar-map-ready", draw);
     return () => el.removeEventListener("calendar-map-ready", draw);
-  }, [listings, origin]);
+  }, [listingKey, originKey]);
 
   const pinned = listings.filter((l) => l.lat != null && l.lng != null).length;
 
@@ -144,10 +192,10 @@ export function CalendarMap({
         ref={box}
         role="region"
         aria-label="Map of game nights and stores"
-        className="relative z-0 h-[60vh] min-h-[320px] w-full border-2 border-paper"
+        className={`relative z-0 w-full border-2 border-paper ${className}`}
       />
       <p className="mt-2 font-mono text-xs text-paper/60">
-        {pinned} {pinned === 1 ? "listing" : "listings"} on the map. Tap a pin for details.
+        {pinned} {pinned === 1 ? "listing" : "listings"} on the map. Tap a pin for details. On a phone, tap the map once to move it.
         {pinned < listings.length && ` ${listings.length - pinned} more have no exact address yet.`}
       </p>
     </div>

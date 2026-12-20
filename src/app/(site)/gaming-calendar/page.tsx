@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { GamingSearchExperience } from "@/components/GamingSearchExperience";
 import { Stamp } from "@/components/Stamp";
 import { CalendarAppSetup } from "@/components/CalendarAppSetup";
+import { CalendarQuickLinks } from "@/components/CalendarQuickLinks";
 import { CALENDAR_APP } from "@/lib/gaming-calendar-app";
 import { SuggestListingForm } from "@/components/SuggestListingForm";
 import { ClaimListingForm } from "@/components/ClaimListingForm";
@@ -13,14 +14,6 @@ import { LISTINGS } from "@/data/gaming-listings";
 import { getCalendarListings } from "@/lib/calendar-listings";
 import { parseCalendarParams } from "@/lib/calendar-url";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
-
-// Full page loads, so the calendar opens with these filters already on.
-const QUICK_LINKS = [
-  { label: "On tonight", href: "/gaming-calendar?tonight=1#calendar", primary: true },
-  { label: "New players welcome", href: "/gaming-calendar?new=1#calendar" },
-  { label: "Map", href: "/gaming-calendar?view=map#calendar" },
-  { label: "Add your game", href: "#add-listing" },
-];
 
 export const metadata: Metadata = {
   title: "Gaming Calendar | CONington",
@@ -96,21 +89,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
             Game nights, clubs, and conventions across ten cities. Every
             listing is checked by hand, and it&rsquo;s free to use.
           </p>
-          <nav aria-label="Jump to" className="mt-5 flex flex-wrap gap-3">
-            {QUICK_LINKS.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                className={
-                  link.primary
-                    ? "border-2 border-pink bg-pink px-3 py-1.5 font-display text-lg sm:px-4 sm:py-2 sm:text-xl tracking-[0.12em] text-ink uppercase hover:bg-paper hover:border-paper"
-                    : "border-2 border-paper px-3 py-1.5 font-display text-lg sm:px-4 sm:py-2 sm:text-xl tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink"
-                }
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+          <CalendarQuickLinks />
           <p className="mt-6 max-w-3xl text-sm text-paper/60">
             <span className="font-mono text-xs tracking-[0.25em] text-paper/50 uppercase">City guides: </span>
             {COVERED_AREAS.map((area, i) => (

@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { GamingDirectory, ConventionCard } from "@/components/GamingDirectory";
+import { GamingDirectory, ConventionCard, DistanceOriginContext } from "@/components/GamingDirectory";
 import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
@@ -11,6 +11,10 @@ import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 
 const DEFAULT_LOCATION = "Covington, KY";
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
+const NEAR_ME_LABEL = "your location";
+// Phones show this many conventions before a "Show all" button, so the
+// weekly calendar isn't pushed a dozen cards down the screen.
+const PHONE_CONVENTION_LIMIT = 3;
 
 // Fallback for when geocoding fails (Nominatim down, unrecognized location,
 // etc.) -- without coordinates we can't measure distance, so guess from
@@ -134,6 +138,9 @@ export function GamingSearchExperience({
   const [loading, setLoading] = useState(false);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(COVINGTON_KY);
   const [isLocal, setIsLocal] = useState(true);
+  const [locating, setLocating] = useState(false);
+  const [nearMeError, setNearMeError] = useState<string | null>(null);
+  const [showAllConventions, setShowAllConventions] = useState(false);
 
   const now = new Date(nowIso);
 
@@ -156,7 +163,16 @@ export function GamingSearchExperience({
     // automatically as soon as its listings are added, with no per-city
     // code changes. Only counts listings with real coordinates -- the
     // handful without one (e.g. "Location TBD") don't count as "nearby."
-    const local = coords
+    setIsLocal(computeIsLocal(coords, radius, loc));
+    setLoading(false);
+  }
+
+  function computeIsLocal(
+    coords: { lat: number; lng: number } | null,
+    radius: number,
+    loc: string,
+  ): boolean {
+    return coords
       ? localListings.some(
           (l) =>
             l.lat != null &&
@@ -164,8 +180,33 @@ export function GamingSearchExperience({
             haversineMiles(coords.lat, coords.lng, l.lat, l.lng) <= radius,
         )
       : isLocalByKeyword(loc);
-    setIsLocal(local);
-    setLoading(false);
+  }
+
+  // Uses the phone's own location instead of a typed town. Nothing is sent
+  // anywhere: distances are worked out on the device.
+  function handleNearMe() {
+    setNearMeError(null);
+    if (!("geolocation" in navigator)) {
+      setNearMeError("This browser can't share your location. Type a town or ZIP instead.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setGeo(coords);
+        setLocationInput("");
+        setSubmitted(NEAR_ME_LABEL);
+        setIsLocal(computeIsLocal(coords, radiusMiles, ""));
+        setJustUpdated(true);
+        setLocating(false);
+      },
+      () => {
+        setNearMeError("Couldn't get your location. Type a town or ZIP instead.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 },
+    );
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -185,6 +226,7 @@ export function GamingSearchExperience({
     setRadiusMiles(50);
     setGeo(COVINGTON_KY);
     setIsLocal(true);
+    setNearMeError(null);
     setJustUpdated(true);
   }
 
@@ -256,6 +298,7 @@ export function GamingSearchExperience({
   ].filter((banner) => datedEventIsCurrent(banner.end, asOfDay));
 
   return (
+    <DistanceOriginContext.Provider value={geo}>
     <div>
       {/* Same card treatment as GamingDirectory's filter panel below --
           previously this form just floated on the dark page background
@@ -283,6 +326,7 @@ export function GamingSearchExperience({
             />
           </div>
 
+          <div className="flex flex-wrap items-end gap-3">
           <div>
             <label
               htmlFor="radius-select"
@@ -312,6 +356,15 @@ export function GamingSearchExperience({
             {loading ? "Searching..." : justUpdated ? "Updated ✓" : "Search"}
           </button>
 
+          <button
+            type="button"
+            onClick={handleNearMe}
+            disabled={locating}
+            className="cut-corners font-display border-4 border-ink bg-paper px-4 py-3 text-sm tracking-widest text-ink uppercase transition-colors hover:border-pink hover:text-pink disabled:opacity-60"
+          >
+            {locating ? "Finding you..." : "Near me"}
+          </button>
+
           {(submitted !== DEFAULT_LOCATION || radiusMiles !== 50) && (
             <button
               type="button"
@@ -321,7 +374,13 @@ export function GamingSearchExperience({
               Reset
             </button>
           )}
+          </div>
         </form>
+        {nearMeError && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-pink">
+            {nearMeError}
+          </p>
+        )}
       </div>
 
       <p
@@ -397,9 +456,16 @@ export function GamingSearchExperience({
                   Conventions
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                  {localConventions.map((listing) => (
-                    <ConventionCard
+                  {localConventions.map((listing, i) => (
+                    <div
                       key={listing.id}
+                      className={
+                        !showAllConventions && i >= PHONE_CONVENTION_LIMIT
+                          ? "hidden sm:flex sm:flex-col [&>a]:flex-1"
+                          : "flex flex-col [&>a]:flex-1"
+                      }
+                    >
+                    <ConventionCard
                       listing={listing}
                       isToday={
                         listing.date
@@ -407,8 +473,20 @@ export function GamingSearchExperience({
                           : false
                       }
                     />
+                    </div>
                   ))}
                 </div>
+                {localConventions.length > PHONE_CONVENTION_LIMIT && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllConventions((show) => !show)}
+                    className="cut-corners font-display mt-4 w-full border-2 border-paper px-4 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink sm:hidden"
+                  >
+                    {showAllConventions
+                      ? "Show fewer conventions"
+                      : `Show all ${localConventions.length} conventions`}
+                  </button>
+                )}
               </div>
             )}
 
@@ -433,5 +511,6 @@ export function GamingSearchExperience({
         )}
       </div>
     </div>
+    </DistanceOriginContext.Provider>
   );
 }

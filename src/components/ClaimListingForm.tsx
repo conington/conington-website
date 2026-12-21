@@ -41,6 +41,13 @@ export function ClaimListingForm({ listings: options }: { listings: ClaimOption[
     e.preventDefault();
     setStatus("submitting");
     const form = new FormData(e.currentTarget);
+    // A link the browser filled in by itself never showed the permission
+    // box: show it now and wait for the tick.
+    if (String(form.get("Photo link") ?? "").trim() && form.get("Photo permission") !== "Yes") {
+      setPhotoGiven(true);
+      setStatus("idle");
+      return;
+    }
     const picked = String(form.get("Listing") ?? "");
     const match = listings.find((l) => l.label === picked);
     form.set("Listing id", match?.id ?? "not matched");

@@ -663,6 +663,25 @@ try {
   } else {
     skip("weekly email preview (not on the site yet)");
   }
+
+  // Share cards: a listing link previews as its card, and both sizes draw.
+  // Dice on Draft is a weekly night, so it is always on the calendar.
+  const cardProbe = await fetch(`${BASE}/api/calendar-card?listing=dice-on-draft`);
+  if (cardProbe.status === 200) {
+    for (const [size, w, h] of [["og", 1200, 630], ["story", 1080, 1350]]) {
+      const res = await fetch(`${BASE}/api/calendar-card?listing=dice-on-draft&size=${size}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const isPng = buf.subarray(1, 4).toString() === "PNG";
+      const dims = isPng ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : [];
+      check(res.status === 200 && isPng && dims[0] === w && dims[1] === h, `share card ${size} draws at ${w}x${h}`);
+    }
+    check((await fetch(`${BASE}/api/calendar-card?listing=no-such-night`)).status === 404, "share card for a missing listing is 404");
+    const html = await (await fetch(`${BASE}/gaming-calendar?listing=dice-on-draft`)).text();
+    check(/<meta property="og:image" content="[^"]*\/api\/calendar-card\?listing=dice-on-draft"/.test(html), "shared listing link previews as its card");
+    check(/<meta property="og:title" content="Dice on Draft \| CONington Gaming Calendar"/.test(html), "shared listing link has the listing's title");
+  } else {
+    skip("share cards (not on the site yet)");
+  }
 } finally {
   await browser.close();
 }

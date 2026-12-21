@@ -6,12 +6,12 @@ import type { Listing } from "@/data/gaming-listings";
 //   explicit `host`                                       -> as written
 //   CONington-hosted                                      -> "CONington"
 //   "Capstone Games -- Open Gaming (Board Again Gaming)"  -> "Capstone Games"
-//   anything else                                         -> its own name
+//   anything else                                         -> its own name (keyed with its city)
 // A trailing "(...)" is NOT used: in this data it is as often a city or a
 // parent org ("(Amtgard)") as the store itself.
 export type ListingHost = { key: string; label: string };
 
-type HostFields = Pick<Listing, "name" | "host" | "coningtonHosted">;
+type HostFields = Pick<Listing, "name" | "host" | "coningtonHosted" | "city">;
 
 function nameHost(listing: HostFields): string {
   if (listing.host?.trim()) return listing.host.trim();
@@ -23,7 +23,10 @@ function nameHost(listing: HostFields): string {
 
 export function hostOf(listing: HostFields): ListingHost {
   const label = nameHost(listing);
-  return { key: hostKey(label), label };
+  // A listing known only by its own name ("Board Game Night") is tied to
+  // its town too, so two different "Board Game Night"s never merge.
+  const ownName = !listing.host?.trim() && !listing.coningtonHosted && !listing.name.includes(" -- ");
+  return { key: hostKey(ownName ? `${label} ${listing.city}` : label), label };
 }
 
 export function hostKey(label: string): string {
@@ -63,6 +66,6 @@ export function withHosts(listings: Listing[], directory: Listing[]): Listing[] 
     // its own entry (a store that hosts the group keeps its own name).
     const group = /\/events\/./i.test(listing.link) ? meetupGroup(listing.link) : null;
     const groupName = group ? groupNames.get(group) : undefined;
-    return { ...listing, host: groupName ?? nameHost(listing) };
+    return groupName ? { ...listing, host: groupName } : listing;
   });
 }

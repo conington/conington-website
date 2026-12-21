@@ -47,16 +47,20 @@ export function CalendarSpotlights({ spotlights, now }: { spotlights: Spotlight[
         {shown.map((s) => (
           <li
             key={s.key}
-            className="cut-corners flex w-[78%] shrink-0 snap-start flex-col border-2 border-ink bg-paper p-4 shadow-[4px_4px_0_var(--pink)] sm:w-auto"
+            className="cut-corners flex w-[78%] shrink-0 snap-start flex-col border-2 border-ink bg-paper p-3 sm:p-4 shadow-[4px_4px_0_var(--pink)] sm:w-auto"
           >
             <h3 className="font-display text-lg leading-tight tracking-wide text-ink uppercase">{s.title}</h3>
             <p className="mt-0.5 font-mono text-[10px] font-bold tracking-widest text-pink uppercase">
               {s.nights.length} coming up
             </p>
-            <p className="mt-1 text-xs text-ink/70">{s.blurb}</p>
+            {/* Phones skip the blurb so the row stays short. */}
+            <p className="mt-1 hidden text-xs text-ink/70 sm:block">{s.blurb}</p>
             <ul className="mt-2 flex-1 space-y-1">
-              {s.nights.slice(0, PREVIEW).map(({ listing, date }) => (
-                <li key={`${listing.id}-${date.toDateString()}`} className="text-sm leading-snug text-ink">
+              {s.nights.slice(0, PREVIEW).map(({ listing, date }, i) => (
+                <li
+                  key={`${listing.id}-${date.toDateString()}`}
+                  className={`truncate text-sm leading-snug text-ink ${i >= 2 ? "hidden sm:block" : ""}`}
+                >
                   <span className="font-mono text-[10px] font-bold tracking-wide text-ink/60 uppercase">
                     {dayLabel(date, now)}
                   </span>{" "}

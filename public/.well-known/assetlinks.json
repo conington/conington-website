@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.conington.games",
+      "sha256_cert_fingerprints": [
+        "38:B8:92:D3:19:95:47:11:CB:C5:9F:85:DB:DC:7D:48:AC:D1:14:2C:03:9A:F7:0B:D1:1A:DF:4D:A9:41:0A:DC"
+      ]
+    }
+  }
+]

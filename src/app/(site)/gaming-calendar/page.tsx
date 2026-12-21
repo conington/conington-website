@@ -87,7 +87,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
               The CONington Gaming Calendar
             </p>
             <h1 className="font-display text-misprint relative z-10 mt-3 text-5xl leading-[0.9] text-paper uppercase sm:text-6xl md:text-8xl">
-              <span className="block tracking-tight">What&rsquo;s on tonight</span>
+              <span className="block tracking-tight">Find a game</span>
               {/* Pink on a pink shadow blurs on phones, so this line drops the shadow. */}
               <span className="block text-pink [text-shadow:none]">near you</span>
             </h1>
@@ -111,8 +111,8 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
 
         <div className="mt-6 border-t-4 border-paper pt-6">
           <p className="max-w-2xl text-lg text-paper/80">
-            Game nights, clubs, and conventions across ten cities. Every
-            listing is checked by hand, and it&rsquo;s free to use.
+            Game nights, clubs, and conventions in ten cities. Free, checked
+            by hand, no sign-up.
           </p>
           <CalendarQuickLinks />
           <p className="mt-6 max-w-3xl text-sm text-paper/60">

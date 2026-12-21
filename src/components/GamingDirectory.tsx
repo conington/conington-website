@@ -564,10 +564,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         ref={controlsRef}
         className="flex scroll-mt-4 flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6"
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
-            Narrow It Down
-          </p>
+        <div className="flex items-center justify-end gap-3 sm:hidden">
           <button
             type="button"
             onClick={() => setFiltersOpen((open) => !open)}
@@ -1426,6 +1423,8 @@ export function ListingRow({
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
   const where = `${listing.venue ? `${listing.venue}, ` : ""}${listing.city}`;
+  const cost = displayCost(listing.cost);
+  const runBy = runByLabel(listing);
   return (
     <div
       className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
@@ -1458,6 +1457,7 @@ export function ListingRow({
             )}
             {listing.name}
           </h3>
+          {runBy && <span className="mt-0.5 text-xs text-ink/70">Run by {runBy}</span>}
           <span className="mt-0.5 font-mono text-[11px] leading-snug tracking-normal text-ink/60 uppercase sm:text-xs sm:tracking-wide">
             {where}
           </span>
@@ -1469,14 +1469,19 @@ export function ListingRow({
           <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
           {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-xs font-bold tracking-wide text-pink">{listing.cost}</span>
+            {cost && <span className="font-mono text-xs font-bold tracking-wide text-pink">{cost}</span>}
             {isBeginnerFriendly(listing) && (
               <span className="border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
                 New players welcome
               </span>
             )}
           </span>
-          <CheckedLine listing={listing} />
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono text-xs font-bold tracking-wide text-ink underline decoration-2 underline-offset-4 group-hover:text-pink">
+              Get details &rarr;
+            </span>
+            <CheckedLine listing={listing} />
+          </span>
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
@@ -1551,6 +1556,19 @@ function CategoryArt({ listing }: { listing: Listing }) {
   );
 }
 
+/** "See event page" says nothing the card's own "Get details" doesn't. */
+function displayCost(cost: string): string {
+  return cost.replace(/\.?\s*see (the )?event page\.?\s*$/i, "").trim();
+}
+
+/** Who runs the night, when that isn't already the listing's own name.
+ *  CONington's own nights say so in their note. */
+function runByLabel(listing: Listing): string | null {
+  if (listing.coningtonHosted) return null;
+  const label = hostOf(listing).label;
+  return label && label.toLowerCase() !== listing.name.toLowerCase() ? label : null;
+}
+
 function CheckedLine({ listing }: { listing: Listing }) {
   let text: string | null = null;
   if (listing.live) text = "Live from their calendar";
@@ -1561,10 +1579,14 @@ function CheckedLine({ listing }: { listing: Listing }) {
       year: "numeric",
       timeZone: "UTC",
     });
-    text = `Details checked ${month}`;
+    text = `Checked ${month}`;
   }
   if (!text) return null;
-  return <p className="mt-1 font-mono text-[10px] tracking-wide text-ink/50 uppercase">{text}</p>;
+  return (
+    <span className="mt-1.5 inline-block self-start border border-ink/30 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+      {text}
+    </span>
+  );
 }
 
 const POST_LINK = "join The CONington Post";
@@ -1636,7 +1658,7 @@ export function ConventionCard({
       )}
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
-        <CostLine cost={listing.cost} />
+        <CostLine cost={displayCost(listing.cost)} />
       </p>
     </a>
     <div className="px-3 pb-3">

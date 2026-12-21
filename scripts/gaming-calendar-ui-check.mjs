@@ -54,7 +54,7 @@ function watchErrors(page, label, { offline = false } = {}) {
 async function loadCalendar(page, label) {
   const response = await page.goto(CALENDAR, { waitUntil: "networkidle" });
   check(response?.status() === 200, `${label}: calendar returns 200`);
-  check(await page.locator("h1", { hasText: /gaming|tonight/i }).count() > 0, `${label}: page heading shows`);
+  check(await page.locator("h1", { hasText: /find a game|gaming|tonight/i }).count() > 0, `${label}: page heading shows`);
   check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
   const cards = await page.locator("main h3, h3").count();
   check(cards >= 5, `${label}: listings render (${cards} found)`);
@@ -166,8 +166,7 @@ try {
       skip(`${label}: folding filters (not on the page yet)`);
     }
     await page.evaluate(() => {
-      const el = [...document.querySelectorAll("p")].find((p) => p.textContent === "Narrow It Down");
-      el?.scrollIntoView();
+      document.querySelector("#calendar-filters")?.scrollIntoView();
     });
     await page.screenshot({ path: `${OUT}/${label}-calendar.png` });
     await ctx.close();
@@ -471,20 +470,20 @@ try {
       return route.fulfill({ json: { counts: Object.fromEntries(keys.map((k) => [k, 2])), mine: [] } });
     });
     await goPage.goto(CALENDAR, { waitUntil: "networkidle" });
-    const goingButtons = goPage.getByRole("button", { name: /^planning to go/i });
+    const goingButtons = goPage.getByRole("button", { name: /^i'm going/i });
     await goingButtons.first().waitFor({ timeout: 8000 }).catch(() => {});
     if ((await goingButtons.count()) > 0) {
       check(/\(2\)/.test((await goingButtons.first().textContent()) ?? ""), `${label}: cards show how many plan to go`);
       await goingButtons.first().click();
       const mine = goPage.getByRole("button", { name: /^you're going \(3\)/i });
       await mine.first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await mine.count()) > 0, `${label}: Planning to go counts the tap`);
+      check((await mine.count()) > 0, `${label}: I'm going counts the tap`);
       check(Boolean(posted && /^[0-9a-f]{32}$/.test(posted.device) && /^\d{4}-\d{2}-\d{2}$/.test(posted.date)), `${label}: the tap sends only a random phone id and the night`);
       const hostNote = goPage.getByRole("status").filter({ hasText: /check with the host/i });
       check(await hostNote.first().waitFor({ timeout: 2000 }).then(() => true, () => false), `${label}: going note says to check with the host`);
       check(!deviceInUrl, `${label}: phone id never goes in a URL`);
     } else {
-      check(false, `${label}: Planning to go buttons show`);
+      check(false, `${label}: I'm going buttons show`);
     }
     await goCtx.close();
 
@@ -494,7 +493,7 @@ try {
     watchErrors(downPage, `${label} going down`);
     await downPage.goto(CALENDAR, { waitUntil: "networkidle" });
     await downPage.waitForTimeout(500);
-    check((await downPage.getByRole("button", { name: /^planning to go/i }).count()) === 0, `${label}: no going button while counts are down`);
+    check((await downPage.getByRole("button", { name: /^i'm going/i }).count()) === 0, `${label}: no going button while counts are down`);
     await downCtx.close();
 
     // Last checked dates and the fix-or-claim form (never submitted here).
@@ -504,7 +503,7 @@ try {
     await cp.goto(CALENDAR, { waitUntil: "networkidle" });
     const claimHeading = cp.getByRole("heading", { name: /fix or claim/i });
     if ((await claimHeading.count()) > 0) {
-      check((await cp.getByText(/details checked|live from their calendar/i).count()) > 0, `${label}: listings say when they were last checked`);
+      check((await cp.getByText(/^checked [a-z]{3} \d{4}$|live from their calendar/i).count()) > 0, `${label}: listings say when they were last checked`);
       const options = await cp.locator("#claim-listing-names option").count();
       check(options > 50, `${label}: fix-or-claim form lists the listings (${options})`);
       // The forms start folded; the top "Add your game" link opens its form.

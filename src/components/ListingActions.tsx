@@ -125,7 +125,7 @@ export function ListingActions({
             going.mine ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
           }`}
         >
-          {going.mine ? "You're going" : "Planning to go"}
+          {going.mine ? "You're going" : "I'm going"}
           {going.count > 0 && ` (${going.count})`}
         </button>
       )}

@@ -3,8 +3,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf } from "@/lib/listing-host";
-import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
+import { CALENDAR_QUICK_EVENT, SHOW_ALL_CONVENTIONS_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
+import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
@@ -392,7 +393,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         for (let i = 0; i < days; i++) {
           const date = new Date(start);
           date.setDate(start.getDate() + i);
-          if (occursOnDate(listing, date)) {
+          if (occursOnDate(listing, date) || withinDates(listing, date)) {
             out.push({ listing, date });
             break;
           }
@@ -400,14 +401,26 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       }
       return out.sort((a, b) => a.date.getTime() - b.date.getTime() || byConingtonThenName(a.listing, b.listing));
     };
+    // Each tile opens a clean view (only its own filter on), so the list
+    // matches the tile's count.
     const open = (apply: () => void) => () => {
       setTonightOnly(false);
       setSavedOnly(false);
+      setCategory("all");
+      setGameType("all");
+      setLarpType("all");
+      setDayFilter("all");
+      setBeginnerOnly(false);
+      setKidsOnly(false);
       setView("week");
       apply();
       document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
-    const conventions = (allListings ?? []).filter((l) => l.category === "convention");
+    // Same set as the Conventions list on the page (finished ones dropped).
+    const todayKey = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+    const conventions = (allListings ?? []).filter(
+      (l) => l.category === "convention" && datedEventIsCurrent(l.endDate ?? l.date, todayKey),
+    );
     return [
       {
         key: "new",
@@ -439,8 +452,13 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         blurb: "Multi-day cons worth planning a weekend around.",
         nights: nightsWithin(conventions, 60),
         action: "See conventions",
-        onOpen: () =>
-          document.getElementById("calendar-conventions")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        onOpen: () => {
+          // Phones fold the list after a few; open it all first.
+          window.dispatchEvent(new Event(SHOW_ALL_CONVENTIONS_EVENT));
+          requestAnimationFrame(() =>
+            document.getElementById("calendar-conventions")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          );
+        },
       },
     ];
   }, [inBrowser, clockTick, listings, allListings]);
@@ -885,6 +903,18 @@ function getNthWeekdayOfMonth(
   const date = 1 + offset + (nth - 1) * 7;
   const result = new Date(year, month, date);
   return result.getMonth() === month ? result : null;
+}
+
+/** A multi-day dated event (a con) that is running on this day. */
+function withinDates(listing: Listing, date: Date): boolean {
+  if (!listing.date || !listing.endDate) return false;
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const s = new Date(listing.date);
+  const e = new Date(listing.endDate);
+  return (
+    day >= new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime() &&
+    day <= new Date(e.getFullYear(), e.getMonth(), e.getDate()).getTime()
+  );
 }
 
 function occursOnDate(listing: Listing, date: Date): boolean {

@@ -28,7 +28,7 @@ export function isBeginnerFriendly(listing: Listing): boolean {
 // Kid and family friendly: the host mentions kids, teens or families.
 // "Family Time Games" (a store's name) alone doesn't count.
 const KIDS_RE =
-  /\b(kids?|children|child-friendly|famil(y|ies) (game|games|night|day|friendly|fun)|families|family-friendly|tweens?|teens?|youth|all ages|ages \d{1,2}\s*(\+|and up|-|to)|grades? \d)\b/i;
+  /\b(?:kids?|children|child-friendly|famil(?:y|ies) (?:game|games|night|day|friendly|fun)|families|family-friendly|tweens?|teens?|youth|all ages|grades? \d+)\b|\bages? \d{1,2}\s*(?:\+|and up|(?:-|–|to)\s*\d)/i;
 const ADULTS_ONLY_RE = /\b(adults? only|18\s*\+|21\s*\+|ages? (18|21) and (up|over)|no kids|no children)/i;
 
 /** True when the listing says kids, teens or families are welcome, or is flagged. */

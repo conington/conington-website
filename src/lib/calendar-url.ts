@@ -99,4 +99,6 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
 
 /** Quick links at the top of the calendar page ask the calendar below to switch views. */
 export const CALENDAR_QUICK_EVENT = "gaming-calendar:quick";
+/** Asks the Conventions list to unfold (phones show only a few at first). */
+export const SHOW_ALL_CONVENTIONS_EVENT = "gaming-calendar:show-all-conventions";
 export type CalendarQuickKind = "tonight" | "new" | "map";

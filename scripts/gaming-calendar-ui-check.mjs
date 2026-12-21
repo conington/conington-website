@@ -370,6 +370,9 @@ try {
         }
         const top = await spPage.evaluate(() => document.getElementById("calendar-conventions")?.getBoundingClientRect().top ?? 9999);
         check(top >= -2 && top < 200, `${label}: Big events spotlight jumps to the conventions (${Math.round(top)}px)`);
+        if (vp.isMobile && (await spPage.getByRole("button", { name: /conventions$/i }).count())) {
+          check((await spPage.getByRole("button", { name: /show fewer conventions/i }).count()) > 0, `${label}: Big events spotlight unfolds the whole conventions list`);
+        }
       }
       await spPage.screenshot({ path: `${OUT}/${label}-spotlights.png` });
     } else {

@@ -511,7 +511,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         )}
         {inMapView.length > 0 && (
           <div className="mt-4">
-            <h2 className="font-display text-xl tracking-[0.1em] text-pink uppercase">
+            <h2 className="font-display text-xl tracking-[0.1em] text-paper uppercase">
               On this map ({inMapView.length})
             </h2>
             <ul className="mt-2 divide-y divide-paper/15 border-y border-paper/15">
@@ -566,18 +566,6 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         ref={controlsRef}
         className="flex scroll-mt-4 flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6"
       >
-        <div className="flex items-center justify-end gap-3 sm:hidden">
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-            aria-controls="calendar-filters"
-            className="cut-corners font-display border-2 border-ink px-3 py-1.5 text-sm tracking-widest text-ink uppercase sm:hidden"
-          >
-            {filtersOpen ? "Hide filters" : "Filters"}
-            {activeFilterCount > 0 && ` (${activeFilterCount} on)`}
-          </button>
-        </div>
         <div
           id="calendar-filters"
           className={`${filtersOpen ? "block" : "hidden"} sm:block`}
@@ -706,7 +694,20 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             })}
           </div>
 
+          {/* On phones this row is one bar: Filters and Week/Month. Today and
+              Saved live in the bottom tabs there; the other chips fold away
+              with the filters. */}
           <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="calendar-filters"
+            className="cut-corners font-display border-2 border-ink px-3 py-1.5 text-sm tracking-widest text-ink uppercase sm:hidden"
+          >
+            {filtersOpen ? "Hide filters" : "Filters"}
+            {activeFilterCount > 0 && ` (${activeFilterCount} on)`}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -714,7 +715,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               setSavedOnly(false);
             }}
             aria-pressed={tonightOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+            className={`font-display hidden border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors sm:block ${
               tonightOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
@@ -724,7 +725,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             type="button"
             onClick={() => setBeginnerOnly((on) => !on)}
             aria-pressed={beginnerOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
               beginnerOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
@@ -734,7 +735,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             type="button"
             onClick={() => setKidsOnly((on) => !on)}
             aria-pressed={kidsOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
               kidsOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
@@ -747,7 +748,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               setTonightOnly(false);
             }}
             aria-pressed={savedOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+            className={`font-display hidden border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors sm:block ${
               savedOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
@@ -789,7 +790,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {savedOnly && savedListings.length > 0 && (
           <div>
-            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl">
               {followedLabels.length > 0 ? "Saved and followed" : "Your saved listings"}
             </h2>
             {followedLabels.length > 0 && (
@@ -807,7 +808,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {mode === "tonight" && inBrowser && (
           <div>
-            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl">
               On today
             </h2>
             {tonightListings.length === 0 ? (
@@ -868,7 +869,7 @@ function OngoingList({ listings }: { listings: Listing[] }) {
       <div className="mb-4 border-b-2 border-paper/30 pb-2">
         <h2
           id="ongoing-heading"
-          className="font-display text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl"
+          className="font-display text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl"
         >
           Check their calendar
         </h2>
@@ -1064,7 +1065,7 @@ function WeekCalendar({
         >
           &larr; Prev
         </button>
-        <h2 className="font-display text-center text-lg leading-tight tracking-[0.06em] text-pink uppercase sm:text-2xl sm:tracking-[0.1em]">
+        <h2 className="font-display text-center text-lg leading-tight tracking-[0.06em] text-paper uppercase sm:text-2xl sm:tracking-[0.1em]">
           {rangeLabel}
         </h2>
         <button
@@ -1097,7 +1098,7 @@ function WeekCalendar({
               <div className="mb-4 flex items-baseline gap-3 border-b-2 border-paper/30 pb-2">
                 <h3
                   className={`font-display text-xl tracking-wide uppercase sm:text-2xl ${
-                    isToday ? "text-pink" : "text-paper"
+                    isToday ? "text-paper" : "text-paper/80"
                   }`}
                 >
                   {date.toLocaleDateString("en-US", { weekday: "long" })}
@@ -1201,7 +1202,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
         >
           &larr; Prev
         </button>
-        <h2 className="font-display text-center text-xl leading-tight tracking-[0.08em] text-pink uppercase sm:text-2xl sm:tracking-[0.15em]">
+        <h2 className="font-display text-center text-xl leading-tight tracking-[0.08em] text-paper uppercase sm:text-2xl sm:tracking-[0.15em]">
           {monthCursor.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </h2>
         <button
@@ -1471,7 +1472,7 @@ export function ListingRow({
           <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
           {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {cost && <span className="font-mono text-xs font-bold tracking-wide text-pink">{cost}</span>}
+            {cost && <span className="font-mono text-xs font-bold tracking-wide text-ink">{cost}</span>}
             {isBeginnerFriendly(listing) && (
               <span className="border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
                 New players welcome
@@ -1508,14 +1509,34 @@ function CategoryArt({ listing }: { listing: Listing }) {
       />
     );
   }
-  const kind = listing.gameTypes?.includes("larp")
+  // One mark per kind of game, so a list can be scanned by what you play.
+  // A night that lists several types gets the first one listed.
+  const types = listing.gameTypes ?? [];
+  const kind = types.includes("larp")
     ? "larp"
     : listing.category === "convention"
       ? "con"
-      : listing.category === "store"
-        ? "store"
-        : "group";
-  const label = { larp: "LARP", con: "Convention", store: "Game store", group: "Community group" }[kind];
+      : types[0] === "ttrpg"
+        ? "ttrpg"
+        : types[0] === "card"
+          ? "card"
+          : types[0] === "miniatures"
+            ? "minis"
+            : types[0] === "board"
+              ? "board"
+              : listing.category === "store"
+                ? "store"
+                : "group";
+  const label = {
+    larp: "LARP",
+    con: "Convention",
+    ttrpg: "Roleplaying games",
+    card: "Card games",
+    minis: "Miniatures",
+    board: "Board games",
+    store: "Game store",
+    group: "Community group",
+  }[kind];
   return (
     <span
       role="img"
@@ -1544,6 +1565,37 @@ function CategoryArt({ listing }: { listing: Listing }) {
             <rect x="5" y="5" width="14" height="16" rx="1" />
             <path d="M9 2v5M15 2v5" />
             <path d="M8 12h8M8 16h5" />
+          </>
+        )}
+        {kind === "board" && (
+          <>
+            <rect x="4" y="4" width="16" height="16" rx="2.5" />
+            <circle cx="9" cy="9" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="15" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="9" r="1.2" fill="currentColor" />
+            <circle cx="9" cy="15" r="1.2" fill="currentColor" />
+          </>
+        )}
+        {kind === "card" && (
+          <>
+            <rect x="3.5" y="6" width="11" height="15" rx="1.5" transform="rotate(-12 9 13.5)" />
+            <rect x="9.5" y="3" width="11" height="15" rx="1.5" />
+            <path d="M15 8l1.5 2.5L15 13l-1.5-2.5z" />
+          </>
+        )}
+        {kind === "ttrpg" && (
+          <>
+            <path d="M12 2.5l8.5 5v9L12 21.5l-8.5-5v-9z" />
+            <path d="M12 7l4.5 8h-9z" />
+            <path d="M3.5 7.5L7.5 15M20.5 7.5L16.5 15M12 2.5V7M7.5 15L12 21.5l4.5-6.5" />
+          </>
+        )}
+        {kind === "minis" && (
+          <>
+            <circle cx="12" cy="5.5" r="2.5" />
+            <path d="M9 21l1-8h4l1 8" />
+            <path d="M8.5 11h7" />
+            <path d="M6 21h12" />
           </>
         )}
         {kind === "larp" && (
@@ -1663,7 +1715,7 @@ export function ConventionCard({
         </p>
       )}
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
-      <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
+      <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-ink">
         <CostLine cost={displayCost(listing.cost)} />
       </p>
     </a>

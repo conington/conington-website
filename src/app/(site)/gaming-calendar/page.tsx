@@ -64,6 +64,25 @@ export const viewport: Viewport = {
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+function CityGuides({ className = "" }: { className?: string }) {
+  return (
+    <p className={`max-w-3xl text-sm text-paper/60 ${className}`}>
+      <span className="font-mono text-xs tracking-[0.25em] text-paper/50 uppercase">City guides: </span>
+      {COVERED_AREAS.map((area, i) => (
+        <span key={area.slug}>
+          {i > 0 && " / "}
+          <Link
+            href={`/gaming-calendar/${area.slug}`}
+            className="font-bold text-paper underline decoration-paper/40 underline-offset-2 hover:text-pink hover:decoration-pink"
+          >
+            {area.city.split(",")[0]}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export default async function GamingCalendarPage({ searchParams }: PageProps<"/gaming-calendar">) {
   await connection();
   // Search and filters from a shared link, so it opens on the same view.
@@ -109,26 +128,14 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
           </div>
         </div>
 
-        <div className="mt-6 border-t-4 border-paper pt-6">
-          <p className="max-w-2xl text-lg text-paper/80">
+        <div className="mt-4 border-t-4 border-paper pt-4 sm:mt-6 sm:pt-6">
+          <p className="max-w-2xl text-base text-paper/80 sm:text-lg">
             Game nights, clubs, and conventions in ten cities. Free, checked
             by hand, no sign-up.
           </p>
           <CalendarQuickLinks />
-          <p className="mt-6 max-w-3xl text-sm text-paper/60">
-            <span className="font-mono text-xs tracking-[0.25em] text-paper/50 uppercase">City guides: </span>
-            {COVERED_AREAS.map((area, i) => (
-              <span key={area.slug}>
-                {i > 0 && " / "}
-                <Link
-                  href={`/gaming-calendar/${area.slug}`}
-                  className="font-bold text-pink underline decoration-pink/40 underline-offset-2 hover:decoration-pink"
-                >
-                  {area.city.split(",")[0]}
-                </Link>
-              </span>
-            ))}
-          </p>
+          {/* Phones get the calendar first; the city guides wait at the bottom. */}
+          <CityGuides className="mt-6 hidden sm:block" />
         </div>
       </div>
 
@@ -141,6 +148,10 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
           lastUpdatedText={lastUpdatedText}
           initial={initial}
         />
+      </div>
+
+      <div className="mx-auto mt-10 max-w-5xl sm:hidden">
+        <CityGuides />
       </div>
 
       <div className="mx-auto mt-10 max-w-5xl border-t-4 border-paper pt-6">

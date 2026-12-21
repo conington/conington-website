@@ -39,7 +39,7 @@ export function CalendarSpotlights({ spotlights, now }: { spotlights: Spotlight[
     <section aria-labelledby="spotlights-heading" className="mb-8">
       <h2
         id="spotlights-heading"
-        className="font-display mb-3 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl"
+        className="font-display mb-3 text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl"
       >
         Spotlights this week
       </h2>

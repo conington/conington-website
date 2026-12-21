@@ -25,6 +25,19 @@ export function isBeginnerFriendly(listing: Listing): boolean {
   return false;
 }
 
+// Kid and family friendly: the host mentions kids, teens or families.
+// "Family Time Games" (a store's name) alone doesn't count.
+const KIDS_RE =
+  /\b(kids?|children|child-friendly|famil(y|ies) (game|games|night|day|friendly|fun)|families|family-friendly|tweens?|teens?|youth|all ages|ages \d{1,2}\s*(\+|and up|-|to)|grades? \d)\b/i;
+const ADULTS_ONLY_RE = /\b(adults? only|18\s*\+|21\s*\+|ages? (18|21) and (up|over)|no kids|no children)/i;
+
+/** True when the listing says kids, teens or families are welcome, or is flagged. */
+export function isKidFriendly(listing: Listing): boolean {
+  if (listing.kidFriendly != null) return listing.kidFriendly;
+  const text = `${listing.name} ${listing.schedule} ${listing.note ?? ""}`;
+  return KIDS_RE.test(text) && !ADULTS_ONLY_RE.test(text);
+}
+
 // "6pm", "6:30 PM", "7-10pm" (the am/pm sits after the range), "noon".
 const TIME_RE =
   /\b(noon|(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?(?:\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?))?)(?![\w/])/gi;

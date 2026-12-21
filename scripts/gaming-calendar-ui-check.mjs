@@ -342,6 +342,43 @@ try {
     }
     await fv.close();
 
+    // Spotlights: themed picks for the week, each opening its view below.
+    const spCtx = await browser.newContext({ ...vp });
+    const spPage = await spCtx.newPage();
+    watchErrors(spPage, `${label} spotlights`);
+    await spPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const spotHeading = spPage.getByRole("heading", { name: /spotlights this week/i });
+    if ((await spotHeading.count()) > 0) {
+      const tiles = spPage.locator('section[aria-labelledby="spotlights-heading"] > ul > li');
+      check((await tiles.count()) >= 2, `${label}: spotlights show at least two themes (${await tiles.count()})`);
+      const newTile = tiles.filter({ has: spPage.getByRole("heading", { name: /new players welcome/i }) });
+      if (await newTile.count()) {
+        await newTile.getByRole("button").click();
+        await spPage.waitForURL(/[?&]new=1/, { timeout: 5000 }).catch(() => {});
+        check(/[?&]new=1/.test(spPage.url()), `${label}: New players spotlight turns on that filter`);
+      }
+      const bigTile = tiles.filter({ has: spPage.getByRole("heading", { name: /conventions and big events/i }) });
+      if (await bigTile.count()) {
+        await bigTile.getByRole("button").click();
+        // Wait for the smooth scroll to settle.
+        let last = -1;
+        for (let i = 0; i < 30; i++) {
+          await spPage.waitForTimeout(150);
+          const y = await spPage.evaluate(() => window.scrollY);
+          if (y === last) break;
+          last = y;
+        }
+        const top = await spPage.evaluate(() => document.getElementById("calendar-conventions")?.getBoundingClientRect().top ?? 9999);
+        check(top >= -2 && top < 200, `${label}: Big events spotlight jumps to the conventions (${Math.round(top)}px)`);
+      }
+      await spPage.screenshot({ path: `${OUT}/${label}-spotlights.png` });
+    } else {
+      check(false, `${label}: spotlights show`);
+    }
+    await spPage.goto(`${CALENDAR}?kids=1`, { waitUntil: "networkidle" });
+    check((await spPage.getByRole("button", { name: "Kids and families", pressed: true }).count()) > 0, `${label}: a kids=1 link opens with Kids and families on`);
+    await spCtx.close();
+
     // Anonymous "planning to go" counts (the API is answered here; it needs Redis).
     const goCtx = await browser.newContext({ ...vp });
     const goPage = await goCtx.newPage();

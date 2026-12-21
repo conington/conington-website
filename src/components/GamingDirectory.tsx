@@ -177,6 +177,30 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // Phones start with the filters folded away so the calendar is the first
   // thing on screen. Tablet and up always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // True once the filter box has scrolled up off the top of the screen.
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const [controlsGone, setControlsGone] = useState(false);
+  useEffect(() => {
+    // A scroll listener, not an IntersectionObserver: a jump straight past
+    // the box (tab bar, anchor link) never changes its "intersecting" state.
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const el = controlsRef.current;
+      setControlsGone(Boolean(el && el.getBoundingClientRect().bottom < 0));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
   const activeFilterCount = [
     category !== "all",
     gameType !== "all",
@@ -378,8 +402,38 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         )}
       </section>
 
+      {/* Phones: once the filters scroll away, a slim bar keeps them one tap away. */}
+      {controlsGone && (
+        <div
+          role="region"
+          aria-label="Current view"
+          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-4 border-pink bg-ink px-4 py-2 sm:hidden"
+        >
+          <p className="font-display truncate text-base tracking-widest text-paper uppercase">
+            {mode === "saved" ? "Saved" : mode === "tonight" ? "Tonight" : view === "month" ? "Month" : "Week"}
+            {activeFilterCount > 0 && (
+              <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
+            )}
+          </p>
+          <button
+            type="button"
+            aria-label="Jump to filters"
+            onClick={() => {
+              setFiltersOpen(true);
+              controlsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="font-display shrink-0 border-2 border-paper px-3 py-1 text-sm tracking-widest text-paper uppercase"
+          >
+            Filters
+          </button>
+        </div>
+      )}
+
       {/* Controls */}
-      <div className="flex flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6">
+      <div
+        ref={controlsRef}
+        className="flex scroll-mt-4 flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6"
+      >
         <div className="flex items-center justify-between gap-3">
           <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
             Narrow It Down

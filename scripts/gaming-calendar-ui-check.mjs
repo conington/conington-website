@@ -74,6 +74,20 @@ async function loadCalendar(page, label) {
     const weekBox = await page.getByRole("button", { name: "Week", exact: true }).boundingBox();
     const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
     check(Boolean(mapBox && weekBox), `${label}: map and Week button show`);
+    const current = page.getByRole("region", { name: "Current view" });
+    check((await current.count()) === 0, `${label}: no top bar while the filters are on screen`);
+    await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
+    await page.evaluate(() => window.scrollBy(0, 600));
+    await page.waitForTimeout(400);
+    check((await current.count()) > 0 && (await current.isVisible()), `${label}: top bar shows once the filters scroll away`);
+    if ((await current.count()) > 0) {
+      await current.getByRole("button", { name: "Jump to filters" }).click();
+      await page.waitForTimeout(800);
+      check(await page.locator("#calendar-filters").isVisible(), `${label}: top bar Filters button opens the filters`);
+      // Fold them again so the later folding check starts from the default.
+      await page.getByRole("button", { name: /^hide filters/i }).click();
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
     if ((await bar.count()) > 0) {
       const barBox = await bar.boundingBox();

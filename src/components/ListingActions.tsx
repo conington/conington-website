@@ -53,6 +53,7 @@ export function ListingActions({
 }) {
   const { isSaved, toggle } = useSavedListings();
   const [note, setNote] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const saved = isSaved(listing.id);
   const follows = useFollowedHosts();
   // Conventions run for days and sell their own badges, so no count there.
@@ -85,102 +86,115 @@ export function ListingActions({
   // Phones get tighter letter spacing so a row of buttons fits.
   const button = `font-mono ${compact ? "text-[10px] px-2 py-1" : "text-[11px] px-2 py-1 sm:px-2.5"} font-bold tracking-wider sm:tracking-widest uppercase whitespace-nowrap border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink`;
 
+  const plain = `${button} border-ink text-ink hover:border-pink hover:text-pink`;
+  const directions = directionsUrl(listing);
+  const discord = discordUrl(listing);
+  const showGoing = Boolean(night && going.ready);
+  // One main action beside Save; everything else waits behind More, so a
+  // card is never a wall of buttons on a phone.
+  const main: "going" | "directions" | "calendar" | "share" = showGoing
+    ? "going"
+    : directions
+      ? "directions"
+      : canAddToCalendar(listing)
+        ? "calendar"
+        : "share";
+
+  const goingButton = (
+    <button
+      type="button"
+      onClick={async () => {
+        const wasGoing = going.mine;
+        if (!(await going.toggle())) flash("Couldn't save that");
+        else if (!wasGoing) flash("Counted. Check with the host for tickets or sign-ups");
+      }}
+      aria-pressed={going.mine}
+      title="An anonymous count for other players. Not an RSVP: check with the host for tickets or sign-ups."
+      className={`${button} ${going.mine ? "border-ink bg-ink text-paper" : "border-pink text-ink hover:bg-pink hover:text-paper"}`}
+    >
+      {going.mine ? "You're going" : "I'm going"}
+      {going.count > 0 && ` (${going.count})`}
+    </button>
+  );
+  const directionsLink = directions && (
+    <a href={directions} target="_blank" rel="noopener noreferrer" className={plain}>
+      Directions
+    </a>
+  );
+  const calendarButton = canAddToCalendar(listing) && (
+    <button type="button" onClick={() => downloadIcs(listing)} aria-label="Add to calendar" className={plain}>
+      <span className="sm:hidden">Calendar</span>
+      <span className="hidden sm:inline">Add to calendar</span>
+    </button>
+  );
+  const shareButton = (
+    <button type="button" onClick={share} className={plain}>
+      Share
+    </button>
+  );
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-      <button
-        type="button"
-        onClick={() => toggle(listing.id)}
-        aria-pressed={saved}
-        className={`${button} ${
-          saved ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
-        }`}
-      >
-        {saved ? "Saved" : "Save"}
-      </button>
-      {host && (
+    <div className="flex flex-col gap-1.5 sm:gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <button
           type="button"
-          onClick={toggleFollow}
-          aria-pressed={following}
-          aria-label={`Follow ${host.label}`}
-          title={`Follow ${host.label}: every night they run shows under Saved`}
-          className={`${button} ${
-            following ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
-          }`}
+          onClick={() => toggle(listing.id)}
+          aria-pressed={saved}
+          className={`${button} ${saved ? "border-ink bg-ink text-paper" : plain}`}
         >
-          {following ? "Following" : "Follow"}
+          {saved ? "Saved" : "Save"}
         </button>
-      )}
-      {night && going.ready && (
+        {main === "going" && goingButton}
+        {main === "directions" && directionsLink}
+        {main === "calendar" && calendarButton}
+        {main === "share" && shareButton}
         <button
           type="button"
-          onClick={async () => {
-            const wasGoing = going.mine;
-            if (!(await going.toggle())) flash("Couldn't save that");
-            else if (!wasGoing) flash("Counted. Check with the host for tickets or sign-ups");
-          }}
-          aria-pressed={going.mine}
-          title="An anonymous count for other players. Not an RSVP: check with the host for tickets or sign-ups."
-          className={`${button} ${
-            going.mine ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
-          }`}
+          onClick={() => setMore((open) => !open)}
+          aria-expanded={more}
+          aria-label={more ? `Fewer options for ${listing.name}` : `More options for ${listing.name}`}
+          className={`${button} border-ink/40 text-ink/70 hover:border-ink hover:text-ink`}
         >
-          {going.mine ? "You're going" : "I'm going"}
-          {going.count > 0 && ` (${going.count})`}
+          {more ? "Less" : "More"}
         </button>
-      )}
-      {canAddToCalendar(listing) && (
-        <button
-          type="button"
-          onClick={() => downloadIcs(listing)}
-          aria-label="Add to calendar"
-          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
-        >
-          <span className="sm:hidden">Calendar</span>
-          <span className="hidden sm:inline">Add to calendar</span>
-        </button>
-      )}
-      {directionsUrl(listing) && (
+        {note && (
+          <span role="status" className="font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+            {note}
+          </span>
+        )}
+      </div>
+      {/* In the card's flow, not a pop-over, so it never covers other text. */}
+      <div hidden={!more} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        {host && (
+          <button
+            type="button"
+            onClick={toggleFollow}
+            aria-pressed={following}
+            aria-label={`Follow ${host.label}`}
+            title={`Follow ${host.label}: every night they run shows under Saved`}
+            className={`${button} ${following ? "border-ink bg-ink text-paper" : plain}`}
+          >
+            {following ? "Following" : "Follow"}
+          </button>
+        )}
+        {main !== "calendar" && calendarButton}
+        {main !== "directions" && directionsLink}
+        {discord && (
+          <a href={discord} target="_blank" rel="noopener noreferrer" className={plain}>
+            Discord
+          </a>
+        )}
+        {main !== "share" && shareButton}
         <a
-          href={directionsUrl(listing)!}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+          href={`/api/calendar-card?listing=${encodeURIComponent(listing.id)}&size=story`}
+          download={`${listing.id}.png`}
+          aria-label={`Save an image of ${listing.name} to post`}
+          title="A picture of this listing to post or send"
+          className={plain}
         >
-          Directions
+          Image
         </a>
-      )}
-      {discordUrl(listing) && (
-        <a
-          href={discordUrl(listing)!}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
-        >
-          Discord
-        </a>
-      )}
-      <button
-        type="button"
-        onClick={share}
-        className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
-      >
-        Share
-      </button>
-      <a
-        href={`/api/calendar-card?listing=${encodeURIComponent(listing.id)}&size=story`}
-        download={`${listing.id}.png`}
-        aria-label={`Save an image of ${listing.name} to post`}
-        title="A picture of this listing to post or send"
-        className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
-      >
-        Image
-      </a>
-      {note && (
-        <span role="status" className="font-mono text-[10px] tracking-wide text-ink/60 uppercase">
-          {note}
-        </span>
-      )}
+      </div>
     </div>
   );
 }

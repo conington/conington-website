@@ -10,13 +10,15 @@ type QuickLink = {
   param?: [string, string];
   href: string;
   primary?: boolean;
+  /** Left off phones, where the filters and the form below cover it. */
+  desktopOnly?: boolean;
 };
 
 const QUICK_LINKS: QuickLink[] = [
   { label: "On today", kind: "tonight", param: ["today", "1"], href: "/gaming-calendar?today=1#calendar", primary: true },
-  { label: "New players welcome", kind: "new", param: ["new", "1"], href: "/gaming-calendar?new=1#calendar" },
   { label: "Map", kind: "map", href: "/gaming-calendar#calendar-map" },
-  { label: "Add your game", href: "#add-listing" },
+  { label: "New players welcome", kind: "new", param: ["new", "1"], href: "/gaming-calendar?new=1#calendar", desktopOnly: true },
+  { label: "Add your game", href: "#add-listing", desktopOnly: true },
 ];
 
 function openQuick(event: MouseEvent<HTMLAnchorElement>, link: QuickLink) {
@@ -49,11 +51,11 @@ export function CalendarQuickLinks() {
           key={link.label}
           href={link.href}
           onClick={(event) => openQuick(event, link)}
-          className={
+          className={`${link.desktopOnly ? "hidden sm:inline-block " : ""}${
             link.primary
               ? "border-2 border-pink bg-pink px-3 py-1.5 font-display text-lg tracking-[0.12em] text-ink uppercase hover:border-paper hover:bg-paper sm:px-4 sm:py-2 sm:text-xl"
               : "border-2 border-paper px-3 py-1.5 font-display text-lg tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink sm:px-4 sm:py-2 sm:text-xl"
-          }
+          }`}
         >
           {link.label}
         </a>

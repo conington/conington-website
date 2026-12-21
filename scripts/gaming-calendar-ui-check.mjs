@@ -51,6 +51,21 @@ function watchErrors(page, label, { offline = false } = {}) {
   });
 }
 
+// Follow, Directions, Share, Image and Add to calendar sit behind each
+// card's More button; this opens every card's extras.
+async function openMore(page) {
+  await page.evaluate(() => {
+    for (const b of document.querySelectorAll('button[aria-expanded="false"][aria-label^="More options for"]')) b.click();
+  });
+}
+
+// Saved is a bottom tab on phones and a chip on wider screens.
+function savedButton(page, isMobile, desktopName = /^Saved \(\d+\)$/) {
+  return isMobile
+    ? page.getByRole("navigation", { name: "Calendar sections" }).getByRole("button", { name: "Show saved" })
+    : page.getByRole("button", { name: desktopName });
+}
+
 async function loadCalendar(page, label) {
   const response = await page.goto(CALENDAR, { waitUntil: "networkidle" });
   check(response?.status() === 200, `${label}: calendar returns 200`);
@@ -58,11 +73,12 @@ async function loadCalendar(page, label) {
   check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
   const cards = await page.locator("main h3, h3").count();
   check(cards >= 5, `${label}: listings render (${cards} found)`);
+  await openMore(page);
   const dirs = page.getByRole("link", { name: "Directions", exact: true });
   if ((await dirs.count()) > 0) {
     const href = (await dirs.first().getAttribute("href")) ?? "";
     check(href.startsWith("https://www.google.com/maps/dir/?api=1&destination="), `${label}: Directions opens Google Maps`);
-    check((await page.locator('[role="img"][aria-label="Game store"], [role="img"][aria-label="Community group"]').count()) > 5, `${label}: cards show their category badge`);
+    check((await page.locator('#calendar [role="img"][aria-label]').count()) > 5, `${label}: cards show their game-type badge`);
   } else {
     skip(`${label}: Directions buttons (not on the page yet)`);
   }
@@ -275,7 +291,7 @@ try {
     const saveButtons = sp.getByRole("button", { name: "Save", exact: true });
     if ((await saveButtons.count()) > 0) {
       await saveButtons.first().click();
-      const savedToggle = sp.getByRole("button", { name: /^Saved \(\d+\)$/ });
+      const savedToggle = savedButton(sp, vp.isMobile);
       check((await savedToggle.textContent())?.includes("(1)"), `${label}: Save adds to the Saved count`);
       await sp.reload({ waitUntil: "networkidle" });
       check((await savedToggle.textContent())?.includes("(1)"), `${label}: saved listings survive a reload`);
@@ -286,6 +302,7 @@ try {
 
       const addButton = sp.getByRole("button", { name: /add to calendar/i }).first();
       await sp.goto(CALENDAR, { waitUntil: "networkidle" });
+      await openMore(sp);
       if (await addButton.count()) {
         const [download] = await Promise.all([sp.waitForEvent("download"), addButton.click()]);
         const body = await (await download.createReadStream()).toArray();
@@ -319,6 +336,7 @@ try {
     const flp = await fv.newPage();
     watchErrors(flp, `${label} follow`);
     await flp.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openMore(flp);
     const followButtons = flp.getByRole("button", { name: /^Follow / });
     if ((await followButtons.count()) > 0) {
       const capstone = flp.getByRole("button", { name: "Follow Capstone Games" });
@@ -328,7 +346,7 @@ try {
       check((await target.getAttribute("aria-pressed")) === "true", `${label}: Follow turns on`);
       check((await flp.getByRole("button", { name: `Follow ${hostName}`, pressed: true }).count()) >= 1, `${label}: every card from ${hostName} shows Following`);
       await flp.reload({ waitUntil: "networkidle" });
-      const savedToggle = flp.getByRole("button", { name: /^Saved \(\d+\)$/ });
+      const savedToggle = savedButton(flp, vp.isMobile);
       const count = Number(((await savedToggle.textContent()) ?? "").match(/\d+/)?.[0] ?? 0);
       check(count >= 1, `${label}: followed nights count under Saved (${count})`);
       await savedToggle.click();
@@ -378,6 +396,10 @@ try {
       check(false, `${label}: spotlights show`);
     }
     await spPage.goto(`${CALENDAR}?kids=1`, { waitUntil: "networkidle" });
+    if (vp.isMobile) {
+      check(/\(1 on\)/.test((await spPage.getByRole("button", { name: /^filters/i }).textContent()) ?? ""), `${label}: folded Filters bar says one filter is on`);
+      await spPage.getByRole("button", { name: /^filters/i }).click();
+    }
     check((await spPage.getByRole("button", { name: "Kids and families", pressed: true }).count()) > 0, `${label}: a kids=1 link opens with Kids and families on`);
     await spCtx.close();
     // Card buttons never sit on top of the card's own text (convention cards).
@@ -437,6 +459,15 @@ try {
         const nPage = await nCtx.newPage();
         await nPage.goto(CALENDAR, { waitUntil: "networkidle" });
         await nPage.waitForTimeout(500);
+        const cardButtons = await nPage.evaluate(() => {
+          const more = [...document.querySelectorAll('#calendar-results button[aria-label^="More options for"]')].find((b) => b.offsetParent !== null);
+          const card = more?.closest(".cut-corners");
+          return card ? [...card.querySelectorAll("button, a[href^='/api'], a[href*='maps']")].filter((el) => el.offsetParent !== null).length : -1;
+        });
+        const kinds = await nPage.evaluate(() => new Set([...document.querySelectorAll('#calendar [role="img"][aria-label]')].map((el) => el.getAttribute("aria-label"))).size);
+        check(kinds >= 3, `${label} ${width}px: cards use a different badge per game type (${kinds} kinds)`);
+        check(cardButtons > 0 && cardButtons <= 4, `${label} ${width}px: a card shows Save, one main action and More (${cardButtons} buttons)`);
+        await openMore(nPage);
         const clipped = await nPage.evaluate(() =>
           [...document.querySelectorAll('#calendar button, #calendar a, #calendar h2, #calendar h3, nav[aria-label="Calendar sections"] button')]
             .filter((el) => el.offsetParent !== null && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
@@ -508,13 +539,19 @@ try {
       check(options > 50, `${label}: fix-or-claim form lists the listings (${options})`);
       // The forms start folded; the top "Add your game" link opens its form.
       check((await cp.locator("details#add-listing[open]").count()) === 0, `${label}: forms start folded`);
-      await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
-      await cp.waitForTimeout(400);
-      check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens the add form`);
-      await cp.locator("details#add-listing > summary").click();
-      await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
-      await cp.waitForTimeout(400);
-      check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens it again after closing`);
+      if (!vp.isMobile) {
+        await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
+        await cp.waitForTimeout(400);
+        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens the add form`);
+        await cp.locator("details#add-listing > summary").click();
+        await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
+        await cp.waitForTimeout(400);
+        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens it again after closing`);
+      } else {
+        // Phones skip the top link; the form's own header opens it.
+        await cp.locator("details#add-listing > summary").click();
+        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: the add form opens from its header`);
+      }
       await claimHeading.click();
       const photo = cp.locator('input[name="Photo link"]');
       if ((await photo.count()) > 0) {
@@ -567,7 +604,7 @@ try {
     const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
     // Saved is empty in a fresh browser: the map still shows pins.
-    await mp.getByRole("button", { name: /^saved \(0\)$/i }).click();
+    await savedButton(mp, vp.isMobile, /^saved \(0\)$/i).click();
     await mp.waitForTimeout(500);
     check((await pins.count()) > 5, `${label}: map is never empty (nothing saved yet)`);
     await mp.screenshot({ path: `${OUT}/${label}-map.png` });
@@ -588,18 +625,28 @@ try {
     } else {
       skip(`${label}: top quick links (not on the page yet)`);
     }
-    const tonightBtn = tp.getByRole("button", { name: "Today", exact: true });
+    // Phones: Today is a bottom tab and the chips fold away with the filters.
+    const sections = tp.getByRole("navigation", { name: "Calendar sections" });
+    const tonightBtn = vp.isMobile
+      ? sections.getByRole("button", { name: "Show today" })
+      : tp.getByRole("button", { name: "Today", exact: true });
+    const openFilters = async () => {
+      if (vp.isMobile) await tp.getByRole("button", { name: /^filters/i }).click();
+    };
     if ((await tonightBtn.count()) > 0) {
       await tonightBtn.click();
       check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today shows what's on today`);
       check(/[?&]today=1/.test(tp.url()), `${label}: Today is in the link`);
       await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
-      await tonightBtn.click();
+      if (vp.isMobile) await sections.getByRole("button", { name: "Show week" }).click();
+      else await tonightBtn.click();
       const newBtn = tp.getByRole("button", { name: /new players welcome/i });
+      await openFilters();
       await newBtn.click();
       check(/[?&]new=1/.test(tp.url()), `${label}: New players welcome is in the link`);
       check((await newBtn.getAttribute("aria-pressed")) === "true", `${label}: New players welcome filter turns on`);
       await tp.reload({ waitUntil: "networkidle" });
+      await openFilters();
       check((await newBtn.getAttribute("aria-pressed")) === "true", `${label}: New players welcome survives a reload`);
       await tp.screenshot({ path: `${OUT}/${label}-new-players.png` });
     } else {

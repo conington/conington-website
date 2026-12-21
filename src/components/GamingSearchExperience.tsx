@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ListingActions } from "@/components/ListingActions";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
@@ -516,7 +517,7 @@ export function GamingSearchExperience({
       {sharedListing && (
         <div ref={sharedRef} className="mt-6 scroll-mt-4 border-4 border-pink p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="font-display text-lg tracking-[0.1em] text-pink uppercase">
+            <p className="font-display text-lg tracking-[0.1em] text-paper uppercase">
               Shared with you
             </p>
             <button
@@ -594,11 +595,38 @@ export function GamingSearchExperience({
         <div hidden={!isLocal} className="flex flex-col">
             {localConventions.length > 0 && (
               <div id="calendar-conventions" className="order-2 mt-10 scroll-mt-16 sm:order-1 sm:mt-0 sm:mb-10 sm:scroll-mt-4">
-                <h2 className="font-display mb-4 text-2xl tracking-[0.15em] text-pink uppercase md:text-3xl">
+                <h2 className="font-display mb-4 text-2xl tracking-[0.15em] text-paper uppercase md:text-3xl">
                   Conventions
                 </h2>
+                {/* CONington's own con is a slim banner, not one more card. */}
+                {localConventions
+                  .filter((l) => l.coningtonHosted)
+                  .map((listing) => (
+                    <div
+                      key={listing.id}
+                      className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-2 border-pink bg-paper px-4 py-3"
+                    >
+                      <p className="min-w-0">
+                        <span className="font-display block text-xl leading-tight tracking-wide text-ink uppercase">
+                          {listing.name}
+                        </span>
+                        <span className="font-mono text-[11px] tracking-wide text-ink/70 uppercase">
+                          {listing.schedule} &middot; {listing.city}
+                        </span>
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={listing.link}
+                          className="font-display shrink-0 border-2 border-pink bg-pink px-3 py-1.5 text-sm tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
+                        >
+                          Be first to know
+                        </a>
+                        <ListingActions listing={listing} compact />
+                      </div>
+                    </div>
+                  ))}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                  {localConventions.map((listing, i) => (
+                  {localConventions.filter((l) => !l.coningtonHosted).map((listing, i) => (
                     <div
                       key={listing.id}
                       className={
@@ -618,7 +646,7 @@ export function GamingSearchExperience({
                     </div>
                   ))}
                 </div>
-                {localConventions.length > PHONE_CONVENTION_LIMIT && (
+                {localConventions.filter((l) => !l.coningtonHosted).length > PHONE_CONVENTION_LIMIT && (
                   <button
                     type="button"
                     onClick={() => setShowAllConventions((show) => !show)}
@@ -626,7 +654,7 @@ export function GamingSearchExperience({
                   >
                     {showAllConventions
                       ? "Show fewer conventions"
-                      : `Show all ${localConventions.length} conventions`}
+                      : `Show all ${localConventions.filter((l) => !l.coningtonHosted).length} conventions`}
                   </button>
                 )}
               </div>

@@ -639,7 +639,7 @@ export function GamingSearchExperience({
                             </span>
                             <span className="max-w-[55%] shrink-0 truncate font-mono text-[11px] text-paper/60 uppercase">
                               {listing.date
-                                ? `${new Date(listing.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · `
+                                ? `${new Date(Number(listing.date.slice(0, 4)), Number(listing.date.slice(5, 7)) - 1, Number(listing.date.slice(8, 10))).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · `
                                 : ""}
                               {listing.city.split(",")[0]}
                             </span>

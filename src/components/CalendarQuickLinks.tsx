@@ -13,7 +13,7 @@ type QuickLink = {
 };
 
 const QUICK_LINKS: QuickLink[] = [
-  { label: "On tonight", kind: "tonight", param: ["tonight", "1"], href: "/gaming-calendar?tonight=1#calendar", primary: true },
+  { label: "On today", kind: "tonight", param: ["today", "1"], href: "/gaming-calendar?today=1#calendar", primary: true },
   { label: "New players welcome", kind: "new", param: ["new", "1"], href: "/gaming-calendar?new=1#calendar" },
   { label: "Map", kind: "map", href: "/gaming-calendar#calendar-map" },
   { label: "Add your game", href: "#add-listing" },

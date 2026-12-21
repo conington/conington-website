@@ -78,7 +78,7 @@ function ymd(d: Date): string {
 
 /**
  * The night if the server will count it, else null: yesterday (a game that
- * runs past midnight, shown under Tonight) through 119 days out.
+ * runs past midnight, shown under Today) through 119 days out.
  */
 export function countableNight(day: string | null): string | null {
   if (!day) return null;

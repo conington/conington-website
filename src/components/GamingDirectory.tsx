@@ -162,7 +162,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       day: dayFilter === "all" ? null : dayFilter.toLowerCase(),
       view: view === "week" ? null : view,
       saved: savedOnly ? "1" : null,
-      tonight: tonightOnly ? "1" : null,
+      // "today" in links; older "tonight" links still open it (calendar-url.ts).
+      today: tonightOnly ? "1" : null,
+      tonight: null,
       new: beginnerOnly ? "1" : null,
       kids: kidsOnly ? "1" : null,
     });
@@ -540,7 +542,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-4 border-pink bg-ink px-4 py-2 sm:hidden"
         >
           <p className="font-display truncate text-base tracking-widest text-paper uppercase">
-            {mode === "saved" ? "Saved" : mode === "tonight" ? "Tonight" : view === "month" ? "Month" : "Week"}
+            {mode === "saved" ? "Saved" : mode === "tonight" ? "Today" : view === "month" ? "Month" : "Week"}
             {activeFilterCount > 0 && (
               <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
             )}
@@ -564,10 +566,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         ref={controlsRef}
         className="flex scroll-mt-4 flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6"
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-mono text-[11px] tracking-[0.3em] text-ink/50 uppercase">
-            Narrow It Down
-          </p>
+        <div className="flex items-center justify-end gap-3 sm:hidden">
           <button
             type="button"
             onClick={() => setFiltersOpen((open) => !open)}
@@ -719,7 +718,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               tonightOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
-            Tonight
+            Today
           </button>
           <button
             type="button"
@@ -809,7 +808,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         {mode === "tonight" && inBrowser && (
           <div>
             <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
-              On tonight
+              On today
             </h2>
             {tonightListings.length === 0 ? (
               <p className="text-paper/70">
@@ -1335,7 +1334,7 @@ function PhoneTabBar({
   onSelect: (tab: PhoneTab) => void;
 }) {
   const tabs: { id: PhoneTab; label: string }[] = [
-    { id: "tonight", label: "Tonight" },
+    { id: "tonight", label: "Today" },
     { id: "map", label: "Map" },
     { id: "week", label: "Week" },
     { id: "saved", label: savedCount ? `Saved (${savedCount})` : "Saved" },
@@ -1354,7 +1353,7 @@ function PhoneTabBar({
                 type="button"
                 onClick={() => onSelect(tab.id)}
                 aria-current={on ? "true" : undefined}
-                aria-label={`Show ${tab.id}`}
+                aria-label={`Show ${tab.id === "tonight" ? "today" : tab.id}`}
                 className={`font-display block w-full whitespace-nowrap px-1 py-3 text-sm tracking-wider uppercase min-[400px]:text-base ${
                   on ? "bg-pink text-ink" : "text-paper"
                 }`}
@@ -1426,6 +1425,8 @@ export function ListingRow({
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
   const where = `${listing.venue ? `${listing.venue}, ` : ""}${listing.city}`;
+  const cost = displayCost(listing.cost);
+  const runBy = runByLabel(listing);
   return (
     <div
       className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
@@ -1458,6 +1459,7 @@ export function ListingRow({
             )}
             {listing.name}
           </h3>
+          {runBy && <span className="mt-0.5 text-xs text-ink/70">Run by {runBy}</span>}
           <span className="mt-0.5 font-mono text-[11px] leading-snug tracking-normal text-ink/60 uppercase sm:text-xs sm:tracking-wide">
             {where}
           </span>
@@ -1469,14 +1471,19 @@ export function ListingRow({
           <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
           {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-xs font-bold tracking-wide text-pink">{listing.cost}</span>
+            {cost && <span className="font-mono text-xs font-bold tracking-wide text-pink">{cost}</span>}
             {isBeginnerFriendly(listing) && (
               <span className="border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
                 New players welcome
               </span>
             )}
           </span>
-          <CheckedLine listing={listing} />
+          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono text-xs font-bold tracking-wide text-ink underline decoration-2 underline-offset-4 group-hover:text-pink">
+              Get details &rarr;
+            </span>
+            <CheckedLine listing={listing} />
+          </span>
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
@@ -1551,6 +1558,23 @@ function CategoryArt({ listing }: { listing: Listing }) {
   );
 }
 
+/** "See event page" says nothing the card's own "Get details" doesn't. */
+function displayCost(cost: string): string {
+  return cost.replace(/\.?\s*see (the )?event page\.?\s*$/i, "").trim();
+}
+
+/** Who runs the night, when that isn't already the listing's own name.
+ *  CONington's own nights say so in their note. */
+function runByLabel(listing: Listing): string | null {
+  if (listing.coningtonHosted) return null;
+  const label = hostOf(listing).label;
+  if (!label) return null;
+  // Skip it when the title or the note already says who runs it.
+  if (listing.name.toLowerCase().includes(label.toLowerCase())) return null;
+  if (/^run by\b/i.test(listing.note ?? "")) return null;
+  return label;
+}
+
 function CheckedLine({ listing }: { listing: Listing }) {
   let text: string | null = null;
   if (listing.live) text = "Live from their calendar";
@@ -1561,10 +1585,14 @@ function CheckedLine({ listing }: { listing: Listing }) {
       year: "numeric",
       timeZone: "UTC",
     });
-    text = `Details checked ${month}`;
+    text = `Checked ${month}`;
   }
   if (!text) return null;
-  return <p className="mt-1 font-mono text-[10px] tracking-wide text-ink/50 uppercase">{text}</p>;
+  return (
+    <span className="mt-1.5 inline-block self-start border border-ink/30 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+      {text}
+    </span>
+  );
 }
 
 const POST_LINK = "join The CONington Post";
@@ -1636,7 +1664,7 @@ export function ConventionCard({
       )}
       <p className="mt-1.5 text-xs text-ink/80">{listing.schedule}</p>
       <p className="mt-1.5 font-mono text-[10px] font-bold tracking-wide text-pink">
-        <CostLine cost={listing.cost} />
+        <CostLine cost={displayCost(listing.cost)} />
       </p>
     </a>
     <div className="px-3 pb-3">

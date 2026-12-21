@@ -134,7 +134,7 @@ export function CalendarMap({
 
   // Redraw (and refit) only when the set of listings or the search point
   // changes, not on every new array, so a visitor's zoom survives the
-  // Tonight view's once-a-minute refresh.
+  // Today view's once-a-minute refresh.
   const listingKey = listings.map((l) => l.id).join("|");
   const originKey = origin ? `${origin.lat},${origin.lng}` : "";
   useEffect(() => {

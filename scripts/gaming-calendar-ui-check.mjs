@@ -460,7 +460,8 @@ try {
         await nPage.goto(CALENDAR, { waitUntil: "networkidle" });
         await nPage.waitForTimeout(500);
         const cardButtons = await nPage.evaluate(() => {
-          const card = document.querySelector('button[aria-label^="More options for"]')?.closest(".cut-corners");
+          const more = [...document.querySelectorAll('#calendar-results button[aria-label^="More options for"]')].find((b) => b.offsetParent !== null);
+          const card = more?.closest(".cut-corners");
           return card ? [...card.querySelectorAll("button, a[href^='/api'], a[href*='maps']")].filter((el) => el.offsetParent !== null).length : -1;
         });
         const kinds = await nPage.evaluate(() => new Set([...document.querySelectorAll('#calendar [role="img"][aria-label]')].map((el) => el.getAttribute("aria-label"))).size);

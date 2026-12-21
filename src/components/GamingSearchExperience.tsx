@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ListingActions } from "@/components/ListingActions";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
@@ -603,22 +604,25 @@ export function GamingSearchExperience({
                   .map((listing) => (
                     <div
                       key={listing.id}
-                      className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-2 border-pink bg-ink px-4 py-3"
+                      className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-2 border-pink bg-paper px-4 py-3"
                     >
                       <p className="min-w-0">
-                        <span className="font-display block text-xl leading-tight tracking-wide text-paper uppercase">
+                        <span className="font-display block text-xl leading-tight tracking-wide text-ink uppercase">
                           {listing.name}
                         </span>
-                        <span className="font-mono text-[11px] tracking-wide text-paper/70 uppercase">
+                        <span className="font-mono text-[11px] tracking-wide text-ink/70 uppercase">
                           {listing.schedule} &middot; {listing.city}
                         </span>
                       </p>
-                      <a
-                        href={listing.link}
-                        className="font-display shrink-0 border-2 border-pink bg-pink px-3 py-1.5 text-sm tracking-widest text-ink uppercase hover:border-paper hover:bg-paper"
-                      >
-                        Be first to know
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href={listing.link}
+                          className="font-display shrink-0 border-2 border-pink bg-pink px-3 py-1.5 text-sm tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
+                        >
+                          Be first to know
+                        </a>
+                        <ListingActions listing={listing} compact />
+                      </div>
                     </div>
                   ))}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">

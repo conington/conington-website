@@ -122,7 +122,18 @@ export async function renderListingCard(listing: Listing, size: CardSize): Promi
             </div>
           </div>
 
-          {story && <div style={{ display: "flex", flex: 1 }} />}
+          {/* The middle takes what room is left and clips there, so the footer
+              (with who runs the night) is never pushed off the card. */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flex: 1,
+              minHeight: 0,
+              overflow: "hidden",
+              justifyContent: story ? "center" : "flex-start",
+            }}
+          >
           <div
             style={{
               display: "flex",
@@ -157,7 +168,7 @@ export async function renderListingCard(listing: Listing, size: CardSize): Promi
             </div>
           )}
 
-          <div style={{ display: "flex", flex: 1 }} />
+          </div>
 
           <div
             style={{
@@ -165,6 +176,8 @@ export async function renderListingCard(listing: Listing, size: CardSize): Promi
               flexDirection: story ? "column" : "row",
               justifyContent: "space-between",
               alignItems: story ? "flex-start" : "flex-end",
+              flexShrink: 0,
+              marginTop: story ? 0 : 16,
               borderTop: `4px solid ${INK}`,
               paddingTop: story ? 28 : 16,
               fontSize: story ? 26 : 20,

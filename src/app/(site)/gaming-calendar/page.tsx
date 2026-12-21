@@ -18,6 +18,8 @@ import { parseCalendarParams } from "@/lib/calendar-url";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
 const BASE_METADATA: Metadata = {
+  // Link previews must point at the real site, not a Vercel deployment URL.
+  metadataBase: new URL("https://conington.org"),
   title: "Gaming Calendar | CONington",
   description:
     "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, Little Rock, and Pittsburgh.",

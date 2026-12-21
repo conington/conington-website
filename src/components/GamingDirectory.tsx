@@ -1435,15 +1435,19 @@ export function ConventionCard({
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
   return (
-    <div className="relative flex flex-col">
+    // Actions sit in the card's flow (not pinned to its bottom), so a row of
+    // buttons that wraps onto two lines never covers the text.
+    <div
+      className={`cut-corners group relative flex flex-col border-2 bg-paper shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
+        spotlighted ? "border-pink border-l-6" : "border-ink"
+      }`}
+    >
     <a
       href={listing.link}
       {...(listing.link.startsWith("/")
         ? {}
         : { target: "_blank" as const, rel: "noopener noreferrer" })}
-      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper p-3 pb-12 shadow-[3px_3px_0_var(--pink)] transition-all hover:shadow-[5px_5px_0_var(--ink)] ${
-        isToday ? "pr-14" : ""
-      } ${spotlighted ? "border-pink border-l-6" : "border-ink"}`}
+      className={`relative flex flex-1 flex-col p-3 pb-2 ${isToday ? "pr-14" : ""}`}
     >
       {isToday && (
         <span className="stamp-tape cut-corners absolute top-1.5 right-1.5 border border-ink/20 bg-pink px-2 py-0.5 font-mono text-[9px] font-bold tracking-widest text-paper uppercase">
@@ -1475,7 +1479,7 @@ export function ConventionCard({
         <CostLine cost={listing.cost} />
       </p>
     </a>
-    <div className="absolute right-3 bottom-3 left-3">
+    <div className="px-3 pb-3">
       <ListingActions listing={listing} compact />
     </div>
     </div>

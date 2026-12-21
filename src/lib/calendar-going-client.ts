@@ -76,13 +76,18 @@ function ymd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** The night if the server will count it (today through 119 days out), else null. */
+/**
+ * The night if the server will count it, else null: yesterday (a game that
+ * runs past midnight, shown under Tonight) through 119 days out.
+ */
 export function countableNight(day: string | null): string | null {
   if (!day) return null;
   const now = new Date();
+  const first = new Date(now);
+  first.setDate(now.getDate() - 1);
   const last = new Date(now);
   last.setDate(now.getDate() + 119);
-  return day >= ymd(now) && day <= ymd(last) ? day : null;
+  return day >= ymd(first) && day <= ymd(last) ? day : null;
 }
 
 export function goingKey(id: string, date: string): string {

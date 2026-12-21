@@ -834,7 +834,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             {tonightListings.length === 0 ? (
               <div>
                 <p className="text-paper/70">
-                  Nothing else on today that matches. Here&rsquo;s what&rsquo;s coming up next.
+                  {comingUp.length > 0
+                    ? "Nothing else on today that matches. Here\u2019s what\u2019s coming up next."
+                    : "Nothing on today or this week that matches. Try a wider radius or clear a filter."}
                 </p>
                 {comingUp.length > 0 && (
                   <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">

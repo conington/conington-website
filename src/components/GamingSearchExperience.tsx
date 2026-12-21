@@ -637,8 +637,11 @@ export function GamingSearchExperience({
                             <span className="font-display min-w-0 truncate text-base tracking-wide text-paper uppercase">
                               {listing.name}
                             </span>
-                            <span className="shrink-0 font-mono text-[11px] text-paper/60 uppercase">
-                              {listing.schedule.split(" -- ")[0].replace(/,? 20\d\d.*$/, "")} &middot; {listing.city.split(",")[0]}
+                            <span className="max-w-[55%] shrink-0 truncate font-mono text-[11px] text-paper/60 uppercase">
+                              {listing.date
+                                ? `${new Date(listing.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · `
+                                : ""}
+                              {listing.city.split(",")[0]}
                             </span>
                           </a>
                         </li>

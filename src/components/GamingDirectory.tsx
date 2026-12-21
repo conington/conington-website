@@ -325,6 +325,23 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         .sort(byConingtonThenName),
     [allListings, listings, savedIds, followedKeys],
   );
+  // My Week: saved nights over the next seven days, in time order, then
+  // everything else saved (cons, nights further out, no fixed day).
+  const myWeek = useMemo(() => {
+    if (!inBrowser) return { days: [] as { day: Date; items: Listing[] }[], rest: savedListings };
+    const now = new Date(clockTick * 60000);
+    const days: { day: Date; items: Listing[] }[] = [];
+    const inWeek = new Set<string>();
+    for (let ahead = 0; ahead < 7; ahead++) {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+      const items = savedListings
+        .filter((l) => l.category !== "convention" && occursOnDate(l, day))
+        .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b));
+      items.forEach((l) => inWeek.add(l.id));
+      if (items.length) days.push({ day, items });
+    }
+    return { days, rest: savedListings.filter((l) => !inWeek.has(l.id)) };
+  }, [savedListings, inBrowser, clockTick]);
   const followedLabels = useMemo(() => {
     const labels = new Map<string, string>();
     for (const l of allListings ?? listings) {
@@ -535,17 +552,18 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               On this map ({inMapView.length})
             </h2>
             <ul className="mt-2 divide-y divide-paper/15 border-y border-paper/15">
-              {(mapListOpen ? inMapView : inMapView.slice(0, MAP_LIST_LIMIT)).map((l) => (
-                <MapListItem key={l.id} listing={l} />
+              {/* Phones list two, so today's games are close to the top. */}
+              {(mapListOpen ? inMapView : inMapView.slice(0, MAP_LIST_LIMIT)).map((l, i) => (
+                <MapListItem key={l.id} listing={l} className={!mapListOpen && i >= 2 ? "hidden sm:block" : undefined} />
               ))}
             </ul>
-            {inMapView.length > MAP_LIST_LIMIT && (
+            {inMapView.length > 2 && (
               <button
                 type="button"
                 onClick={() => setMapListOpen((open) => !open)}
-                className="font-display mt-3 border-2 border-paper px-4 py-1.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+                className={`font-display mt-3 min-h-12 border-2 border-paper/50 px-4 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink ${inMapView.length <= MAP_LIST_LIMIT ? "sm:hidden" : ""}`}
               >
-                {mapListOpen ? "Show fewer" : `Show ${inMapView.length - MAP_LIST_LIMIT} more`}
+                {mapListOpen ? "Show fewer" : `List all ${inMapView.length}`}
               </button>
             )}
           </div>
@@ -559,7 +577,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         <div
           role="region"
           aria-label="Current view"
-          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-4 border-pink bg-ink px-4 py-2 sm:hidden"
+          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-2 border-paper/30 bg-ink px-4 py-2 sm:hidden"
         >
           <p className="font-display truncate text-base tracking-widest text-paper uppercase">
             {mode === "saved" ? "Saved" : mode === "tonight" ? "Today" : view === "month" ? "Month" : "Week"}
@@ -584,7 +602,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       {/* Controls */}
       <div
         ref={controlsRef}
-        className="flex scroll-mt-4 flex-col gap-4 border-4 border-ink bg-paper p-4 sm:p-6"
+        className="flex scroll-mt-4 flex-col gap-4 border-2 border-paper/25 bg-ink p-3 sm:p-5"
       >
         <div
           id="calendar-filters"
@@ -596,7 +614,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           <div>
             <label
               htmlFor="venue-type-filter"
-              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
               Venue Type
             </label>
@@ -604,7 +622,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               id="venue-type-filter"
               value={category}
               onChange={(e) => setCategory(e.target.value as ListingCategory | "all")}
-              className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners font-display w-full border-2 border-paper/60 bg-ink min-h-12 px-3 text-sm tracking-widest text-paper uppercase focus:outline-none focus:ring-2 focus:ring-pink"
             >
               {CATEGORY_FILTERS.map((f) => (
                 <option key={f.key} value={f.key}>
@@ -617,7 +635,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           <div>
             <label
               htmlFor="game-type-filter"
-              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
               Game Type
             </label>
@@ -629,7 +647,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                 setGameType(next);
                 if (next !== "larp") setLarpType("all");
               }}
-              className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners font-display w-full border-2 border-paper/60 bg-ink min-h-12 px-3 text-sm tracking-widest text-paper uppercase focus:outline-none focus:ring-2 focus:ring-pink"
             >
               {GAME_TYPE_FILTERS.map((f) => (
                 <option key={f.key} value={f.key}>
@@ -643,7 +661,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             <div>
               <label
                 htmlFor="larp-type-filter"
-                className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+                className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
               >
                 LARP Type
               </label>
@@ -651,7 +669,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                 id="larp-type-filter"
                 value={larpType}
                 onChange={(e) => setLarpType(e.target.value as LarpType | "all")}
-                className="cut-corners font-display w-full border-2 border-ink bg-paper px-3 py-2 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+                className="cut-corners font-display w-full border-2 border-paper/60 bg-ink min-h-12 px-3 text-sm tracking-widest text-paper uppercase focus:outline-none focus:ring-2 focus:ring-pink"
               >
                 {LARP_TYPE_FILTERS.map((f) => (
                   <option key={f.key} value={f.key}>
@@ -668,16 +686,16 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           <div
             className={`${filtersOpen ? "flex" : "hidden"} flex-wrap items-center gap-2 sm:flex`}
           >
-            <span className="font-mono text-xs tracking-widest text-ink/50 uppercase">
+            <span className="font-mono text-xs tracking-widest text-paper/60 uppercase">
               Day:
             </span>
             <button
               type="button"
               onClick={() => setDayFilter("all")}
-              className={`border px-2.5 py-1 font-mono text-xs tracking-wide uppercase transition-colors ${
+              className={`border min-h-11 min-w-11 px-2.5 font-mono text-xs tracking-wide uppercase transition-colors ${
                 dayFilter === "all"
-                  ? "border-ink bg-ink text-paper"
-                  : "border-ink/40 text-ink/70 hover:border-ink"
+                  ? "border-paper bg-paper text-ink"
+                  : "border-paper/30 text-paper/80 hover:border-paper"
               }`}
             >
               Any
@@ -690,14 +708,14 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                   type="button"
                   onClick={() => setDayFilter(d)}
                   title={isToday ? "Today" : undefined}
-                  className={`relative border px-2.5 py-1 font-mono text-xs tracking-wide uppercase transition-colors ${
+                  className={`relative border min-h-11 min-w-11 px-2.5 font-mono text-xs tracking-wide uppercase transition-colors ${
                     dayFilter === d
                       ? isToday
-                        ? "border-pink bg-pink text-paper"
-                        : "border-ink bg-ink text-paper"
+                        ? "border-paper bg-paper text-ink"
+                        : "border-paper bg-paper text-ink"
                       : isToday
-                        ? "border-pink text-pink hover:bg-pink hover:text-paper"
-                        : "border-ink/40 text-ink/70 hover:border-ink"
+                        ? "border-paper text-paper hover:bg-paper/10"
+                        : "border-paper/30 text-paper/80 hover:border-paper"
                   }`}
                 >
                   {d.slice(0, 3)}
@@ -705,7 +723,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                     <span
                       aria-hidden="true"
                       className={`absolute top-0.5 right-0.5 h-1 w-1 rounded-full ${
-                        dayFilter === d ? "bg-paper" : "bg-pink"
+                        dayFilter === d ? "bg-ink" : "bg-paper"
                       }`}
                     />
                   )}
@@ -723,7 +741,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
             aria-controls="calendar-filters"
-            className="cut-corners font-display border-2 border-ink px-3 py-1.5 text-sm tracking-widest text-ink uppercase sm:hidden"
+            className="cut-corners font-display border-2 border-paper/60 min-h-12 px-3.5 text-sm tracking-widest text-paper uppercase sm:hidden"
           >
             {filtersOpen ? "Hide filters" : "Filters"}
             {activeFilterCount > 0 && ` (${activeFilterCount} on)`}
@@ -735,8 +753,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               setSavedOnly(false);
             }}
             aria-pressed={tonightOnly}
-            className={`font-display hidden border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors sm:block ${
-              tonightOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            className={`font-display hidden border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors sm:block ${
+              tonightOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
             Today
@@ -745,8 +763,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             type="button"
             onClick={() => setBeginnerOnly((on) => !on)}
             aria-pressed={beginnerOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
-              beginnerOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
+              beginnerOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
             New players welcome
@@ -755,8 +773,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             type="button"
             onClick={() => setKidsOnly((on) => !on)}
             aria-pressed={kidsOnly}
-            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
-              kidsOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
+              kidsOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
             Kids and families
@@ -768,18 +786,18 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               setTonightOnly(false);
             }}
             aria-pressed={savedOnly}
-            className={`font-display hidden border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors sm:block ${
-              savedOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            className={`font-display hidden border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors sm:block ${
+              savedOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
-            Saved ({savedListings.length})
+            My Week ({savedListings.length})
           </button>
-          <div className="flex gap-1 border-2 border-ink">
+          <div className="flex gap-1 border-2 border-paper/60">
             <button
               type="button"
               onClick={() => setView("week")}
-              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
-                view === "week" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
+              className={`font-display min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+                view === "week" ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
               }`}
             >
               Week
@@ -787,8 +805,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             <button
               type="button"
               onClick={() => setView("month")}
-              className={`font-display px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
-                view === "month" ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"
+              className={`font-display min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+                view === "month" ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
               }`}
             >
               Month
@@ -810,26 +828,49 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {savedOnly && savedListings.length > 0 && (
           <div>
-            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl">
-              {followedLabels.length > 0 ? "Saved and followed" : "Your saved listings"}
+            <h2 className="font-display mb-1 text-4xl leading-none tracking-wide text-paper uppercase">
+              My Week
             </h2>
-            {followedLabels.length > 0 && (
-              <p className="mb-4 -mt-2 text-sm text-paper/70">
-                Following {followedLabels.join(", ")}. Their nights show here as they are added.
-              </p>
+            <p className="mb-5 text-sm text-paper/70">
+              {followedLabels.length > 0 ? "Saved and followed" : "Your saved listings"}, on this device only.
+              {followedLabels.length > 0 &&
+                ` Following ${followedLabels.join(", ")}. Their nights show here as they are added.`}
+            </p>
+            {myWeek.days.map(({ day, items }) => (
+              <div key={dayString(day)} className="mb-6">
+                <h3 className="font-display mb-2 border-b border-paper/25 pb-1 text-2xl tracking-wide text-paper uppercase">
+                  {isSameLocalDay(day, new Date(clockTick * 60000))
+                    ? "Today"
+                    : day.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+                </h3>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {items.map((item) => (
+                    <ListingRow key={item.id} listing={item} on={dayString(day)} />
+                  ))}
+                </div>
+              </div>
+            ))}
+            {myWeek.rest.length > 0 && (
+              <div>
+                {myWeek.days.length > 0 && (
+                  <h3 className="font-display mb-2 border-b border-paper/25 pb-1 text-2xl tracking-wide text-paper/80 uppercase">
+                    Also saved
+                  </h3>
+                )}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {myWeek.rest.map((item) => (
+                    <ListingRow key={item.id} listing={item} />
+                  ))}
+                </div>
+              </div>
             )}
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {savedListings.map((item) => (
-                <ListingRow key={item.id} listing={item} isToday={false} />
-              ))}
-            </div>
           </div>
         )}
 
         {mode === "tonight" && inBrowser && (
           <div>
-            <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-paper uppercase sm:text-2xl">
-              On today
+            <h2 className="font-display mb-4 border-b-4 border-paper pb-2 text-4xl leading-none tracking-wide text-paper uppercase">
+              Today
             </h2>
             {tonightListings.length === 0 ? (
               <div>
@@ -839,7 +880,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                     : "Nothing on today or this week that matches. Try a wider radius or clear a filter."}
                 </p>
                 {comingUp.length > 0 && (
-                  <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
                     {comingUp.map(({ listing, day }) => (
                       <div key={`${listing.id}-${dayString(day)}`} className="flex flex-col">
                         <p className="mb-1.5 font-mono text-[11px] tracking-[0.2em] text-paper/60 uppercase">
@@ -852,7 +893,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {tonightListings.map((item) => (
                   <ListingRow key={item.id} listing={item} isToday={false} on={tonightNights.get(item.id)} />
                 ))}
@@ -913,7 +954,7 @@ function OngoingList({ listings }: { listings: Listing[] }) {
           see what&rsquo;s on.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {listings.map((item, i) => (
           <div
             key={item.id}
@@ -1070,9 +1111,10 @@ function WeekCalendar({
       date.setDate(weekStart.getDate() + i);
       return {
         date,
+        // In time order, so the next game up is always first.
         items: listings
           .filter((l) => occursOnDate(l, date))
-          .sort(byConingtonThenName),
+          .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b)),
       };
     });
   }, [listings, weekStart]);
@@ -1124,25 +1166,29 @@ function WeekCalendar({
         </button>
       )}
 
-      <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-8">
         {days.map(({ date, items }) => {
           const isToday = isSameLocalDay(date, now);
           const folded = canFold && !showPastDays && date < todayStart;
           return (
             <div key={date.toISOString()} className={folded ? "hidden sm:block" : undefined}>
-              <div className="mb-4 flex items-baseline gap-3 border-b-2 border-paper/30 pb-2">
-                <h3
-                  className={`font-display text-xl tracking-wide uppercase sm:text-2xl ${
-                    isToday ? "text-paper" : "text-paper/80"
-                  }`}
-                >
-                  {date.toLocaleDateString("en-US", { weekday: "long" })}
-                </h3>
-                <span className="font-mono text-xs text-paper/50 uppercase">
-                  {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  {isToday && " -- Today"}
-                </span>
-              </div>
+              {isToday ? (
+                <div className="mb-3 flex items-baseline gap-3 border-b-4 border-paper pb-2">
+                  <h3 className="font-display text-4xl leading-none tracking-wide text-paper uppercase">Today</h3>
+                  <span className="font-display text-lg tracking-widest text-paper/70 uppercase">
+                    {date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+                  </span>
+                </div>
+              ) : (
+                <div className="mb-3 flex items-baseline gap-3 border-b border-paper/25 pb-2">
+                  <h3 className="font-display text-2xl tracking-wide text-paper/90 uppercase">
+                    {date.toLocaleDateString("en-US", { weekday: "long" })}
+                  </h3>
+                  <span className="font-display text-base tracking-widest text-paper/60 uppercase">
+                    {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                </div>
+              )}
               {items.length === 0 ? (
                 <p className="text-sm text-paper/40">Nothing scheduled.</p>
               ) : (
@@ -1163,7 +1209,7 @@ function DayItems({ items, isToday, on }: { items: Listing[]; isToday: boolean; 
   const [showAll, setShowAll] = useState(false);
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {items.map((item, i) => (
           <div
             key={item.id}
@@ -1181,7 +1227,7 @@ function DayItems({ items, isToday, on }: { items: Listing[]; isToday: boolean; 
         <button
           type="button"
           onClick={() => setShowAll((show) => !show)}
-          className="cut-corners font-display mt-4 w-full border-2 border-paper px-4 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink md:hidden"
+          className="font-display mt-3 min-h-12 w-full border-2 border-paper/50 px-4 text-base tracking-widest text-paper uppercase hover:bg-paper hover:text-ink md:hidden"
         >
           {showAll ? "Show fewer" : `Show ${items.length - DAY_PHONE_LIMIT} more`}
         </button>
@@ -1330,7 +1376,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
           {selectedItems.length === 0 ? (
             <p className="text-paper/60">Nothing on this day.</p>
           ) : (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {selectedItems.map((listing) => (
                 <ListingRow
                   key={listing.id}
@@ -1373,12 +1419,12 @@ function PhoneTabBar({
     { id: "tonight", label: "Today" },
     { id: "map", label: "Map" },
     { id: "week", label: "Week" },
-    { id: "saved", label: savedCount ? `Saved (${savedCount})` : "Saved" },
+    { id: "saved", label: savedCount ? `My Week (${savedCount})` : "My Week" },
   ];
   return (
     <nav
       aria-label="Calendar sections"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-pink bg-ink pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-paper/30 bg-ink pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       <ul className="grid grid-cols-4">
         {tabs.map((tab) => {
@@ -1390,8 +1436,8 @@ function PhoneTabBar({
                 onClick={() => onSelect(tab.id)}
                 aria-current={on ? "true" : undefined}
                 aria-label={`Show ${tab.id === "tonight" ? "today" : tab.id}`}
-                className={`font-display block w-full whitespace-nowrap px-1 py-3 text-sm tracking-wider uppercase min-[400px]:text-base ${
-                  on ? "bg-pink text-ink" : "text-paper"
+                className={`font-display block min-h-12 w-full whitespace-nowrap px-1 py-3 text-sm tracking-wider uppercase min-[400px]:text-base ${
+                  on ? "bg-paper text-ink" : "text-paper/80"
                 }`}
               >
                 {tab.label}
@@ -1404,11 +1450,11 @@ function PhoneTabBar({
   );
 }
 
-function MapListItem({ listing }: { listing: Listing }) {
+function MapListItem({ listing, className = "" }: { listing: Listing; className?: string }) {
   const distance = useDistanceLabel(listing);
   const external = !listing.link.startsWith("/");
   return (
-    <li className="py-2">
+    <li className={`py-2 ${className}`}>
       <a
         href={listing.link}
         {...(external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {})}
@@ -1436,7 +1482,7 @@ function MoreFromHost({ listing }: { listing: Listing }) {
   return (
     <a
       href={hostPageHref(host.key)}
-      className="mb-2 inline-block font-mono text-[10px] font-bold tracking-widest text-ink/70 uppercase underline underline-offset-2 hover:text-pink"
+      className="inline-block self-start underline underline-offset-4 hover:text-pink"
     >
       All {count} from {host.label} &rarr;
     </a>
@@ -1450,23 +1496,27 @@ function dayString(d: Date): string {
 
 export function ListingRow({
   listing,
-  isToday,
   on,
 }: {
   listing: Listing;
-  isToday: boolean;
+  /** Kept for callers; the day heading above now says when it's today. */
+  isToday?: boolean;
   /** The night this card stands for (YYYY-MM-DD), for the going count. */
   on?: string;
 }) {
-  const spotlighted = isSpotlighted(listing);
+  // CONington's own nights are the one cream, gold-edged card; everything
+  // else is a slim black card, so the page reads as a list, not a wall.
+  const featured = Boolean(listing.coningtonHosted);
   const distance = useDistanceLabel(listing);
-  const where = `${listing.venue ? `${listing.venue}, ` : ""}${listing.city}`;
+  const where = listing.venue ?? listing.city;
   const cost = displayCost(listing.cost);
   const runBy = runByLabel(listing);
+  const time = timeLabel(listing);
+  const sub = featured ? "text-ink/70" : "text-paper/70";
   return (
     <div
-      className={`cut-corners group relative flex flex-1 flex-col border-2 bg-paper shadow-[4px_4px_0_var(--pink)] transition-all hover:shadow-[7px_7px_0_var(--ink)] ${
-        spotlighted ? "border-pink border-l-8" : "border-ink"
+      className={`group relative flex flex-1 flex-col border-2 transition-colors ${
+        featured ? "border-gold bg-paper text-ink" : "border-paper/20 bg-ink text-paper hover:border-paper/50"
       }`}
     >
       <a
@@ -1474,60 +1524,69 @@ export function ListingRow({
         {...(listing.link.startsWith("/")
           ? {}
           : { target: "_blank" as const, rel: "noopener noreferrer" })}
-        className={`flex flex-1 gap-2.5 p-3 pb-2 sm:gap-3 sm:p-4 sm:pb-2 ${isToday ? "sm:pr-20" : ""}`}
+        className="flex flex-1 gap-3 p-3 pb-2.5 sm:p-4 sm:pb-3"
       >
-        <CategoryArt listing={listing} />
         <span className="flex min-w-0 flex-1 flex-col">
-          {isToday && (
-            <span className="stamp-tape cut-corners absolute top-2 right-2 border border-ink/20 bg-pink px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-paper uppercase">
-              Today
-            </span>
-          )}
-          <h3
-            className={`font-display text-lg leading-tight tracking-tight uppercase ${
-              isToday ? "pr-16 sm:pr-0" : ""
-            } ${spotlighted ? "text-pink" : "text-ink group-hover:text-pink"}`}
-          >
-            {spotlighted && (
-              <span aria-hidden="true" className="mr-1">
-                &#9733;
-              </span>
-            )}
+          <span className={`font-display text-2xl leading-none tracking-wide ${featured ? "text-ink" : "text-paper"}`}>
+            {time ?? <span className={`font-sans text-sm tracking-normal ${sub}`}>{listing.schedule.split(" -- ")[0]}</span>}
+          </span>
+          <h3 className="font-display mt-1 text-xl leading-tight tracking-wide uppercase group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
+            {featured && <span className="mr-1.5 text-gold" aria-hidden="true">&#9733;</span>}
             {listing.name}
           </h3>
-          {runBy && <span className="mt-0.5 text-xs text-ink/70">Run by {runBy}</span>}
-          <span className="mt-0.5 font-mono text-[11px] leading-snug tracking-normal text-ink/60 uppercase sm:text-xs sm:tracking-wide">
+          <span className={`mt-0.5 text-sm leading-snug ${sub}`}>
             {where}
+            {distance ? <span className={featured ? "text-ink" : "text-paper"}>{` · ${distance}`}</span> : null}
           </span>
-          {distance && (
-            <span className="font-mono text-[11px] font-bold tracking-normal text-ink uppercase sm:text-xs sm:tracking-wide">
-              {distance}
+          {(cost || isBeginnerFriendly(listing)) && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              {cost && <span className="font-semibold">{cost}</span>}
+              {isBeginnerFriendly(listing) && <span className={sub}>New players welcome</span>}
             </span>
           )}
-          <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
-          {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
-          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {cost && <span className="font-mono text-xs font-bold tracking-wide text-ink">{cost}</span>}
-            {isBeginnerFriendly(listing) && (
-              <span className="border border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-ink uppercase">
-                New players welcome
-              </span>
-            )}
-          </span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-mono text-xs font-bold tracking-wide text-ink underline decoration-2 underline-offset-4 group-hover:text-pink">
-              Get details &rarr;
-            </span>
-            <CheckedLine listing={listing} />
-          </span>
+        </span>
+        <span className="hidden sm:block">
+          <CategoryArt listing={listing} />
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-        <MoreFromHost listing={listing} />
-        <ListingActions listing={listing} on={on} />
+        <ListingActions
+          listing={listing}
+          on={on}
+          dark={!featured}
+          details={
+            <div className={`flex flex-col gap-1 border-t pt-2 text-sm ${featured ? "border-ink/20" : "border-paper/20"} ${sub}`}>
+              <span>{listing.schedule}</span>
+              {listing.venue && <span>{`${listing.venue}, ${listing.city}`}</span>}
+              {runBy && <span>Run by {runBy}</span>}
+              {listing.note && <span className="italic">{listing.note}</span>}
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <a
+                  href={listing.link}
+                  {...(listing.link.startsWith("/") ? {} : { target: "_blank" as const, rel: "noopener noreferrer" })}
+                  className={`font-semibold underline underline-offset-4 ${featured ? "text-ink" : "text-paper"}`}
+                >
+                  Get details &rarr;
+                </a>
+                <CheckedLine listing={listing} />
+              </span>
+              <MoreFromHost listing={listing} />
+            </div>
+          }
+        />
       </div>
     </div>
   );
+}
+
+/** "7 PM" or "6:30 PM", from the listing's start time, or null when unknown. */
+function timeLabel(listing: Listing): string | null {
+  const times = listingTimes(listing);
+  if (!times || times.start <= 0) return null;
+  const h = Math.floor(times.start / 60) % 24;
+  const m = times.start % 60;
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
 }
 
 // A small drawn badge per kind of listing, in place of photos we don't have
@@ -1676,7 +1735,7 @@ function CheckedLine({ listing }: { listing: Listing }) {
   }
   if (!text) return null;
   return (
-    <span className="mt-1.5 inline-block self-start border border-ink/30 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+    <span className="inline-block self-start border border-current/40 px-1.5 py-0.5 font-mono text-[11px] tracking-wide uppercase opacity-80">
       {text}
     </span>
   );

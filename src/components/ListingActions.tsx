@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Listing } from "@/data/gaming-listings";
 import { canAddToCalendar, downloadIcs } from "@/lib/calendar-ics";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
@@ -45,9 +45,15 @@ export function ListingActions({
   listing,
   compact = false,
   on,
+  dark = false,
+  details,
 }: {
   listing: Listing;
   compact?: boolean;
+  /** On a black card: cream outlines instead of black. */
+  dark?: boolean;
+  /** Extra lines (who runs it, notes, when it was checked) shown with More. */
+  details?: ReactNode;
   /** The night this card stands for (YYYY-MM-DD), when it sits under a day. */
   on?: string;
 }) {
@@ -84,9 +90,14 @@ export function ListingActions({
   }
 
   // Phones get tighter letter spacing so a row of buttons fits.
-  const button = `font-mono ${compact ? "text-[10px] px-2 py-1" : "text-[11px] px-2 py-1 sm:px-2.5"} font-bold tracking-wider sm:tracking-widest uppercase whitespace-nowrap border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink`;
+  // Every button is a full 48px tap target, except the compact row on a
+  // banner, which sits beside a bigger main button.
+  const button = `inline-flex items-center justify-center font-display ${compact ? "text-xs px-2.5 min-h-9" : "text-base px-3.5 min-h-12"} tracking-widest uppercase whitespace-nowrap border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink`;
 
-  const plain = `${button} border-ink text-ink hover:border-pink hover:text-pink`;
+  const plain = dark
+    ? `${button} border-paper/50 text-paper hover:border-paper hover:bg-paper hover:text-ink`
+    : `${button} border-ink text-ink hover:border-pink hover:text-pink`;
+  const pressed = dark ? "border-paper bg-paper text-ink" : "border-ink bg-ink text-paper";
   const directions = directionsUrl(listing);
   const discord = discordUrl(listing);
   const showGoing = Boolean(night && going.ready);
@@ -110,7 +121,7 @@ export function ListingActions({
       }}
       aria-pressed={going.mine}
       title="An anonymous count for other players. Not an RSVP: check with the host for tickets or sign-ups."
-      className={`${button} ${going.mine ? "border-ink bg-ink text-paper" : "border-pink text-ink hover:bg-pink hover:text-paper"}`}
+      className={going.mine ? `${button} ${pressed}` : plain}
     >
       {going.mine ? "You're going" : "I'm going"}
       {going.count > 0 && ` (${going.count})`}
@@ -140,7 +151,7 @@ export function ListingActions({
           type="button"
           onClick={() => toggle(listing.id)}
           aria-pressed={saved}
-          className={`${button} ${saved ? "border-ink bg-ink text-paper" : plain}`}
+          className={saved ? `${button} ${pressed}` : plain}
         >
           {saved ? "Saved" : "Save"}
         </button>
@@ -153,18 +164,20 @@ export function ListingActions({
           onClick={() => setMore((open) => !open)}
           aria-expanded={more}
           aria-label={more ? `Fewer options for ${listing.name}` : `More options for ${listing.name}`}
-          className={`${button} border-ink/40 text-ink/70 hover:border-ink hover:text-ink`}
+          className={`${button} ${dark ? "border-paper/25 text-paper/70 hover:border-paper hover:text-paper" : "border-ink/40 text-ink/70 hover:border-ink hover:text-ink"}`}
         >
           {more ? "Less" : "More"}
         </button>
         {note && (
-          <span role="status" className="font-mono text-[10px] tracking-wide text-ink/60 uppercase">
+          <span role="status" className={`font-mono text-xs tracking-wide uppercase ${dark ? "text-paper/70" : "text-ink/60"}`}>
             {note}
           </span>
         )}
       </div>
       {/* In the card's flow, not a pop-over, so it never covers other text. */}
-      <div hidden={!more} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div hidden={!more} className="flex flex-col gap-2">
+      {details}
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {host && (
           <button
             type="button"
@@ -172,7 +185,7 @@ export function ListingActions({
             aria-pressed={following}
             aria-label={`Follow ${host.label}`}
             title={`Follow ${host.label}: every night they run shows under Saved`}
-            className={`${button} ${following ? "border-ink bg-ink text-paper" : plain}`}
+            className={following ? `${button} ${pressed}` : plain}
           >
             {following ? "Following" : "Follow"}
           </button>
@@ -194,6 +207,7 @@ export function ListingActions({
         >
           Image
         </a>
+      </div>
       </div>
     </div>
   );

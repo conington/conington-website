@@ -1046,25 +1046,32 @@ function WeekCalendar({
   const canFold = inBrowser && foldPastDays && isCurrentWeek;
   const pastDayCount = canFold ? days.filter(({ date }) => date < todayStart).length : 0;
 
-  const rangeLabel = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+  const rangeDays = `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  // The year drops on the narrowest phones so the heading stays on one line.
+  const rangeLabel = (
+    <>
+      {rangeDays}
+      <span className="hidden min-[400px]:inline">, {weekEnd.getFullYear()}</span>
+    </>
+  );
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 grid grid-cols-[auto_1fr_auto] items-center gap-3">
         <button
           type="button"
           onClick={() => setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7))}
-          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+          className="cut-corners whitespace-nowrap border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
         >
           &larr; Prev
         </button>
-        <h2 className="font-display text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
+        <h2 className="font-display text-center text-lg leading-tight tracking-[0.06em] text-pink uppercase sm:text-2xl sm:tracking-[0.1em]">
           {rangeLabel}
         </h2>
         <button
           type="button"
           onClick={() => setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7))}
-          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+          className="cut-corners whitespace-nowrap border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
         >
           Next &rarr;
         </button>
@@ -1191,11 +1198,11 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
             setMonthCursor(new Date(year, month - 1, 1));
             setSelectedDate(null);
           }}
-          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+          className="cut-corners whitespace-nowrap border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
         >
           &larr; Prev
         </button>
-        <h2 className="font-display text-2xl tracking-[0.15em] text-pink uppercase">
+        <h2 className="font-display text-center text-xl leading-tight tracking-[0.08em] text-pink uppercase sm:text-2xl sm:tracking-[0.15em]">
           {monthCursor.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
         </h2>
         <button
@@ -1204,7 +1211,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
             setMonthCursor(new Date(year, month + 1, 1));
             setSelectedDate(null);
           }}
-          className="cut-corners border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
+          className="cut-corners whitespace-nowrap border-2 border-paper px-3 py-1 font-display text-sm uppercase tracking-widest text-paper hover:bg-paper hover:text-ink"
         >
           Next &rarr;
         </button>
@@ -1348,7 +1355,7 @@ function PhoneTabBar({
                 onClick={() => onSelect(tab.id)}
                 aria-current={on ? "true" : undefined}
                 aria-label={`Show ${tab.id}`}
-                className={`font-display block w-full py-3 text-base tracking-widest uppercase ${
+                className={`font-display block w-full whitespace-nowrap px-1 py-3 text-sm tracking-wider uppercase min-[400px]:text-base ${
                   on ? "bg-pink text-ink" : "text-paper"
                 }`}
               >
@@ -1430,7 +1437,7 @@ export function ListingRow({
         {...(listing.link.startsWith("/")
           ? {}
           : { target: "_blank" as const, rel: "noopener noreferrer" })}
-        className={`flex flex-1 gap-3 p-3 pb-2 sm:p-4 sm:pb-2 ${isToday ? "pr-20" : ""}`}
+        className={`flex flex-1 gap-2.5 p-3 pb-2 sm:gap-3 sm:p-4 sm:pb-2 ${isToday ? "sm:pr-20" : ""}`}
       >
         <CategoryArt listing={listing} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -1441,8 +1448,8 @@ export function ListingRow({
           )}
           <h3
             className={`font-display text-lg leading-tight tracking-tight uppercase ${
-              spotlighted ? "text-pink" : "text-ink group-hover:text-pink"
-            }`}
+              isToday ? "pr-16 sm:pr-0" : ""
+            } ${spotlighted ? "text-pink" : "text-ink group-hover:text-pink"}`}
           >
             {spotlighted && (
               <span aria-hidden="true" className="mr-1">
@@ -1451,10 +1458,14 @@ export function ListingRow({
             )}
             {listing.name}
           </h3>
-          <span className="mt-0.5 font-mono text-xs tracking-wide text-ink/60 uppercase">
+          <span className="mt-0.5 font-mono text-[11px] leading-snug tracking-normal text-ink/60 uppercase sm:text-xs sm:tracking-wide">
             {where}
-            {distance && <strong className="font-bold text-ink">{` · ${distance}`}</strong>}
           </span>
+          {distance && (
+            <span className="font-mono text-[11px] font-bold tracking-normal text-ink uppercase sm:text-xs sm:tracking-wide">
+              {distance}
+            </span>
+          )}
           <span className="mt-1.5 text-sm text-ink/80">{listing.schedule}</span>
           {listing.note && <span className="mt-1 text-xs text-ink/50 italic">{listing.note}</span>}
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1486,7 +1497,7 @@ function CategoryArt({ listing }: { listing: Listing }) {
         alt=""
         width={44}
         height={44}
-        className="h-11 w-11 shrink-0 border-2 border-ink object-cover shadow-[2px_2px_0_var(--pink)]"
+        className="h-9 w-9 shrink-0 border-2 border-ink object-cover shadow-[2px_2px_0_var(--pink)] sm:h-11 sm:w-11"
       />
     );
   }
@@ -1502,9 +1513,9 @@ function CategoryArt({ listing }: { listing: Listing }) {
     <span
       role="img"
       aria-label={label}
-      className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-ink bg-ink text-pink shadow-[2px_2px_0_var(--pink)]"
+      className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink bg-ink text-pink shadow-[2px_2px_0_var(--pink)] sm:h-11 sm:w-11"
     >
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
         {kind === "store" && (
           <>
             <path d="M3 9l1.5-5h15L21 9" />

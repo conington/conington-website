@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { Listing } from "@/data/gaming-listings";
 import { canAddToCalendar, downloadIcs } from "@/lib/calendar-ics";
-import { useSavedListings } from "@/lib/calendar-saved";
+import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
+import { hostOf } from "@/lib/listing-host";
 import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
@@ -33,6 +34,21 @@ export function ListingActions({ listing, compact = false }: { listing: Listing;
   const { isSaved, toggle } = useSavedListings();
   const [note, setNote] = useState<string | null>(null);
   const saved = isSaved(listing.id);
+  const follows = useFollowedHosts();
+  // Conventions are one-off events, so there's nobody to follow.
+  const host = listing.category === "convention" ? null : hostOf(listing);
+  const following = host ? follows.isFollowing(host.key) : false;
+
+  function flash(text: string) {
+    setNote(text);
+    setTimeout(() => setNote((current) => (current === text ? null : current)), 2500);
+  }
+
+  function toggleFollow() {
+    if (!host) return;
+    follows.toggle(host.key);
+    flash(following ? `Stopped following ${host.label}` : `Following ${host.label}`);
+  }
 
   async function share() {
     const result = await shareLink(listing.name, listingShareUrl(listing.id));
@@ -56,6 +72,20 @@ export function ListingActions({ listing, compact = false }: { listing: Listing;
       >
         {saved ? "Saved" : "Save"}
       </button>
+      {host && (
+        <button
+          type="button"
+          onClick={toggleFollow}
+          aria-pressed={following}
+          aria-label={`Follow ${host.label}`}
+          title={`Follow ${host.label}: every night they run shows under Saved`}
+          className={`${button} ${
+            following ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
+          }`}
+        >
+          {following ? "Following" : "Follow"}
+        </button>
+      )}
       {canAddToCalendar(listing) && (
         <button
           type="button"

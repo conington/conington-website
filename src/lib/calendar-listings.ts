@@ -49,6 +49,7 @@ function scrapedEventToListing(event: Awaited<ReturnType<typeof getScrapedEvents
     lat: event.lat,
     lng: event.lng,
     live: true,
+    host: event.source,
   };
 }
 
@@ -87,6 +88,7 @@ function communityEventToListing(event: EventItem): Listing {
     date: iso,
     cost: event.cost ?? "Free",
     link: event.externalRegister?.href ?? "/community-events",
+    host: event.hostedBy ?? "CONington Community",
     coningtonHosted: event.coningtonHosted ?? !event.hostedBy,
     spotlight: event.spotlight,
     note:

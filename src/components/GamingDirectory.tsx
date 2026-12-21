@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useSavedListings } from "@/lib/calendar-saved";
+import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
+import { hostOf } from "@/lib/listing-host";
 import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
 import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
@@ -137,6 +138,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   const [beginnerOnly, setBeginnerOnly] = useState(initial.beginner ?? false);
   const mode = savedOnly ? "saved" : tonightOnly ? "tonight" : "calendar";
   const { ids: savedIds } = useSavedListings();
+  const { keys: followedKeys } = useFollowedHosts();
 
   // Keep the filters in the address bar so "Share this search" and the
   // browser's own share button send the same view.
@@ -273,10 +275,27 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       });
   }, [filtered, origin]);
 
+  // Saved listings plus every night run by a store or group the visitor follows.
   const savedListings = useMemo(
-    () => (allListings ?? listings).filter((l) => savedIds.includes(l.id)).sort(byConingtonThenName),
-    [allListings, listings, savedIds],
+    () =>
+      (allListings ?? listings)
+        .filter(
+          (l) =>
+            savedIds.includes(l.id) ||
+            (l.category !== "convention" && followedKeys.includes(hostOf(l).key)),
+        )
+        .sort(byConingtonThenName),
+    [allListings, listings, savedIds, followedKeys],
   );
+  const followedLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const l of allListings ?? listings) {
+      if (l.category === "convention") continue;
+      const host = hostOf(l);
+      if (followedKeys.includes(host.key) && !labels.has(host.key)) labels.set(host.key, host.label);
+    }
+    return Array.from(labels.values()).sort((a, b) => a.localeCompare(b));
+  }, [allListings, listings, followedKeys]);
 
   // Whether a listing actually lands somewhere on the calendar grid AS
   // CURRENTLY SHOWN (this specific week, or this specific month) --
@@ -642,16 +661,22 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       <div id="calendar-results" className="mt-10 scroll-mt-16 sm:scroll-mt-4">
         {savedOnly && savedListings.length === 0 && (
           <p className="text-paper/70">
-            Nothing saved yet. Tap Save on any listing and it will show up
-            here on this device.
+            Nothing saved yet. Tap Save on a listing, or Follow on a store or
+            group to keep all of its nights, and it will show up here on this
+            device.
           </p>
         )}
 
         {savedOnly && savedListings.length > 0 && (
           <div>
             <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
-              Your saved listings
+              {followedLabels.length > 0 ? "Saved and followed" : "Your saved listings"}
             </h2>
+            {followedLabels.length > 0 && (
+              <p className="mb-4 -mt-2 text-sm text-paper/70">
+                Following {followedLabels.join(", ")}. Their nights show here as they are added.
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {savedListings.map((item) => (
                 <ListingRow key={item.id} listing={item} isToday={false} />

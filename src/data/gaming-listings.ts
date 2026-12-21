@@ -73,6 +73,10 @@ export type Listing = {
   /** Set by the calendar page for items pulled live from a store's or
    *  group's own calendar. */
   live?: boolean;
+  /** Who runs it (store or group name), for Follow. Set by the calendar
+   *  page for live and Meetup items; hand-made listings work it out from
+   *  the name (src/lib/listing-host.ts). */
+  host?: string;
   /** Public Discord invite (https://discord.gg/... or discord.com/invite/...), checked by hand. */
   discord?: string;
   /**

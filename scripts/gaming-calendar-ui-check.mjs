@@ -315,6 +315,33 @@ try {
     }
     await sv.close();
 
+    // Follow a store or group: all of its nights show under Saved, kept on this device.
+    const fv = await browser.newContext({ ...vp });
+    const flp = await fv.newPage();
+    watchErrors(flp, `${label} follow`);
+    await flp.goto(CALENDAR, { waitUntil: "networkidle" });
+    const followButtons = flp.getByRole("button", { name: /^Follow / });
+    if ((await followButtons.count()) > 0) {
+      const capstone = flp.getByRole("button", { name: "Follow Capstone Games" });
+      const target = (await capstone.count()) > 0 ? capstone.first() : followButtons.first();
+      const hostName = ((await target.getAttribute("aria-label")) ?? "").replace(/^Follow /, "");
+      await target.click();
+      check((await target.getAttribute("aria-pressed")) === "true", `${label}: Follow turns on`);
+      check((await flp.getByRole("button", { name: `Follow ${hostName}`, pressed: true }).count()) >= 1, `${label}: every card from ${hostName} shows Following`);
+      await flp.reload({ waitUntil: "networkidle" });
+      const savedToggle = flp.getByRole("button", { name: /^Saved \(\d+\)$/ });
+      const count = Number(((await savedToggle.textContent()) ?? "").match(/\d+/)?.[0] ?? 0);
+      check(count >= 1, `${label}: followed nights count under Saved (${count})`);
+      await savedToggle.click();
+      check((await flp.getByRole("heading", { name: /saved and followed/i }).count()) > 0, `${label}: Saved view shows followed nights`);
+      check((await flp.getByText(`Following ${hostName}`).count()) > 0, `${label}: Saved view names who you follow`);
+      await flp.screenshot({ path: `${OUT}/${label}-following.png` });
+      if (label === "phone" && (await capstone.count()) > 0) check(count >= 2, `${label}: following a store keeps all of its nights (${count})`);
+    } else {
+      skip(`${label}: Follow (not on the page yet)`);
+    }
+    await fv.close();
+
     // Last checked dates and the fix-or-claim form (never submitted here).
     const ck = await browser.newContext({ ...vp });
     const cp = await ck.newPage();

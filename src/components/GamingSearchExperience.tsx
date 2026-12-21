@@ -6,6 +6,7 @@ import Link from "next/link";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
+import { useSavedListings } from "@/lib/calendar-saved";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 import { COVERED_AREAS } from "@/lib/covered-areas";
@@ -709,6 +710,29 @@ function shortDate(iso: string | undefined): string | null {
   });
 }
 
+function SlideSave({ listing, dark }: { listing: Listing; dark: boolean }) {
+  const { isSaved, toggle } = useSavedListings();
+  const saved = isSaved(listing.id);
+  const tone = saved
+    ? dark
+      ? "border-paper bg-paper text-ink"
+      : "border-ink bg-ink text-paper"
+    : dark
+      ? "border-paper/50 text-paper hover:border-paper"
+      : "border-ink text-ink hover:border-pink hover:text-pink";
+  return (
+    <button
+      type="button"
+      onClick={() => toggle(listing.id)}
+      aria-pressed={saved}
+      aria-label={`${saved ? "Saved" : "Save"} ${listing.name}`}
+      className={`font-display inline-flex min-h-12 items-center justify-center border-2 px-3.5 text-base tracking-widest uppercase ${tone}`}
+    >
+      {saved ? "Saved" : "Save"}
+    </button>
+  );
+}
+
 function ConventionSlide({ listing }: { listing: Listing }) {
   const external = !listing.link.startsWith("/");
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
@@ -722,30 +746,32 @@ function ConventionSlide({ listing }: { listing: Listing }) {
         <p className="mt-1 text-sm text-ink/70">
           {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
         </p>
-        <a
-          href={listing.link}
-          {...linkProps}
-          className="font-display mt-auto inline-flex min-h-12 items-center justify-center self-start border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
-        >
-          Be first to know
-        </a>
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <a
+            href={listing.link}
+            {...linkProps}
+            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
+          >
+            Be first to know
+          </a>
+          <SlideSave listing={listing} dark={false} />
+        </div>
       </li>
     );
   }
   const date = shortDate(listing.date);
   return (
-    <li className="flex w-[64%] max-w-64 shrink-0 snap-start">
-      <a
-        href={listing.link}
-        {...linkProps}
-        className="flex w-full flex-col border-2 border-paper/25 p-4 text-paper hover:border-paper"
-      >
+    <li className="flex w-[64%] max-w-64 shrink-0 snap-start flex-col border-2 border-paper/25 p-4 text-paper hover:border-paper">
+      <a href={listing.link} {...linkProps} className="flex flex-1 flex-col">
         <span className="font-display text-xl leading-none tracking-wide text-paper/70 uppercase">
           {date ?? "Date TBA"}
         </span>
         <span className="font-display mt-1 line-clamp-2 text-xl leading-tight tracking-wide uppercase">{listing.name}</span>
         <span className="mt-1 text-sm text-paper/70">{listing.city}</span>
       </a>
+      <div className="mt-3">
+        <SlideSave listing={listing} dark />
+      </div>
     </li>
   );
 }

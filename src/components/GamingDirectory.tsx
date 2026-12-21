@@ -1516,7 +1516,11 @@ export function ListingRow({
   return (
     <div
       className={`group relative flex flex-1 flex-col border-2 transition-colors ${
-        featured ? "border-gold bg-paper text-ink" : "border-paper/20 bg-ink text-paper hover:border-paper/50"
+        featured
+          ? "border-gold bg-paper text-ink"
+          : listing.spotlight
+            ? "border-paper/60 bg-ink text-paper hover:border-paper"
+            : "border-paper/20 bg-ink text-paper hover:border-paper/50"
       }`}
     >
       <a
@@ -1531,7 +1535,9 @@ export function ListingRow({
             {time ?? <span className={`font-sans text-sm tracking-normal ${sub}`}>{listing.schedule.split(" -- ")[0]}</span>}
           </span>
           <h3 className="font-display mt-1 text-xl leading-tight tracking-wide uppercase group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
-            {featured && <span className="mr-1.5 text-gold" aria-hidden="true">&#9733;</span>}
+            {isSpotlighted(listing) && (
+              <span className={`mr-1.5 ${featured ? "text-gold" : "text-paper"}`} aria-hidden="true">&#9733;</span>
+            )}
             {listing.name}
           </h3>
           <span className={`mt-0.5 text-sm leading-snug ${sub}`}>

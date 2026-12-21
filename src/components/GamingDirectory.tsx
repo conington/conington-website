@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
-import { hostOf } from "@/lib/listing-host";
+import { hostOf, hostPageHref } from "@/lib/listing-host";
 import { CALENDAR_QUICK_EVENT, SHOW_ALL_CONVENTIONS_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
@@ -38,6 +38,8 @@ const CalendarMap = dynamic(
 // The point distances are measured from: the searched town or ZIP, or the
 // visitor's own location after "Near me". Null hides the distance line.
 export const DistanceOriginContext = createContext<{ lat: number; lng: number } | null>(null);
+/** How many listings each store or group has, so cards can link to its page. */
+const HostCountsContext = createContext<Map<string, number>>(new Map());
 
 function useDistanceLabel(listing: Listing): string | null {
   const origin = useContext(DistanceOriginContext);
@@ -463,6 +465,16 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     ];
   }, [inBrowser, clockTick, listings, allListings]);
 
+  const hostCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const l of allListings ?? listings) {
+      if (l.category === "convention") continue;
+      const key = hostOf(l).key;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [allListings, listings]);
+
   const activeTab: PhoneTab = mode === "saved" ? "saved" : mode === "tonight" ? "tonight" : "week";
   function goTo(tab: PhoneTab) {
     if (tab === "map") {
@@ -476,6 +488,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   }
 
   return (
+    <HostCountsContext.Provider value={hostCounts}>
     <div>
       <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
       {/* Map first: pins for everything below, and a short list that
@@ -843,6 +856,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         )}
       </div>
     </div>
+    </HostCountsContext.Provider>
   );
 }
 
@@ -1370,6 +1384,23 @@ function MapListItem({ listing }: { listing: Listing }) {
   );
 }
 
+/** "All 3 from Capstone Games": a link to the host's page, when it has more than one listing. */
+function MoreFromHost({ listing }: { listing: Listing }) {
+  const counts = useContext(HostCountsContext);
+  if (listing.category === "convention") return null;
+  const host = hostOf(listing);
+  const count = counts.get(host.key) ?? 0;
+  if (count < 2) return null;
+  return (
+    <a
+      href={hostPageHref(host.key)}
+      className="mb-2 inline-block font-mono text-[10px] font-bold tracking-widest text-ink/70 uppercase underline underline-offset-2 hover:text-pink"
+    >
+      All {count} from {host.label} &rarr;
+    </a>
+  );
+}
+
 /** A local calendar day as YYYY-MM-DD. */
 function dayString(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1438,6 +1469,7 @@ export function ListingRow({
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+        <MoreFromHost listing={listing} />
         <ListingActions listing={listing} on={on} />
       </div>
     </div>

@@ -909,8 +909,13 @@ function getNthWeekdayOfMonth(
 function withinDates(listing: Listing, date: Date): boolean {
   if (!listing.date || !listing.endDate) return false;
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const s = new Date(listing.date);
-  const e = new Date(listing.endDate);
+  // Bare "YYYY-MM-DD" means that local day (new Date() would read UTC midnight).
+  const parse = (v: string) => {
+    const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(v);
+  };
+  const s = parse(listing.date);
+  const e = parse(listing.endDate);
   return (
     day >= new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime() &&
     day <= new Date(e.getFullYear(), e.getMonth(), e.getDate()).getTime()

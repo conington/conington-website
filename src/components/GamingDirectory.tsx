@@ -162,13 +162,19 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       day: dayFilter === "all" ? null : dayFilter.toLowerCase(),
       view: view === "week" ? null : view,
       saved: savedOnly ? "1" : null,
-      // "today" in links; older "tonight" links still open it (calendar-url.ts).
-      today: tonightOnly ? "1" : null,
+      // Today is a quick look, never kept in the address bar: a reload or a
+      // restored tab opens the whole week. ?today=1 links still open it.
+      today: null,
       tonight: null,
       new: beginnerOnly ? "1" : null,
       kids: kidsOnly ? "1" : null,
     });
   }, [category, gameType, larpType, dayFilter, view, savedOnly, tonightOnly, beginnerOnly, kidsOnly]);
+  // A ?today=1 link opens Today once; the address bar drops it so the next
+  // visit or reload starts on the whole week.
+  useEffect(() => {
+    if (initial.tonight) updateCalendarUrl({ today: null, tonight: null });
+  }, [initial.tonight]);
   // The quick links at the top of the page switch the view in place, so the
   // visitor's location and other filters stay as they are.
   useEffect(() => {
@@ -239,9 +245,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // and it moves on by itself while the page stays open.
   const clockTick = useSyncExternalStore(subscribeClock, getClockTick, () => 0);
   const inBrowser = clockTick > 0;
-  const { tonightListings, tonightNights } = useMemo(() => {
+  const { tonightListings, tonightNights, comingUp } = useMemo(() => {
     const nights = new Map<string, string>();
-    if (!inBrowser) return { tonightListings: [] as Listing[], tonightNights: nights };
+    if (!inBrowser) return { tonightListings: [] as Listing[], tonightNights: nights, comingUp: [] as { listing: Listing; day: Date }[] };
     const now = new Date(clockTick * 60000);
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const yesterday = new Date(now);
@@ -266,11 +272,25 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         nights.set(l.id, dayString(yesterday));
       }
     }
+    // When nothing is left today, show the next nights instead of an empty screen.
+    const next: { listing: Listing; day: Date }[] = [];
+    for (let ahead = 1; ahead <= 7 && next.length < 6; ahead++) {
+      const day = new Date(now);
+      day.setDate(now.getDate() + ahead);
+      const onDay = filtered
+        .filter((l) => l.category !== "convention" && occursOnDate(l, day))
+        .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b));
+      for (const listing of onDay) {
+        if (next.length >= 6) break;
+        next.push({ listing, day });
+      }
+    }
     return {
       tonightListings: rows
         .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
         .map(({ listing }) => listing),
       tonightNights: nights,
+      comingUp: next,
     };
   }, [filtered, inBrowser, clockTick]);
 
@@ -812,10 +832,23 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               On today
             </h2>
             {tonightListings.length === 0 ? (
-              <p className="text-paper/70">
-                Nothing else on the calendar today that matches. Try a wider
-                radius, clear a filter, or check the week ahead.
-              </p>
+              <div>
+                <p className="text-paper/70">
+                  Nothing else on today that matches. Here&rsquo;s what&rsquo;s coming up next.
+                </p>
+                {comingUp.length > 0 && (
+                  <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                    {comingUp.map(({ listing, day }) => (
+                      <div key={`${listing.id}-${dayString(day)}`} className="flex flex-col">
+                        <p className="mb-1.5 font-mono text-[11px] tracking-[0.2em] text-paper/60 uppercase">
+                          {day.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+                        </p>
+                        <ListingRow listing={listing} isToday={false} on={dayString(day)} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {tonightListings.map((item) => (

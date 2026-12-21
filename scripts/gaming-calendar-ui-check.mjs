@@ -620,13 +620,18 @@ try {
       await heroTonight.click();
       await tp.getByRole("heading", { level: 2, name: /^on today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
       check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: top "On today" link opens today's games`);
-      check(/[?&]today=1/.test(tp.url()), `${label}: top "On today" link is in the address bar`);
+      check(!/[?&]today=1/.test(tp.url()), `${label}: top "On today" link isn't kept in the address bar`);
       await tp.goto(CALENDAR, { waitUntil: "networkidle" });
     } else {
       skip(`${label}: top quick links (not on the page yet)`);
     }
     // Phones: Today is a bottom tab and the chips fold away with the filters.
     const sections = tp.getByRole("navigation", { name: "Calendar sections" });
+    await tp.goto(`${CALENDAR}?today=1`, { waitUntil: "networkidle" });
+    check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: a ?today=1 link opens Today`);
+    check(!/[?&]today=1/.test(tp.url()), `${label}: the address bar drops today=1 after opening`);
+    await tp.goto(CALENDAR, { waitUntil: "networkidle" });
+    check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) === 0, `${label}: the page opens on the whole week, not Today`);
     const tonightBtn = vp.isMobile
       ? sections.getByRole("button", { name: "Show today" })
       : tp.getByRole("button", { name: "Today", exact: true });
@@ -636,7 +641,7 @@ try {
     if ((await tonightBtn.count()) > 0) {
       await tonightBtn.click();
       check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today shows what's on today`);
-      check(/[?&]today=1/.test(tp.url()), `${label}: Today is in the link`);
+      check(!/[?&](today|tonight)=1/.test(tp.url()), `${label}: Today isn't kept in the link, so a reload opens the week`);
       await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
       if (vp.isMobile) await sections.getByRole("button", { name: "Show week" }).click();
       else await tonightBtn.click();

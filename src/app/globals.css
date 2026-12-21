@@ -10,12 +10,15 @@
   --ink: #000000;
   --paper: #f2ede2;
   --pink: #ea4383;
+  /* Gold is for CONington's own things only (its con, its nights). */
+  --gold: #d9a63e;
 }
 
 @theme inline {
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-pink: var(--pink);
+  --color-gold: var(--gold);
 
   /* Blackletter wordmark face -- "CONington" lockups and very short
      punchy labels ONLY. Not for headings or body copy. */

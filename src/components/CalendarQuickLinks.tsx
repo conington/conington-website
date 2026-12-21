@@ -51,10 +51,10 @@ export function CalendarQuickLinks() {
           key={link.label}
           href={link.href}
           onClick={(event) => openQuick(event, link)}
-          className={`${link.desktopOnly ? "hidden sm:inline-block " : ""}${
+          className={`${link.desktopOnly ? "hidden sm:inline-flex " : "inline-flex "}${
             link.primary
-              ? "border-2 border-pink bg-pink px-3 py-1.5 font-display text-lg tracking-[0.12em] text-ink uppercase hover:border-paper hover:bg-paper sm:px-4 sm:py-2 sm:text-xl"
-              : "border-2 border-paper px-3 py-1.5 font-display text-lg tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink sm:px-4 sm:py-2 sm:text-xl"
+              ? "min-h-12 items-center border-2 border-paper bg-paper px-4 font-display text-lg tracking-[0.12em] text-ink uppercase hover:border-pink hover:bg-pink sm:text-xl"
+              : "min-h-12 items-center border-2 border-paper px-4 font-display text-lg tracking-[0.12em] text-paper uppercase hover:border-pink hover:text-pink sm:text-xl"
           }`}
         >
           {link.label}

@@ -3,10 +3,10 @@
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ListingActions } from "@/components/ListingActions";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
+import { useSavedListings } from "@/lib/calendar-saved";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 import { COVERED_AREAS } from "@/lib/covered-areas";
@@ -15,9 +15,6 @@ const DEFAULT_LOCATION = "Covington, KY";
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
 const NEAREST_AREA_MAX_MILES = 300;
-// Phones show this many conventions before a "Show all" button, so the
-// weekly calendar isn't pushed a dozen cards down the screen.
-const PHONE_CONVENTION_LIMIT = 3;
 
 // Fallback for when geocoding fails (Nominatim down, unrecognized location,
 // etc.) -- without coordinates we can't measure distance, so guess from
@@ -408,7 +405,7 @@ export function GamingSearchExperience({
           previously this form just floated on the dark page background
           while the filters sat in a bordered paper card, which read as two
           disconnected search tools instead of one "where, then what." */}
-      <div className="cut-corners border-4 border-ink bg-paper p-4 sm:p-6">
+      <div className="border-2 border-paper/25 bg-ink p-4 sm:p-6">
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -416,7 +413,7 @@ export function GamingSearchExperience({
           <div className="flex-1">
             <label
               htmlFor="location-search"
-              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
               Location
             </label>
@@ -426,7 +423,7 @@ export function GamingSearchExperience({
               value={locationInput}
               onChange={(e) => setLocationInput(e.target.value)}
               placeholder="Enter a city, state, or ZIP code..."
-              className="cut-corners w-full border-2 border-ink bg-paper px-4 py-3 font-sans text-ink placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners w-full border-2 border-paper/60 bg-ink px-4 py-3 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
             />
           </div>
 
@@ -434,7 +431,7 @@ export function GamingSearchExperience({
           <div>
             <label
               htmlFor="radius-select"
-              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-ink/50 uppercase"
+              className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
               Within
             </label>
@@ -442,7 +439,7 @@ export function GamingSearchExperience({
               id="radius-select"
               value={radiusMiles}
               onChange={(e) => setRadiusMiles(Number(e.target.value))}
-              className="cut-corners font-display h-[46px] border-2 border-ink bg-paper px-3 text-sm tracking-widest text-ink uppercase focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners font-display h-12 border-2 border-paper/60 bg-ink px-3 text-sm tracking-widest text-paper uppercase focus:outline-none focus:ring-2 focus:ring-pink"
             >
               {RADIUS_OPTIONS.map((r) => (
                 <option key={r} value={r}>
@@ -455,7 +452,7 @@ export function GamingSearchExperience({
           <button
             type="submit"
             disabled={loading || locating}
-            className="cut-corners font-display border-4 border-pink bg-pink px-6 py-3 text-sm tracking-widest text-paper uppercase shadow-[4px_4px_0_var(--ink)] transition-all hover:bg-ink hover:text-pink disabled:opacity-60"
+            className="cut-corners font-display border-2 border-pink bg-pink px-6 py-3 text-base tracking-widest text-ink uppercase transition-all hover:border-paper hover:bg-ink hover:text-paper disabled:opacity-60"
           >
             {loading ? "Searching..." : justUpdated ? "Updated ✓" : "Search"}
           </button>
@@ -464,7 +461,7 @@ export function GamingSearchExperience({
             type="button"
             onClick={handleNearMe}
             disabled={locating || loading}
-            className="cut-corners font-display border-4 border-ink bg-paper px-4 py-3 text-sm tracking-widest text-ink uppercase transition-colors hover:border-pink hover:text-pink disabled:opacity-60"
+            className="cut-corners font-display border-2 border-paper/60 bg-ink px-4 py-3 text-sm tracking-widest text-paper uppercase transition-colors hover:border-pink hover:text-pink disabled:opacity-60"
           >
             {locating ? "Finding you..." : "Near me"}
           </button>
@@ -473,7 +470,7 @@ export function GamingSearchExperience({
             <button
               type="button"
               onClick={handleReset}
-              className="cut-corners font-display border-2 border-ink/40 px-4 py-3 text-sm tracking-widest text-ink/60 uppercase transition-colors hover:border-ink hover:text-ink"
+              className="cut-corners font-display border-2 border-paper/30 px-4 py-3 text-sm tracking-widest text-paper/70 uppercase transition-colors hover:border-paper hover:text-paper"
             >
               Reset
             </button>
@@ -593,91 +590,50 @@ export function GamingSearchExperience({
                 <h2 className="font-display mb-3 text-xl tracking-[0.15em] text-paper uppercase sm:mb-4 sm:text-2xl md:text-3xl">
                   Conventions
                 </h2>
-                {/* CONington's own con is a slim banner, not one more card. */}
-                {localConventions
-                  .filter((l) => l.coningtonHosted)
-                  .map((listing) => (
-                    <div
-                      key={listing.id}
-                      className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-2 border-pink bg-paper px-4 py-3"
-                    >
-                      <p className="min-w-0">
-                        <span className="font-display block text-xl leading-tight tracking-wide text-ink uppercase">
-                          {listing.name}
-                        </span>
-                        <span className="font-mono text-[11px] tracking-wide text-ink/70 uppercase">
-                          {listing.schedule} &middot; {listing.city}
-                        </span>
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href={listing.link}
-                          className="font-display shrink-0 border-2 border-pink bg-pink px-3 py-1.5 text-sm tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
-                        >
-                          Be first to know
-                        </a>
-                        <ListingActions listing={listing} compact />
-                      </div>
-                    </div>
-                  ))}
-                {/* Phones: three slim rows until See all, so the cons never
-                    crowd out the week's game nights. */}
-                {!showAllConventions && (
-                  <ul className="divide-y divide-paper/20 border-y border-paper/20 sm:hidden">
-                    {localConventions
-                      .filter((l) => !l.coningtonHosted)
-                      .slice(0, PHONE_CONVENTION_LIMIT)
-                      .map((listing) => (
-                        <li key={listing.id}>
-                          <a
-                            href={listing.link}
-                            {...(listing.link.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-                            className="flex items-baseline justify-between gap-3 py-2.5"
-                          >
-                            <span className="font-display min-w-0 truncate text-base tracking-wide text-paper uppercase">
-                              {listing.name}
-                            </span>
-                            <span className="max-w-[55%] shrink-0 truncate font-mono text-[11px] text-paper/60 uppercase">
-                              {listing.date
-                                ? `${new Date(Number(listing.date.slice(0, 4)), Number(listing.date.slice(5, 7)) - 1, Number(listing.date.slice(8, 10))).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · `
-                                : ""}
-                              {listing.city.split(",")[0]}
-                            </span>
-                          </a>
-                        </li>
-                      ))}
+                {/* One swipe row, CONington's own con first, so the cons never
+                    push the week's game nights down the page. See all opens
+                    the full cards. */}
+                {!showAllConventions ? (
+                  <ul
+                    aria-label="Conventions, swipe for more"
+                    className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0"
+                  >
+                    {[...localConventions.filter((l) => l.coningtonHosted), ...localConventions.filter((l) => !l.coningtonHosted)].map(
+                      (listing) => (
+                        <ConventionSlide key={listing.id} listing={listing} />
+                      ),
+                    )}
                   </ul>
-                )}
-                <div className={`${showAllConventions ? "grid" : "hidden sm:grid"} grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3`}>
-                  {localConventions.filter((l) => !l.coningtonHosted).map((listing, i) => (
-                    <div
-                      key={listing.id}
-                      className={
-                        !showAllConventions && i >= PHONE_CONVENTION_LIMIT
-                          ? "hidden sm:flex sm:flex-col [&>div]:flex-1"
-                          : "flex flex-col [&>div]:flex-1"
-                      }
-                    >
-                    <ConventionCard
-                      listing={listing}
-                      isToday={
-                        listing.date
-                          ? new Date(listing.date).toDateString() === now.toDateString()
-                          : false
-                      }
-                    />
+                ) : (
+                  <>
+                    {localConventions
+                      .filter((l) => l.coningtonHosted)
+                      .map((listing) => (
+                        <div key={listing.id} className="mb-4 max-w-md">
+                          <ListingRow listing={listing} />
+                        </div>
+                      ))}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                      {localConventions
+                        .filter((l) => !l.coningtonHosted)
+                        .map((listing) => (
+                          <div key={listing.id} className="flex flex-col [&>div]:flex-1">
+                            <ConventionCard
+                              listing={listing}
+                              isToday={listing.date ? new Date(listing.date).toDateString() === now.toDateString() : false}
+                            />
+                          </div>
+                        ))}
                     </div>
-                  ))}
-                </div>
-                {localConventions.filter((l) => !l.coningtonHosted).length > PHONE_CONVENTION_LIMIT && (
+                  </>
+                )}
+                {localConventions.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setShowAllConventions((show) => !show)}
-                    className="font-display mt-3 border-b-2 border-paper/60 text-sm tracking-widest text-paper uppercase hover:border-pink hover:text-pink sm:hidden"
+                    className="font-display mt-2 min-h-12 border-b-2 border-paper/60 text-base tracking-widest text-paper uppercase hover:border-paper"
                   >
-                    {showAllConventions
-                      ? "Show fewer conventions"
-                      : `See all ${localConventions.filter((l) => !l.coningtonHosted).length} conventions`}
+                    {showAllConventions ? "Show fewer conventions" : `See all ${localConventions.length} conventions`}
                   </button>
                 )}
               </div>
@@ -741,5 +697,81 @@ export function GamingSearchExperience({
       </div>
     </div>
     </DistanceOriginContext.Provider>
+  );
+}
+
+/** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
+function shortDate(iso: string | undefined): string | null {
+  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function SlideSave({ listing, dark }: { listing: Listing; dark: boolean }) {
+  const { isSaved, toggle } = useSavedListings();
+  const saved = isSaved(listing.id);
+  const tone = saved
+    ? dark
+      ? "border-paper bg-paper text-ink"
+      : "border-ink bg-ink text-paper"
+    : dark
+      ? "border-paper/50 text-paper hover:border-paper"
+      : "border-ink text-ink hover:border-pink hover:text-pink";
+  return (
+    <button
+      type="button"
+      onClick={() => toggle(listing.id)}
+      aria-pressed={saved}
+      aria-label={`${saved ? "Saved" : "Save"} ${listing.name}`}
+      className={`font-display inline-flex min-h-12 items-center justify-center border-2 px-3.5 text-base tracking-widest uppercase ${tone}`}
+    >
+      {saved ? "Saved" : "Save"}
+    </button>
+  );
+}
+
+function ConventionSlide({ listing }: { listing: Listing }) {
+  const external = !listing.link.startsWith("/");
+  const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
+  if (listing.coningtonHosted) {
+    return (
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col border-2 border-gold bg-paper p-4 text-ink">
+        <p className="font-display text-sm tracking-[0.2em] text-ink/70 uppercase">Our convention</p>
+        <a href={listing.link} {...linkProps} className="font-display mt-1 text-3xl leading-none tracking-wide uppercase hover:underline">
+          {listing.name}
+        </a>
+        <p className="mt-1 text-sm text-ink/70">
+          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
+        </p>
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <a
+            href={listing.link}
+            {...linkProps}
+            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
+          >
+            Be first to know
+          </a>
+          <SlideSave listing={listing} dark={false} />
+        </div>
+      </li>
+    );
+  }
+  const date = shortDate(listing.date);
+  return (
+    <li className="flex w-[64%] max-w-64 shrink-0 snap-start flex-col border-2 border-paper/25 p-4 text-paper hover:border-paper">
+      <a href={listing.link} {...linkProps} className="flex flex-1 flex-col">
+        <span className="font-display text-xl leading-none tracking-wide text-paper/70 uppercase">
+          {date ?? "Date TBA"}
+        </span>
+        <span className="font-display mt-1 line-clamp-2 text-xl leading-tight tracking-wide uppercase">{listing.name}</span>
+        <span className="mt-1 text-sm text-paper/70">{listing.city}</span>
+      </a>
+      <div className="mt-3">
+        <SlideSave listing={listing} dark />
+      </div>
+    </li>
   );
 }

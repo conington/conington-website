@@ -60,7 +60,7 @@ async function openMore(page) {
 }
 
 // Saved is a bottom tab on phones and a chip on wider screens.
-function savedButton(page, isMobile, desktopName = /^Saved \(\d+\)$/) {
+function savedButton(page, isMobile, desktopName = /^My Week \(\d+\)$/) {
   return isMobile
     ? page.getByRole("navigation", { name: "Calendar sections" }).getByRole("button", { name: "Show saved" })
     : page.getByRole("button", { name: desktopName });
@@ -128,11 +128,11 @@ async function loadCalendar(page, label) {
       if (footerBottom != null) check(footerBottom <= barTop + 1, `${label}: tab bar doesn't cover the footer`);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       await bar.getByRole("button", { name: "Show today" }).click();
-      await page.getByRole("heading", { level: 2, name: /^on today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await page.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today tab opens today's games`);
+      await page.getByRole("heading", { level: 2, name: /^today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: Today tab opens today's games`);
       await bar.getByRole("button", { name: "Show week" }).click();
       await page.waitForTimeout(300);
-      check((await page.getByRole("heading", { level: 2, name: /^on today$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
+      check((await page.getByRole("heading", { level: 2, name: /^today$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
     } else {
       skip(`${label}: tab bar (not on the page yet)`);
     }
@@ -296,7 +296,7 @@ try {
       await sp.reload({ waitUntil: "networkidle" });
       check((await savedToggle.textContent())?.includes("(1)"), `${label}: saved listings survive a reload`);
       await savedToggle.click();
-      check((await sp.getByText(/your saved listings/i).count()) > 0, `${label}: Saved view lists them`);
+      check((await sp.getByRole("heading", { level: 2, name: /^my week$/i }).count()) > 0, `${label}: Saved view lists them`);
       check(/[?&]saved=1/.test(sp.url()), `${label}: Saved view is in the link`);
       await sp.screenshot({ path: `${OUT}/${label}-saved.png` });
 
@@ -350,7 +350,7 @@ try {
       const count = Number(((await savedToggle.textContent()) ?? "").match(/\d+/)?.[0] ?? 0);
       check(count >= 1, `${label}: followed nights count under Saved (${count})`);
       await savedToggle.click();
-      check((await flp.getByRole("heading", { name: /saved and followed/i }).count()) > 0, `${label}: Saved view shows followed nights`);
+      check((await flp.getByText(/saved and followed/i).count()) > 0, `${label}: Saved view shows followed nights`);
       check((await flp.getByText(`Following ${hostName}`).count()) > 0, `${label}: Saved view names who you follow`);
       await flp.screenshot({ path: `${OUT}/${label}-following.png` });
       if (label === "phone" && (await capstone.count()) > 0) check(count >= 2, `${label}: following a store keeps all of its nights (${count})`);
@@ -434,6 +434,9 @@ try {
     const hgPage = await hgCtx.newPage();
     watchErrors(hgPage, `${label} group page`);
     await hgPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    // "All 3 from Capstone Games" waits behind a card's More button.
+    const capMore = hgPage.getByRole("button", { name: /^More options for Capstone Games/i }).first();
+    if (await capMore.count()) await capMore.click();
     const moreLink = hgPage.getByRole("link", { name: /^All \d+ from Capstone Games/i }).first();
     if (await moreLink.count()) {
       await moreLink.click();
@@ -461,7 +464,7 @@ try {
         await nPage.waitForTimeout(500);
         const cardButtons = await nPage.evaluate(() => {
           const more = [...document.querySelectorAll('#calendar-results button[aria-label^="More options for"]')].find((b) => b.offsetParent !== null);
-          const card = more?.closest(".cut-corners");
+          const card = more?.closest(".group");
           return card ? [...card.querySelectorAll("button, a[href^='/api'], a[href*='maps']")].filter((el) => el.offsetParent !== null).length : -1;
         });
         const kinds = await nPage.evaluate(() => new Set([...document.querySelectorAll('#calendar [role="img"][aria-label]')].map((el) => el.getAttribute("aria-label"))).size);
@@ -604,7 +607,7 @@ try {
     const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
     // Saved is empty in a fresh browser: the map still shows pins.
-    await savedButton(mp, vp.isMobile, /^saved \(0\)$/i).click();
+    await savedButton(mp, vp.isMobile, /^my week \(0\)$/i).click();
     await mp.waitForTimeout(500);
     check((await pins.count()) > 5, `${label}: map is never empty (nothing saved yet)`);
     await mp.screenshot({ path: `${OUT}/${label}-map.png` });
@@ -618,8 +621,8 @@ try {
     const heroTonight = tp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "On today" });
     if ((await heroTonight.count()) > 0) {
       await heroTonight.click();
-      await tp.getByRole("heading", { level: 2, name: /^on today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: top "On today" link opens today's games`);
+      await tp.getByRole("heading", { level: 2, name: /^today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await tp.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: top "On today" link opens today's games`);
       check(!/[?&]today=1/.test(tp.url()), `${label}: top "On today" link isn't kept in the address bar`);
       await tp.goto(CALENDAR, { waitUntil: "networkidle" });
     } else {
@@ -628,10 +631,24 @@ try {
     // Phones: Today is a bottom tab and the chips fold away with the filters.
     const sections = tp.getByRole("navigation", { name: "Calendar sections" });
     await tp.goto(`${CALENDAR}?today=1`, { waitUntil: "networkidle" });
-    check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: a ?today=1 link opens Today`);
+    check((await tp.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: a ?today=1 link opens Today`);
     check(!/[?&]today=1/.test(tp.url()), `${label}: the address bar drops today=1 after opening`);
     await tp.goto(CALENDAR, { waitUntil: "networkidle" });
-    check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) === 0, `${label}: the page opens on the whole week, not Today`);
+    check((await tp.getByRole("heading", { level: 2, name: /^today$/i }).count()) === 0, `${label}: the page opens on the whole week, not Today`);
+    // The week opens with a big Today heading, cards lead with the time,
+    // conventions are one swipe row with CONington's own first, and the
+    // card buttons are full 48px tap targets.
+    check((await tp.getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
+    const conRow = tp.getByRole("list", { name: /conventions, swipe for more/i });
+    check((await conRow.count()) > 0, `${label}: conventions are one swipe row`);
+    if (await conRow.count()) {
+      const first = (await conRow.locator("li").first().textContent()) ?? "";
+      check(/conington/i.test(first), `${label}: CONington's con is first in the row`);
+      const rowHeight = await conRow.evaluate((el) => el.getBoundingClientRect().height);
+      check(rowHeight < 260, `${label}: the conventions row stays short (${Math.round(rowHeight)}px)`);
+    }
+    const saveHeight = await tp.locator("#calendar-results").getByRole("button", { name: /^save$/i }).first().evaluate((el) => el.getBoundingClientRect().height).catch(() => 0);
+    check(saveHeight >= 47, `${label}: card buttons are 48px tap targets (${Math.round(saveHeight)}px)`);
     const tonightBtn = vp.isMobile
       ? sections.getByRole("button", { name: "Show today" })
       : tp.getByRole("button", { name: "Today", exact: true });
@@ -640,7 +657,7 @@ try {
     };
     if ((await tonightBtn.count()) > 0) {
       await tonightBtn.click();
-      check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today shows what's on today`);
+      check((await tp.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: Today shows what's on today`);
       check(!/[?&](today|tonight)=1/.test(tp.url()), `${label}: Today isn't kept in the link, so a reload opens the week`);
       await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
       if (vp.isMobile) await sections.getByRole("button", { name: "Show week" }).click();

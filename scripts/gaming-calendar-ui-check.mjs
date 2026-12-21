@@ -342,6 +342,33 @@ try {
     }
     await fv.close();
 
+    // Card buttons never sit on top of the card's own text (convention cards).
+    const ovCtx = await browser.newContext({ ...vp });
+    const ovPage = await ovCtx.newPage();
+    await ovPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const overlaps = await ovPage.evaluate(() => {
+      const bad = [];
+      const box = document.getElementById("calendar-conventions");
+      if (!box || box.querySelectorAll("a").length === 0) return ["no convention cards found"];
+      for (const card of box.querySelectorAll("a")) {
+        const actions = card.parentElement?.querySelector("button")?.closest("div.flex");
+        if (!actions) continue;
+        const a = actions.getBoundingClientRect();
+        for (const p of card.querySelectorAll("p, h3")) {
+          const r = p.getBoundingClientRect();
+          if (r.height > 0 && r.bottom > a.top + 1 && r.top < a.bottom - 1) bad.push(card.textContent.slice(0, 30));
+        }
+      }
+      return bad;
+    });
+    check(overlaps.length === 0, `${label}: convention card buttons don't cover their text${overlaps.length ? ` (${overlaps[0]})` : ""}`);
+    const nearYou = await ovPage.evaluate(() => {
+      const span = [...document.querySelectorAll("h1 span")].find((s) => /near you/i.test(s.textContent));
+      return span ? getComputedStyle(span).textShadow : "missing";
+    });
+    check(nearYou === "none", `${label}: "near you" has no pink shadow (${nearYou})`);
+    await ovCtx.close();
+
     // Anonymous "planning to go" counts (the API is answered here; it needs Redis).
     const goCtx = await browser.newContext({ ...vp });
     const goPage = await goCtx.newPage();

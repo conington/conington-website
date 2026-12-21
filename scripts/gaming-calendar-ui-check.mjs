@@ -314,6 +314,15 @@ try {
       await cp.waitForTimeout(400);
       check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens it again after closing`);
       await claimHeading.click();
+      const photo = cp.locator('input[name="Photo link"]');
+      if ((await photo.count()) > 0) {
+        check((await cp.locator('input[name="Photo permission"]').count()) === 0, `${label}: photo permission box waits for a photo link`);
+        await photo.fill("https://example.com/our-space.jpg");
+        check((await cp.locator('input[name="Photo permission"][required]').count()) === 1, `${label}: a photo link asks for permission`);
+        await photo.fill("");
+      } else {
+        skip(`${label}: photo link (not on the form yet)`);
+      }
       await claimHeading.scrollIntoViewIfNeeded();
       await cp.screenshot({ path: `${OUT}/${label}-claim.png` });
     } else {

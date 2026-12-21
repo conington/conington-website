@@ -75,6 +75,12 @@ export type Listing = {
   live?: boolean;
   /** Public Discord invite (https://discord.gg/... or discord.com/invite/...), checked by hand. */
   discord?: string;
+  /**
+   * A photo the owner sent with permission and Shaun approved, saved in
+   * public/gaming-calendar-photos/ (e.g. "/gaming-calendar-photos/dice-on-draft.jpg").
+   * Never a link to someone else's site.
+   */
+  photo?: string;
   /** What kind of game(s) this is, for the game-type filter. `undefined`
    *  means not yet classified (still shows under any game-type filter, so
    *  we never wrongly hide something) -- an empty array means "confirmed

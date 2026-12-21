@@ -34,12 +34,20 @@ export function claimLabels(listings: ClaimOption[]): { id: string; label: strin
 
 export function ClaimListingForm({ listings: options }: { listings: ClaimOption[] }) {
   const [status, setStatus] = useState<Status>("idle");
+  const [photoGiven, setPhotoGiven] = useState(false);
   const listings = useMemo(() => claimLabels(options), [options]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setStatus("submitting");
     const form = new FormData(e.currentTarget);
+    // A link the browser filled in by itself never showed the permission
+    // box: show it now and wait for the tick.
+    if (String(form.get("Photo link") ?? "").trim() && form.get("Photo permission") !== "Yes") {
+      setPhotoGiven(true);
+      setStatus("idle");
+      return;
+    }
     const picked = String(form.get("Listing") ?? "");
     const match = listings.find((l) => l.label === picked);
     form.set("Listing id", match?.id ?? "not matched");
@@ -111,6 +119,31 @@ export function ClaimListingForm({ listings: options }: { listings: ClaimOption[
           className={INPUT}
         />
       </label>
+
+      <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+        <span className={LABEL}>Photo link (optional)</span>
+        <input
+          name="Photo link"
+          type="url"
+          inputMode="url"
+          placeholder="https:// link to a photo of your space or group (Google Drive, Dropbox, your site)"
+          onChange={(e) => setPhotoGiven(e.currentTarget.value.trim() !== "")}
+          className={INPUT}
+        />
+        <span className="text-xs text-paper/60">
+          Your own photo only. We look at every photo by hand before it goes on the calendar.
+        </span>
+      </label>
+
+      {photoGiven && (
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input name="Photo permission" type="checkbox" value="Yes" required className="mt-1" />
+          <span>
+            I took this photo or have the right to share it, and CONington may show it with this
+            listing on the Gaming Calendar.
+          </span>
+        </label>
+      )}
 
       <button
         type="submit"

@@ -639,7 +639,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       </div>
 
       {/* Results */}
-      <div id="calendar-results" className="mt-10 scroll-mt-4">
+      <div id="calendar-results" className="mt-10 scroll-mt-16 sm:scroll-mt-4">
         {savedOnly && savedListings.length === 0 && (
           <p className="text-paper/70">
             Nothing saved yet. Tap Save on any listing and it will show up

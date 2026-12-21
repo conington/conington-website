@@ -84,6 +84,13 @@ async function loadCalendar(page, label) {
       await current.getByRole("button", { name: "Jump to filters" }).click();
       await page.waitForTimeout(800);
       check(await page.locator("#calendar-filters").isVisible(), `${label}: top bar Filters button opens the filters`);
+      // A jump to the results leaves room for the bar.
+      await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
+      await page.waitForTimeout(400);
+      const resultsTop = await page.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 0);
+      const barBottom = (await current.count()) ? ((await current.boundingBox())?.height ?? 0) : 0;
+      check(resultsTop >= barBottom - 1, `${label}: top bar doesn't cover the results heading`);
+      await page.evaluate(() => document.getElementById("calendar-filters")?.scrollIntoView({ behavior: "instant" }));
       // Fold them again so the later folding check starts from the default.
       await page.getByRole("button", { name: /^hide filters/i }).click();
     }

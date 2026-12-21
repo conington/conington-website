@@ -65,7 +65,8 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
             </p>
             <h1 className="font-display text-misprint relative z-10 mt-3 text-5xl leading-[0.9] text-paper uppercase sm:text-6xl md:text-8xl">
               <span className="block tracking-tight">What&rsquo;s on tonight</span>
-              <span className="block text-pink">near you</span>
+              {/* Pink on a pink shadow blurs on phones, so this line drops the shadow. */}
+              <span className="block text-pink [text-shadow:none]">near you</span>
             </h1>
           </div>
           {/* The stamp sets its own display, so the wrapper hides it on phones. */}

@@ -7,6 +7,7 @@ import { haversineMiles } from "@/lib/geo";
 import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
 import { ListingActions } from "@/components/ListingActions";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
 import type { Day, GameType, LarpType, Listing, ListingCategory } from "@/data/gaming-listings";
 
@@ -1233,6 +1234,17 @@ export function ListingRow({
 // A small drawn badge per kind of listing, in place of photos we don't have
 // permission to use.
 function CategoryArt({ listing }: { listing: Listing }) {
+  if (listing.photo?.startsWith("/gaming-calendar-photos/")) {
+    return (
+      <Image
+        src={listing.photo}
+        alt=""
+        width={44}
+        height={44}
+        className="h-11 w-11 shrink-0 border-2 border-ink object-cover shadow-[2px_2px_0_var(--pink)]"
+      />
+    );
+  }
   const kind = listing.gameTypes?.includes("larp")
     ? "larp"
     : listing.category === "convention"

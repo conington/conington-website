@@ -1566,7 +1566,11 @@ function displayCost(cost: string): string {
 function runByLabel(listing: Listing): string | null {
   if (listing.coningtonHosted) return null;
   const label = hostOf(listing).label;
-  return label && label.toLowerCase() !== listing.name.toLowerCase() ? label : null;
+  if (!label) return null;
+  // Skip it when the title or the note already says who runs it.
+  if (listing.name.toLowerCase().includes(label.toLowerCase())) return null;
+  if (/^run by\b/i.test(listing.note ?? "")) return null;
+  return label;
 }
 
 function CheckedLine({ listing }: { listing: Listing }) {

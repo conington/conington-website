@@ -229,8 +229,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // and it moves on by itself while the page stays open.
   const clockTick = useSyncExternalStore(subscribeClock, getClockTick, () => 0);
   const inBrowser = clockTick > 0;
-  const tonightListings = useMemo(() => {
-    if (!inBrowser) return [];
+  const { tonightListings, tonightNights } = useMemo(() => {
+    const nights = new Map<string, string>();
+    if (!inBrowser) return { tonightListings: [] as Listing[], tonightNights: nights };
     const now = new Date(clockTick * 60000);
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const yesterday = new Date(now);
@@ -245,15 +246,22 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         else if (times.end != null) stillOn = (crossesMidnight ? times.end + 24 * 60 : times.end) > nowMinutes;
         // No end time: count it as on for two hours after the start.
         else stillOn = times.start >= nowMinutes - 120;
-        if (stillOn) rows.push({ listing: l, start: times?.start ?? 24 * 60 });
+        if (stillOn) {
+          rows.push({ listing: l, start: times?.start ?? 24 * 60 });
+          nights.set(l.id, dayString(now));
+        }
       } else if (crossesMidnight && times && times.end! > nowMinutes && occursOnDate(l, yesterday)) {
         // Last night's game that runs past midnight.
         rows.push({ listing: l, start: times.start - 24 * 60 });
+        nights.set(l.id, dayString(yesterday));
       }
     }
-    return rows
-      .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
-      .map(({ listing }) => listing);
+    return {
+      tonightListings: rows
+        .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
+        .map(({ listing }) => listing),
+      tonightNights: nights,
+    };
   }, [filtered, inBrowser, clockTick]);
 
   // Stores and groups with no fixed day ("see store calendar") never land
@@ -698,7 +706,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {tonightListings.map((item) => (
-                  <ListingRow key={item.id} listing={item} isToday={false} />
+                  <ListingRow key={item.id} listing={item} isToday={false} on={tonightNights.get(item.id)} />
                 ))}
               </div>
             )}
@@ -965,7 +973,7 @@ function WeekCalendar({
               {items.length === 0 ? (
                 <p className="text-sm text-paper/40">Nothing scheduled.</p>
               ) : (
-                <DayItems items={items} isToday={isToday} />
+                <DayItems items={items} isToday={isToday} on={dayString(date)} />
               )}
             </div>
           );
@@ -978,7 +986,7 @@ function WeekCalendar({
 // Phones show the first few game nights of a day; the rest are one tap away.
 const DAY_PHONE_LIMIT = 5;
 
-function DayItems({ items, isToday }: { items: Listing[]; isToday: boolean }) {
+function DayItems({ items, isToday, on }: { items: Listing[]; isToday: boolean; on: string }) {
   const [showAll, setShowAll] = useState(false);
   return (
     <>
@@ -992,7 +1000,7 @@ function DayItems({ items, isToday }: { items: Listing[]; isToday: boolean }) {
                 : "flex flex-col [&>div]:flex-1"
             }
           >
-            <ListingRow listing={item} isToday={isToday} />
+            <ListingRow listing={item} isToday={isToday} on={on} />
           </div>
         ))}
       </div>
@@ -1155,6 +1163,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
                   key={listing.id}
                   listing={listing}
                   isToday={isSameLocalDay(selectedDate, now)}
+                  on={dayString(selectedDate)}
                 />
               ))}
             </div>
@@ -1244,12 +1253,20 @@ function MapListItem({ listing }: { listing: Listing }) {
   );
 }
 
+/** A local calendar day as YYYY-MM-DD. */
+function dayString(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function ListingRow({
   listing,
   isToday,
+  on,
 }: {
   listing: Listing;
   isToday: boolean;
+  /** The night this card stands for (YYYY-MM-DD), for the going count. */
+  on?: string;
 }) {
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
@@ -1304,7 +1321,7 @@ export function ListingRow({
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-        <ListingActions listing={listing} />
+        <ListingActions listing={listing} on={on} />
       </div>
     </div>
   );

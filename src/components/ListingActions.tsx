@@ -5,6 +5,7 @@ import type { Listing } from "@/data/gaming-listings";
 import { canAddToCalendar, downloadIcs } from "@/lib/calendar-ics";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf } from "@/lib/listing-host";
+import { countableNight, useGoing } from "@/lib/calendar-going-client";
 import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
@@ -30,11 +31,34 @@ function discordUrl(listing: Listing): string | null {
   return link && /^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+\/?$/i.test(link) ? link : null;
 }
 
-export function ListingActions({ listing, compact = false }: { listing: Listing; compact?: boolean }) {
+/** The visitor's local calendar day (YYYY-MM-DD) of a dated listing. */
+function localDay(iso: string | undefined): string | null {
+  if (!iso) return null;
+  // A bare date is already the night; new Date() would read it as UTC midnight.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function ListingActions({
+  listing,
+  compact = false,
+  on,
+}: {
+  listing: Listing;
+  compact?: boolean;
+  /** The night this card stands for (YYYY-MM-DD), when it sits under a day. */
+  on?: string;
+}) {
   const { isSaved, toggle } = useSavedListings();
   const [note, setNote] = useState<string | null>(null);
   const saved = isSaved(listing.id);
   const follows = useFollowedHosts();
+  // Conventions run for days and sell their own badges, so no count there.
+  const day = listing.category === "convention" ? null : (on ?? localDay(listing.date));
+  const night = countableNight(day);
+  const going = useGoing(listing.id, night);
   // Conventions are one-off events, so there's nobody to follow.
   const host = listing.category === "convention" ? null : hostOf(listing);
   const following = host ? follows.isFollowing(host.key) : false;
@@ -84,6 +108,24 @@ export function ListingActions({ listing, compact = false }: { listing: Listing;
           }`}
         >
           {following ? "Following" : "Follow"}
+        </button>
+      )}
+      {night && going.ready && (
+        <button
+          type="button"
+          onClick={async () => {
+            const wasGoing = going.mine;
+            if (!(await going.toggle())) flash("Couldn't save that");
+            else if (!wasGoing) flash("Counted. Check with the host for tickets or sign-ups");
+          }}
+          aria-pressed={going.mine}
+          title="An anonymous count for other players. Not an RSVP: check with the host for tickets or sign-ups."
+          className={`${button} ${
+            going.mine ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:border-pink hover:text-pink"
+          }`}
+        >
+          {going.mine ? "You're going" : "Planning to go"}
+          {going.count > 0 && ` (${going.count})`}
         </button>
       )}
       {canAddToCalendar(listing) && (

@@ -60,6 +60,8 @@ export default async function HostPage({ params }: PageProps<"/gaming-calendar/g
   if (!host) notFound();
 
   const byName = (a: Listing, b: Listing) => a.name.localeCompare(b.name);
+  // CONington's own nights get CONington's own wording, not the third-party note.
+  const ours = host.listings.every((l) => l.coningtonHosted);
   const nights = host.listings.filter((l) => l.category !== "convention");
   const weekly = DAYS.map((day) => ({
     day,
@@ -90,8 +92,10 @@ export default async function HostPage({ params }: PageProps<"/gaming-calendar/g
         <p className="mt-4 max-w-2xl text-paper/80">
           {host.listings.length} {host.listings.length === 1 ? "listing" : "listings"} on the calendar
           {cities.length > 0 && ` in ${cities.join(" and ")}`}
-          {venues.length === 1 && `, at ${venues[0]}`}. These nights are run by their hosts, not by
-          CONington: check with them for tickets, sign-ups and changes.
+          {venues.length === 1 && `, at ${venues[0]}`}.{" "}
+          {ours
+            ? "These are CONington's own community nights."
+            : "These nights are run by their hosts, not by CONington: check with them for tickets, sign-ups and changes."}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <FollowHostButton hostKey={host.key} label={host.label} />
@@ -105,12 +109,14 @@ export default async function HostPage({ params }: PageProps<"/gaming-calendar/g
               Their page
             </a>
           )}
+          {!ours && (
           <Link
             href="/gaming-calendar#fix-listing"
             className="border-2 border-paper px-5 py-2 font-display text-sm tracking-widest text-paper uppercase hover:bg-paper/10"
           >
             Fix or claim
           </Link>
+          )}
         </div>
 
         {weekly.length > 0 && (

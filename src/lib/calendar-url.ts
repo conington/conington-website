@@ -55,7 +55,7 @@ export function parseCalendarParams(params: Params): CalendarUrlState {
   const listing = one(params, "listing");
   if (listing && /^[\w-]{1,120}$/.test(listing)) state.listing = listing;
   if (one(params, "saved") === "1") state.savedOnly = true;
-  if (one(params, "tonight") === "1") state.tonight = true;
+  if (one(params, "today") === "1" || one(params, "tonight") === "1") state.tonight = true;
   if (one(params, "new") === "1") state.beginner = true;
   if (one(params, "kids") === "1") state.kids = true;
   return state;

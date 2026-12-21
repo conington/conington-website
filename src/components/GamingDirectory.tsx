@@ -162,7 +162,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       day: dayFilter === "all" ? null : dayFilter.toLowerCase(),
       view: view === "week" ? null : view,
       saved: savedOnly ? "1" : null,
-      tonight: tonightOnly ? "1" : null,
+      // "today" in links; older "tonight" links still open it (calendar-url.ts).
+      today: tonightOnly ? "1" : null,
+      tonight: null,
       new: beginnerOnly ? "1" : null,
       kids: kidsOnly ? "1" : null,
     });
@@ -540,7 +542,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-4 border-pink bg-ink px-4 py-2 sm:hidden"
         >
           <p className="font-display truncate text-base tracking-widest text-paper uppercase">
-            {mode === "saved" ? "Saved" : mode === "tonight" ? "Tonight" : view === "month" ? "Month" : "Week"}
+            {mode === "saved" ? "Saved" : mode === "tonight" ? "Today" : view === "month" ? "Month" : "Week"}
             {activeFilterCount > 0 && (
               <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
             )}
@@ -716,7 +718,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               tonightOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
             }`}
           >
-            Tonight
+            Today
           </button>
           <button
             type="button"
@@ -806,7 +808,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         {mode === "tonight" && inBrowser && (
           <div>
             <h2 className="font-display mb-4 text-xl tracking-[0.1em] text-pink uppercase sm:text-2xl">
-              On tonight
+              On today
             </h2>
             {tonightListings.length === 0 ? (
               <p className="text-paper/70">
@@ -1332,7 +1334,7 @@ function PhoneTabBar({
   onSelect: (tab: PhoneTab) => void;
 }) {
   const tabs: { id: PhoneTab; label: string }[] = [
-    { id: "tonight", label: "Tonight" },
+    { id: "tonight", label: "Today" },
     { id: "map", label: "Map" },
     { id: "week", label: "Week" },
     { id: "saved", label: savedCount ? `Saved (${savedCount})` : "Saved" },
@@ -1351,7 +1353,7 @@ function PhoneTabBar({
                 type="button"
                 onClick={() => onSelect(tab.id)}
                 aria-current={on ? "true" : undefined}
-                aria-label={`Show ${tab.id}`}
+                aria-label={`Show ${tab.id === "tonight" ? "today" : tab.id}`}
                 className={`font-display block w-full whitespace-nowrap px-1 py-3 text-sm tracking-wider uppercase min-[400px]:text-base ${
                   on ? "bg-pink text-ink" : "text-paper"
                 }`}

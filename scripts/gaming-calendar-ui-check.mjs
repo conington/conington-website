@@ -54,7 +54,7 @@ function watchErrors(page, label, { offline = false } = {}) {
 async function loadCalendar(page, label) {
   const response = await page.goto(CALENDAR, { waitUntil: "networkidle" });
   check(response?.status() === 200, `${label}: calendar returns 200`);
-  check(await page.locator("h1", { hasText: /find a game|gaming|tonight/i }).count() > 0, `${label}: page heading shows`);
+  check(await page.locator("h1", { hasText: /find a game/i }).count() > 0, `${label}: page heading shows`);
   check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
   const cards = await page.locator("main h3, h3").count();
   check(cards >= 5, `${label}: listings render (${cards} found)`);
@@ -111,12 +111,12 @@ async function loadCalendar(page, label) {
       const barTop = (await bar.boundingBox())?.y ?? 0;
       if (footerBottom != null) check(footerBottom <= barTop + 1, `${label}: tab bar doesn't cover the footer`);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-      await bar.getByRole("button", { name: "Show tonight" }).click();
-      await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: Tonight tab opens tonight's games`);
+      await bar.getByRole("button", { name: "Show today" }).click();
+      await page.getByRole("heading", { level: 2, name: /^on today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today tab opens today's games`);
       await bar.getByRole("button", { name: "Show week" }).click();
       await page.waitForTimeout(300);
-      check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
+      check((await page.getByRole("heading", { level: 2, name: /^on today$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
     } else {
       skip(`${label}: tab bar (not on the page yet)`);
     }
@@ -578,21 +578,21 @@ try {
     const tp = await tn.newPage();
     watchErrors(tp, `${label} tonight`);
     await tp.goto(CALENDAR, { waitUntil: "networkidle" });
-    const heroTonight = tp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "On tonight" });
+    const heroTonight = tp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "On today" });
     if ((await heroTonight.count()) > 0) {
       await heroTonight.click();
-      await tp.getByRole("heading", { level: 2, name: /^on tonight$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await tp.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: top "On tonight" link opens tonight's games`);
-      check(/[?&]tonight=1/.test(tp.url()), `${label}: top "On tonight" link is in the address bar`);
+      await tp.getByRole("heading", { level: 2, name: /^on today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: top "On today" link opens today's games`);
+      check(/[?&]today=1/.test(tp.url()), `${label}: top "On today" link is in the address bar`);
       await tp.goto(CALENDAR, { waitUntil: "networkidle" });
     } else {
       skip(`${label}: top quick links (not on the page yet)`);
     }
-    const tonightBtn = tp.getByRole("button", { name: "Tonight", exact: true });
+    const tonightBtn = tp.getByRole("button", { name: "Today", exact: true });
     if ((await tonightBtn.count()) > 0) {
       await tonightBtn.click();
-      check((await tp.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: Tonight shows what's on tonight`);
-      check(/[?&]tonight=1/.test(tp.url()), `${label}: Tonight is in the link`);
+      check((await tp.getByRole("heading", { level: 2, name: /^on today$/i }).count()) > 0, `${label}: Today shows what's on today`);
+      check(/[?&]today=1/.test(tp.url()), `${label}: Today is in the link`);
       await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
       await tonightBtn.click();
       const newBtn = tp.getByRole("button", { name: /new players welcome/i });

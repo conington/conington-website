@@ -408,6 +408,29 @@ try {
     check(nearYou === "none", `${label}: "near you" has no pink shadow (${nearYou})`);
     await ovCtx.close();
 
+    // Store and group pages, linked from cards.
+    const hgCtx = await browser.newContext({ ...vp });
+    const hgPage = await hgCtx.newPage();
+    watchErrors(hgPage, `${label} group page`);
+    await hgPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const moreLink = hgPage.getByRole("link", { name: /^All \d+ from Capstone Games/i }).first();
+    if (await moreLink.count()) {
+      await moreLink.click();
+      await hgPage.waitForURL(/\/gaming-calendar\/group\/capstone-games/, { timeout: 10000 }).catch(() => {});
+      check(/\/gaming-calendar\/group\/capstone-games$/.test(new URL(hgPage.url()).pathname), `${label}: card links to the store's page`);
+      check((await hgPage.getByRole("heading", { level: 1, name: /capstone games/i }).count()) > 0, `${label}: store page names the store`);
+      check((await hgPage.locator("h3").count()) >= 2, `${label}: store page lists its nights`);
+      check((await hgPage.getByText(/not by CONington/i).count()) > 0, `${label}: store page says it isn't CONington's event`);
+      const follow = hgPage.getByRole("button", { name: "Follow Capstone Games" }).first();
+      await follow.click();
+      check((await follow.getAttribute("aria-pressed")) === "true", `${label}: Follow works on the store page`);
+    } else {
+      check(false, `${label}: cards link to their store's page`);
+    }
+    const missing = await hgCtx.request.get(`${BASE}/gaming-calendar/group/no-such-group-here`);
+    check(missing.status() === 404, `${label}: unknown store page is a 404 (${missing.status()})`);
+    await hgCtx.close();
+
     // Anonymous "planning to go" counts (the API is answered here; it needs Redis).
     const goCtx = await browser.newContext({ ...vp });
     const goPage = await goCtx.newPage();

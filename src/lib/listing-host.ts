@@ -69,3 +69,12 @@ export function withHosts(listings: Listing[], directory: Listing[]): Listing[] 
     return groupName ? { ...listing, host: groupName } : listing;
   });
 }
+
+/** URL slug for a host's page: /gaming-calendar/group/<slug>. */
+export function hostSlug(key: string): string {
+  return key.replace(/ /g, "-");
+}
+
+export function hostPageHref(key: string): string {
+  return `/gaming-calendar/group/${hostSlug(key)}`;
+}

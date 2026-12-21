@@ -342,6 +342,49 @@ try {
     }
     await fv.close();
 
+    // Anonymous "planning to go" counts (the API is answered here; it needs Redis).
+    const goCtx = await browser.newContext({ ...vp });
+    const goPage = await goCtx.newPage();
+    watchErrors(goPage, `${label} going`);
+    let deviceInUrl = false;
+    let posted = null;
+    await goPage.route("**/api/calendar-going*", async (route) => {
+      const req = route.request();
+      if (/[0-9a-f]{32}/.test(req.url())) deviceInUrl = true;
+      if (req.method() === "POST") {
+        posted = req.postDataJSON();
+        return route.fulfill({ json: { count: 3, going: true } });
+      }
+      const keys = (new URL(req.url()).searchParams.get("k") ?? "").split(",").filter(Boolean);
+      return route.fulfill({ json: { counts: Object.fromEntries(keys.map((k) => [k, 2])), mine: [] } });
+    });
+    await goPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const goingButtons = goPage.getByRole("button", { name: /^planning to go/i });
+    await goingButtons.first().waitFor({ timeout: 8000 }).catch(() => {});
+    if ((await goingButtons.count()) > 0) {
+      check(/\(2\)/.test((await goingButtons.first().textContent()) ?? ""), `${label}: cards show how many plan to go`);
+      await goingButtons.first().click();
+      const mine = goPage.getByRole("button", { name: /^you're going \(3\)/i });
+      await mine.first().waitFor({ timeout: 5000 }).catch(() => {});
+      check((await mine.count()) > 0, `${label}: Planning to go counts the tap`);
+      check(Boolean(posted && /^[0-9a-f]{32}$/.test(posted.device) && /^\d{4}-\d{2}-\d{2}$/.test(posted.date)), `${label}: the tap sends only a random phone id and the night`);
+      const hostNote = goPage.getByRole("status").filter({ hasText: /check with the host/i });
+      check(await hostNote.first().waitFor({ timeout: 2000 }).then(() => true, () => false), `${label}: going note says to check with the host`);
+      check(!deviceInUrl, `${label}: phone id never goes in a URL`);
+    } else {
+      check(false, `${label}: Planning to go buttons show`);
+    }
+    await goCtx.close();
+
+    // Counts down (no Redis here): no button, no errors.
+    const downCtx = await browser.newContext({ ...vp });
+    const downPage = await downCtx.newPage();
+    watchErrors(downPage, `${label} going down`);
+    await downPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    await downPage.waitForTimeout(500);
+    check((await downPage.getByRole("button", { name: /^planning to go/i }).count()) === 0, `${label}: no going button while counts are down`);
+    await downCtx.close();
+
     // Last checked dates and the fix-or-claim form (never submitted here).
     const ck = await browser.newContext({ ...vp });
     const cp = await ck.newPage();

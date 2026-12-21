@@ -698,7 +698,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {tonightListings.map((item) => (
-                  <ListingRow key={item.id} listing={item} isToday={false} />
+                  <ListingRow key={item.id} listing={item} isToday={false} on={dayString(new Date())} />
                 ))}
               </div>
             )}
@@ -965,7 +965,7 @@ function WeekCalendar({
               {items.length === 0 ? (
                 <p className="text-sm text-paper/40">Nothing scheduled.</p>
               ) : (
-                <DayItems items={items} isToday={isToday} />
+                <DayItems items={items} isToday={isToday} on={dayString(date)} />
               )}
             </div>
           );
@@ -978,7 +978,7 @@ function WeekCalendar({
 // Phones show the first few game nights of a day; the rest are one tap away.
 const DAY_PHONE_LIMIT = 5;
 
-function DayItems({ items, isToday }: { items: Listing[]; isToday: boolean }) {
+function DayItems({ items, isToday, on }: { items: Listing[]; isToday: boolean; on: string }) {
   const [showAll, setShowAll] = useState(false);
   return (
     <>
@@ -992,7 +992,7 @@ function DayItems({ items, isToday }: { items: Listing[]; isToday: boolean }) {
                 : "flex flex-col [&>div]:flex-1"
             }
           >
-            <ListingRow listing={item} isToday={isToday} />
+            <ListingRow listing={item} isToday={isToday} on={on} />
           </div>
         ))}
       </div>
@@ -1244,12 +1244,20 @@ function MapListItem({ listing }: { listing: Listing }) {
   );
 }
 
+/** A local calendar day as YYYY-MM-DD. */
+function dayString(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function ListingRow({
   listing,
   isToday,
+  on,
 }: {
   listing: Listing;
   isToday: boolean;
+  /** The night this card stands for (YYYY-MM-DD), for the going count. */
+  on?: string;
 }) {
   const spotlighted = isSpotlighted(listing);
   const distance = useDistanceLabel(listing);
@@ -1304,7 +1312,7 @@ export function ListingRow({
         </span>
       </a>
       <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-        <ListingActions listing={listing} />
+        <ListingActions listing={listing} on={on} />
       </div>
     </div>
   );

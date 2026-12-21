@@ -5,7 +5,6 @@
 // link. Groups that already have hand-written weekly or monthly listings
 // are left alone so the calendar never shows the same night twice.
 
-import { hostOf } from "@/lib/listing-host";
 import { unstable_cache } from "next/cache";
 import type { Listing } from "@/data/gaming-listings";
 import { isBeginnerFriendly } from "@/lib/listing-tags";
@@ -204,7 +203,6 @@ export function meetupEventsToListings(
         id: `mu-${slug}-${eventId}`,
         name: e.summary,
         category: group.category,
-        host: hostOf(group).label,
         city: group.city,
         schedule: scheduleText(e.start),
         date: e.start,

@@ -1,3 +1,4 @@
+import { withHosts } from "@/lib/listing-host";
 import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { LISTING_CHECKED } from "@/data/listing-checked";
 import { getScrapedEvents } from "@/lib/scraped-events";
@@ -88,7 +89,7 @@ function communityEventToListing(event: EventItem): Listing {
     date: iso,
     cost: event.cost ?? "Free",
     link: event.externalRegister?.href ?? "/community-events",
-    host: event.hostedBy ?? "CONington Community",
+    host: event.hostedBy,
     coningtonHosted: event.coningtonHosted ?? !event.hostedBy,
     spotlight: event.spotlight,
     note:
@@ -108,7 +109,7 @@ export async function getCalendarListings(): Promise<Listing[]> {
     getMeetupFeedListings(LISTINGS),
   ]);
   const today = easternCalendarDay();
-  return [
+  const all = [
     ...COMMUNITY_EVENTS.map(communityEventToListing),
     ...scrapedEvents.map(scrapedEventToListing),
     ...meetup.listings.map((listing) => ({ ...listing, live: true })),
@@ -119,4 +120,5 @@ export async function getCalendarListings(): Promise<Listing[]> {
       checkedOn: LISTING_CHECKED[listing.id],
     })),
   ].filter((listing) => datedEventIsCurrent(listing.endDate ?? listing.date, today));
+  return withHosts(all, LISTINGS);
 }

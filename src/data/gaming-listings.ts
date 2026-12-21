@@ -160,6 +160,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "troll-lord-dragons-nest",
     name: "Castles & Crusades Game Night (Troll Lord Games)",
+    host: "Troll Lord Games",
     category: "community",
     city: "Kilgore, TX",
     venue: "Dragon's Nest, 302 E Main St",
@@ -179,6 +180,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "troll-lord-friday-night-crusades",
     name: "Friday Night Crusades (Troll Lord Games)",
+    host: "Troll Lord Games",
     category: "community",
     city: "Online",
     schedule: "Every Friday, 8-11pm -- via Discord",
@@ -1106,6 +1108,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "chcpl",
     name: "Cincinnati & Hamilton County Public Library",
+    host: "Cincinnati & Hamilton County Public Library",
     category: "community",
     city: "Cincinnati, OH (40 branches)",
     schedule: "Regularly scheduled game events across branches -- see link for dates",
@@ -1116,6 +1119,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "board-game-night-kcpl-covington",
     name: "Board Game Night",
+    host: "Kenton County Public Library",
     category: "community",
     city: "Covington, KY 41011",
     venue: "Kenton County Public Library, Covington Branch, 502 Scott Blvd",
@@ -1132,6 +1136,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "adult-dnd-ccpl-cold-spring",
     name: "Adult Dungeons & Dragons",
+    host: "Campbell County Public Library",
     category: "community",
     city: "Cold Spring, KY 41076",
     venue: "Campbell County Public Library, Cold Spring Branch, 3920 Alexandria Pike",
@@ -1148,6 +1153,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "game-day-ccpl-alexandria",
     name: "Game Day",
+    host: "Campbell County Public Library",
     category: "community",
     city: "Alexandria, KY 41001",
     venue: "Campbell County Public Library, Alexandria Branch, 8333 Alexandria Pike",
@@ -1164,6 +1170,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "dnd-teens-ccpl-fort-thomas",
     name: "Dungeons & Dragons for Teens",
+    host: "Campbell County Public Library",
     category: "community",
     city: "Fort Thomas, KY 41075",
     venue: "Campbell County Public Library, Carrico/Fort Thomas Branch, 1000 Highland Avenue",
@@ -1196,6 +1203,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "board-game-day-kcpl-covington",
     name: "Board Game Day",
+    host: "Kenton County Public Library",
     category: "community",
     city: "Covington, KY 41011",
     venue: "Kenton County Public Library, Covington Branch, 502 Scott Blvd",
@@ -1212,6 +1220,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "adult-board-game-club-hyde-park",
     name: "Adult Board Game Club",
+    host: "Cincinnati & Hamilton County Public Library",
     category: "community",
     city: "Cincinnati, OH",
     venue: "Hyde Park Branch Library, 2747 Erie Ave",
@@ -1933,6 +1942,7 @@ export const LISTINGS: Listing[] = [
   {
     id: "steadfast-hobbies-games",
     name: "Steadfast Hobbies & Games",
+    host: "Steadfast Hobbies",
     category: "store",
     city: "Hot Springs, AR",
     venue: "614 Ouachita Ave, Ste 102",

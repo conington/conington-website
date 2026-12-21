@@ -28,6 +28,12 @@ export function GET() {
         purpose: "maskable",
       },
     ],
+    // Long-press the app icon for these (Android and installed PWAs).
+    shortcuts: [
+      { name: "Today", short_name: "Today", url: "/gaming-calendar?today=1#calendar", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
+      { name: "Map", short_name: "Map", url: "/gaming-calendar#calendar-map", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
+      { name: "My Week", short_name: "My Week", url: "/gaming-calendar?saved=1#calendar", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
+    ],
   };
   return new Response(JSON.stringify(manifest), {
     headers: { "Content-Type": "application/manifest+json; charset=utf-8" },

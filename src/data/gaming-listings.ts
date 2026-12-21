@@ -73,6 +73,8 @@ export type Listing = {
   /** Set by the calendar page for items pulled live from a store's or
    *  group's own calendar. */
   live?: boolean;
+  /** Public Discord invite (https://discord.gg/... or discord.com/invite/...), checked by hand. */
+  discord?: string;
   /** What kind of game(s) this is, for the game-type filter. `undefined`
    *  means not yet classified (still shows under any game-type filter, so
    *  we never wrongly hide something) -- an empty array means "confirmed

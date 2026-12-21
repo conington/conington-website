@@ -8,6 +8,27 @@ import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
 // link (never inside it, since a button can't live inside a link).
+// Opens Google Maps (the app on phones) to the listing's venue. Only for a
+// real, fixed venue: city-only listings, Meetup events (whose pin is the
+// group's home area) and venues that move ("location may vary") get none.
+const NOT_A_FIXED_VENUE = /\b(var(y|ies)|rotat|various|tb[ad]|online|virtual|discord|see )/i;
+
+function directionsUrl(listing: Listing): string | null {
+  const venue = listing.venue?.trim();
+  if (!venue || NOT_A_FIXED_VENUE.test(venue)) return null;
+  const params = new URLSearchParams({ api: "1" });
+  params.set(
+    "destination",
+    listing.lat != null && listing.lng != null ? `${listing.lat},${listing.lng}` : `${venue}, ${listing.city}`,
+  );
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function discordUrl(listing: Listing): string | null {
+  const link = listing.discord;
+  return link && /^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+\/?$/i.test(link) ? link : null;
+}
+
 export function ListingActions({ listing, compact = false }: { listing: Listing; compact?: boolean }) {
   const { isSaved, toggle } = useSavedListings();
   const [note, setNote] = useState<string | null>(null);
@@ -43,6 +64,26 @@ export function ListingActions({ listing, compact = false }: { listing: Listing;
         >
           Add to calendar
         </button>
+      )}
+      {directionsUrl(listing) && (
+        <a
+          href={directionsUrl(listing)!}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+        >
+          Directions
+        </a>
+      )}
+      {discordUrl(listing) && (
+        <a
+          href={discordUrl(listing)!}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+        >
+          Discord
+        </a>
       )}
       <button
         type="button"

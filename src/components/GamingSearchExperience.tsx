@@ -6,7 +6,6 @@ import Link from "next/link";
 import { ListingActions } from "@/components/ListingActions";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
-import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
@@ -389,7 +388,7 @@ export function GamingSearchExperience({
       alt: "CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables.",
       width: 1560,
       height: 878,
-      fundedStamp: true,
+      coverKickstarter: true,
     },
     {
       end: "2026-11-08",
@@ -398,7 +397,7 @@ export function GamingSearchExperience({
       alt: "Game Con Junction 2026 -- Louisville Marriott East, November 6-8 -- get your badge today at gameconjunction.com",
       width: 1080,
       height: 1080,
-      fundedStamp: false,
+      coverKickstarter: false,
     },
   ].filter((banner) => datedEventIsCurrent(banner.end, asOfDay));
 
@@ -555,12 +554,8 @@ export function GamingSearchExperience({
                     height={banner.height}
                     className="h-auto w-full"
                   />
-                  {banner.fundedStamp ? (
-                    <>
-                      <span className="ks-cover" aria-hidden="true" />
-                      <KickstarterFundedStamp wordOnly />
-                    </>
-                  ) : null}
+                  {/* Hides the old Kickstarter line baked into the art. */}
+                  {banner.coverKickstarter ? <span className="ks-cover" aria-hidden="true" /> : null}
                 </span>
               </>
             );
@@ -595,7 +590,7 @@ export function GamingSearchExperience({
         <div hidden={!isLocal} className="flex flex-col">
             {localConventions.length > 0 && (
               <div id="calendar-conventions" className="order-2 mt-10 scroll-mt-16 sm:order-1 sm:mt-0 sm:mb-10 sm:scroll-mt-4">
-                <h2 className="font-display mb-4 text-2xl tracking-[0.15em] text-paper uppercase md:text-3xl">
+                <h2 className="font-display mb-3 text-xl tracking-[0.15em] text-paper uppercase sm:mb-4 sm:text-2xl md:text-3xl">
                   Conventions
                 </h2>
                 {/* CONington's own con is a slim banner, not one more card. */}
@@ -625,7 +620,35 @@ export function GamingSearchExperience({
                       </div>
                     </div>
                   ))}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                {/* Phones: three slim rows until See all, so the cons never
+                    crowd out the week's game nights. */}
+                {!showAllConventions && (
+                  <ul className="divide-y divide-paper/20 border-y border-paper/20 sm:hidden">
+                    {localConventions
+                      .filter((l) => !l.coningtonHosted)
+                      .slice(0, PHONE_CONVENTION_LIMIT)
+                      .map((listing) => (
+                        <li key={listing.id}>
+                          <a
+                            href={listing.link}
+                            {...(listing.link.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                            className="flex items-baseline justify-between gap-3 py-2.5"
+                          >
+                            <span className="font-display min-w-0 truncate text-base tracking-wide text-paper uppercase">
+                              {listing.name}
+                            </span>
+                            <span className="max-w-[55%] shrink-0 truncate font-mono text-[11px] text-paper/60 uppercase">
+                              {listing.date
+                                ? `${new Date(Number(listing.date.slice(0, 4)), Number(listing.date.slice(5, 7)) - 1, Number(listing.date.slice(8, 10))).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · `
+                                : ""}
+                              {listing.city.split(",")[0]}
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+                <div className={`${showAllConventions ? "grid" : "hidden sm:grid"} grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3`}>
                   {localConventions.filter((l) => !l.coningtonHosted).map((listing, i) => (
                     <div
                       key={listing.id}
@@ -650,11 +673,11 @@ export function GamingSearchExperience({
                   <button
                     type="button"
                     onClick={() => setShowAllConventions((show) => !show)}
-                    className="cut-corners font-display mt-4 w-full border-2 border-paper px-4 py-2 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink sm:hidden"
+                    className="font-display mt-3 border-b-2 border-paper/60 text-sm tracking-widest text-paper uppercase hover:border-pink hover:text-pink sm:hidden"
                   >
                     {showAllConventions
                       ? "Show fewer conventions"
-                      : `Show all ${localConventions.filter((l) => !l.coningtonHosted).length} conventions`}
+                      : `See all ${localConventions.filter((l) => !l.coningtonHosted).length} conventions`}
                   </button>
                 )}
               </div>

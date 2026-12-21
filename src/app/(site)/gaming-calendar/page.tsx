@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { COVERED_AREAS } from "@/lib/covered-areas";
 import { connection } from "next/server";
+import { cache } from "react";
 import { GamingSearchExperience } from "@/components/GamingSearchExperience";
 import { Stamp } from "@/components/Stamp";
 import { CalendarAppSetup } from "@/components/CalendarAppSetup";
@@ -16,7 +17,7 @@ import { getCalendarListings } from "@/lib/calendar-listings";
 import { parseCalendarParams } from "@/lib/calendar-url";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
-export const metadata: Metadata = {
+const BASE_METADATA: Metadata = {
   title: "Gaming Calendar | CONington",
   description:
     "Real tabletop gaming conventions, store game nights, and community groups for Covington, Cincinnati, Columbus, Indianapolis, Louisville, Dayton, Lexington, Nashville, Little Rock, and Pittsburgh.",
@@ -30,6 +31,26 @@ export const metadata: Metadata = {
     apple: `${CALENDAR_APP.iconDir}/apple-touch-icon.png`,
   },
 };
+
+// One listings fetch per request, shared by the metadata and the page.
+const listingsForRequest = cache(getCalendarListings);
+
+// A shared listing link (?listing=<id>) previews as that night's card.
+export async function generateMetadata({ searchParams }: PageProps<"/gaming-calendar">): Promise<Metadata> {
+  const { listing: id } = parseCalendarParams(await searchParams);
+  const listing = id ? (await listingsForRequest()).find((l) => l.id === id) : undefined;
+  if (!listing) return BASE_METADATA;
+  const title = `${listing.name} | CONington Gaming Calendar`;
+  const description = `${listing.schedule}. ${listing.venue ? `${listing.venue}, ` : ""}${listing.city}. On the free CONington Gaming Calendar.`;
+  const image = { url: `/api/calendar-card?listing=${encodeURIComponent(listing.id)}`, width: 1200, height: 630, alt: listing.name };
+  return {
+    ...BASE_METADATA,
+    title,
+    description,
+    openGraph: { title, description, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: CALENDAR_APP.themeColor,
@@ -45,7 +66,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
   await connection();
   // Search and filters from a shared link, so it opens on the same view.
   const initial = parseCalendarParams(await searchParams);
-  const listings = await getCalendarListings();
+  const listings = await listingsForRequest();
   const today = easternCalendarDay();
 
   const now = new Date();

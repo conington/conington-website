@@ -167,6 +167,15 @@ export function ListingActions({
       >
         Share
       </button>
+      <a
+        href={`/api/calendar-card?listing=${encodeURIComponent(listing.id)}&size=story`}
+        download={`${listing.id}.png`}
+        aria-label={`Save an image of ${listing.name} to post`}
+        title="A picture of this listing to post or send"
+        className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
+      >
+        Image
+      </a>
       {note && (
         <span role="status" className="font-mono text-[10px] tracking-wide text-ink/60 uppercase">
           {note}

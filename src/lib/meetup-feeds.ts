@@ -7,7 +7,7 @@
 
 import { unstable_cache } from "next/cache";
 import type { Listing } from "@/data/gaming-listings";
-import { isBeginnerFriendly } from "@/lib/listing-tags";
+import { isBeginnerFriendly, isKidFriendly } from "@/lib/listing-tags";
 
 // Parsed results are cached, including a failed fetch (as no events), so a
 // slow or blocked Meetup costs one wait every few hours, not one per visit.
@@ -215,6 +215,7 @@ export function meetupEventsToListings(
         // A group that welcomes new players says so on its listing, not
         // on every event title.
         beginnerFriendly: group.beginnerFriendly ?? (isBeginnerFriendly(group) || undefined),
+        kidFriendly: group.kidFriendly ?? (isKidFriendly(group) || undefined),
         gameTypes: group.gameTypes,
         larpTypes: group.larpTypes,
         lat: group.lat,

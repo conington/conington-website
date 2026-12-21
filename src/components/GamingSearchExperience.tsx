@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
-import { shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
+import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import { KickstarterFundedStamp } from "@/components/KickstarterFundedStamp";
 import type { Listing } from "@/data/gaming-listings";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
@@ -180,6 +180,11 @@ export function GamingSearchExperience({
   const [locating, setLocating] = useState(false);
   const [nearMeError, setNearMeError] = useState<string | null>(null);
   const [showAllConventions, setShowAllConventions] = useState(false);
+  useEffect(() => {
+    const open = () => setShowAllConventions(true);
+    window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
+    return () => window.removeEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
+  }, []);
   // Each search, Near me, or Reset bumps this. A lookup that finishes after
   // a newer one started is ignored, so the label and results always match.
   const requestId = useRef(0);

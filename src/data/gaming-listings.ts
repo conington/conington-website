@@ -67,6 +67,8 @@ export type Listing = {
   /** Set only to override the beginner-friendly guess made from the
    *  listing's own words (see src/lib/listing-tags.ts). */
   beginnerFriendly?: boolean;
+  /** Overrides the kid/family-friendly guess from the listing's text (src/lib/listing-tags.ts). */
+  kidFriendly?: boolean;
   /** Set by the calendar page: when the listing's details were last
    *  changed (src/data/listing-checked.ts), shown as "Details checked". */
   checkedOn?: string;

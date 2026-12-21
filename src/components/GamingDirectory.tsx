@@ -3,9 +3,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf } from "@/lib/listing-host";
-import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
+import { CALENDAR_QUICK_EVENT, SHOW_ALL_CONVENTIONS_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
-import { isBeginnerFriendly, listingTimes } from "@/lib/listing-tags";
+import { datedEventIsCurrent } from "@/lib/eastern-day";
+import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
+import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -136,6 +138,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   const [savedOnly, setSavedOnly] = useState(initial.savedOnly ?? false);
   const [tonightOnly, setTonightOnly] = useState(initial.tonight ?? false);
   const [beginnerOnly, setBeginnerOnly] = useState(initial.beginner ?? false);
+  const [kidsOnly, setKidsOnly] = useState(initial.kids ?? false);
   const mode = savedOnly ? "saved" : tonightOnly ? "tonight" : "calendar";
   const { ids: savedIds } = useSavedListings();
   const { keys: followedKeys } = useFollowedHosts();
@@ -159,8 +162,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       saved: savedOnly ? "1" : null,
       tonight: tonightOnly ? "1" : null,
       new: beginnerOnly ? "1" : null,
+      kids: kidsOnly ? "1" : null,
     });
-  }, [category, gameType, larpType, dayFilter, view, savedOnly, tonightOnly, beginnerOnly]);
+  }, [category, gameType, larpType, dayFilter, view, savedOnly, tonightOnly, beginnerOnly, kidsOnly]);
   // The quick links at the top of the page switch the view in place, so the
   // visitor's location and other filters stay as they are.
   useEffect(() => {
@@ -209,6 +213,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     larpType !== "all",
     dayFilter !== "all",
     beginnerOnly,
+    kidsOnly,
   ].filter(Boolean).length;
 
   const today = DAYS[new Date().getDay()];
@@ -221,9 +226,10 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
       if (dayFilter !== "all" && !isRecurringOnDay(listing, dayFilter))
         return false;
       if (beginnerOnly && !isBeginnerFriendly(listing)) return false;
+      if (kidsOnly && !isKidFriendly(listing)) return false;
       return true;
     });
-  }, [listings, category, gameType, larpType, dayFilter, beginnerOnly]);
+  }, [listings, category, gameType, larpType, dayFilter, beginnerOnly, kidsOnly]);
 
   // "Tonight" uses the visitor's own clock, so it waits for the browser,
   // and it moves on by itself while the page stays open.
@@ -375,6 +381,88 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     return filtered.some((l) => occursInCurrentView(l, view, now));
   }, [filtered, view]);
 
+  // Spotlights: themed picks for the next 7 days (big events: 60 days),
+  // from everything in the area, whatever filters are on below.
+  const spotlights = useMemo<Spotlight[]>(() => {
+    if (!inBrowser) return [];
+    const now = new Date(clockTick * 60000);
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const nightsWithin = (list: Listing[], days: number): SpotlightNight[] => {
+      const out: SpotlightNight[] = [];
+      for (const listing of list) {
+        for (let i = 0; i < days; i++) {
+          const date = new Date(start);
+          date.setDate(start.getDate() + i);
+          if (occursOnDate(listing, date) || withinDates(listing, date)) {
+            out.push({ listing, date });
+            break;
+          }
+        }
+      }
+      return out.sort((a, b) => a.date.getTime() - b.date.getTime() || byConingtonThenName(a.listing, b.listing));
+    };
+    // Each tile opens a clean view (only its own filter on), so the list
+    // matches the tile's count.
+    const open = (apply: () => void) => () => {
+      setTonightOnly(false);
+      setSavedOnly(false);
+      setCategory("all");
+      setGameType("all");
+      setLarpType("all");
+      setDayFilter("all");
+      setBeginnerOnly(false);
+      setKidsOnly(false);
+      setView("week");
+      apply();
+      document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    // Same set as the Conventions list on the page (finished ones dropped).
+    const todayKey = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+    const conventions = (allListings ?? []).filter(
+      (l) => l.category === "convention" && datedEventIsCurrent(l.endDate ?? l.date, todayKey),
+    );
+    return [
+      {
+        key: "new",
+        title: "New players welcome",
+        blurb: "Hosts who teach, run demos or welcome first-timers.",
+        nights: nightsWithin(listings.filter(isBeginnerFriendly), 7),
+        action: "See them all",
+        onOpen: open(() => setBeginnerOnly(true)),
+      },
+      {
+        key: "kids",
+        title: "Kids and families",
+        blurb: "Nights the host says are for kids, teens or families.",
+        nights: nightsWithin(listings.filter(isKidFriendly), 7),
+        action: "See them all",
+        onOpen: open(() => setKidsOnly(true)),
+      },
+      {
+        key: "larp",
+        title: "LARP",
+        blurb: "Live action roleplay: boffer, theater and more.",
+        nights: nightsWithin(listings.filter((l) => matchesGameType(l, "larp")), 7),
+        action: "See LARP",
+        onOpen: open(() => setGameType("larp")),
+      },
+      {
+        key: "big",
+        title: "Conventions and big events",
+        blurb: "Multi-day cons worth planning a weekend around.",
+        nights: nightsWithin(conventions, 60),
+        action: "See conventions",
+        onOpen: () => {
+          // Phones fold the list after a few; open it all first.
+          window.dispatchEvent(new Event(SHOW_ALL_CONVENTIONS_EVENT));
+          requestAnimationFrame(() =>
+            document.getElementById("calendar-conventions")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          );
+        },
+      },
+    ];
+  }, [inBrowser, clockTick, listings, allListings]);
+
   const activeTab: PhoneTab = mode === "saved" ? "saved" : mode === "tonight" ? "tonight" : "week";
   function goTo(tab: PhoneTab) {
     if (tab === "map") {
@@ -428,6 +516,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </div>
         )}
       </section>
+
+      <CalendarSpotlights spotlights={spotlights} now={new Date(clockTick * 60000)} />
 
       {/* Phones: once the filters scroll away, a slim bar keeps them one tap away. */}
       {controlsGone && (
@@ -630,6 +720,16 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </button>
           <button
             type="button"
+            onClick={() => setKidsOnly((on) => !on)}
+            aria-pressed={kidsOnly}
+            className={`font-display border-2 px-3 py-1.5 text-sm tracking-widest uppercase transition-colors ${
+              kidsOnly ? "border-pink bg-pink text-paper" : "border-ink text-ink hover:bg-ink/10"
+            }`}
+          >
+            Kids and families
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setSavedOnly((on) => !on);
               setTonightOnly(false);
@@ -803,6 +903,23 @@ function getNthWeekdayOfMonth(
   const date = 1 + offset + (nth - 1) * 7;
   const result = new Date(year, month, date);
   return result.getMonth() === month ? result : null;
+}
+
+/** A multi-day dated event (a con) that is running on this day. */
+function withinDates(listing: Listing, date: Date): boolean {
+  if (!listing.date || !listing.endDate) return false;
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  // Bare "YYYY-MM-DD" means that local day (new Date() would read UTC midnight).
+  const parse = (v: string) => {
+    const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(v);
+  };
+  const s = parse(listing.date);
+  const e = parse(listing.endDate);
+  return (
+    day >= new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime() &&
+    day <= new Date(e.getFullYear(), e.getMonth(), e.getDate()).getTime()
+  );
 }
 
 function occursOnDate(listing: Listing, date: Date): boolean {

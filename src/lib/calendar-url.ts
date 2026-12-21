@@ -17,6 +17,7 @@ export type CalendarUrlState = {
   savedOnly?: boolean;
   tonight?: boolean;
   beginner?: boolean;
+  kids?: boolean;
 };
 
 const DAYS: Day[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -56,6 +57,7 @@ export function parseCalendarParams(params: Params): CalendarUrlState {
   if (one(params, "saved") === "1") state.savedOnly = true;
   if (one(params, "tonight") === "1") state.tonight = true;
   if (one(params, "new") === "1") state.beginner = true;
+  if (one(params, "kids") === "1") state.kids = true;
   return state;
 }
 
@@ -97,4 +99,6 @@ export async function shareLink(title: string, url: string): Promise<"shared" | 
 
 /** Quick links at the top of the calendar page ask the calendar below to switch views. */
 export const CALENDAR_QUICK_EVENT = "gaming-calendar:quick";
+/** Asks the Conventions list to unfold (phones show only a few at first). */
+export const SHOW_ALL_CONVENTIONS_EVENT = "gaming-calendar:show-all-conventions";
 export type CalendarQuickKind = "tonight" | "new" | "map";

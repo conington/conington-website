@@ -94,14 +94,14 @@ async function loadCalendar(page, label) {
       // Fold them again so the later folding check starts from the default.
       await page.getByRole("button", { name: /^hide filters/i }).click();
     }
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
     if ((await bar.count()) > 0) {
       const barBox = await bar.boundingBox();
       const vh = page.viewportSize()?.height ?? 0;
       check(Boolean(barBox && Math.abs(barBox.y + barBox.height - vh) <= 2), `${label}: tab bar sits at the bottom of the screen`);
       // Scrolled to the very end, the footer's last line clears the bar.
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
       await page.waitForTimeout(300);
       const footerBottom = await page.evaluate(() => {
         const f = document.querySelector("footer");
@@ -110,7 +110,7 @@ async function loadCalendar(page, label) {
       });
       const barTop = (await bar.boundingBox())?.y ?? 0;
       if (footerBottom != null) check(footerBottom <= barTop + 1, `${label}: tab bar doesn't cover the footer`);
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       await bar.getByRole("button", { name: "Show tonight" }).click();
       await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
       check((await page.getByRole("heading", { level: 2, name: /^on tonight$/i }).count()) > 0, `${label}: Tonight tab opens tonight's games`);
@@ -342,6 +342,45 @@ try {
     }
     await fv.close();
 
+    // Spotlights: themed picks for the week, each opening its view below.
+    const spCtx = await browser.newContext({ ...vp });
+    const spPage = await spCtx.newPage();
+    watchErrors(spPage, `${label} spotlights`);
+    await spPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const spotHeading = spPage.getByRole("heading", { name: /spotlights this week/i });
+    if ((await spotHeading.count()) > 0) {
+      const tiles = spPage.locator('section[aria-labelledby="spotlights-heading"] > ul > li');
+      check((await tiles.count()) >= 2, `${label}: spotlights show at least two themes (${await tiles.count()})`);
+      const newTile = tiles.filter({ has: spPage.getByRole("heading", { name: /new players welcome/i }) });
+      if (await newTile.count()) {
+        await newTile.getByRole("button").click();
+        await spPage.waitForURL(/[?&]new=1/, { timeout: 5000 }).catch(() => {});
+        check(/[?&]new=1/.test(spPage.url()), `${label}: New players spotlight turns on that filter`);
+      }
+      const bigTile = tiles.filter({ has: spPage.getByRole("heading", { name: /conventions and big events/i }) });
+      if (await bigTile.count()) {
+        await bigTile.getByRole("button").click();
+        // Wait for the smooth scroll to settle.
+        let last = -1;
+        for (let i = 0; i < 30; i++) {
+          await spPage.waitForTimeout(150);
+          const y = await spPage.evaluate(() => window.scrollY);
+          if (y === last) break;
+          last = y;
+        }
+        const top = await spPage.evaluate(() => document.getElementById("calendar-conventions")?.getBoundingClientRect().top ?? 9999);
+        check(top >= -2 && top < 200, `${label}: Big events spotlight jumps to the conventions (${Math.round(top)}px)`);
+        if (vp.isMobile && (await spPage.getByRole("button", { name: /conventions$/i }).count())) {
+          check((await spPage.getByRole("button", { name: /show fewer conventions/i }).count()) > 0, `${label}: Big events spotlight unfolds the whole conventions list`);
+        }
+      }
+      await spPage.screenshot({ path: `${OUT}/${label}-spotlights.png` });
+    } else {
+      check(false, `${label}: spotlights show`);
+    }
+    await spPage.goto(`${CALENDAR}?kids=1`, { waitUntil: "networkidle" });
+    check((await spPage.getByRole("button", { name: "Kids and families", pressed: true }).count()) > 0, `${label}: a kids=1 link opens with Kids and families on`);
+    await spCtx.close();
     // Card buttons never sit on top of the card's own text (convention cards).
     const ovCtx = await browser.newContext({ ...vp });
     const ovPage = await ovCtx.newPage();

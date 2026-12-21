@@ -229,8 +229,9 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // and it moves on by itself while the page stays open.
   const clockTick = useSyncExternalStore(subscribeClock, getClockTick, () => 0);
   const inBrowser = clockTick > 0;
-  const tonightListings = useMemo(() => {
-    if (!inBrowser) return [];
+  const { tonightListings, tonightNights } = useMemo(() => {
+    const nights = new Map<string, string>();
+    if (!inBrowser) return { tonightListings: [] as Listing[], tonightNights: nights };
     const now = new Date(clockTick * 60000);
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const yesterday = new Date(now);
@@ -245,15 +246,22 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         else if (times.end != null) stillOn = (crossesMidnight ? times.end + 24 * 60 : times.end) > nowMinutes;
         // No end time: count it as on for two hours after the start.
         else stillOn = times.start >= nowMinutes - 120;
-        if (stillOn) rows.push({ listing: l, start: times?.start ?? 24 * 60 });
+        if (stillOn) {
+          rows.push({ listing: l, start: times?.start ?? 24 * 60 });
+          nights.set(l.id, dayString(now));
+        }
       } else if (crossesMidnight && times && times.end! > nowMinutes && occursOnDate(l, yesterday)) {
         // Last night's game that runs past midnight.
         rows.push({ listing: l, start: times.start - 24 * 60 });
+        nights.set(l.id, dayString(yesterday));
       }
     }
-    return rows
-      .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
-      .map(({ listing }) => listing);
+    return {
+      tonightListings: rows
+        .sort((a, b) => a.start - b.start || byConingtonThenName(a.listing, b.listing))
+        .map(({ listing }) => listing),
+      tonightNights: nights,
+    };
   }, [filtered, inBrowser, clockTick]);
 
   // Stores and groups with no fixed day ("see store calendar") never land
@@ -698,7 +706,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {tonightListings.map((item) => (
-                  <ListingRow key={item.id} listing={item} isToday={false} on={dayString(new Date())} />
+                  <ListingRow key={item.id} listing={item} isToday={false} on={tonightNights.get(item.id)} />
                 ))}
               </div>
             )}
@@ -1155,6 +1163,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
                   key={listing.id}
                   listing={listing}
                   isToday={isSameLocalDay(selectedDate, now)}
+                  on={dayString(selectedDate)}
                 />
               ))}
             </div>

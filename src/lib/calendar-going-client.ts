@@ -14,7 +14,6 @@ const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let pending = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
-let available = true;
 let version = 0;
 
 function notify() {
@@ -55,8 +54,8 @@ async function flush() {
         entries.set(key, { count: data.counts?.[key] ?? 0, mine: data.mine?.includes(key) ?? false });
       }
     } catch {
-      // Offline or counts down: the button simply stays hidden.
-      available = false;
+      // Offline or counts down: these cards simply show no button. They
+      // ask again the next time they appear.
     }
   }
   notify();
@@ -71,6 +70,19 @@ function request(key: string) {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+function ymd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The night if the server will count it (today through 119 days out), else null. */
+export function countableNight(day: string | null): string | null {
+  if (!day) return null;
+  const now = new Date();
+  const last = new Date(now);
+  last.setDate(now.getDate() + 119);
+  return day >= ymd(now) && day <= ymd(last) ? day : null;
 }
 
 export function goingKey(id: string, date: string): string {
@@ -111,5 +123,5 @@ export function useGoing(id: string, date: string | null) {
     }
   }
 
-  return { ready: Boolean(entry) && available, count: entry?.count ?? 0, mine: entry?.mine ?? false, toggle };
+  return { ready: Boolean(entry), count: entry?.count ?? 0, mine: entry?.mine ?? false, toggle };
 }

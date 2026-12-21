@@ -20,6 +20,8 @@ export class GoingError extends Error {
 const DOWN = "Counts are down for a minute.";
 const RATE_LIMIT = 30;
 const RATE_WINDOW_SECONDS = 600;
+/** Caps how far one connection can pump up counts in a day. */
+const DAILY_LIMIT = 60;
 /** Keep a night's count this long after the night itself. */
 const KEEP_AFTER_SECONDS = 60 * 60 * 24 * 14;
 export const MAX_KEYS_PER_READ = 80;
@@ -129,11 +131,17 @@ export async function setGoing(
 
 export async function allowWrite(ip: string): Promise<void> {
   const r = redis();
-  const key = `${root()}rl:${createHash("sha256").update(ip).digest("hex").slice(0, 24)}`;
+  // Salted, so the stored key can't be turned back into an IP address.
+  const hashed = createHash("sha256").update(`${creds().token}:ip:${ip}`).digest("hex").slice(0, 24);
+  const key = `${root()}rl:${hashed}`;
+  const dayKey = `${root()}rld:${hashed}`;
   try {
-    const hits = await r.incr(key);
+    const [hits, dayHits] = await Promise.all([r.incr(key), r.incr(dayKey)]);
     if (hits === 1) await r.expire(key, RATE_WINDOW_SECONDS);
-    if (hits > RATE_LIMIT) throw new GoingError("Too many taps from this connection. Give it a minute.", 429);
+    if (dayHits === 1) await r.expire(dayKey, 86_400);
+    if (hits > RATE_LIMIT || dayHits > DAILY_LIMIT) {
+      throw new GoingError("Too many taps from this connection. Give it a while.", 429);
+    }
   } catch (error) {
     if (error instanceof GoingError) throw error;
     throw new GoingError(DOWN, 503);

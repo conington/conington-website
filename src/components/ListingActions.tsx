@@ -5,7 +5,7 @@ import type { Listing } from "@/data/gaming-listings";
 import { canAddToCalendar, downloadIcs } from "@/lib/calendar-ics";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf } from "@/lib/listing-host";
-import { useGoing } from "@/lib/calendar-going-client";
+import { countableNight, useGoing } from "@/lib/calendar-going-client";
 import { listingShareUrl, shareLink } from "@/lib/calendar-url";
 
 // Save, Add to calendar, and Share for one listing. Sits below the card's
@@ -55,8 +55,7 @@ export function ListingActions({
   const follows = useFollowedHosts();
   // Conventions run for days and sell their own badges, so no count there.
   const day = listing.category === "convention" ? null : (on ?? localDay(listing.date));
-  // Past nights get no button (the server stops counting them too).
-  const night = day && day >= (localDay(new Date().toISOString()) ?? "") ? day : null;
+  const night = countableNight(day);
   const going = useGoing(listing.id, night);
   // Conventions are one-off events, so there's nobody to follow.
   const host = listing.category === "convention" ? null : hostOf(listing);

@@ -82,10 +82,11 @@ export function ListingActions({
     if (result !== "shared") setTimeout(() => setNote(null), 2500);
   }
 
-  const button = `font-mono ${compact ? "text-[10px] px-2 py-1" : "text-[11px] px-2.5 py-1"} font-bold tracking-widest uppercase border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink`;
+  // Phones get tighter letter spacing so a row of buttons fits.
+  const button = `font-mono ${compact ? "text-[10px] px-2 py-1" : "text-[11px] px-2 py-1 sm:px-2.5"} font-bold tracking-wider sm:tracking-widest uppercase whitespace-nowrap border-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
       <button
         type="button"
         onClick={() => toggle(listing.id)}
@@ -132,9 +133,11 @@ export function ListingActions({
         <button
           type="button"
           onClick={() => downloadIcs(listing)}
+          aria-label="Add to calendar"
           className={`${button} border-ink text-ink hover:border-pink hover:text-pink`}
         >
-          Add to calendar
+          <span className="sm:hidden">Calendar</span>
+          <span className="hidden sm:inline">Add to calendar</span>
         </button>
       )}
       {directionsUrl(listing) && (

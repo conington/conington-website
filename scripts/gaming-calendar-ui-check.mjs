@@ -431,6 +431,29 @@ try {
     check(missing.status() === 404, `${label}: unknown store page is a 404 (${missing.status()})`);
     await hgCtx.close();
 
+    // Narrow phones: no button or heading text runs out of its box.
+    if (vp.isMobile) {
+      for (const width of [360, 412]) {
+        const nCtx = await browser.newContext({ ...vp, viewport: { width, height: 800 } });
+        const nPage = await nCtx.newPage();
+        await nPage.goto(CALENDAR, { waitUntil: "networkidle" });
+        await nPage.waitForTimeout(500);
+        const clipped = await nPage.evaluate(() =>
+          [...document.querySelectorAll('#calendar button, #calendar a, #calendar h2, #calendar h3, nav[aria-label="Calendar sections"] button')]
+            .filter((el) => el.offsetParent !== null && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+            .filter((el) => !el.closest(".leaflet-container") && getComputedStyle(el).overflowX !== "auto")
+            .map((el) => (el.textContent ?? "").trim().slice(0, 30)),
+        );
+        check(clipped.length === 0, `${label} ${width}px: no clipped button or heading text${clipped.length ? ` (${clipped.slice(0, 3).join(" | ")})` : ""}`);
+        const weekWraps = await nPage.evaluate(() => {
+          const h = [...document.querySelectorAll("h2")].find((e) => /^[A-Z]{3} \d+ [-–] /i.test(e.textContent ?? ""));
+          return h ? Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)) : 0;
+        });
+        check(weekWraps <= 1, `${label} ${width}px: week heading fits on one line (${weekWraps} lines)`);
+        await nCtx.close();
+      }
+    }
+
     // Anonymous "planning to go" counts (the API is answered here; it needs Redis).
     const goCtx = await browser.newContext({ ...vp });
     const goPage = await goCtx.newPage();

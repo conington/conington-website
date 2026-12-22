@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf, hostPageHref } from "@/lib/listing-host";
 import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
@@ -60,6 +60,8 @@ type GamingDirectoryProps = {
   allListings?: Listing[];
   /** False while the search is on an area we don't cover yet. */
   covered?: boolean;
+  /** Shown under the small map, above the calendar (the convention row). */
+  afterMap?: ReactNode;
 };
 
 // No "Conventions" option here -- conventions get their own always-visible
@@ -133,7 +135,7 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
   return Boolean(listing.days?.includes(day));
 }
 
-export function GamingDirectory({ listings, initial = {}, allListings, covered = true }: GamingDirectoryProps) {
+export function GamingDirectory({ listings, initial = {}, allListings, covered = true, afterMap }: GamingDirectoryProps) {
   // Map, Month, Filters and My Week open as panels over the calendar. A
   // shared ?view=month or ?saved=1 link opens that panel.
   // An area we don't cover yet only keeps My Week (it's this device's own list).
@@ -868,6 +870,25 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
           </button>
         </div>
       )}
+
+      {/* A small map is always on the main screen; tapping it opens the full map. */}
+      {covered && (
+        <section aria-label="Map preview" className="relative isolate mt-6">
+          <CalendarMap listings={mapListings} origin={origin} caption={false} className="h-44 sm:h-60" />
+          <button
+            type="button"
+            onClick={() => setPanel("map")}
+            aria-haspopup="dialog"
+            aria-label="Open the map"
+            className="absolute inset-0 z-[1000] flex items-start justify-end p-3"
+          >
+            <span className="font-display border-2 border-ink bg-paper px-4 py-2 text-base tracking-widest text-ink uppercase shadow-[3px_3px_0_var(--pink)]">
+              Open the map
+            </span>
+          </button>
+        </section>
+      )}
+      {afterMap}
 
       {/* One slim bar: every button opens a panel or switches Today/Week. */}
       <div ref={controlsRef} className="mt-8 flex flex-wrap items-center gap-2 border-y-2 border-paper/25 py-3 sm:gap-3">

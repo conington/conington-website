@@ -87,18 +87,19 @@ export function CalendarHub() {
 export function CalendarBanner({ position }: { position: "top" | "bottom" }) {
   if (position === "top") {
     return (
-      <aside aria-label="CONington news" className="mx-auto max-w-5xl">
+      <aside aria-label="CONington news" className="mx-auto max-w-5xl px-1 py-2">
+        {/* A torn flyer stuck to the page. */}
         <Link
           href="/the-conington-post#signup"
-          className="flex min-h-14 items-center justify-between gap-3 border-2 border-gold px-4 py-2 text-paper hover:bg-paper/5 sm:min-h-16 sm:px-6"
+          className="torn-flyer group flex -rotate-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-paper px-4 pt-4 pb-5 text-ink sm:px-8 sm:pt-5 sm:pb-6"
         >
           <span className="min-w-0">
-            <span className="font-display block text-lg leading-tight tracking-widest uppercase sm:text-2xl">
-              CONington 2027
+            <span className="font-blackletter block text-4xl leading-none sm:text-5xl">CONington 2027</span>
+            <span className="font-display mt-1 block text-lg leading-tight tracking-[0.12em] uppercase sm:text-2xl">
+              Oct 8-10 &middot; Covington, KY
             </span>
-            <span className="block truncate text-xs text-paper/70 sm:text-sm">October 8-10, 2027 · Covington, KY</span>
           </span>
-          <span className="font-display shrink-0 text-base tracking-widest text-gold uppercase sm:text-lg">
+          <span className="font-display shrink-0 rotate-3 border-2 border-ink bg-pink px-3 py-1 text-base tracking-widest text-ink uppercase transition-transform group-hover:rotate-0 sm:text-xl">
             Be first to know
           </span>
         </Link>

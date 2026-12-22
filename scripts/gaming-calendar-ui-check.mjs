@@ -455,6 +455,19 @@ try {
     });
     check(overlaps.length === 0, `${label}: convention card buttons don't cover their text${overlaps.length ? ` (${overlaps[0]})` : ""}`);
     await closePanel(ovPage);
+    // A site link inside a panel goes to that page and stays there.
+    await openPanel(ovPage, "Conventions");
+    const inner = ovPage.getByRole("dialog").locator('a[href^="/"]').first();
+    if (await inner.count()) {
+      const target = new URL((await inner.getAttribute("href")) ?? "/", BASE).pathname;
+      await inner.click();
+      await ovPage.waitForURL((u) => u.pathname === target, { timeout: 8000 }).catch(() => {});
+      await ovPage.waitForTimeout(800);
+      check(new URL(ovPage.url()).pathname === target, `${label}: a link inside a panel stays on its page (${new URL(ovPage.url()).pathname})`);
+      await ovPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    } else {
+      skip(`${label}: link inside a panel (no site link in Conventions)`);
+    }
     const heading = (await ovPage.locator("h1").first().textContent()) ?? "";
     check(/CONington/.test(heading) && /gaming calendar/i.test(heading), `${label}: the dragon menu says CONington Gaming Calendar`);
     await ovCtx.close();

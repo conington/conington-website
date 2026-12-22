@@ -67,6 +67,7 @@ export function CalendarPanel({
     document.body.style.overflow = "hidden";
     closeRef.current?.focus({ preventScroll: true });
     const marker = `panel-${Math.random().toString(36).slice(2)}`;
+    const openedOn = window.location.pathname;
     const state = { ...(window.history.state ?? {}), calendarPanel: marker };
     if (pendingBacks > 0) {
       pendingBacks -= 1;
@@ -93,7 +94,9 @@ export function CalendarPanel({
       window.removeEventListener("keydown", onKey);
       openCount -= 1;
       if (openCount === 0) document.body.style.overflow = "";
-      if (!poppedOff) scheduleBack();
+      // Take back this panel's history entry, unless the back button already
+      // did, or a link inside the panel moved on to another page.
+      if (!poppedOff && window.location.pathname === openedOn && window.history.state?.calendarPanel) scheduleBack();
       before?.focus?.({ preventScroll: true });
     };
   }, [open, layer, mounted]);

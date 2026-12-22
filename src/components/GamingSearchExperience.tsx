@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import Image from "next/image";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { CalendarPanel } from "@/components/CalendarPanel";
 import { useCalendarPanel } from "@/lib/calendar-panels";
@@ -471,8 +472,17 @@ export function GamingSearchExperience({
             justUpdated && !loading ? "text-pink" : "text-paper/70"
           }`}
         >
+          {loading && (
+            <Image
+              src="/dragon-pin.png"
+              alt=""
+              width={96}
+              height={96}
+              className="mr-2 inline-block h-7 w-7 align-middle motion-safe:animate-bounce"
+            />
+          )}
           {loading
-            ? `Searching near ${submitted}...`
+            ? `The dragon is searching near ${submitted}...`
             : isLocal
               ? `Within ${radiusMiles} miles of ${submitted}`
               : `No listings yet near ${submitted}.`}
@@ -655,6 +665,7 @@ export function GamingSearchExperience({
         </CalendarPanel>
         {!isLocal && (
           <div className="cut-corners border-4 border-paper/30 bg-paper/5 p-8 text-center">
+            <Image src="/dragon-guide.png" alt="" width={320} height={320} className="mx-auto mb-3 h-auto w-24" />
             <p className="font-display text-2xl tracking-wide text-paper uppercase">
               Data Not Available Yet
             </p>

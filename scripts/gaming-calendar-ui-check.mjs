@@ -451,6 +451,30 @@ try {
     check(await mainPage.getByRole("dialog", { name: "Conventions" }).isVisible(), `${label}: See all opens the conventions panel`);
     await mainCtx.close();
 
+    // The dragon guide: empty states, the empty My Week, and the map pin.
+    const dgCtx = await browser.newContext({ ...vp });
+    const dg = await dgCtx.newPage();
+    watchErrors(dg, `${label} dragon guide`);
+    await dg.goto(`${CALENDAR}?today=1&game=cosplay&kids=1&new=1`, { waitUntil: "networkidle" });
+    const noToday = dg.getByText("No games today. Start one?", { exact: true });
+    check(await noToday.isVisible(), `${label}: an empty Today shows the dragon with "No games today. Start one?"`);
+    await dg.getByRole("button", { name: "Add your game night" }).click();
+    check(await dg.getByRole("dialog", { name: "Add an event" }).isVisible(), `${label}: the dragon's Add your game night opens the add panel`);
+    await closePanel(dg);
+    await dg.goto(`${CALENDAR}?game=cosplay&kids=1&new=1`, { waitUntil: "networkidle" });
+    check(await dg.getByText("Nothing matches", { exact: true }).isVisible(), `${label}: a week with no matches shows the dragon`);
+    await dg.screenshot({ path: `${OUT}/${label}-dragon-empty.png` });
+    await dg.locator("#calendar-results").getByRole("button", { name: "Clear filters" }).click();
+    await dg.waitForTimeout(300);
+    check(!/[?&](game|kids|new)=/.test(dg.url()), `${label}: the dragon's Clear filters clears them`);
+    await openPanel(dg, "My Week");
+    check(await dg.getByText("Your week is empty", { exact: true }).isVisible(), `${label}: an empty My Week shows the dragon`);
+    await closePanel(dg);
+    await openPanel(dg, "Map");
+    await dg.waitForTimeout(800);
+    check((await dg.getByRole("dialog", { name: "Map" }).locator(".calendar-dragon-pin").count()) === 1, `${label}: the dragon marks the searched spot on the map`);
+    await dgCtx.close();
+
     // Card buttons never sit on top of the card's own text (convention cards).
     const ovCtx = await browser.newContext({ ...vp });
     const ovPage = await ovCtx.newPage();

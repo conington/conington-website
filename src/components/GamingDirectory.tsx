@@ -12,6 +12,7 @@ import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
 import { CalendarQuiz, markQuizDone, quizDone } from "@/components/CalendarQuiz";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
+import { DragonGuide, guideButtonClass, guideQuietButtonClass } from "@/components/DragonGuide";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
@@ -26,15 +27,14 @@ const CalendarMap = dynamic(
       .then((m) => m.CalendarMap)
       .catch(() => function MapOffline() {
         return (
-          <p className="text-paper/70">
-            The map needs a connection. Try again once you have signal, or use
-            Week or Month view.
-          </p>
+          <DragonGuide compact title="The map needs a connection">
+            Try again once you have signal, or use Week or Month view.
+          </DragonGuide>
         );
       }),
   {
     ssr: false,
-    loading: () => <p className="text-paper/60">Loading the map...</p>,
+    loading: () => <DragonGuide compact busy title="Unrolling the map..." />,
   },
 );
 
@@ -554,6 +554,15 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
     document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function clearFilters() {
+    setCategory("all");
+    setGameType("all");
+    setLarpType("all");
+    setDayFilter("all");
+    setBeginnerOnly(false);
+    setKidsOnly(false);
+  }
+
   const filtersTitle = activeFilterCount > 0 ? `Filters (${activeFilterCount} on)` : "Filters";
   return (
     <HostCountsContext.Provider value={hostCounts}>
@@ -634,14 +643,7 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
             {activeFilterCount > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  setCategory("all");
-                  setGameType("all");
-                  setLarpType("all");
-                  setDayFilter("all");
-                  setBeginnerOnly(false);
-                  setKidsOnly(false);
-                }}
+                onClick={clearFilters}
                 className="font-display min-h-12 border-2 border-paper/60 px-4 text-lg tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
               >
                 Clear
@@ -800,11 +802,10 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
 
       <CalendarPanel open={panel === "myweek"} title={`My Week (${savedListings.length})`} onClose={() => setPanel(null)}>
         {savedListings.length === 0 && (
-          <p className="text-paper/70">
-            Nothing saved yet. Tap Save on a listing, or Follow on a store or
-            group to keep all of its nights, and it will show up here on this
-            device.
-          </p>
+          <DragonGuide title="Your week is empty">
+            Tap Save on a listing, or Follow on a store or group to keep all of
+            its nights, and it will show up here on this device.
+          </DragonGuide>
         )}
 
         {savedListings.length > 0 && (
@@ -949,11 +950,25 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
             </h2>
             {tonightListings.length === 0 ? (
               <div>
-                <p className="text-paper/70">
+                <DragonGuide
+                  title="No games today. Start one?"
+                  action={
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => openCalendarPanel("add")} aria-haspopup="dialog" className={guideButtonClass}>
+                        Add your game night
+                      </button>
+                      {activeFilterCount > 0 && (
+                        <button type="button" onClick={clearFilters} className={guideQuietButtonClass}>
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
+                  }
+                >
                   {comingUp.length > 0
                     ? "Nothing else on today that matches. Here\u2019s what\u2019s coming up next."
                     : "Nothing on today or this week that matches. Try a wider radius or clear a filter."}
-                </p>
+                </DragonGuide>
                 {comingUp.length > 0 && (
                   <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
                     {comingUp.map(({ listing, day }) => (
@@ -978,10 +993,18 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
         )}
 
         {mode === "calendar" && filtered.length === 0 && (
-          <p className="text-paper/60">
-            Nothing matches those filters. Try clearing the search or picking
-            a different day.
-          </p>
+          <DragonGuide
+            title="Nothing matches"
+            action={
+              activeFilterCount > 0 ? (
+                <button type="button" onClick={clearFilters} className={guideQuietButtonClass}>
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+          >
+            Try clearing a filter, picking a different day or a wider area.
+          </DragonGuide>
         )}
 
         {mode === "calendar" && filtered.length > 0 && !hasScheduledItems && (

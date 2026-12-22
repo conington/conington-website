@@ -62,6 +62,24 @@ export function parseCalendarParams(params: Params): CalendarUrlState {
 }
 
 /** Writes the given keys into the current URL without reloading or adding history. */
+// Panels add a history entry, and changes made while one is open (filters,
+// "Find me a game") land on that entry. Going back to close the panel would
+// put the old address back, so the newest one is carried over.
+let latestHref: string | null = null;
+
+/** Called when a panel opens: the address to keep once it closes. */
+export function notePanelHref() {
+  latestHref = window.location.href;
+}
+
+/** After a panel's history entry is gone, put back the newest address. */
+export function restorePanelHref() {
+  const href = latestHref;
+  if (!href || href === window.location.href) return;
+  if (new URL(href).pathname !== window.location.pathname) return;
+  window.history.replaceState(window.history.state, "", href);
+}
+
 export function updateCalendarUrl(values: Record<string, string | null>) {
   const url = new URL(window.location.href);
   for (const [key, value] of Object.entries(values)) {
@@ -71,6 +89,7 @@ export function updateCalendarUrl(values: Record<string, string | null>) {
   const next = `${url.pathname}${url.search}${url.hash}`;
   if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`)
     window.history.replaceState(window.history.state, "", next);
+  latestHref = window.location.href;
 }
 
 export function listingShareUrl(id: string): string {

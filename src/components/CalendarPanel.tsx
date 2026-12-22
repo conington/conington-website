@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { notePanelHref, restorePanelHref } from "@/lib/calendar-url";
 
 // A panel that slides up over the calendar (a sheet on phones, a centered
 // card on wider screens) with one big Close button. Closing puts you back
@@ -20,7 +21,16 @@ function scheduleBack() {
     const steps = pendingBacks;
     pendingBacks = 0;
     backTimer = null;
-    if (steps > 0) window.history.go(-steps);
+    if (steps <= 0) return;
+    // Keep the newest address (filters picked in the panel) once the entry is gone.
+    notePanelHref();
+    const restore = () => {
+      clearTimeout(giveUp);
+      restorePanelHref();
+    };
+    const giveUp = setTimeout(() => window.removeEventListener("popstate", restore), 1000);
+    window.addEventListener("popstate", restore, { once: true });
+    window.history.go(-steps);
   }, 0);
 }
 
@@ -66,6 +76,7 @@ export function CalendarPanel({
     openCount += 1;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus({ preventScroll: true });
+    notePanelHref();
     const marker = `panel-${Math.random().toString(36).slice(2)}`;
     const openedOn = window.location.pathname;
     const state = { ...(window.history.state ?? {}), calendarPanel: marker };
@@ -79,6 +90,7 @@ export function CalendarPanel({
     const onPop = () => {
       if (window.history.state?.calendarPanel === marker) return;
       poppedOff = true;
+      restorePanelHref();
       onCloseRef.current();
     };
     const onKey = (event: KeyboardEvent) => {

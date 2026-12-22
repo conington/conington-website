@@ -63,7 +63,7 @@ async function openMore(page) {
 function savedButton(page, isMobile, desktopName = /^My Week \(\d+\)$/) {
   return isMobile
     ? page.getByRole("navigation", { name: "Calendar sections" }).getByRole("button", { name: "Show saved" })
-    : page.getByRole("button", { name: desktopName });
+    : page.getByRole("navigation", { name: "Calendar menu" }).getByRole("button", { name: desktopName });
 }
 
 // Every calendar action opens as a panel over the calendar, from the dragon
@@ -105,7 +105,7 @@ async function loadCalendar(page, label) {
   // Phones: the dragon menu comes first, then today's games.
   if (label === "phone") {
     const hubBox = await page.getByRole("navigation", { name: "Calendar menu" }).boundingBox();
-    const todayBox = await page.getByRole("heading", { level: 3, name: /^today/i }).first().boundingBox().catch(() => null);
+    const todayBox = await page.locator("#calendar-results").boundingBox().catch(() => null);
     check(Boolean(hubBox && todayBox && hubBox.y < todayBox.y), `${label}: dragon menu sits above today's games`);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
@@ -741,7 +741,9 @@ try {
     // The week opens with a big Today heading, cards lead with the time,
     // conventions are one swipe row with CONington's own first, and the
     // card buttons are full 48px tap targets.
-    check((await tp.getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
+    await tp.getByRole("button", { name: "See the whole week" }).click();
+    check((await tp.getByRole("dialog").getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
+    await closePanel(tp);
     const saveHeight = await tp.locator("#calendar-results").getByRole("button", { name: /^save$/i }).first().evaluate((el) => el.getBoundingClientRect().height).catch(() => 0);
     check(saveHeight >= 47, `${label}: card buttons are 48px tap targets (${Math.round(saveHeight)}px)`);
     const tonightBtn = vp.isMobile

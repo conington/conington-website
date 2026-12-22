@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { openCalendarPanel, type CalendarPanelName } from "@/lib/calendar-panels";
+import { openCalendarPanel, useMyWeekCount, type CalendarPanelName } from "@/lib/calendar-panels";
 
 // The calendar's menu: the CONington dragon with the calendar's name, and
 // a button on each side for every part of the calendar. Each one opens a
@@ -23,6 +23,7 @@ const RIGHT: HubButton[] = [
 ];
 
 function HubButtons({ buttons, side }: { buttons: HubButton[]; side: "left" | "right" }) {
+  const saved = useMyWeekCount();
   return (
     <ul className={`relative z-10 flex flex-col justify-center gap-3 sm:gap-5 ${side === "left" ? "items-end" : "items-start"}`}>
       {buttons.map((b, i) => (
@@ -43,7 +44,9 @@ function HubButtons({ buttons, side }: { buttons: HubButton[]; side: "left" | "r
             >
               <HubIcon panel={b.panel} />
             </span>
-            <span className="font-display text-sm leading-tight tracking-wider text-paper uppercase sm:text-lg">{b.label}</span>
+            <span className="font-display text-sm leading-tight tracking-wider text-paper uppercase sm:text-lg">
+              {b.panel === "myweek" && saved > 0 ? `${b.label} (${saved})` : b.label}
+            </span>
           </button>
         </li>
       ))}

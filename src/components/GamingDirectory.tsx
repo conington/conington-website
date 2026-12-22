@@ -8,7 +8,7 @@ import { haversineMiles } from "@/lib/geo";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
 import { CalendarPanel } from "@/components/CalendarPanel";
-import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
+import { openCalendarPanel, setMyWeekCount, useCalendarPanel } from "@/lib/calendar-panels";
 import { CalendarQuiz, markQuizDone, quizDone } from "@/components/CalendarQuiz";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
@@ -307,7 +307,28 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
     };
   }, [filtered, inBrowser, clockTick]);
 
+  // Stores and groups with no fixed day ("see store calendar") never land
+  // on the Week or Month grid, which made thin areas look empty. List them
+  // on their own, closest first.
+  const origin = useContext(DistanceOriginContext);
+  const unscheduled = useMemo(() => {
+    const miles = (l: Listing) =>
+      origin && l.lat != null && l.lng != null
+        ? haversineMiles(origin.lat, origin.lng, l.lat, l.lng)
+        : Number.POSITIVE_INFINITY;
+    return filtered
+      .filter((l) => !l.date && !l.days?.length && !l.monthlyOn)
+      .sort((a, b) => {
+        const aSpot = isSpotlighted(a);
+        const bSpot = isSpotlighted(b);
+        if (aSpot !== bSpot) return aSpot ? -1 : 1;
+        return miles(a) - miles(b) || a.name.localeCompare(b.name);
+      });
+  }, [filtered, origin]);
+
   // The main screen's sideways row: today's games, or the week's in order.
+  // Built in the browser only: "today" must be the visitor's day, not the
+  // server's. Search engines read the city guide pages, which list it all.
   const rowItems = useMemo(() => {
     if (!inBrowser) return [] as { listing: Listing; day: string; label: string }[];
     const now = new Date(clockTick * 60000);
@@ -330,27 +351,11 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
         .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b));
       for (const listing of onDay) items.push({ listing, day: dayString(day), label: label(day) });
     }
-    return items.slice(0, 24);
-  }, [inBrowser, clockTick, mode, tonightListings, tonightNights, comingUp, filtered]);
-
-  // Stores and groups with no fixed day ("see store calendar") never land
-  // on the Week or Month grid, which made thin areas look empty. List them
-  // on their own, closest first.
-  const origin = useContext(DistanceOriginContext);
-  const unscheduled = useMemo(() => {
-    const miles = (l: Listing) =>
-      origin && l.lat != null && l.lng != null
-        ? haversineMiles(origin.lat, origin.lng, l.lat, l.lng)
-        : Number.POSITIVE_INFINITY;
-    return filtered
-      .filter((l) => !l.date && !l.days?.length && !l.monthlyOn)
-      .sort((a, b) => {
-        const aSpot = isSpotlighted(a);
-        const bSpot = isSpotlighted(b);
-        if (aSpot !== bSpot) return aSpot ? -1 : 1;
-        return miles(a) - miles(b) || a.name.localeCompare(b.name);
-      });
-  }, [filtered, origin]);
+    // Stores with no set day still belong on the main screen, after the dated nights.
+    const dated = items.slice(0, 24);
+    for (const listing of unscheduled.slice(0, 6)) dated.push({ listing, day: dayString(now), label: "Check their calendar" });
+    return dated;
+  }, [inBrowser, clockTick, mode, tonightListings, tonightNights, comingUp, filtered, unscheduled]);
 
   // Saved listings plus every night run by a store or group the visitor follows.
   const savedListings = useMemo(
@@ -364,6 +369,8 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
         .sort(byConingtonThenName),
     [allListings, listings, savedIds, followedKeys],
   );
+  useEffect(() => setMyWeekCount(savedListings.length), [savedListings.length]);
+
   // My Week: saved nights over the next seven days, in time order, then
   // everything else saved (cons, nights further out, no fixed day).
   const myWeek = useMemo(() => {
@@ -1036,10 +1043,13 @@ function GameRow({
   empty: ReactNode;
 }) {
   const rowRef = useRef<HTMLUListElement>(null);
+  // Once someone touches the row it never moves on its own again, even
+  // when the list refreshes.
+  const stoppedRef = useRef(false);
   useEffect(() => {
     const row = rowRef.current;
     if (!row || items.length < 2) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (stoppedRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let stopped = false;
     let hovering = false;
     let frame = 0;
@@ -1060,9 +1070,13 @@ function GameRow({
       }
       frame = requestAnimationFrame(step);
     };
-    const stop = () => {
+    const halt = () => {
       stopped = true;
       cancelAnimationFrame(frame);
+    };
+    const stop = () => {
+      stoppedRef.current = true;
+      halt();
     };
     const enter = () => {
       hovering = true;
@@ -1080,7 +1094,7 @@ function GameRow({
     waitUntil = performance.now() + 1500;
     frame = requestAnimationFrame(step);
     return () => {
-      stop();
+      halt();
       row.removeEventListener("pointerdown", stop);
       row.removeEventListener("touchstart", stop);
       row.removeEventListener("wheel", stop);

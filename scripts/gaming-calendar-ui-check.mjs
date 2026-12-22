@@ -454,6 +454,14 @@ try {
     const games = mainPage.getByRole("list", { name: "Games, swipe for more" });
     check((await games.locator("li").count()) >= 2, `${label}: the sideways game row shows on the main screen`);
     check((await mainPage.getByRole("region", { name: "Map preview" }).count()) === 0, `${label}: the map lives in its own panel now`);
+    // Get the app: always on the main screen, opens install steps for this device.
+    await mainPage.getByRole("button", { name: /^Get the app/ }).click();
+    const appPanel = mainPage.getByRole("dialog", { name: "Get the app" });
+    check(await appPanel.isVisible(), `${label}: Get the app opens over the calendar`);
+    const steps = await appPanel.locator("ol li").allTextContents();
+    const promptButton = (await appPanel.getByRole("button", { name: "Install the app" }).count()) > 0;
+    check(promptButton || (vp.isMobile ? steps.some((t) => /Chrome|Safari/.test(t)) : steps.some((t) => /Chrome or Edge/.test(t))), `${label}: Get the app shows the install button or steps for this device`);
+    await closePanel(mainPage);
     await openPanel(mainPage, "Metro areas");
     const metros = mainPage.getByRole("dialog", { name: "Metro areas" });
     check((await metros.locator("li button").count()) === 9, `${label}: the Metro areas button lists all 9 areas`);

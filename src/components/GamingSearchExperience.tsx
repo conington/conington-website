@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { CalendarPanel } from "@/components/CalendarPanel";
-import { useCalendarPanel } from "@/lib/calendar-panels";
+import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
 import { useSavedListings } from "@/lib/calendar-saved";
@@ -180,6 +180,17 @@ export function GamingSearchExperience({
   // The conventions panel opens on the full list; the swipe row is the short view.
   const [showAllConventions, setShowAllConventions] = useState(true);
   const [panel, setPanel] = useCalendarPanel(isLocal ? SEARCH_PANELS : UNCOVERED_PANELS);
+  // The town box is on the main screen now; anything that asks for the
+  // search (Change area, old links) closes panels and puts the cursor there.
+  useEffect(() => {
+    if (panel !== "search") return;
+    openCalendarPanel(null);
+    setTimeout(() => {
+      const input = document.getElementById("location-search") as HTMLInputElement | null;
+      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+      input?.focus({ preventScroll: true });
+    }, 350);
+  }, [panel]);
   useEffect(() => {
     const open = () => setShowAllConventions(true);
     window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
@@ -294,7 +305,6 @@ export function GamingSearchExperience({
     setSubmitted(corrected);
     setJustUpdated(true);
     runSearch(corrected, radiusMiles, true);
-    setPanel(null);
   }
 
   function handleReset() {
@@ -404,9 +414,8 @@ export function GamingSearchExperience({
   return (
     <DistanceOriginContext.Provider value={geo}>
     <div>
-      {/* Where to look lives in a panel; the line below says what is showing. */}
-      <CalendarPanel open={panel === "search"} title="Find games near you" onClose={() => setPanel(null)}>
-      <div>
+      {/* Where to look sits right on the main screen, under the dragon. */}
+      <section id="calendar-search" aria-label="Find games near you" className="mt-6 scroll-mt-4">
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -416,7 +425,7 @@ export function GamingSearchExperience({
               htmlFor="location-search"
               className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
-              Location
+              Find games near
             </label>
             <input
               id="location-search"
@@ -486,9 +495,7 @@ export function GamingSearchExperience({
             {nearMeError}
           </p>
         )}
-      </div>
-
-      </CalendarPanel>
+      </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p
@@ -511,14 +518,6 @@ export function GamingSearchExperience({
               ? `Within ${radiusMiles} miles of ${submitted}`
               : `No listings yet near ${submitted}.`}
         </p>
-        <button
-          type="button"
-          onClick={() => setPanel("search")}
-          aria-haspopup="dialog"
-          className="font-display min-h-11 border-2 border-paper/60 px-3.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
-        >
-          Change area
-        </button>
         <button
           type="button"
           onClick={shareSearch}
@@ -681,7 +680,7 @@ export function GamingSearchExperience({
           </p>
           <button
             type="button"
-            onClick={() => setPanel("search")}
+            onClick={() => openCalendarPanel("search")}
             className="font-display mt-4 min-h-12 border-2 border-paper px-4 text-base tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
           >
             Change area

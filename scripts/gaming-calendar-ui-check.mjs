@@ -79,8 +79,9 @@ async function closePanel(page) {
   await page.getByRole("dialog").last().getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(250);
 }
+// The town box sits on the main screen, under the dragon menu.
 async function openSearch(page) {
-  if (!(await page.locator("#location-search").isVisible().catch(() => false))) await openPanel(page, "Find games near you");
+  await page.locator("#location-search").scrollIntoViewIfNeeded();
 }
 
 async function loadCalendar(page, label) {
@@ -106,25 +107,6 @@ async function loadCalendar(page, label) {
     const hubBox = await page.getByRole("navigation", { name: "Calendar menu" }).boundingBox();
     const todayBox = await page.getByRole("heading", { level: 3, name: /^today/i }).first().boundingBox().catch(() => null);
     check(Boolean(hubBox && todayBox && hubBox.y < todayBox.y), `${label}: dragon menu sits above today's games`);
-    const current = page.getByRole("region", { name: "Current view" });
-    check((await current.count()) === 0, `${label}: no top bar while the calendar bar is on screen`);
-    await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
-    await page.evaluate(() => window.scrollBy(0, 600));
-    await page.waitForTimeout(400);
-    check((await current.count()) > 0 && (await current.isVisible()), `${label}: top bar shows once the calendar bar scrolls away`);
-    if ((await current.count()) > 0) {
-      await current.getByRole("button", { name: "Open filters" }).click();
-      await page.waitForTimeout(500);
-      check(await page.locator("#calendar-filters").isVisible(), `${label}: top bar Filters button opens the filters`);
-      await closePanel(page);
-      check(!(await page.locator("#calendar-filters").isVisible()), `${label}: Close puts the filters away`);
-      // A jump to the results leaves room for the bar.
-      await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
-      await page.waitForTimeout(400);
-      const resultsTop = await page.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 0);
-      const barBottom = (await current.count()) ? ((await current.boundingBox())?.height ?? 0) : 0;
-      check(resultsTop >= barBottom - 1, `${label}: top bar doesn't cover the results heading`);
-    }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
     if ((await bar.count()) > 0) {
@@ -195,7 +177,7 @@ try {
 
     await openSearch(page);
     await page.fill("#location-search", "Cincinnati, OH");
-    await page.getByRole("dialog").locator("form button[type=submit]").first().click();
+    await page.locator("#calendar-search form button[type=submit]").first().click();
     await page
       .getByText(/within \d+ miles of Cincinnati/i)
       .first()
@@ -233,11 +215,11 @@ try {
     });
     await tp2.goto(CALENDAR, { waitUntil: "networkidle" });
     await openSearch(tp2);
-    await tp2.getByRole("dialog").getByRole("button", { name: "Near me", exact: true }).click();
+    await tp2.locator("#calendar-search").getByRole("button", { name: "Near me", exact: true }).click();
     check(await tp2.getByText(/Location is turned off for this site/).isVisible(), `${label}: Near me with location off says to type a town`);
     await tp2.fill("#location-search", "Cynthiana , KY");
     check((await tp2.getByText(/Location is turned off for this site/).count()) === 0, `${label}: typing a town clears the Near me message`);
-    await tp2.getByRole("dialog").locator("form button[type=submit]").first().click();
+    await tp2.locator("#calendar-search form button[type=submit]").first().click();
     await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().waitFor({ timeout: 15000 }).catch(() => {});
     check(asked === "Cynthiana, KY", `${label}: a stray space before the comma is cleaned up (${asked})`);
     check(await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().isVisible(), `${label}: Cynthiana, KY shows the local calendar`);
@@ -468,14 +450,21 @@ try {
     const mainCtx = await browser.newContext({ ...vp });
     const mainPage = await mainCtx.newPage();
     await mainPage.goto(CALENDAR, { waitUntil: "networkidle" });
-    const preview = mainPage.getByRole("region", { name: "Map preview" });
-    check(await preview.isVisible(), `${label}: a small map shows on the main screen`);
+    // One screen: the town box, a sideways row of games, then the conventions.
+    check(await mainPage.locator("#calendar-search #location-search").isVisible(), `${label}: the town box sits on the main screen`);
+    const games = mainPage.getByRole("list", { name: "Games, swipe for more" });
+    check((await games.locator("li").count()) >= 2, `${label}: the sideways game row shows on the main screen`);
+    check((await mainPage.getByRole("region", { name: "Map preview" }).count()) === 0, `${label}: the map lives in its own panel now`);
+    await mainPage.getByRole("button", { name: /^See (all of today|the whole week)$/ }).click();
+    const listPanel = mainPage.getByRole("dialog", { name: /^(Today|This week)$/ });
+    check((await listPanel.locator("h3").count()) >= 5, `${label}: See the whole week opens the full list in a panel`);
+    await closePanel(mainPage);
     const row = mainPage.getByRole("list", { name: "Conventions, swipe for more" });
     check(await row.isVisible(), `${label}: the convention swipe row shows on the main screen`);
     check(/CONington 2027/.test((await row.locator("li").first().locator("img").getAttribute("alt")) ?? ""), `${label}: CONington 2027 is the first convention card, shown as its banner art`);
     await mainPage.screenshot({ path: `${OUT}/${label}-main-map-cons.png` });
-    await mainPage.getByRole("button", { name: "Open the map" }).click();
-    check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: tapping the small map opens the full map`);
+    await hubButton(mainPage, "Map").click();
+    check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: the Map button opens the full map`);
     await closePanel(mainPage);
     await mainPage.getByRole("button", { name: /^See all \d+ conventions$/ }).click();
     check(await mainPage.getByRole("dialog", { name: "Conventions" }).isVisible(), `${label}: See all opens the conventions panel`);

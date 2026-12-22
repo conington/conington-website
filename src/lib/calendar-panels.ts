@@ -15,7 +15,8 @@ export type CalendarPanelName =
   | "myweek"
   | "conventions"
   | "add"
-  | "quiz";
+  | "quiz"
+  | "list";
 
 const PANEL_EVENT = "conington:calendar-panel";
 

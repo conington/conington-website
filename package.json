@@ -11,6 +11,7 @@
     "ui-check": "node scripts/gaming-calendar-ui-check.mjs"
   },
   "dependencies": {
+    "@bluehive/zipcodes": "^9.0.0",
     "@upstash/redis": "^1.39.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.8.2",

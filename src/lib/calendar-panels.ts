@@ -16,7 +16,8 @@ export type CalendarPanelName =
   | "conventions"
   | "add"
   | "metros"
-  | "list";
+  | "list"
+  | "app";
 
 const PANEL_EVENT = "conington:calendar-panel";
 

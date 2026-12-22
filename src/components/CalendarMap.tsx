@@ -56,12 +56,15 @@ export function CalendarMap({
   origin,
   onVisibleChange,
   className = "h-[60vh] min-h-[320px]",
+  caption = true,
 }: {
   listings: Listing[];
   origin: { lat: number; lng: number } | null;
   /** Called with the ids of the listings inside the map's view after each pan or zoom. */
   onVisibleChange?: (ids: string[]) => void;
   className?: string;
+  /** False for the small preview map, which opens the full one when tapped. */
+  caption?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
@@ -194,10 +197,12 @@ export function CalendarMap({
         aria-label="Map of game nights and stores"
         className={`relative z-0 w-full border-2 border-paper ${className}`}
       />
+      {caption && (
       <p className="mt-2 font-mono text-xs text-paper/60">
         {pinned} {pinned === 1 ? "listing" : "listings"} on the map. Tap a pin for details. On a phone, tap the map once to move it.
         {pinned < listings.length && ` ${listings.length - pinned} more have no exact address yet.`}
       </p>
+      )}
     </div>
   );
 }

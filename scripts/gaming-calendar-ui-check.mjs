@@ -434,6 +434,23 @@ try {
     await spPage.getByRole("button", { name: /^filters/i }).first().click();
     check((await spPage.getByRole("button", { name: "Kids and families", pressed: true }).count()) > 0, `${label}: a kids=1 link opens with Kids and families on`);
     await spCtx.close();
+    // The main screen keeps a small map and the swipe row of conventions.
+    const mainCtx = await browser.newContext({ ...vp });
+    const mainPage = await mainCtx.newPage();
+    await mainPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    const preview = mainPage.getByRole("region", { name: "Map preview" });
+    check(await preview.isVisible(), `${label}: a small map shows on the main screen`);
+    const row = mainPage.getByRole("list", { name: "Conventions, swipe for more" });
+    check(await row.isVisible(), `${label}: the convention swipe row shows on the main screen`);
+    check(/CONington 2027/.test((await row.locator("li").first().textContent()) ?? ""), `${label}: CONington 2027 is the first convention card`);
+    await mainPage.screenshot({ path: `${OUT}/${label}-main-map-cons.png` });
+    await mainPage.getByRole("button", { name: "Open the map" }).click();
+    check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: tapping the small map opens the full map`);
+    await closePanel(mainPage);
+    await mainPage.getByRole("button", { name: /^See all \d+ conventions$/ }).click();
+    check(await mainPage.getByRole("dialog", { name: "Conventions" }).isVisible(), `${label}: See all opens the conventions panel`);
+    await mainCtx.close();
+
     // Card buttons never sit on top of the card's own text (convention cards).
     const ovCtx = await browser.newContext({ ...vp });
     const ovPage = await ovCtx.newPage();

@@ -596,6 +596,39 @@ export function GamingSearchExperience({
                 initial={initial}
                 allListings={localListings}
                 covered={isLocal}
+                afterMap={
+                  isLocal && localConventions.length > 0 ? (
+                    <section aria-label="Conventions" className="mt-8">
+                      <h2 className="font-display mb-3 text-xl tracking-[0.15em] text-paper uppercase sm:text-2xl">
+                        Conventions
+                      </h2>
+                      {/* One swipe row, CONington's own con first; See all opens the full list. */}
+                      <ul
+                        aria-label="Conventions, swipe for more"
+                        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0"
+                      >
+                        {[...localConventions.filter((l) => l.coningtonHosted), ...localConventions.filter((l) => !l.coningtonHosted)].map(
+                          (listing) => (
+                            <ConventionSlide key={listing.id} listing={listing} />
+                          ),
+                        )}
+                      </ul>
+                      {localConventions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAllConventions(true);
+                            setPanel("conventions");
+                          }}
+                          aria-haspopup="dialog"
+                          className="font-display mt-2 min-h-12 border-b-2 border-paper/60 text-base tracking-widest text-paper uppercase hover:border-paper"
+                        >
+                          See all {localConventions.length} conventions
+                        </button>
+                      )}
+                    </section>
+                  ) : null
+                }
               />
             </div>
 
@@ -712,19 +745,18 @@ function ConventionSlide({ listing }: { listing: Listing }) {
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
   if (listing.coningtonHosted) {
     return (
-      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col border-2 border-gold bg-paper p-4 text-ink">
-        <p className="font-display text-sm tracking-[0.2em] text-ink/70 uppercase">Our convention</p>
-        <a href={listing.link} {...linkProps} className="font-display mt-1 text-3xl leading-none tracking-wide uppercase hover:underline">
+      <li className="torn-flyer flex w-[82%] max-w-80 shrink-0 snap-start flex-col bg-paper px-4 pt-5 pb-6 text-ink">
+        <a href={listing.link} {...linkProps} className="font-blackletter text-4xl leading-none hover:underline">
           {listing.name}
         </a>
-        <p className="mt-1 text-sm text-ink/70">
+        <p className="font-display mt-1 text-lg leading-tight tracking-[0.12em] uppercase">
           {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
         </p>
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           <a
             href={listing.link}
             {...linkProps}
-            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-ink hover:bg-ink hover:text-paper"
+            className="font-display inline-flex min-h-12 rotate-2 items-center justify-center border-2 border-ink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:rotate-0"
           >
             Be first to know
           </a>

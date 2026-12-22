@@ -221,13 +221,14 @@ export function GamingSearchExperience({
     const local = computeIsLocal(coords, radius, loc);
     setIsLocal(local);
     setLoading(false);
-    if (scrollToResults) showResults(local);
+    if (scrollToResults) showResults(local, id);
   }
 
   // After a search from the panel, go to what it found. Waits for the
   // panel's history entry to close, or the browser puts the old scroll back.
-  function showResults(local: boolean) {
+  function showResults(local: boolean, id: number) {
     setTimeout(() => {
+      if (id !== requestId.current) return;
       document
         .getElementById(local ? "calendar-results" : "calendar-uncovered")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -267,7 +268,7 @@ export function GamingSearchExperience({
         setJustUpdated(true);
         setLocating(false);
         setPanel(null);
-        showResults(local);
+        showResults(local, id);
       },
       (err) => {
         if (id !== requestId.current) return;
@@ -713,7 +714,7 @@ export function GamingSearchExperience({
                     setLocationInput(nearestArea.city);
                     setSubmitted(nearestArea.city);
                     setJustUpdated(true);
-                    runSearch(nearestArea.city, radiusMiles);
+                    runSearch(nearestArea.city, radiusMiles, true);
                   }}
                   className="cut-corners font-display border-4 border-pink bg-pink px-5 py-2 text-sm tracking-widest text-paper uppercase hover:bg-ink hover:text-pink"
                 >

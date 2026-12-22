@@ -20,7 +20,11 @@ async function nominatimSearch(url: string): Promise<{ lat: string; lon: string 
 }
 
 export async function GET(req: NextRequest) {
-  const location = req.nextUrl.searchParams.get("location")?.trim();
+  const location = req.nextUrl.searchParams
+    .get("location")
+    ?.trim()
+    .replace(/\s+,/g, ",")
+    .replace(/\s{2,}/g, " ");
   if (!location) {
     return NextResponse.json({ error: "Missing location" }, { status: 400 });
   }
@@ -34,7 +38,7 @@ export async function GET(req: NextRequest) {
     const zipMatch = location.match(/^(\d{5})(-\d{4})?$/);
     const url = zipMatch
       ? `https://nominatim.openstreetmap.org/search?format=json&limit=1&postalcode=${zipMatch[1]}&country=us`
-      : `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(location)}`;
+      : `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(location)}`;
 
     const data = await nominatimSearch(url);
     if (!data?.[0]) {

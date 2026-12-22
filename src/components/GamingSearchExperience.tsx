@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import Image from "next/image";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { CalendarPanel } from "@/components/CalendarPanel";
-import { useCalendarPanel } from "@/lib/calendar-panels";
+import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
 import { useSavedListings } from "@/lib/calendar-saved";
@@ -12,6 +13,11 @@ import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 import { COVERED_AREAS } from "@/lib/covered-areas";
 
 const DEFAULT_LOCATION = "Covington, KY";
+// The metro areas we research by hand, one tap each from the Metro areas
+// button in the dragon menu. Covington and Cincinnati share one pick: they're across the river.
+const METROS = COVERED_AREAS.filter((a) => a.slug !== "cincinnati")
+  .map((a) => ({ ...a, label: a.slug === "covington" ? "Cincinnati / NKY" : a.city.replace(/, [A-Z]{2}$/, "") }))
+  .sort((a, b) => (a.slug === "covington" ? -1 : b.slug === "covington" ? 1 : a.label.localeCompare(b.label)));
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
 const NEAREST_AREA_MAX_MILES = 300;
@@ -179,6 +185,17 @@ export function GamingSearchExperience({
   // The conventions panel opens on the full list; the swipe row is the short view.
   const [showAllConventions, setShowAllConventions] = useState(true);
   const [panel, setPanel] = useCalendarPanel(isLocal ? SEARCH_PANELS : UNCOVERED_PANELS);
+  // The town box is on the main screen now; anything that asks for the
+  // search (Change area, old links) closes panels and puts the cursor there.
+  useEffect(() => {
+    if (panel !== "search") return;
+    openCalendarPanel(null);
+    setTimeout(() => {
+      const input = document.getElementById("location-search") as HTMLInputElement | null;
+      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+      input?.focus({ preventScroll: true });
+    }, 350);
+  }, [panel]);
   useEffect(() => {
     const open = () => setShowAllConventions(true);
     window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
@@ -190,7 +207,7 @@ export function GamingSearchExperience({
 
   const now = new Date(nowIso);
 
-  async function runSearch(loc: string, radius: number) {
+  async function runSearch(loc: string, radius: number, scrollToResults = false) {
     const id = ++requestId.current;
     setLocating(false);
     setLoading(true);
@@ -217,8 +234,21 @@ export function GamingSearchExperience({
     // automatically as soon as its listings are added, with no per-city
     // code changes. Only counts listings with real coordinates -- the
     // handful without one (e.g. "Location TBD") don't count as "nearby."
-    setIsLocal(computeIsLocal(coords, radius, loc));
+    const local = computeIsLocal(coords, radius, loc);
+    setIsLocal(local);
     setLoading(false);
+    if (scrollToResults) showResults(local, id);
+  }
+
+  // After a search from the panel, go to what it found. Waits for the
+  // panel's history entry to close, or the browser puts the old scroll back.
+  function showResults(local: boolean, id: number) {
+    setTimeout(() => {
+      if (id !== requestId.current) return;
+      document
+        .getElementById(local ? "calendar-results" : "calendar-uncovered")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 350);
   }
 
   function computeIsLocal(
@@ -227,6 +257,47 @@ export function GamingSearchExperience({
     loc: string,
   ): boolean {
     return coords ? listingsNear(localListings, coords, radius) : isLocalByKeyword(loc);
+  }
+
+  // The major-city list under the town box: closes on a tap outside or Escape.
+  const [cityListOpen, setCityListOpen] = useState(false);
+  const cityBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!cityListOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!cityBoxRef.current?.contains(e.target as Node)) setCityListOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCityListOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [cityListOpen]);
+
+  // One tap on a metro area searches it straight away, with no lookup.
+  function pickMetro(area: (typeof METROS)[number]) {
+    const id = ++requestId.current;
+    setNearMeError(null);
+    setLocating(false);
+    setLoading(false);
+    const coords = { lat: area.lat, lng: area.lng };
+    setGeo(coords);
+    setLocationInput(area.city);
+    setSubmitted(area.city);
+    updateCalendarUrl(
+      area.city === DEFAULT_LOCATION
+        ? { loc: null, lat: null, lng: null }
+        : { loc: area.city, lat: area.lat.toFixed(4), lng: area.lng.toFixed(4) },
+    );
+    const local = computeIsLocal(coords, radiusMiles, area.city);
+    setIsLocal(local);
+    setJustUpdated(true);
+    setPanel(null);
+    showResults(local, id);
   }
 
   // Uses the phone's own location instead of a typed town. Nothing is sent
@@ -249,14 +320,20 @@ export function GamingSearchExperience({
         updateCalendarUrl({ loc: null, lat: null, lng: null });
         setLocationInput("");
         setSubmitted(NEAR_ME_LABEL);
-        setIsLocal(computeIsLocal(coords, radiusMiles, ""));
+        const local = computeIsLocal(coords, radiusMiles, "");
+        setIsLocal(local);
         setJustUpdated(true);
         setLocating(false);
         setPanel(null);
+        showResults(local, id);
       },
-      () => {
+      (err) => {
         if (id !== requestId.current) return;
-        setNearMeError("Couldn't get your location. Type a town or ZIP instead.");
+        setNearMeError(
+          err.code === err.PERMISSION_DENIED
+            ? "Location is turned off for this site, so Near me can't work. Type a town or ZIP above and tap Search."
+            : "Couldn't get your location. Type a town or ZIP above and tap Search.",
+        );
         setLocating(false);
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 },
@@ -265,14 +342,16 @@ export function GamingSearchExperience({
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = locationInput.trim();
+    // "Cynthiana , KY" -> "Cynthiana, KY": stray spaces confuse the lookup.
+    const trimmed = locationInput.trim().replace(/\s+,/g, ",").replace(/,(?=\S)/g, ", ").replace(/\s{2,}/g, " ");
     if (!trimmed) return;
+    setCityListOpen(false);
+    setNearMeError(null);
     const corrected = correctCityTypo(trimmed);
     setLocationInput(corrected);
     setSubmitted(corrected);
     setJustUpdated(true);
-    runSearch(corrected, radiusMiles);
-    setPanel(null);
+    runSearch(corrected, radiusMiles, true);
   }
 
   function handleReset() {
@@ -382,28 +461,68 @@ export function GamingSearchExperience({
   return (
     <DistanceOriginContext.Provider value={geo}>
     <div>
-      {/* Where to look lives in a panel; the line below says what is showing. */}
-      <CalendarPanel open={panel === "search"} title="Find games near you" onClose={() => setPanel(null)}>
-      <div>
+      {/* Where to look sits right on the main screen, under the dragon. */}
+      <section id="calendar-search" aria-label="Find games near you" className="mt-6 scroll-mt-4">
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
         >
-          <div className="flex-1">
+          <div ref={cityBoxRef} className="relative flex-1">
             <label
               htmlFor="location-search"
               className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
-              Location
+              Find games near
             </label>
             <input
               id="location-search"
               type="text"
               value={locationInput}
-              onChange={(e) => setLocationInput(e.target.value)}
+              onChange={(e) => {
+                setLocationInput(e.target.value);
+                setNearMeError(null);
+                setCityListOpen(false);
+              }}
               placeholder="Enter a city, state, or ZIP code..."
-              className="cut-corners w-full border-2 border-paper/60 bg-ink px-4 py-3 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners w-full border-2 border-paper/60 bg-ink py-3 pr-14 pl-4 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
             />
+            {/* Type any town or ZIP, or open the arrow to pick a major city. */}
+            <button
+              type="button"
+              onClick={() => setCityListOpen((o) => !o)}
+              aria-expanded={cityListOpen}
+              aria-controls="city-list"
+              aria-label="Pick a major city"
+              className="absolute right-1 bottom-1 flex h-11 w-11 items-center justify-center text-paper hover:text-pink"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <path d={cityListOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+              </svg>
+            </button>
+            {cityListOpen && (
+              <ul
+                id="city-list"
+                aria-label="Major cities"
+                className="absolute top-full right-0 left-0 z-30 mt-1 max-h-80 overflow-y-auto border-2 border-paper/60 bg-ink shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              >
+                {METROS.map((area) => (
+                  <li key={area.slug}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCityListOpen(false);
+                        pickMetro(area);
+                      }}
+                      className={`font-display block min-h-12 w-full px-4 text-left text-base tracking-widest uppercase transition-colors hover:bg-paper hover:text-ink ${
+                        submitted === area.city ? "text-pink" : "text-paper"
+                      }`}
+                    >
+                      {area.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
@@ -461,8 +580,27 @@ export function GamingSearchExperience({
             {nearMeError}
           </p>
         )}
-      </div>
-
+      </section>
+      <CalendarPanel open={panel === "metros"} title="Metro areas" onClose={() => setPanel(null)}>
+        <p className="mb-4 text-sm text-paper/70">
+          Every listing in these areas is found and checked by hand. Tap one to see its games.
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {METROS.map((area) => (
+            <li key={area.slug}>
+              <button
+                type="button"
+                onClick={() => pickMetro(area)}
+                aria-pressed={submitted === area.city}
+                className={`font-display min-h-12 w-full border-2 px-4 text-left text-lg tracking-widest uppercase transition-colors ${
+                  submitted === area.city ? "border-paper bg-paper text-ink" : "border-paper/40 text-paper hover:border-paper"
+                }`}
+              >
+                {area.label}
+              </button>
+            </li>
+          ))}
+        </ul>
       </CalendarPanel>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -471,20 +609,21 @@ export function GamingSearchExperience({
             justUpdated && !loading ? "text-pink" : "text-paper/70"
           }`}
         >
+          {loading && (
+            <Image
+              src="/dragon-pin.png"
+              alt=""
+              width={96}
+              height={96}
+              className="mr-2 inline-block h-7 w-7 align-middle motion-safe:animate-bounce"
+            />
+          )}
           {loading
-            ? `Searching near ${submitted}...`
+            ? `The dragon is searching near ${submitted}...`
             : isLocal
               ? `Within ${radiusMiles} miles of ${submitted}`
               : `No listings yet near ${submitted}.`}
         </p>
-        <button
-          type="button"
-          onClick={() => setPanel("search")}
-          aria-haspopup="dialog"
-          className="font-display min-h-11 border-2 border-paper/60 px-3.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
-        >
-          Change area
-        </button>
         <button
           type="button"
           onClick={shareSearch}
@@ -637,7 +776,7 @@ export function GamingSearchExperience({
             </p>
         </div>
         <CalendarPanel
-          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters" || panel === "quiz")}
+          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters")}
           title="Not covered yet"
           onClose={() => setPanel(null)}
         >
@@ -647,14 +786,15 @@ export function GamingSearchExperience({
           </p>
           <button
             type="button"
-            onClick={() => setPanel("search")}
+            onClick={() => openCalendarPanel("search")}
             className="font-display mt-4 min-h-12 border-2 border-paper px-4 text-base tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
           >
             Change area
           </button>
         </CalendarPanel>
         {!isLocal && (
-          <div className="cut-corners border-4 border-paper/30 bg-paper/5 p-8 text-center">
+          <div id="calendar-uncovered" className="cut-corners scroll-mt-4 border-4 border-paper/30 bg-paper/5 p-8 text-center">
+            <Image src="/dragon-guide.png" alt="" width={320} height={320} className="mx-auto mb-3 h-auto w-24" />
             <p className="font-display text-2xl tracking-wide text-paper uppercase">
               Data Not Available Yet
             </p>
@@ -679,7 +819,7 @@ export function GamingSearchExperience({
                     setLocationInput(nearestArea.city);
                     setSubmitted(nearestArea.city);
                     setJustUpdated(true);
-                    runSearch(nearestArea.city, radiusMiles);
+                    runSearch(nearestArea.city, radiusMiles, true);
                   }}
                   className="cut-corners font-display border-4 border-pink bg-pink px-5 py-2 text-sm tracking-widest text-paper uppercase hover:bg-ink hover:text-pink"
                 >
@@ -703,10 +843,10 @@ export function GamingSearchExperience({
 }
 
 /** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
-const SEARCH_PANELS = ["search", "conventions"] as const;
+const SEARCH_PANELS = ["search", "conventions", "metros"] as const;
 // Outside the areas we cover, Map, Month and Filters say so instead of
 // showing the last area's games.
-const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "quiz"] as const;
+const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "metros"] as const;
 
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -743,23 +883,51 @@ function SlideSave({ listing, dark }: { listing: Listing; dark: boolean }) {
 function ConventionSlide({ listing }: { listing: Listing }) {
   const external = !listing.link.startsWith("/");
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
-  if (listing.coningtonHosted) {
+  // The 2027 banner art says October 8-10, 2027, so only that listing uses it.
+  if (listing.coningtonHosted && listing.id === "conington-2027") {
     return (
-      <li className="torn-flyer flex w-[82%] max-w-80 shrink-0 snap-start flex-col bg-paper px-4 pt-5 pb-6 text-ink">
-        <a href={listing.link} {...linkProps} className="font-blackletter text-4xl leading-none hover:underline">
-          {listing.name}
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col gap-2">
+        {/* CONington's own banner art, the same image the page used before. */}
+        <a
+          href={listing.link}
+          {...linkProps}
+          className="promo-banner relative block overflow-hidden border-2 border-[#39ff14] shadow-[0_0_12px_#39ff14]"
+        >
+          <Image
+            src="/community-events/conington-2027-banner.png"
+            alt={`${listing.name}: Indie Tabletop Gaming Convention, ${listing.schedule.split(" -- ")[0]}, ${listing.city}. Where all are welcome at our tables.`}
+            width={1560}
+            height={878}
+            sizes="320px"
+            className="h-auto w-full"
+          />
+          {/* Hides the old Kickstarter line baked into the art. */}
+          <span className="ks-cover" aria-hidden="true" />
         </a>
-        <p className="font-display mt-1 text-lg leading-tight tracking-[0.12em] uppercase">
-          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
-        </p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+        <div className="flex flex-wrap gap-2">
           <a
             href={listing.link}
             {...linkProps}
-            className="font-display inline-flex min-h-12 rotate-2 items-center justify-center border-2 border-ink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:rotate-0"
+            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-paper hover:bg-paper"
           >
             Be first to know
           </a>
+          <SlideSave listing={listing} dark />
+        </div>
+      </li>
+    );
+  }
+  if (listing.coningtonHosted) {
+    return (
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col border-2 border-gold bg-paper p-4 text-ink">
+        <p className="font-display text-sm tracking-[0.2em] text-ink/70 uppercase">Our convention</p>
+        <a href={listing.link} {...linkProps} className="font-display mt-1 text-3xl leading-none tracking-wide uppercase hover:underline">
+          {listing.name}
+        </a>
+        <p className="mt-1 text-sm text-ink/70">
+          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
+        </p>
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <SlideSave listing={listing} dark={false} />
         </div>
       </li>

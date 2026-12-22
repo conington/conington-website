@@ -220,8 +220,10 @@ function distinctWords(text: string): string[] {
  * listing (a word from its name or venue, like "STGA" or "Scottdale").
  * Another night the group posts on the same weekday still comes through.
  */
-export function setDayCovers(roots: Listing[], start: string, summary: string): boolean {
-  const title = new Set(distinctWords(summary));
+export function setDayCovers(roots: Listing[], start: string, summary: string, groupName = ""): boolean {
+  // The group's own name is in many of its titles, so it never ties an event to one night.
+  const groupWords = new Set(distinctWords(groupName));
+  const title = new Set(distinctWords(summary).filter((w) => !groupWords.has(w)));
   const ymd = easternDay(start);
   const weekday = WEEKDAYS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
   const nth = Math.ceil(Number(ymd.slice(8, 10)) / 7);
@@ -249,7 +251,7 @@ export function meetupEventsToListings(
 ): { items: Listing[]; complete: boolean } {
   const upcoming = events
     .filter((e) => !e.cancelled && inWindow(e.start, now))
-    .filter((e) => !setDayCovers(coveredBy, e.start, e.summary))
+    .filter((e) => !setDayCovers(coveredBy, e.start, e.summary, group.name))
     .filter((e) => {
       const id = e.url ? meetupEventId(e.url) : null;
       return !id || !knownEventIds.has(id);

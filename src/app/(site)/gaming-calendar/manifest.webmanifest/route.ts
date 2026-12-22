@@ -31,7 +31,7 @@ export function GET() {
     // Long-press the app icon for these (Android and installed PWAs).
     shortcuts: [
       { name: "Today", short_name: "Today", url: "/gaming-calendar?today=1#calendar", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
-      { name: "Map", short_name: "Map", url: "/gaming-calendar#calendar-map", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
+      { name: "Map", short_name: "Map", url: "/gaming-calendar?view=map", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
       { name: "My Week", short_name: "My Week", url: "/gaming-calendar?saved=1#calendar", icons: [{ src: `${icons}/icon-192.png`, sizes: "192x192" }] },
     ],
   };

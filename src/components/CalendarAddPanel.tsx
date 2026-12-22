@@ -21,7 +21,7 @@ export function CalendarAddPanel({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
   return (
-    <CalendarPanel open={open === "add"} title="Add an event" onClose={() => setOpen(null)}>
+    <CalendarPanel keepMounted closeOnBackdrop={false} open={open === "add"} title="Add an event" onClose={() => setOpen(null)}>
       <p className="mb-4 text-sm text-paper/70">
         Running a game night, club, or convention near one of our cities? Tell us about it and we&rsquo;ll review and
         add it by hand. That keeps the list accurate and spam-free.

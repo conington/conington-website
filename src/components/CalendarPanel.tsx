@@ -8,6 +8,22 @@ import { createPortal } from "react-dom";
 // where you were on the calendar. Android's back button closes it too.
 
 let openCount = 0;
+// Each open panel adds one history entry. A panel closed by a button takes
+// its entry back a moment later; if another panel opens in the meantime
+// (one panel replacing another), the new one reuses that entry instead.
+let pendingBacks = 0;
+let backTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleBack() {
+  pendingBacks += 1;
+  if (backTimer) clearTimeout(backTimer);
+  backTimer = setTimeout(() => {
+    const steps = pendingBacks;
+    pendingBacks = 0;
+    backTimer = null;
+    if (steps > 0) window.history.go(-steps);
+  }, 0);
+}
+
 const noSubscribe = () => () => {};
 
 export function CalendarPanel({
@@ -18,6 +34,8 @@ export function CalendarPanel({
   layer = 0,
   footer,
   wide = false,
+  keepMounted = false,
+  closeOnBackdrop = true,
 }: {
   open: boolean;
   title: string;
@@ -28,6 +46,10 @@ export function CalendarPanel({
   footer?: ReactNode;
   /** Room for a month grid or map on wide screens. */
   wide?: boolean;
+  /** Keep the contents (a half-filled form) while the panel is closed. */
+  keepMounted?: boolean;
+  /** Off for forms, so a stray tap outside doesn't close them. */
+  closeOnBackdrop?: boolean;
 }) {
   const titleId = useId();
   // Panels render into document.body, which only exists after hydration.
@@ -44,10 +66,14 @@ export function CalendarPanel({
     openCount += 1;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus({ preventScroll: true });
-    // One history entry per panel, so the phone's back button closes it
-    // instead of leaving the page.
     const marker = `panel-${Math.random().toString(36).slice(2)}`;
-    window.history.pushState({ ...(window.history.state ?? {}), calendarPanel: marker }, "");
+    const state = { ...(window.history.state ?? {}), calendarPanel: marker };
+    if (pendingBacks > 0) {
+      pendingBacks -= 1;
+      window.history.replaceState(state, "");
+    } else {
+      window.history.pushState(state, "");
+    }
     let poppedOff = false;
     const onPop = () => {
       if (window.history.state?.calendarPanel === marker) return;
@@ -67,18 +93,18 @@ export function CalendarPanel({
       window.removeEventListener("keydown", onKey);
       openCount -= 1;
       if (openCount === 0) document.body.style.overflow = "";
-      // Closed by a button: take back the history entry it added.
-      if (!poppedOff && window.history.state?.calendarPanel === marker) window.history.back();
+      if (!poppedOff) scheduleBack();
       before?.focus?.({ preventScroll: true });
     };
   }, [open, layer, mounted]);
 
-  if (!open || !mounted) return null;
+  if (!mounted || (!open && !keepMounted)) return null;
   return createPortal(
     <div
+      hidden={!open}
       className={`fixed inset-0 flex items-end justify-center bg-ink/80 sm:items-center sm:p-6 ${layer ? "z-[70]" : "z-[60]"}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (closeOnBackdrop && event.target === event.currentTarget) onClose();
       }}
     >
       <div

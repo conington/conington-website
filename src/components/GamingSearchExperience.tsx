@@ -178,7 +178,7 @@ export function GamingSearchExperience({
   const [nearMeError, setNearMeError] = useState<string | null>(null);
   // The conventions panel opens on the full list; the swipe row is the short view.
   const [showAllConventions, setShowAllConventions] = useState(true);
-  const [panel, setPanel] = useCalendarPanel(SEARCH_PANELS);
+  const [panel, setPanel] = useCalendarPanel(isLocal ? SEARCH_PANELS : UNCOVERED_PANELS);
   useEffect(() => {
     const open = () => setShowAllConventions(true);
     window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
@@ -530,8 +530,15 @@ export function GamingSearchExperience({
         {/* Phones show the calendar and its buttons first and the conventions
             after it; wider screens keep conventions on top. */}
         <div hidden={!isLocal} className="flex flex-col">
-            {localConventions.length > 0 && (
-              <CalendarPanel open={panel === "conventions"} title="Conventions" onClose={() => setPanel(null)}>
+            <CalendarPanel open={panel === "conventions"} title="Conventions" onClose={() => setPanel(null)}>
+              {(!isLocal || localConventions.length === 0) && (
+                <p className="text-paper/70">
+                  {isLocal
+                    ? `No conventions within ${radiusMiles} miles of ${submitted} right now. Try a wider area.`
+                    : `We haven\u2019t researched ${submitted} yet, so there are no conventions to show.`}
+                </p>
+              )}
+              {isLocal && localConventions.length > 0 && (
               <div id="calendar-conventions">
                 {/* One swipe row, CONington's own con first, so the cons never
                     push the week's game nights down the page. See all opens
@@ -580,14 +587,15 @@ export function GamingSearchExperience({
                   </button>
                 )}
               </div>
-              </CalendarPanel>
-            )}
+              )}
+            </CalendarPanel>
 
             <div className="order-1 sm:order-2">
               <GamingDirectory
                 listings={storeAndCommunityListings}
                 initial={initial}
                 allListings={localListings}
+                covered={isLocal}
               />
             </div>
 
@@ -595,6 +603,23 @@ export function GamingSearchExperience({
               {lastUpdatedText}
             </p>
         </div>
+        <CalendarPanel
+          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters")}
+          title="Not covered yet"
+          onClose={() => setPanel(null)}
+        >
+          <p className="text-paper/70">
+            We haven&rsquo;t researched gaming listings for {submitted} yet
+            {nearestArea ? `. The closest area we cover is ${nearestArea.city}, about ${nearestArea.miles} miles away.` : "."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPanel("search")}
+            className="font-display mt-4 min-h-12 border-2 border-paper px-4 text-base tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+          >
+            Change area
+          </button>
+        </CalendarPanel>
         {!isLocal && (
           <div className="cut-corners border-4 border-paper/30 bg-paper/5 p-8 text-center">
             <p className="font-display text-2xl tracking-wide text-paper uppercase">
@@ -646,6 +671,9 @@ export function GamingSearchExperience({
 
 /** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
 const SEARCH_PANELS = ["search", "conventions"] as const;
+// Outside the areas we cover, Map, Month and Filters say so instead of
+// showing the last area's games.
+const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters"] as const;
 
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);

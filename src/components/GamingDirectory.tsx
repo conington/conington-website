@@ -57,6 +57,8 @@ type GamingDirectoryProps = {
   /** Everything on the page, conventions included, for the Saved list --
    *  saved listings show regardless of distance or filters. */
   allListings?: Listing[];
+  /** False while the search is on an area we don't cover yet. */
+  covered?: boolean;
 };
 
 // No "Conventions" option here -- conventions get their own always-visible
@@ -130,14 +132,19 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
   return Boolean(listing.days?.includes(day));
 }
 
-export function GamingDirectory({ listings, initial = {}, allListings }: GamingDirectoryProps) {
+export function GamingDirectory({ listings, initial = {}, allListings, covered = true }: GamingDirectoryProps) {
   // Map, Month, Filters and My Week open as panels over the calendar. A
   // shared ?view=month or ?saved=1 link opens that panel.
+  // An area we don't cover yet only keeps My Week (it's this device's own list).
   const [panel, setPanel] = useCalendarPanel(
-    DIRECTORY_PANELS,
+    covered ? DIRECTORY_PANELS : MY_WEEK_ONLY,
     initial.savedOnly ? "myweek" : initial.view === "month" ? "month" : initial.view === "map" ? "map" : null,
   );
   const view = panel === "month" ? "month" : "week";
+  // Old links and app shortcuts pointed at #calendar-map; that opens the map panel now.
+  useEffect(() => {
+    if (covered && window.location.hash === "#calendar-map") openCalendarPanel("map");
+  }, [covered]);
   const [mapIds, setMapIds] = useState<string[] | null>(null);
   const [mapListOpen, setMapListOpen] = useState(false);
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
@@ -938,6 +945,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 }
 
 const DIRECTORY_PANELS = ["filters", "map", "month", "myweek"] as const;
+const MY_WEEK_ONLY = ["myweek"] as const;
 
 const ONGOING_PHONE_LIMIT = 5;
 

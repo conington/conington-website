@@ -239,6 +239,12 @@ try {
     } else {
       skip(`${label}: closest covered area (not on the page yet)`);
     }
+    await openPanel(fp, "Month");
+    check((await fp.getByRole("dialog", { name: "Not covered yet" }).count()) === 1, `${label}: Month in an uncovered area says it isn't covered, not the last area's games`);
+    await closePanel(fp);
+    await openPanel(fp, "Conventions");
+    check((await fp.getByRole("dialog", { name: "Conventions" }).getByText(/haven.t researched/i).count()) === 1, `${label}: Conventions in an uncovered area says so`);
+    await closePanel(fp);
     await fp.screenshot({ path: `${OUT}/${label}-uncovered.png` });
     await far.close();
 
@@ -703,6 +709,12 @@ try {
     check(!(await splash.isVisible()), `${label}: the dragon screen fades to the calendar`);
     await fr.reload({ waitUntil: "domcontentloaded" });
     check(!(await splash.isVisible()), `${label}: the dragon screen shows only once per visit`);
+    // Back to the calendar through a site link: still not again.
+    await fr.goto(`${BASE}/code-of-conduct`, { waitUntil: "networkidle" });
+    await fr.evaluate(() => document.querySelector('a[href="/gaming-calendar"]')?.click());
+    await fr.waitForURL(/\/gaming-calendar$/);
+    await fr.waitForTimeout(300);
+    check(!(await fr.locator("#calendar-splash").isVisible()), `${label}: coming back through a site link skips the dragon screen`);
     await fresh.close();
 
     // Offline, once the app manifest and service worker are in.

@@ -756,22 +756,33 @@ function ConventionSlide({ listing }: { listing: Listing }) {
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
   if (listing.coningtonHosted) {
     return (
-      <li className="torn-flyer flex w-[82%] max-w-80 shrink-0 snap-start flex-col bg-paper px-4 pt-5 pb-6 text-ink">
-        <a href={listing.link} {...linkProps} className="font-blackletter text-4xl leading-none hover:underline">
-          {listing.name}
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col gap-2">
+        {/* CONington's own banner art, the same image the page used before. */}
+        <a
+          href={listing.link}
+          {...linkProps}
+          className="promo-banner relative block overflow-hidden border-2 border-gold"
+        >
+          <Image
+            src="/community-events/conington-2027-banner.png"
+            alt={`${listing.name}: Indie Tabletop Gaming Convention, ${listing.schedule.split(" -- ")[0]}, ${listing.city}. Where all are welcome at our tables.`}
+            width={1560}
+            height={878}
+            sizes="320px"
+            className="h-auto w-full"
+          />
+          {/* Hides the old Kickstarter line baked into the art. */}
+          <span className="ks-cover" aria-hidden="true" />
         </a>
-        <p className="font-display mt-1 text-lg leading-tight tracking-[0.12em] uppercase">
-          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
-        </p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+        <div className="flex flex-wrap gap-2">
           <a
             href={listing.link}
             {...linkProps}
-            className="font-display inline-flex min-h-12 rotate-2 items-center justify-center border-2 border-ink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:rotate-0"
+            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-paper hover:bg-paper"
           >
             Be first to know
           </a>
-          <SlideSave listing={listing} dark={false} />
+          <SlideSave listing={listing} dark />
         </div>
       </li>
     );

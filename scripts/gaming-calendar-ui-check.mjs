@@ -442,7 +442,7 @@ try {
     check(await preview.isVisible(), `${label}: a small map shows on the main screen`);
     const row = mainPage.getByRole("list", { name: "Conventions, swipe for more" });
     check(await row.isVisible(), `${label}: the convention swipe row shows on the main screen`);
-    check(/CONington 2027/.test((await row.locator("li").first().textContent()) ?? ""), `${label}: CONington 2027 is the first convention card`);
+    check(/CONington 2027/.test((await row.locator("li").first().locator("img").getAttribute("alt")) ?? ""), `${label}: CONington 2027 is the first convention card, shown as its banner art`);
     await mainPage.screenshot({ path: `${OUT}/${label}-main-map-cons.png` });
     await mainPage.getByRole("button", { name: "Open the map" }).click();
     check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: tapping the small map opens the full map`);

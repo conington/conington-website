@@ -167,9 +167,9 @@ export function CalendarMap({
         L.marker([origin.lat, origin.lng], {
           icon: L.divIcon({
             className: "calendar-dragon-pin",
-            html: '<img src="/dragon-pin.png" alt="" width="40" height="40">',
-            iconSize: [40, 40],
-            iconAnchor: [20, 36],
+            html: '<img src="/dragon-pin.png" alt="" width="36" height="36">',
+            iconSize: [36, 36],
+            iconAnchor: [18, 32],
           }),
           keyboard: false,
           zIndexOffset: 1000,

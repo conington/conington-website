@@ -461,6 +461,14 @@ try {
     await mainPage.waitForTimeout(400);
     check((await mainPage.getByText("Within 50 miles of Louisville, KY").count()) > 0, `${label}: a metro pick searches that area in one tap`);
     check(/[?&]loc=Louisville/.test(mainPage.url()), `${label}: the metro pick goes in the link`);
+    // The town box also drops down a list of the major cities.
+    await mainPage.getByRole("button", { name: "Pick a major city" }).click();
+    const cityList = mainPage.getByRole("list", { name: "Major cities" });
+    check((await cityList.getByRole("button").count()) === 9, `${label}: the town box drops down the 9 major cities`);
+    await cityList.getByRole("button", { name: "Nashville", exact: true }).click();
+    await mainPage.waitForTimeout(400);
+    check((await mainPage.getByText("Within 50 miles of Nashville, TN").count()) > 0 && (await mainPage.inputValue("#location-search")) === "Nashville, TN", `${label}: picking a city from the town box fills it and searches`);
+    check((await cityList.count()) === 0, `${label}: the city list closes after a pick`);
     await openPanel(mainPage, "Metro areas");
     await metros.getByRole("button", { name: "Cincinnati / NKY", exact: true }).click();
     await mainPage.waitForTimeout(400);

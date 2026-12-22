@@ -2,8 +2,8 @@
 // at meetup.com/<group>/events/ical/, no login or API key). Only used for a
 // group whose listing has no set day ("see Meetup for upcoming dates"), so
 // thin cities get real dated events instead of a "check their calendar"
-// link. Groups that already have hand-written weekly or monthly listings
-// are left alone so the calendar never shows the same night twice.
+// link. Dates that a hand-written weekly or monthly listing of the same
+// group already covers are skipped so the calendar never shows a night twice.
 
 import { unstable_cache } from "next/cache";
 import type { Listing } from "@/data/gaming-listings";
@@ -171,10 +171,48 @@ export function meetupFeedTargets(listings: Listing[]): Map<string, Listing> {
   }
   const targets = new Map<string, Listing>();
   for (const [slug, roots] of rootsBySlug) {
-    if (curated.has(slug) || roots.length !== 1 || hasSetDay(roots[0])) continue;
-    targets.set(slug, roots[0]);
+    if (curated.has(slug)) continue;
+    const open = roots.filter((r) => !hasSetDay(r));
+    // A group with several listings (say, a store that hosts it plus its
+    // own monthly nights) is fed through its one venue-less "see Meetup"
+    // listing. The set-day nights keep their own listings and their dates
+    // are skipped in the feed (see setDayCovers).
+    const candidates = open.length > 1 ? open.filter((r) => !r.venue) : open;
+    if (candidates.length === 1) targets.set(slug, candidates[0]);
   }
   return targets;
+}
+
+/** Set-day listings that share each target's Meetup group. */
+export function setDayRoots(listings: Listing[]): Map<string, Listing[]> {
+  const out = new Map<string, Listing[]>();
+  for (const listing of listings) {
+    const slug = meetupGroupSlug(listing.link);
+    if (!slug || !hasSetDay(listing) || listing.date) continue;
+    out.set(slug, [...(out.get(slug) ?? []), listing]);
+  }
+  return out;
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+// UTC timestamps (ending in Z) become the Eastern day; venue-local times keep their own day.
+function easternDay(iso: string): string {
+  return iso.endsWith("Z")
+    ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+    : iso.slice(0, 10);
+}
+
+/** True when a hand-written weekly or monthly listing already covers this event's day. */
+export function setDayCovers(roots: Listing[], start: string): boolean {
+  const ymd = easternDay(start);
+  const weekday = WEEKDAYS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
+  const nth = Math.ceil(Number(ymd.slice(8, 10)) / 7);
+  return roots.some((r) => {
+    if (r.startsOn && ymd < r.startsOn) return false;
+    if (r.monthlyOn) return r.monthlyOn.day === weekday && r.monthlyOn.nth === nth;
+    return Boolean(r.days?.includes(weekday));
+  });
 }
 
 export type MeetupFeedResult = {
@@ -189,9 +227,11 @@ export function meetupEventsToListings(
   events: IcsEvent[],
   knownEventIds: Set<string>,
   now: number,
+  coveredBy: Listing[] = [],
 ): { items: Listing[]; complete: boolean } {
   const upcoming = events
     .filter((e) => !e.cancelled && inWindow(e.start, now))
+    .filter((e) => !setDayCovers(coveredBy, e.start))
     .filter((e) => {
       const id = e.url ? meetupEventId(e.url) : null;
       return !id || !knownEventIds.has(id);
@@ -233,11 +273,15 @@ export async function getMeetupFeedListings(listings: Listing[]): Promise<Meetup
       return id ? [id] : [];
     }),
   );
+  const setDays = setDayRoots(listings);
   const now = Date.now();
   const results = await Promise.all(
     [...targets].map(async ([slug, group]) => {
       const events = await fetchGroupIcs(slug);
-      return { group, ...meetupEventsToListings(group, slug, events, knownEventIds, now) };
+      return {
+        group,
+        ...meetupEventsToListings(group, slug, events, knownEventIds, now, setDays.get(slug) ?? []),
+      };
     }),
   );
   const coveredIds = new Set<string>();

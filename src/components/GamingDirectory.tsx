@@ -1023,6 +1023,7 @@ function occursOnDate(listing: Listing, date: Date): boolean {
     );
     return occurrence ? isSameLocalDay(occurrence, date) : false;
   }
+  if (listing.startsOn && dayString(date) < listing.startsOn) return false;
   if (listing.days) return listing.days.includes(DAYS[date.getDay()]);
   return false;
 }

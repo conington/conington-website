@@ -56,6 +56,9 @@ export type Listing = {
    *  not set. Used to drop a convention off the list once it's over, so a
    *  past event doesn't sit there stale until someone edits it out by hand. */
   endDate?: string;
+  /** YYYY-MM-DD first night of a weekly or monthly game that hasn't started
+   *  yet. Earlier days don't show it on the calendar. */
+  startsOn?: string;
   /** True for events CONington itself hosts/runs -- these sort first within
    *  any day so CONington's own programming never gets buried. */
   coningtonHosted?: boolean;
@@ -239,6 +242,48 @@ export const LISTINGS: Listing[] = [
     days: ["Sunday"],
     cost: "$15/person (first drink free)",
     link: "https://diceondraft.com/events/",
+    gameTypes: ["board"],
+    lat: 39.086011,
+    lng: -84.510143,
+  },
+  {
+    id: "dice-on-draft-mtg-mondays",
+    name: "Dice on Draft -- Magic: The Gathering Mondays",
+    category: "store",
+    city: "Covington, KY",
+    venue: "20 E 5th St",
+    schedule: "Every Monday, 7-9 PM -- open play all night, Learn to Play on the 1st Monday, rotating draft and sealed",
+    days: ["Monday"],
+    cost: "Varies",
+    link: "https://www.meetup.com/dice-on-draft-events/events/",
+    gameTypes: ["card"],
+    lat: 39.086011,
+    lng: -84.510143,
+  },
+  {
+    id: "dice-on-draft-mahjong-tuesdays",
+    name: "Dice on Draft -- Happy Hour Mahjong",
+    category: "store",
+    city: "Covington, KY",
+    venue: "20 E 5th St",
+    schedule: "Every Tuesday, 6-8 PM -- RSVP through the event page",
+    days: ["Tuesday"],
+    cost: "Varies",
+    link: "https://www.meetup.com/dice-on-draft-events/events/",
+    gameTypes: ["board"],
+    lat: 39.086011,
+    lng: -84.510143,
+  },
+  {
+    id: "dice-on-draft-chess-tuesdays",
+    name: "Dice on Draft -- Evening Chess",
+    category: "store",
+    city: "Covington, KY",
+    venue: "20 E 5th St",
+    schedule: "Every Tuesday, 8-10 PM",
+    days: ["Tuesday"],
+    cost: "Varies",
+    link: "https://www.meetup.com/dice-on-draft-events/events/",
     gameTypes: ["board"],
     lat: 39.086011,
     lng: -84.510143,
@@ -1625,6 +1670,39 @@ export const LISTINGS: Listing[] = [
 
   // ---- Lexington, KY ----
   {
+    id: "tabletop-tavern-swade-tuesdays",
+    name: "Tabletop Tavern -- Savage Worlds Appalachian Horror",
+    category: "store",
+    city: "Lexington, KY",
+    venue: "436 Southland Dr",
+    schedule: "Every Tuesday, 5:30-9 PM -- Savage Worlds (SWADE) Appalachian Horror homebrew",
+    days: ["Tuesday"],
+    cost: "Free",
+    link: "https://www.facebook.com/p/Tabletop-Tavern-61568435997700/",
+    note: "Run by its GM at the store. Everything you need to play is provided. Sent in by the organizer; check the store page before you go.",
+    host: "Tabletop Tavern",
+    gameTypes: ["ttrpg"],
+    lat: 38.018759,
+    lng: -84.527979,
+  },
+  {
+    id: "maiden-city-swade-thursdays",
+    name: "Maiden City Gaming Club -- Savage Worlds Thursdays",
+    category: "store",
+    city: "Cynthiana, KY",
+    venue: "206 S Walnut St",
+    schedule: "Every Thursday, 6-10 PM, starting January 14, 2027 -- Savage Worlds (SWADE), genre picked by the table",
+    days: ["Thursday"],
+    startsOn: "2027-01-14",
+    cost: "Free",
+    link: "https://www.facebook.com/people/Maiden-City-Gaming-Club-LLC/61591403229329/",
+    note: "Everything you need to play is provided. Sent in by the organizer; check the store page before you go.",
+    host: "Maiden City Gaming Club",
+    gameTypes: ["ttrpg"],
+    lat: 38.388635,
+    lng: -84.295848,
+  },
+  {
     id: "rusty-scabbard",
     name: "The Rusty Scabbard",
     category: "store",
@@ -1681,6 +1759,22 @@ export const LISTINGS: Listing[] = [
     lng: -84.491518,
   },
 
+  {
+    id: "lexington-boardgame-enthusiasts-barnes-noble",
+    name: "The Boardgame Enthusiasts of Lexington -- Barnes & Noble Game Night",
+    category: "community",
+    city: "Lexington, KY",
+    venue: "Barnes & Noble, 1932 Pavilion Way",
+    schedule: "Every Thursday, 5:30-9 PM -- family friendly",
+    days: ["Thursday"],
+    cost: "Free",
+    link: "https://www.meetup.com/lexingtongames/events/",
+    host: "The Boardgame Enthusiasts of Lexington",
+    kidFriendly: true,
+    gameTypes: ["board", "card"],
+    lat: 38.021472,
+    lng: -84.417,
+  },
   // ---- Nashville, TN ----
   {
     id: "game-keep-hermitage",
@@ -1763,18 +1857,6 @@ export const LISTINGS: Listing[] = [
     gameTypes: ["card", "board", "miniatures"],
     lat: 36.079922,
     lng: -86.95228,
-  },
-  {
-    id: "greater-nashville-rpg-board-gamers",
-    name: "The Greater Nashville RPG and Board Gamers Group",
-    category: "community",
-    city: "Nashville, TN",
-    schedule: "RPG & board game meetups across venues (The Game Keep, The Next Level Games, Roll The Dice Games) -- see Meetup for current schedule",
-    cost: "Varies",
-    link: "https://www.meetup.com/dnd-49/events/",
-    gameTypes: ["ttrpg", "board"],
-    lat: 36.162277,
-    lng: -86.774298,
   },
   {
     id: "west-nashville-ttrpg",

@@ -50,6 +50,7 @@ function onDate(l: Listing, ymd: string): boolean {
     const end = easternDay(l.endDate ?? l.date);
     return ymd >= start && ymd <= (end < start ? start : end);
   }
+  if (l.startsOn && ymd < l.startsOn) return false;
   if (l.monthlyOn) return nthWeekdayMatches(ymd, l.monthlyOn);
   return Boolean(l.days?.includes(weekdayOf(ymd)));
 }

@@ -13,6 +13,11 @@ import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 import { COVERED_AREAS } from "@/lib/covered-areas";
 
 const DEFAULT_LOCATION = "Covington, KY";
+// The metro areas we research by hand, one tap each from the Metro areas
+// button in the dragon menu. Covington and Cincinnati share one pick: they're across the river.
+const METROS = COVERED_AREAS.filter((a) => a.slug !== "cincinnati")
+  .map((a) => ({ ...a, label: a.slug === "covington" ? "Cincinnati / NKY" : a.city.replace(/, [A-Z]{2}$/, "") }))
+  .sort((a, b) => (a.slug === "covington" ? -1 : b.slug === "covington" ? 1 : a.label.localeCompare(b.label)));
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
 const NEAREST_AREA_MAX_MILES = 300;
@@ -252,6 +257,28 @@ export function GamingSearchExperience({
     loc: string,
   ): boolean {
     return coords ? listingsNear(localListings, coords, radius) : isLocalByKeyword(loc);
+  }
+
+  // One tap on a metro area searches it straight away, with no lookup.
+  function pickMetro(area: (typeof METROS)[number]) {
+    const id = ++requestId.current;
+    setNearMeError(null);
+    setLocating(false);
+    setLoading(false);
+    const coords = { lat: area.lat, lng: area.lng };
+    setGeo(coords);
+    setLocationInput(area.city);
+    setSubmitted(area.city);
+    updateCalendarUrl(
+      area.city === DEFAULT_LOCATION
+        ? { loc: null, lat: null, lng: null }
+        : { loc: area.city, lat: area.lat.toFixed(4), lng: area.lng.toFixed(4) },
+    );
+    const local = computeIsLocal(coords, radiusMiles, area.city);
+    setIsLocal(local);
+    setJustUpdated(true);
+    setPanel(null);
+    showResults(local, id);
   }
 
   // Uses the phone's own location instead of a typed town. Nothing is sent
@@ -496,6 +523,27 @@ export function GamingSearchExperience({
           </p>
         )}
       </section>
+      <CalendarPanel open={panel === "metros"} title="Metro areas" onClose={() => setPanel(null)}>
+        <p className="mb-4 text-sm text-paper/70">
+          Every listing in these areas is found and checked by hand. Tap one to see its games.
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {METROS.map((area) => (
+            <li key={area.slug}>
+              <button
+                type="button"
+                onClick={() => pickMetro(area)}
+                aria-pressed={submitted === area.city}
+                className={`font-display min-h-12 w-full border-2 px-4 text-left text-lg tracking-widest uppercase transition-colors ${
+                  submitted === area.city ? "border-paper bg-paper text-ink" : "border-paper/40 text-paper hover:border-paper"
+                }`}
+              >
+                {area.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </CalendarPanel>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p
@@ -670,7 +718,7 @@ export function GamingSearchExperience({
             </p>
         </div>
         <CalendarPanel
-          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters" || panel === "quiz")}
+          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters")}
           title="Not covered yet"
           onClose={() => setPanel(null)}
         >
@@ -737,10 +785,10 @@ export function GamingSearchExperience({
 }
 
 /** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
-const SEARCH_PANELS = ["search", "conventions"] as const;
+const SEARCH_PANELS = ["search", "conventions", "metros"] as const;
 // Outside the areas we cover, Map, Month and Filters say so instead of
 // showing the last area's games.
-const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "quiz"] as const;
+const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "metros"] as const;
 
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);

@@ -9,7 +9,6 @@ import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
 import { CalendarPanel } from "@/components/CalendarPanel";
 import { openCalendarPanel, setMyWeekCount, useCalendarPanel } from "@/lib/calendar-panels";
-import { CalendarQuiz, markQuizDone, quizDone } from "@/components/CalendarQuiz";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
 import { DragonGuide, guideButtonClass, guideQuietButtonClass } from "@/components/DragonGuide";
@@ -148,30 +147,6 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
   useEffect(() => {
     if (covered && window.location.hash === "#calendar-map") openCalendarPanel("map");
   }, [covered]);
-  // First visit on this device: "Find me a game" opens once, unless the
-  // visitor came from a shared link (filters, a listing or a panel).
-  useEffect(() => {
-    if (!covered || quizDone()) return;
-    if (window.location.search || window.location.hash) return;
-    // Wait for the dragon screen to go, so the quiz isn't hidden behind it.
-    const splashShowing = () => {
-      const splash = document.getElementById("calendar-splash");
-      if (!splash) return false;
-      const style = getComputedStyle(splash);
-      return style.display !== "none" && style.visibility !== "hidden";
-    };
-    let waited = 0;
-    const timer = setInterval(() => {
-      waited += 200;
-      if (splashShowing() && waited < 6000) return;
-      clearInterval(timer);
-      markQuizDone();
-      openCalendarPanel("quiz");
-    }, 200);
-    return () => clearInterval(timer);
-    // Only on the first render: a later search must not pop it open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [mapIds, setMapIds] = useState<string[] | null>(null);
   const [mapListOpen, setMapListOpen] = useState(false);
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
@@ -577,26 +552,6 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
     <HostCountsContext.Provider value={hostCounts}>
     <div>
       <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
-
-      <CalendarQuiz
-        open={panel === "quiz"}
-        onClose={() => setPanel(null)}
-        onDone={(answers) => {
-          setCategory("all");
-          setGameType(answers.game);
-          setLarpType("all");
-          setDayFilter("all");
-          setTonightOnly(answers.when === "today");
-          setBeginnerOnly(answers.who === "new");
-          setKidsOnly(answers.who === "kids");
-          setPanel(null);
-          // After the panel's history entry is gone, or the browser would
-          // put the old scroll position back.
-          setTimeout(() => {
-            document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 300);
-        }}
-      />
 
       <CalendarPanel wide open={panel === "map"} title="Map" onClose={() => setPanel(null)}>
         <section id="calendar-map" aria-label="Map">
@@ -1122,7 +1077,7 @@ function GameRow({
   );
 }
 
-const DIRECTORY_PANELS = ["filters", "map", "month", "myweek", "quiz", "list"] as const;
+const DIRECTORY_PANELS = ["filters", "map", "month", "myweek", "list"] as const;
 const MY_WEEK_ONLY = ["myweek"] as const;
 
 const ONGOING_PHONE_LIMIT = 5;

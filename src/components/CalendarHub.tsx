@@ -13,7 +13,7 @@ type HubButton = { label: string; panel: CalendarPanelName; primary?: boolean; p
 // Six round buttons in a ring around the dragon and the title: two above
 // (the first two), one on each side of the dragon, one on each side of the title.
 const BUTTONS: HubButton[] = [
-  { label: "Find me a game", panel: "quiz", place: "" },
+  { label: "Metro areas", panel: "metros", place: "" },
   { label: "My Week", panel: "myweek", place: "" },
   { label: "Map", panel: "map", place: "col-start-1 row-start-2" },
   { label: "Conventions", panel: "conventions", place: "col-start-4 row-start-2" },
@@ -50,14 +50,10 @@ function HubCircle({ b, saved }: { b: HubButton; saved: number }) {
 function HubIcon({ panel }: { panel: CalendarPanelName }) {
   const common = { width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, className: "sm:h-10 sm:w-10" };
   switch (panel) {
-    case "quiz":
+    case "metros":
       return (
         <svg {...common}>
-          <rect x="4" y="4" width="16" height="16" rx="3" />
-          <circle cx="9" cy="9" r="1.2" fill="currentColor" />
-          <circle cx="15" cy="15" r="1.2" fill="currentColor" />
-          <circle cx="15" cy="9" r="1.2" fill="currentColor" />
-          <circle cx="9" cy="15" r="1.2" fill="currentColor" />
+          <path d="M3 21h18M5 21V10l4-2v13M9 21V5l6-2v18M15 21V9l4 2v10" />
         </svg>
       );
     case "map":

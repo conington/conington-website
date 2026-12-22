@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
 import Image from "next/image";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
 import { CalendarPanel } from "@/components/CalendarPanel";
-import { useCalendarPanel } from "@/lib/calendar-panels";
+import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
 import { useSavedListings } from "@/lib/calendar-saved";
@@ -13,6 +13,11 @@ import { COVINGTON_KY, haversineMiles } from "@/lib/geo";
 import { COVERED_AREAS } from "@/lib/covered-areas";
 
 const DEFAULT_LOCATION = "Covington, KY";
+// The metro areas we research by hand, one tap each from the Metro areas
+// button in the dragon menu. Covington and Cincinnati share one pick: they're across the river.
+const METROS = COVERED_AREAS.filter((a) => a.slug !== "cincinnati")
+  .map((a) => ({ ...a, label: a.slug === "covington" ? "Cincinnati / NKY" : a.city.replace(/, [A-Z]{2}$/, "") }))
+  .sort((a, b) => (a.slug === "covington" ? -1 : b.slug === "covington" ? 1 : a.label.localeCompare(b.label)));
 const RADIUS_OPTIONS = [10, 20, 30, 40, 50] as const;
 const NEAR_ME_LABEL = "your location";
 const NEAREST_AREA_MAX_MILES = 300;
@@ -180,6 +185,17 @@ export function GamingSearchExperience({
   // The conventions panel opens on the full list; the swipe row is the short view.
   const [showAllConventions, setShowAllConventions] = useState(true);
   const [panel, setPanel] = useCalendarPanel(isLocal ? SEARCH_PANELS : UNCOVERED_PANELS);
+  // The town box is on the main screen now; anything that asks for the
+  // search (Change area, old links) closes panels and puts the cursor there.
+  useEffect(() => {
+    if (panel !== "search") return;
+    openCalendarPanel(null);
+    setTimeout(() => {
+      const input = document.getElementById("location-search") as HTMLInputElement | null;
+      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+      input?.focus({ preventScroll: true });
+    }, 350);
+  }, [panel]);
   useEffect(() => {
     const open = () => setShowAllConventions(true);
     window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
@@ -243,6 +259,28 @@ export function GamingSearchExperience({
     return coords ? listingsNear(localListings, coords, radius) : isLocalByKeyword(loc);
   }
 
+  // One tap on a metro area searches it straight away, with no lookup.
+  function pickMetro(area: (typeof METROS)[number]) {
+    const id = ++requestId.current;
+    setNearMeError(null);
+    setLocating(false);
+    setLoading(false);
+    const coords = { lat: area.lat, lng: area.lng };
+    setGeo(coords);
+    setLocationInput(area.city);
+    setSubmitted(area.city);
+    updateCalendarUrl(
+      area.city === DEFAULT_LOCATION
+        ? { loc: null, lat: null, lng: null }
+        : { loc: area.city, lat: area.lat.toFixed(4), lng: area.lng.toFixed(4) },
+    );
+    const local = computeIsLocal(coords, radiusMiles, area.city);
+    setIsLocal(local);
+    setJustUpdated(true);
+    setPanel(null);
+    showResults(local, id);
+  }
+
   // Uses the phone's own location instead of a typed town. Nothing is sent
   // anywhere: distances are worked out on the device.
   function handleNearMe() {
@@ -294,7 +332,6 @@ export function GamingSearchExperience({
     setSubmitted(corrected);
     setJustUpdated(true);
     runSearch(corrected, radiusMiles, true);
-    setPanel(null);
   }
 
   function handleReset() {
@@ -404,9 +441,8 @@ export function GamingSearchExperience({
   return (
     <DistanceOriginContext.Provider value={geo}>
     <div>
-      {/* Where to look lives in a panel; the line below says what is showing. */}
-      <CalendarPanel open={panel === "search"} title="Find games near you" onClose={() => setPanel(null)}>
-      <div>
+      {/* Where to look sits right on the main screen, under the dragon. */}
+      <section id="calendar-search" aria-label="Find games near you" className="mt-6 scroll-mt-4">
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -416,7 +452,7 @@ export function GamingSearchExperience({
               htmlFor="location-search"
               className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
             >
-              Location
+              Find games near
             </label>
             <input
               id="location-search"
@@ -486,8 +522,27 @@ export function GamingSearchExperience({
             {nearMeError}
           </p>
         )}
-      </div>
-
+      </section>
+      <CalendarPanel open={panel === "metros"} title="Metro areas" onClose={() => setPanel(null)}>
+        <p className="mb-4 text-sm text-paper/70">
+          Every listing in these areas is found and checked by hand. Tap one to see its games.
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {METROS.map((area) => (
+            <li key={area.slug}>
+              <button
+                type="button"
+                onClick={() => pickMetro(area)}
+                aria-pressed={submitted === area.city}
+                className={`font-display min-h-12 w-full border-2 px-4 text-left text-lg tracking-widest uppercase transition-colors ${
+                  submitted === area.city ? "border-paper bg-paper text-ink" : "border-paper/40 text-paper hover:border-paper"
+                }`}
+              >
+                {area.label}
+              </button>
+            </li>
+          ))}
+        </ul>
       </CalendarPanel>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -511,14 +566,6 @@ export function GamingSearchExperience({
               ? `Within ${radiusMiles} miles of ${submitted}`
               : `No listings yet near ${submitted}.`}
         </p>
-        <button
-          type="button"
-          onClick={() => setPanel("search")}
-          aria-haspopup="dialog"
-          className="font-display min-h-11 border-2 border-paper/60 px-3.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
-        >
-          Change area
-        </button>
         <button
           type="button"
           onClick={shareSearch}
@@ -671,7 +718,7 @@ export function GamingSearchExperience({
             </p>
         </div>
         <CalendarPanel
-          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters" || panel === "quiz")}
+          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters")}
           title="Not covered yet"
           onClose={() => setPanel(null)}
         >
@@ -681,7 +728,7 @@ export function GamingSearchExperience({
           </p>
           <button
             type="button"
-            onClick={() => setPanel("search")}
+            onClick={() => openCalendarPanel("search")}
             className="font-display mt-4 min-h-12 border-2 border-paper px-4 text-base tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
           >
             Change area
@@ -738,10 +785,10 @@ export function GamingSearchExperience({
 }
 
 /** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
-const SEARCH_PANELS = ["search", "conventions"] as const;
+const SEARCH_PANELS = ["search", "conventions", "metros"] as const;
 // Outside the areas we cover, Map, Month and Filters say so instead of
 // showing the last area's games.
-const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "quiz"] as const;
+const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "metros"] as const;
 
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);

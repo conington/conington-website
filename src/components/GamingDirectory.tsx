@@ -8,8 +8,7 @@ import { haversineMiles } from "@/lib/geo";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
 import { CalendarPanel } from "@/components/CalendarPanel";
-import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
-import { CalendarQuiz, markQuizDone, quizDone } from "@/components/CalendarQuiz";
+import { openCalendarPanel, setMyWeekCount, useCalendarPanel } from "@/lib/calendar-panels";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
 import { DragonGuide, guideButtonClass, guideQuietButtonClass } from "@/components/DragonGuide";
@@ -148,30 +147,6 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
   useEffect(() => {
     if (covered && window.location.hash === "#calendar-map") openCalendarPanel("map");
   }, [covered]);
-  // First visit on this device: "Find me a game" opens once, unless the
-  // visitor came from a shared link (filters, a listing or a panel).
-  useEffect(() => {
-    if (!covered || quizDone()) return;
-    if (window.location.search || window.location.hash) return;
-    // Wait for the dragon screen to go, so the quiz isn't hidden behind it.
-    const splashShowing = () => {
-      const splash = document.getElementById("calendar-splash");
-      if (!splash) return false;
-      const style = getComputedStyle(splash);
-      return style.display !== "none" && style.visibility !== "hidden";
-    };
-    let waited = 0;
-    const timer = setInterval(() => {
-      waited += 200;
-      if (splashShowing() && waited < 6000) return;
-      clearInterval(timer);
-      markQuizDone();
-      openCalendarPanel("quiz");
-    }, 200);
-    return () => clearInterval(timer);
-    // Only on the first render: a later search must not pop it open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [mapIds, setMapIds] = useState<string[] | null>(null);
   const [mapListOpen, setMapListOpen] = useState(false);
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
@@ -229,30 +204,6 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
     };
     window.addEventListener(CALENDAR_QUICK_EVENT, onQuick);
     return () => window.removeEventListener(CALENDAR_QUICK_EVENT, onQuick);
-  }, []);
-  // True once the filter box has scrolled up off the top of the screen.
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const [controlsGone, setControlsGone] = useState(false);
-  useEffect(() => {
-    // A scroll listener, not an IntersectionObserver: a jump straight past
-    // the box (tab bar, anchor link) never changes its "intersecting" state.
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const el = controlsRef.current;
-      setControlsGone(Boolean(el && el.getBoundingClientRect().bottom < 0));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
   }, []);
   const activeFilterCount = [
     category !== "all",
@@ -350,6 +301,37 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
       });
   }, [filtered, origin]);
 
+  // The main screen's sideways row: today's games, or the week's in order.
+  // Built in the browser only: "today" must be the visitor's day, not the
+  // server's. Search engines read the city guide pages, which list it all.
+  const rowItems = useMemo(() => {
+    if (!inBrowser) return [] as { listing: Listing; day: string; label: string }[];
+    const now = new Date(clockTick * 60000);
+    const label = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    if (mode === "tonight") {
+      if (tonightListings.length > 0)
+        return tonightListings.map((l) => ({ listing: l, day: tonightNights.get(l.id) ?? dayString(now), label: "Today" }));
+      return comingUp.map(({ listing, day }) => ({ listing, day: dayString(day), label: label(day) }));
+    }
+    const items: { listing: Listing; day: string; label: string }[] = tonightListings.map((l) => ({
+      listing: l,
+      day: tonightNights.get(l.id) ?? dayString(now),
+      label: "Today",
+    }));
+    for (let ahead = 1; ahead <= 6 && items.length < 24; ahead++) {
+      const day = new Date(now);
+      day.setDate(now.getDate() + ahead);
+      const onDay = filtered
+        .filter((l) => l.category !== "convention" && occursOnDate(l, day))
+        .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b));
+      for (const listing of onDay) items.push({ listing, day: dayString(day), label: label(day) });
+    }
+    // Stores with no set day still belong on the main screen, after the dated nights.
+    const dated = items.slice(0, 24);
+    for (const listing of unscheduled.slice(0, 6)) dated.push({ listing, day: dayString(now), label: "Check their calendar" });
+    return dated;
+  }, [inBrowser, clockTick, mode, tonightListings, tonightNights, comingUp, filtered, unscheduled]);
+
   // Saved listings plus every night run by a store or group the visitor follows.
   const savedListings = useMemo(
     () =>
@@ -362,6 +344,8 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
         .sort(byConingtonThenName),
     [allListings, listings, savedIds, followedKeys],
   );
+  useEffect(() => setMyWeekCount(savedListings.length), [savedListings.length]);
+
   // My Week: saved nights over the next seven days, in time order, then
   // everything else saved (cons, nights further out, no fixed day).
   const myWeek = useMemo(() => {
@@ -568,26 +552,6 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
     <HostCountsContext.Provider value={hostCounts}>
     <div>
       <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
-
-      <CalendarQuiz
-        open={panel === "quiz"}
-        onClose={() => setPanel(null)}
-        onDone={(answers) => {
-          setCategory("all");
-          setGameType(answers.game);
-          setLarpType("all");
-          setDayFilter("all");
-          setTonightOnly(answers.when === "today");
-          setBeginnerOnly(answers.who === "new");
-          setKidsOnly(answers.who === "kids");
-          setPanel(null);
-          // After the panel's history entry is gone, or the browser would
-          // put the old scroll position back.
-          setTimeout(() => {
-            document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 300);
-        }}
-      />
 
       <CalendarPanel wide open={panel === "map"} title="Map" onClose={() => setPanel(null)}>
         <section id="calendar-map" aria-label="Map">
@@ -848,101 +812,88 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
 
       </CalendarPanel>
 
-      {/* Phones: once the bar below scrolls away, a slim bar keeps it one tap away. */}
-      {controlsGone && (
-        <div
-          role="region"
-          aria-label="Current view"
-          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-2 border-paper/30 bg-ink px-4 py-2 sm:hidden"
-        >
-          <p className="font-display truncate text-base tracking-widest text-paper uppercase">
-            {mode === "tonight" ? "Today" : "Week"}
-            {activeFilterCount > 0 && (
-              <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
-            )}
-          </p>
-          <button
-            type="button"
-            aria-label="Open filters"
-            onClick={() => setPanel("filters")}
-            className="font-display shrink-0 border-2 border-paper px-3 py-1 text-sm tracking-widest text-paper uppercase"
-          >
-            Filters
-          </button>
+      {/* The main screen: today's or this week's games in one sideways row,
+          then the conventions. Everything else opens as a panel. */}
+      <section id="calendar-results" aria-label="Games near you" className="mt-8 scroll-mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-2xl tracking-[0.1em] text-paper uppercase sm:text-3xl">
+            {mode === "tonight" ? "Today" : "This week"}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex border-2 border-paper/60">
+              <button
+                type="button"
+                onClick={() => setTonightOnly(true)}
+                aria-pressed={tonightOnly}
+                className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+                  tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setTonightOnly(false)}
+                aria-pressed={!tonightOnly}
+                className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+                  !tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
+                }`}
+              >
+                Week
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPanel("filters")}
+              aria-haspopup="dialog"
+              className="font-display min-h-12 border-2 border-paper/60 px-3.5 text-sm tracking-widest text-paper uppercase transition-colors hover:bg-paper/10"
+            >
+              {filtersTitle}
+            </button>
+          </div>
         </div>
-      )}
-
-      {/* A small map is always on the main screen; tapping it opens the full map. */}
-      {covered && (
-        <section aria-label="Map preview" className="relative isolate mt-6">
-          <CalendarMap listings={mapListings} origin={origin} caption={false} className="h-44 sm:h-60" />
-          <button
-            type="button"
-            onClick={() => setPanel("map")}
-            aria-haspopup="dialog"
-            aria-label="Open the map"
-            className="absolute inset-0 z-[1000] flex items-start justify-end p-3"
-          >
-            <span className="font-display border-2 border-ink bg-paper px-4 py-2 text-base tracking-widest text-ink uppercase shadow-[3px_3px_0_var(--pink)]">
-              Open the map
-            </span>
-          </button>
-        </section>
-      )}
+        <GameRow
+          items={rowItems}
+          ready={inBrowser}
+          empty={
+            <DragonGuide
+              title={mode === "tonight" ? "No games today. Start one?" : "Nothing matches"}
+              action={
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => openCalendarPanel("add")} aria-haspopup="dialog" className={guideButtonClass}>
+                    Add your game night
+                  </button>
+                  {activeFilterCount > 0 && (
+                    <button type="button" onClick={clearFilters} className={guideQuietButtonClass}>
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              }
+            >
+              Try clearing a filter, picking a different day or a wider area.
+            </DragonGuide>
+          }
+        />
+        <button
+          type="button"
+          onClick={() => setPanel("list")}
+          aria-haspopup="dialog"
+          className="font-display mt-2 min-h-12 border-b-2 border-paper/60 text-base tracking-widest text-paper uppercase hover:border-paper"
+        >
+          {mode === "tonight" ? "See all of today" : "See the whole week"}
+        </button>
+      </section>
       {afterMap}
 
-      {/* One slim bar: every button opens a panel or switches Today/Week. */}
-      <div ref={controlsRef} className="mt-8 flex flex-wrap items-center gap-2 border-y-2 border-paper/25 py-3 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => setPanel("filters")}
-          aria-haspopup="dialog"
-          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors border-paper/60 text-paper hover:bg-paper/10"
-        >
-          {filtersTitle}
-        </button>
-        <div className="flex border-2 border-paper/60">
-          <button
-            type="button"
-            onClick={() => setTonightOnly(true)}
-            aria-pressed={tonightOnly}
-            className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
-              tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
-            }`}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            onClick={() => setTonightOnly(false)}
-            aria-pressed={!tonightOnly}
-            className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
-              !tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
-            }`}
-          >
-            Week
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => setPanel("month")}
-          aria-haspopup="dialog"
-          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors border-paper/60 text-paper hover:bg-paper/10"
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel("myweek")}
-          aria-haspopup="dialog"
-          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors hidden border-paper/60 text-paper hover:bg-paper/10 sm:block"
-        >
-          My Week ({savedListings.length})
-        </button>
-      </div>
-
-      {/* Results */}
-      <div id="calendar-results" className="mt-6 scroll-mt-16 sm:scroll-mt-4">
+      {/* The full list opens over the main screen. */}
+      <CalendarPanel
+        wide
+        open={panel === "list"}
+        title={mode === "tonight" ? "Today" : "This week"}
+        onClose={() => setPanel(null)}
+      >
+      <div id="calendar-list">
         {mode === "tonight" && inBrowser && (
           <div>
             <h2 className="font-display mb-4 border-b-4 border-paper pb-2 text-4xl leading-none tracking-wide text-paper uppercase">
@@ -1024,6 +975,7 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
           <OngoingList listings={unscheduled} />
         )}
       </div>
+      </CalendarPanel>
 
       <div className="mt-12">
         <CalendarSpotlights spotlights={spotlights} now={new Date(clockTick * 60000)} />
@@ -1033,7 +985,99 @@ export function GamingDirectory({ listings, initial = {}, allListings, covered =
   );
 }
 
-const DIRECTORY_PANELS = ["filters", "map", "month", "myweek", "quiz"] as const;
+/** One sideways row of game cards. It drifts slowly on its own, pauses
+ *  while a mouse is over it, and stops for good once someone touches,
+ *  scrolls or tabs into it. It never moves for reduced-motion settings. */
+function GameRow({
+  items,
+  ready,
+  empty,
+}: {
+  items: { listing: Listing; day: string; label: string }[];
+  ready: boolean;
+  empty: ReactNode;
+}) {
+  const rowRef = useRef<HTMLUListElement>(null);
+  // Once someone touches the row it never moves on its own again, even
+  // when the list refreshes.
+  const stoppedRef = useRef(false);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || items.length < 2) return;
+    if (stoppedRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let stopped = false;
+    let hovering = false;
+    let frame = 0;
+    let last = 0;
+    let pos = row.scrollLeft;
+    let waitUntil = 0;
+    const step = (t: number) => {
+      if (stopped) return;
+      const dt = last ? t - last : 0;
+      last = t;
+      if (!hovering && t > waitUntil && row.scrollWidth > row.clientWidth) {
+        pos += dt * 0.03; // about 30px a second
+        if (pos >= row.scrollWidth - row.clientWidth - 1) {
+          pos = 0;
+          waitUntil = t + 2500;
+        }
+        row.scrollLeft = pos;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    const halt = () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+    };
+    const stop = () => {
+      stoppedRef.current = true;
+      halt();
+    };
+    const enter = () => {
+      hovering = true;
+    };
+    const leave = () => {
+      hovering = false;
+      pos = row.scrollLeft;
+    };
+    row.addEventListener("pointerdown", stop);
+    row.addEventListener("touchstart", stop, { passive: true });
+    row.addEventListener("wheel", stop, { passive: true });
+    row.addEventListener("focusin", stop);
+    row.addEventListener("mouseenter", enter);
+    row.addEventListener("mouseleave", leave);
+    waitUntil = performance.now() + 1500;
+    frame = requestAnimationFrame(step);
+    return () => {
+      halt();
+      row.removeEventListener("pointerdown", stop);
+      row.removeEventListener("touchstart", stop);
+      row.removeEventListener("wheel", stop);
+      row.removeEventListener("focusin", stop);
+      row.removeEventListener("mouseenter", enter);
+      row.removeEventListener("mouseleave", leave);
+    };
+  }, [items]);
+
+  if (!ready) return <div className="mt-4 h-40" aria-hidden="true" />;
+  if (items.length === 0) return <div className="mt-4">{empty}</div>;
+  return (
+    <ul
+      ref={rowRef}
+      aria-label="Games, swipe for more"
+      className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0"
+    >
+      {items.map(({ listing, day, label }) => (
+        <li key={`${listing.id}-${day}`} className="flex w-[82%] max-w-sm shrink-0 flex-col [&>div:last-child]:flex-1">
+          <p className="mb-1.5 font-mono text-[11px] tracking-[0.2em] text-paper/60 uppercase">{label}</p>
+          <ListingRow listing={listing} isToday={false} on={day} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DIRECTORY_PANELS = ["filters", "map", "month", "myweek", "list"] as const;
 const MY_WEEK_ONLY = ["myweek"] as const;
 
 const ONGOING_PHONE_LIMIT = 5;

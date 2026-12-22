@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 // Every calendar action (search, filters, map, month, My Week, conventions,
 // add an event) opens as a panel over the calendar and closes back to it.
@@ -15,7 +15,8 @@ export type CalendarPanelName =
   | "myweek"
   | "conventions"
   | "add"
-  | "quiz";
+  | "metros"
+  | "list";
 
 const PANEL_EVENT = "conington:calendar-panel";
 
@@ -40,4 +41,24 @@ export function useCalendarPanel(
     return () => window.removeEventListener(PANEL_EVENT, onPanel);
   }, [key]);
   return [open, openCalendarPanel];
+}
+
+// How many nights are in My Week (saved plus followed). The calendar
+// works it out; the dragon menu shows it on its My Week button.
+let myWeekCount = 0;
+const countListeners = new Set<() => void>();
+export function setMyWeekCount(n: number) {
+  if (n === myWeekCount) return;
+  myWeekCount = n;
+  countListeners.forEach((l) => l());
+}
+export function useMyWeekCount(): number {
+  return useSyncExternalStore(
+    (l) => {
+      countListeners.add(l);
+      return () => countListeners.delete(l);
+    },
+    () => myWeekCount,
+    () => 0,
+  );
 }

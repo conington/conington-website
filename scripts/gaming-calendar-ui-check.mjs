@@ -63,7 +63,7 @@ async function openMore(page) {
 function savedButton(page, isMobile, desktopName = /^My Week \(\d+\)$/) {
   return isMobile
     ? page.getByRole("navigation", { name: "Calendar sections" }).getByRole("button", { name: "Show saved" })
-    : page.getByRole("button", { name: desktopName });
+    : page.getByRole("navigation", { name: "Calendar menu" }).getByRole("button", { name: desktopName });
 }
 
 // Every calendar action opens as a panel over the calendar, from the dragon
@@ -79,8 +79,9 @@ async function closePanel(page) {
   await page.getByRole("dialog").last().getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(250);
 }
+// The town box sits on the main screen, under the dragon menu.
 async function openSearch(page) {
-  if (!(await page.locator("#location-search").isVisible().catch(() => false))) await openPanel(page, "Find games near you");
+  await page.locator("#location-search").scrollIntoViewIfNeeded();
 }
 
 async function loadCalendar(page, label) {
@@ -104,27 +105,8 @@ async function loadCalendar(page, label) {
   // Phones: the dragon menu comes first, then today's games.
   if (label === "phone") {
     const hubBox = await page.getByRole("navigation", { name: "Calendar menu" }).boundingBox();
-    const todayBox = await page.getByRole("heading", { level: 3, name: /^today/i }).first().boundingBox().catch(() => null);
+    const todayBox = await page.locator("#calendar-results").boundingBox().catch(() => null);
     check(Boolean(hubBox && todayBox && hubBox.y < todayBox.y), `${label}: dragon menu sits above today's games`);
-    const current = page.getByRole("region", { name: "Current view" });
-    check((await current.count()) === 0, `${label}: no top bar while the calendar bar is on screen`);
-    await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
-    await page.evaluate(() => window.scrollBy(0, 600));
-    await page.waitForTimeout(400);
-    check((await current.count()) > 0 && (await current.isVisible()), `${label}: top bar shows once the calendar bar scrolls away`);
-    if ((await current.count()) > 0) {
-      await current.getByRole("button", { name: "Open filters" }).click();
-      await page.waitForTimeout(500);
-      check(await page.locator("#calendar-filters").isVisible(), `${label}: top bar Filters button opens the filters`);
-      await closePanel(page);
-      check(!(await page.locator("#calendar-filters").isVisible()), `${label}: Close puts the filters away`);
-      // A jump to the results leaves room for the bar.
-      await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
-      await page.waitForTimeout(400);
-      const resultsTop = await page.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 0);
-      const barBottom = (await current.count()) ? ((await current.boundingBox())?.height ?? 0) : 0;
-      check(resultsTop >= barBottom - 1, `${label}: top bar doesn't cover the results heading`);
-    }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
     if ((await bar.count()) > 0) {
@@ -172,7 +154,6 @@ browser.newContext = async (options) => {
   await context.addInitScript(() => {
     try {
       sessionStorage.setItem("conington-calendar-splash", "1");
-      localStorage.setItem("conington-calendar-quiz", "1");
     } catch {}
   });
   return context;
@@ -195,7 +176,7 @@ try {
 
     await openSearch(page);
     await page.fill("#location-search", "Cincinnati, OH");
-    await page.getByRole("dialog").locator("form button[type=submit]").first().click();
+    await page.locator("#calendar-search form button[type=submit]").first().click();
     await page
       .getByText(/within \d+ miles of Cincinnati/i)
       .first()
@@ -233,11 +214,11 @@ try {
     });
     await tp2.goto(CALENDAR, { waitUntil: "networkidle" });
     await openSearch(tp2);
-    await tp2.getByRole("dialog").getByRole("button", { name: "Near me", exact: true }).click();
+    await tp2.locator("#calendar-search").getByRole("button", { name: "Near me", exact: true }).click();
     check(await tp2.getByText(/Location is turned off for this site/).isVisible(), `${label}: Near me with location off says to type a town`);
     await tp2.fill("#location-search", "Cynthiana , KY");
     check((await tp2.getByText(/Location is turned off for this site/).count()) === 0, `${label}: typing a town clears the Near me message`);
-    await tp2.getByRole("dialog").locator("form button[type=submit]").first().click();
+    await tp2.locator("#calendar-search form button[type=submit]").first().click();
     await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().waitFor({ timeout: 15000 }).catch(() => {});
     check(asked === "Cynthiana, KY", `${label}: a stray space before the comma is cleaned up (${asked})`);
     check(await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().isVisible(), `${label}: Cynthiana, KY shows the local calendar`);
@@ -468,14 +449,32 @@ try {
     const mainCtx = await browser.newContext({ ...vp });
     const mainPage = await mainCtx.newPage();
     await mainPage.goto(CALENDAR, { waitUntil: "networkidle" });
-    const preview = mainPage.getByRole("region", { name: "Map preview" });
-    check(await preview.isVisible(), `${label}: a small map shows on the main screen`);
+    // One screen: the town box, a sideways row of games, then the conventions.
+    check(await mainPage.locator("#calendar-search #location-search").isVisible(), `${label}: the town box sits on the main screen`);
+    const games = mainPage.getByRole("list", { name: "Games, swipe for more" });
+    check((await games.locator("li").count()) >= 2, `${label}: the sideways game row shows on the main screen`);
+    check((await mainPage.getByRole("region", { name: "Map preview" }).count()) === 0, `${label}: the map lives in its own panel now`);
+    await openPanel(mainPage, "Metro areas");
+    const metros = mainPage.getByRole("dialog", { name: "Metro areas" });
+    check((await metros.locator("li button").count()) === 9, `${label}: the Metro areas button lists all 9 areas`);
+    await metros.getByRole("button", { name: "Louisville", exact: true }).click();
+    await mainPage.waitForTimeout(400);
+    check((await mainPage.getByText("Within 50 miles of Louisville, KY").count()) > 0, `${label}: a metro pick searches that area in one tap`);
+    check(/[?&]loc=Louisville/.test(mainPage.url()), `${label}: the metro pick goes in the link`);
+    await openPanel(mainPage, "Metro areas");
+    await metros.getByRole("button", { name: "Cincinnati / NKY", exact: true }).click();
+    await mainPage.waitForTimeout(400);
+    check((await mainPage.getByText("Within 50 miles of Covington, KY").count()) > 0, `${label}: Cincinnati / NKY goes back home`);
+    await mainPage.getByRole("button", { name: /^See (all of today|the whole week)$/ }).click();
+    const listPanel = mainPage.getByRole("dialog", { name: /^(Today|This week)$/ });
+    check((await listPanel.locator("h3").count()) >= 5, `${label}: See the whole week opens the full list in a panel`);
+    await closePanel(mainPage);
     const row = mainPage.getByRole("list", { name: "Conventions, swipe for more" });
     check(await row.isVisible(), `${label}: the convention swipe row shows on the main screen`);
     check(/CONington 2027/.test((await row.locator("li").first().locator("img").getAttribute("alt")) ?? ""), `${label}: CONington 2027 is the first convention card, shown as its banner art`);
     await mainPage.screenshot({ path: `${OUT}/${label}-main-map-cons.png` });
-    await mainPage.getByRole("button", { name: "Open the map" }).click();
-    check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: tapping the small map opens the full map`);
+    await hubButton(mainPage, "Map").click();
+    check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: the Map button opens the full map`);
     await closePanel(mainPage);
     await mainPage.getByRole("button", { name: /^See all \d+ conventions$/ }).click();
     check(await mainPage.getByRole("dialog", { name: "Conventions" }).isVisible(), `${label}: See all opens the conventions panel`);
@@ -752,7 +751,9 @@ try {
     // The week opens with a big Today heading, cards lead with the time,
     // conventions are one swipe row with CONington's own first, and the
     // card buttons are full 48px tap targets.
-    check((await tp.getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
+    await tp.getByRole("button", { name: "See the whole week" }).click();
+    check((await tp.getByRole("dialog").getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
+    await closePanel(tp);
     const saveHeight = await tp.locator("#calendar-results").getByRole("button", { name: /^save$/i }).first().evaluate((el) => el.getBoundingClientRect().height).catch(() => 0);
     check(saveHeight >= 47, `${label}: card buttons are 48px tap targets (${Math.round(saveHeight)}px)`);
     const tonightBtn = vp.isMobile
@@ -792,24 +793,11 @@ try {
     check(/CONington/.test((await splash.textContent()) ?? "") && /gaming calendar/i.test((await splash.textContent()) ?? ""), `${label}: the dragon screen says CONington Gaming Calendar`);
     await fr.waitForTimeout(2600);
     check(!(await splash.isVisible()), `${label}: the dragon screen fades to the calendar`);
-    // First visit: "Find me a game" opens once, three taps set the filters.
-    const quiz = fr.getByRole("dialog", { name: "Find me a game" });
-    check(await quiz.isVisible(), `${label}: a first visit opens Find me a game`);
-    await quiz.getByRole("button", { name: /^Board games/ }).click();
-    await quiz.getByRole("button", { name: /^Today/ }).click();
-    await quiz.getByRole("button", { name: /^I'm new to it/ }).click();
-    await fr.waitForTimeout(400);
-    check(!(await quiz.isVisible()), `${label}: Find me a game closes after three taps`);
-    await fr.waitForTimeout(1200);
-    const resultsTop = await fr.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 9999);
-    check(resultsTop < (vp.viewport?.height ?? 800) * 0.6, `${label}: Find me a game scrolls to the picks (${Math.round(resultsTop)}px)`);
-    check(/[?&]game=board/.test(fr.url()) && /[?&]new=1/.test(fr.url()), `${label}: Find me a game sets the game type and new players filters`);
-    check((await fr.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: Find me a game shows today's games`);
-    await fr.screenshot({ path: `${OUT}/${label}-quiz-results.png` });
+    // No questions on a first visit: the calendar is straight there.
+    check((await fr.getByRole("dialog").count()) === 0, `${label}: a first visit asks no questions`);
     await fr.reload({ waitUntil: "domcontentloaded" });
     check(!(await splash.isVisible()), `${label}: the dragon screen shows only once per visit`);
     await fr.goto(CALENDAR, { waitUntil: "networkidle" });
-    check((await fr.getByRole("dialog", { name: "Find me a game" }).count()) === 0, `${label}: Find me a game opens on its own only once`);
     // Back to the calendar through a site link: still not again.
     await fr.goto(`${BASE}/code-of-conduct`, { waitUntil: "networkidle" });
     await fr.evaluate(() => document.querySelector('a[href="/gaming-calendar"]')?.click());
@@ -817,25 +805,6 @@ try {
     await fr.waitForTimeout(300);
     check(!(await fr.locator("#calendar-splash").isVisible()), `${label}: coming back through a site link skips the dragon screen`);
     await fresh.close();
-
-    // "Find me a game" from the dragon menu: Back steps back, kids sets the kids filter.
-    const qc = await browser.newContext({ ...vp });
-    const qp = await qc.newPage();
-    watchErrors(qp, `${label} quiz`);
-    await qp.goto(CALENDAR, { waitUntil: "networkidle" });
-    check((await qp.getByRole("dialog", { name: "Find me a game" }).count()) === 0, `${label}: Find me a game stays shut once done on this device`);
-    await openPanel(qp, "Find me a game");
-    const qd = qp.getByRole("dialog", { name: "Find me a game" });
-    await qd.getByRole("button", { name: /^Anything/ }).click();
-    await qd.getByRole("button", { name: "Back", exact: true }).click();
-    check((await qd.getByRole("button", { name: /^Board games/ }).count()) === 1, `${label}: Find me a game Back returns to the first question`);
-    await qd.getByRole("button", { name: /^Anything/ }).click();
-    await qd.getByRole("button", { name: /^This week/ }).click();
-    await qp.screenshot({ path: `${OUT}/${label}-quiz.png` });
-    await qd.getByRole("button", { name: /^Bringing kids/ }).click();
-    await qp.waitForTimeout(400);
-    check(/[?&]kids=1/.test(qp.url()) && !/[?&]game=/.test(qp.url()), `${label}: Find me a game with kids sets only the kids filter`);
-    await qc.close();
 
     // Offline, once the app manifest and service worker are in.
     const off = await browser.newContext({ ...vp });

@@ -4,7 +4,7 @@
         <categories android:name='android.intent.category.LAUNCHER' />
     </shortcut>
     <shortcut android:shortcutId='shortcut1' android:enabled='true' android:icon='@drawable/shortcut_1' android:shortcutShortLabel='@string/shortcut_short_name_1' android:shortcutLongLabel='@string/shortcut_name_1'>
-        <intent android:action='android.intent.action.MAIN' android:targetPackage='org.conington.games' android:targetClass='org.conington.games.LauncherActivity' android:data='https://conington.org/gaming-calendar#calendar-map' />
+        <intent android:action='android.intent.action.MAIN' android:targetPackage='org.conington.games' android:targetClass='org.conington.games.LauncherActivity' android:data='https://conington.org/gaming-calendar?view=map' />
         <categories android:name='android.intent.category.LAUNCHER' />
     </shortcut>
     <shortcut android:shortcutId='shortcut2' android:enabled='true' android:icon='@drawable/shortcut_2' android:shortcutShortLabel='@string/shortcut_short_name_2' android:shortcutLongLabel='@string/shortcut_name_2'>

@@ -176,6 +176,7 @@ export default async function Home() {
           <div className="hero">
             <div>
               <div className="brand">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/home/logo.webp"
                   alt="CONington logo: a pink dragon knight in green armor with a helmet, sword, and shield"
@@ -338,6 +339,7 @@ export default async function Home() {
             <div className="ft-video">
               <div className="video-slot reel" data-video="face-time-latest">
                 <div className="reel-frame">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="reel-still"
                     alt="A person holding a Frontier Scum book."
@@ -524,6 +526,7 @@ export default async function Home() {
         <div className="wrap foot">
           <div>
             <div className="foot-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/home/logo.webp" alt="CONington dragon knight logo" />
               <h2>See you in Covington</h2>
             </div>

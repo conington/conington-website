@@ -604,7 +604,7 @@ export function GamingSearchExperience({
             </p>
         </div>
         <CalendarPanel
-          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters")}
+          open={!isLocal && (panel === "map" || panel === "month" || panel === "filters" || panel === "quiz")}
           title="Not covered yet"
           onClose={() => setPanel(null)}
         >
@@ -673,7 +673,7 @@ export function GamingSearchExperience({
 const SEARCH_PANELS = ["search", "conventions"] as const;
 // Outside the areas we cover, Map, Month and Filters say so instead of
 // showing the last area's games.
-const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters"] as const;
+const UNCOVERED_PANELS = ["search", "conventions", "map", "month", "filters", "quiz"] as const;
 
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);

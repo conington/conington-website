@@ -172,6 +172,7 @@ browser.newContext = async (options) => {
   await context.addInitScript(() => {
     try {
       sessionStorage.setItem("conington-calendar-splash", "1");
+      localStorage.setItem("conington-calendar-quiz", "1");
     } catch {}
   });
   return context;
@@ -720,8 +721,24 @@ try {
     check(/CONington/.test((await splash.textContent()) ?? "") && /gaming calendar/i.test((await splash.textContent()) ?? ""), `${label}: the dragon screen says CONington Gaming Calendar`);
     await fr.waitForTimeout(2600);
     check(!(await splash.isVisible()), `${label}: the dragon screen fades to the calendar`);
+    // First visit: "Find me a game" opens once, three taps set the filters.
+    const quiz = fr.getByRole("dialog", { name: "Find me a game" });
+    check(await quiz.isVisible(), `${label}: a first visit opens Find me a game`);
+    await quiz.getByRole("button", { name: /^Board games/ }).click();
+    await quiz.getByRole("button", { name: /^Today/ }).click();
+    await quiz.getByRole("button", { name: /^I'm new to it/ }).click();
+    await fr.waitForTimeout(400);
+    check(!(await quiz.isVisible()), `${label}: Find me a game closes after three taps`);
+    await fr.waitForTimeout(1200);
+    const resultsTop = await fr.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 9999);
+    check(resultsTop < (vp.viewport?.height ?? 800) * 0.6, `${label}: Find me a game scrolls to the picks (${Math.round(resultsTop)}px)`);
+    check(/[?&]game=board/.test(fr.url()) && /[?&]new=1/.test(fr.url()), `${label}: Find me a game sets the game type and new players filters`);
+    check((await fr.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: Find me a game shows today's games`);
+    await fr.screenshot({ path: `${OUT}/${label}-quiz-results.png` });
     await fr.reload({ waitUntil: "domcontentloaded" });
     check(!(await splash.isVisible()), `${label}: the dragon screen shows only once per visit`);
+    await fr.goto(CALENDAR, { waitUntil: "networkidle" });
+    check((await fr.getByRole("dialog", { name: "Find me a game" }).count()) === 0, `${label}: Find me a game opens on its own only once`);
     // Back to the calendar through a site link: still not again.
     await fr.goto(`${BASE}/code-of-conduct`, { waitUntil: "networkidle" });
     await fr.evaluate(() => document.querySelector('a[href="/gaming-calendar"]')?.click());
@@ -729,6 +746,25 @@ try {
     await fr.waitForTimeout(300);
     check(!(await fr.locator("#calendar-splash").isVisible()), `${label}: coming back through a site link skips the dragon screen`);
     await fresh.close();
+
+    // "Find me a game" from the dragon menu: Back steps back, kids sets the kids filter.
+    const qc = await browser.newContext({ ...vp });
+    const qp = await qc.newPage();
+    watchErrors(qp, `${label} quiz`);
+    await qp.goto(CALENDAR, { waitUntil: "networkidle" });
+    check((await qp.getByRole("dialog", { name: "Find me a game" }).count()) === 0, `${label}: Find me a game stays shut once done on this device`);
+    await openPanel(qp, "Find me a game");
+    const qd = qp.getByRole("dialog", { name: "Find me a game" });
+    await qd.getByRole("button", { name: /^Anything/ }).click();
+    await qd.getByRole("button", { name: "Back", exact: true }).click();
+    check((await qd.getByRole("button", { name: /^Board games/ }).count()) === 1, `${label}: Find me a game Back returns to the first question`);
+    await qd.getByRole("button", { name: /^Anything/ }).click();
+    await qd.getByRole("button", { name: /^This week/ }).click();
+    await qp.screenshot({ path: `${OUT}/${label}-quiz.png` });
+    await qd.getByRole("button", { name: /^Bringing kids/ }).click();
+    await qp.waitForTimeout(400);
+    check(/[?&]kids=1/.test(qp.url()) && !/[?&]game=/.test(qp.url()), `${label}: Find me a game with kids sets only the kids filter`);
+    await qc.close();
 
     // Offline, once the app manifest and service worker are in.
     const off = await browser.newContext({ ...vp });

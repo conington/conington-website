@@ -68,7 +68,15 @@ export function CalendarHub() {
         </div>
         <HubButtons buttons={RIGHT} side="right" />
       </div>
-      <p className="mx-auto mt-5 max-w-xl text-center text-sm text-paper/70 sm:text-base">
+      <button
+        type="button"
+        onClick={() => openCalendarPanel("quiz")}
+        aria-haspopup="dialog"
+        className="font-display relative z-10 mx-auto mt-5 flex min-h-14 w-full max-w-md items-center justify-center border-2 border-paper bg-paper px-4 text-xl tracking-widest text-ink uppercase hover:border-pink hover:bg-ink hover:text-paper sm:min-h-16 sm:text-2xl"
+      >
+        Find me a game
+      </button>
+      <p className="mx-auto mt-4 max-w-xl text-center text-sm text-paper/70 sm:text-base">
         Game nights, clubs and conventions run by local hosts. Free, checked by hand, no sign-up.
       </p>
     </nav>

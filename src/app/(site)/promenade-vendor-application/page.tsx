@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "Promenade Vendor Application | CONington",
     description:
-      "Apply for an outdoor Promenade vendor spot at CONington 2027. This is an application, not a purchase.",
+      "Apply for a vendor spot on the outdoor Sixth Street Promenade in MainStrasse Village at CONington 2027. This is an application, not a purchase.",
     robots: launched ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
@@ -25,8 +25,12 @@ export const dynamic = "force-dynamic";
 const agreementClassName =
   "text-pink underline decoration-pink decoration-2 underline-offset-2 hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink";
 
+const headingClassName =
+  "font-display text-2xl tracking-wide text-pink uppercase md:text-3xl";
+
 export default function PromenadeVendorApplicationPage() {
   const accepting = promenadeApplicationsOpen();
+  const launched = promenadeLaunched();
 
   return (
     <article className="flex-1 bg-ink text-paper">
@@ -57,33 +61,74 @@ export default function PromenadeVendorApplicationPage() {
             purchase, and it doesn&apos;t hold a space yet. The CONington team will review
             and send an email with next steps.
           </p>
-          <p>
-            CONington 2027 is October 8–10, 2027, in Covington, Kentucky. The Promenade
-            is outdoors. Bring your own tent, tables, and weights, at least 40 lbs per
-            tent leg. No stakes in the pavement.
-          </p>
-          <p>
-            One spot is <strong className="font-display tracking-wide text-pink">$180</strong>{" "}
-            and includes 2 vendor badges. Two spots are{" "}
-            <strong className="font-display tracking-wide text-pink">$360</strong>: two
-            10x10 spots side by side, with 4 vendor badges.
-          </p>
-          <p>Extra vendor badges can be purchased after your application is approved.</p>
-          <p>
-            Before you apply, read the{" "}
-            <a href={PROMENADE_AGREEMENT_URL} className={agreementClassName}>
-              Promenade vendor agreement
-            </a>
-            .
-          </p>
+          {!launched && (
+            <p>
+              <strong className="font-bold">Applications open January 1, 2027.</strong>
+            </p>
+          )}
         </div>
+
+        <section aria-labelledby="promenade-where" className="mt-10">
+          <h2 id="promenade-where" className={headingClassName}>
+            Where you&apos;ll set up
+          </h2>
+          <div className="mt-4 flex flex-col gap-4 text-base leading-7 text-paper">
+            <p>
+              We set up on the{" "}
+              <strong className="font-bold">
+                Sixth Street Promenade in MainStrasse Village
+              </strong>
+              , Covington, Kentucky. It&apos;s outdoors, free, and open to the public, so
+              you get people out on the street plus our badge holders.
+            </p>
+            <p>
+              Covington has been shopping on Sixth Street since the city built the Westside
+              Market there in 1861. Butchers and farmers filled the stalls, and the
+              neighborhood came to buy from them. In 1979, that same stretch was dedicated
+              as MainStrasse Village. We&apos;re bringing a tabletop gaming convention to its
+              front door.
+            </p>
+          </div>
+        </section>
+
+        <section aria-labelledby="promenade-spot" className="mt-10">
+          <h2 id="promenade-spot" className={headingClassName}>
+            What you get
+          </h2>
+          <div className="mt-4 flex flex-col gap-4 text-base leading-7 text-paper">
+            <p>
+              One 10x10 spot is{" "}
+              <strong className="font-display tracking-wide text-pink">$180</strong> and
+              includes 2 vendor badges. CONington 2027 is October 8 to 10, 2027.
+            </p>
+            <p>
+              Need more room? Two spots are{" "}
+              <strong className="font-display tracking-wide text-pink">$360</strong>: two
+              10x10 spots side by side, with 4 vendor badges.
+            </p>
+            <p>
+              Bring your own tent, tables, and weights, at least 40 lbs per tent leg. No
+              stakes in the pavement.
+            </p>
+            <p>Extra vendor badges can be purchased after your application is approved.</p>
+            <p>
+              Before you apply, read the{" "}
+              <a href={PROMENADE_AGREEMENT_URL} className={agreementClassName}>
+                Promenade vendor agreement
+              </a>
+              .
+            </p>
+          </div>
+        </section>
 
         {!accepting && (
           <p
             role="status"
             className="mt-8 border-2 border-pink bg-paper px-4 py-3 text-base leading-7 text-ink"
           >
-            Applications aren&apos;t open yet. Check back soon.
+            {launched
+              ? "Applications aren't open yet. Check back soon."
+              : "Applications aren't open yet. They open January 1, 2027."}
           </p>
         )}
 

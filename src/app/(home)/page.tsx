@@ -176,6 +176,7 @@ export default async function Home() {
           <div className="hero">
             <div>
               <div className="brand">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/home/logo.webp"
                   alt="CONington logo: a pink dragon knight in green armor with a helmet, sword, and shield"
@@ -212,7 +213,11 @@ export default async function Home() {
                   <h3>
                     Want to join our <span className="epic">EPIC</span> vendor list?
                   </h3>
-                  <p>Makers, designers, and shops: apply for a promenade vendor booth.</p>
+                  <p>
+                    Makers, designers, and shops: set up outdoors on the Sixth Street Promenade in
+                    MainStrasse Village, free and open to the public, October 8 to 10, 2027. $180 for a
+                    10x10 spot with 2 vendor badges.
+                  </p>
                   <Link id="vendor-apply" className="btn-ks dark-shadow" href="/promenade-vendor-application">
                     Apply for a vendor booth
                   </Link>
@@ -224,9 +229,9 @@ export default async function Home() {
                     Promenade vendor applications open <span className="epic">Jan 1</span>
                   </h3>
                   <p>
-                    Makers, designers, and shops: about 60 booths on the outdoor Promenade, open to the
-                    whole public, Oct 8-10, 2027. $180 a spot. Get the Post and you&apos;ll hear the minute
-                    it opens.
+                    Makers, designers, and shops: set up outdoors on the Sixth Street Promenade in
+                    MainStrasse Village, free and open to the public, October 8 to 10, 2027. $180 for a
+                    10x10 spot with 2 vendor badges. Get the Post and you&apos;ll hear the minute it opens.
                   </p>
                   <Link id="vendor-notify" className="btn-ks dark-shadow" href="/the-conington-post#signup">
                     Get the Post
@@ -334,6 +339,7 @@ export default async function Home() {
             <div className="ft-video">
               <div className="video-slot reel" data-video="face-time-latest">
                 <div className="reel-frame">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="reel-still"
                     alt="A person holding a Frontier Scum book."
@@ -520,6 +526,7 @@ export default async function Home() {
         <div className="wrap foot">
           <div>
             <div className="foot-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/home/logo.webp" alt="CONington dragon knight logo" />
               <h2>See you in Covington</h2>
             </div>

@@ -218,6 +218,36 @@ try {
     await closePanel(page);
     await ctx.close();
 
+    // A nearby town typed with a stray space (tester report: "Cynthiana , KY"),
+    // after Near me failed because the phone's location was off.
+    const cyn = await browser.newContext({ ...vp });
+    const tp2 = await cyn.newPage();
+    watchErrors(tp2, `${label} nearby town`);
+    let asked = "";
+    await tp2.route("**/api/geocode*", (route) => {
+      asked = new URL(route.request().url()).searchParams.get("location") ?? "";
+      return route.fulfill({ json: { found: true, lat: 38.3903, lng: -84.2941 } });
+    });
+    await tp2.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (_ok, fail) => fail({ code: 1, PERMISSION_DENIED: 1 });
+    });
+    await tp2.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openSearch(tp2);
+    await tp2.getByRole("dialog").getByRole("button", { name: "Near me", exact: true }).click();
+    check(await tp2.getByText(/Location is turned off for this site/).isVisible(), `${label}: Near me with location off says to type a town`);
+    await tp2.fill("#location-search", "Cynthiana , KY");
+    check((await tp2.getByText(/Location is turned off for this site/).count()) === 0, `${label}: typing a town clears the Near me message`);
+    await tp2.getByRole("dialog").locator("form button[type=submit]").first().click();
+    await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().waitFor({ timeout: 15000 }).catch(() => {});
+    check(asked === "Cynthiana, KY", `${label}: a stray space before the comma is cleaned up (${asked})`);
+    check(await tp2.getByText(/within \d+ miles of Cynthiana, KY/i).first().isVisible(), `${label}: Cynthiana, KY shows the local calendar`);
+    check((await tp2.getByText("Data Not Available Yet").count()) === 0 || !(await tp2.getByText("Data Not Available Yet").isVisible()), `${label}: Cynthiana is a covered area`);
+    await tp2.waitForTimeout(1200);
+    const resTop = await tp2.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 9999);
+    check(resTop < (vp.viewport?.height ?? 800) * 0.6, `${label}: Search takes you to the results (${Math.round(resTop)}px)`);
+    await tp2.screenshot({ path: `${OUT}/${label}-cynthiana.png` });
+    await cyn.close();
+
     // A place we don't cover yet: plain message and the closest covered area.
     const far = await browser.newContext({ ...vp });
     const fp = await far.newPage();

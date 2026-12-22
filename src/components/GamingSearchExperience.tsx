@@ -191,7 +191,7 @@ export function GamingSearchExperience({
 
   const now = new Date(nowIso);
 
-  async function runSearch(loc: string, radius: number) {
+  async function runSearch(loc: string, radius: number, scrollToResults = false) {
     const id = ++requestId.current;
     setLocating(false);
     setLoading(true);
@@ -218,8 +218,20 @@ export function GamingSearchExperience({
     // automatically as soon as its listings are added, with no per-city
     // code changes. Only counts listings with real coordinates -- the
     // handful without one (e.g. "Location TBD") don't count as "nearby."
-    setIsLocal(computeIsLocal(coords, radius, loc));
+    const local = computeIsLocal(coords, radius, loc);
+    setIsLocal(local);
     setLoading(false);
+    if (scrollToResults) showResults(local);
+  }
+
+  // After a search from the panel, go to what it found. Waits for the
+  // panel's history entry to close, or the browser puts the old scroll back.
+  function showResults(local: boolean) {
+    setTimeout(() => {
+      document
+        .getElementById(local ? "calendar-results" : "calendar-uncovered")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 350);
   }
 
   function computeIsLocal(
@@ -250,14 +262,20 @@ export function GamingSearchExperience({
         updateCalendarUrl({ loc: null, lat: null, lng: null });
         setLocationInput("");
         setSubmitted(NEAR_ME_LABEL);
-        setIsLocal(computeIsLocal(coords, radiusMiles, ""));
+        const local = computeIsLocal(coords, radiusMiles, "");
+        setIsLocal(local);
         setJustUpdated(true);
         setLocating(false);
         setPanel(null);
+        showResults(local);
       },
-      () => {
+      (err) => {
         if (id !== requestId.current) return;
-        setNearMeError("Couldn't get your location. Type a town or ZIP instead.");
+        setNearMeError(
+          err.code === err.PERMISSION_DENIED
+            ? "Location is turned off for this site, so Near me can't work. Type a town or ZIP above and tap Search."
+            : "Couldn't get your location. Type a town or ZIP above and tap Search.",
+        );
         setLocating(false);
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 },
@@ -266,13 +284,15 @@ export function GamingSearchExperience({
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = locationInput.trim();
+    // "Cynthiana , KY" -> "Cynthiana, KY": stray spaces confuse the lookup.
+    const trimmed = locationInput.trim().replace(/\s+,/g, ",").replace(/,(?=\S)/g, ", ").replace(/\s{2,}/g, " ");
     if (!trimmed) return;
+    setNearMeError(null);
     const corrected = correctCityTypo(trimmed);
     setLocationInput(corrected);
     setSubmitted(corrected);
     setJustUpdated(true);
-    runSearch(corrected, radiusMiles);
+    runSearch(corrected, radiusMiles, true);
     setPanel(null);
   }
 
@@ -401,7 +421,10 @@ export function GamingSearchExperience({
               id="location-search"
               type="text"
               value={locationInput}
-              onChange={(e) => setLocationInput(e.target.value)}
+              onChange={(e) => {
+                setLocationInput(e.target.value);
+                setNearMeError(null);
+              }}
               placeholder="Enter a city, state, or ZIP code..."
               className="cut-corners w-full border-2 border-paper/60 bg-ink px-4 py-3 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
             />
@@ -664,7 +687,7 @@ export function GamingSearchExperience({
           </button>
         </CalendarPanel>
         {!isLocal && (
-          <div className="cut-corners border-4 border-paper/30 bg-paper/5 p-8 text-center">
+          <div id="calendar-uncovered" className="cut-corners scroll-mt-4 border-4 border-paper/30 bg-paper/5 p-8 text-center">
             <Image src="/dragon-guide.png" alt="" width={320} height={320} className="mx-auto mb-3 h-auto w-24" />
             <p className="font-display text-2xl tracking-wide text-paper uppercase">
               Data Not Available Yet

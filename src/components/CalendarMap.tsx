@@ -163,16 +163,12 @@ export function CalendarMap({
           .addTo(group);
       }
       if (origin) {
-        // The dragon knight marks the spot you searched from.
-        L.marker([origin.lat, origin.lng], {
-          icon: L.divIcon({
-            className: "calendar-dragon-pin",
-            html: '<img src="/dragon-pin.png" alt="" width="36" height="36">',
-            iconSize: [36, 36],
-            iconAnchor: [18, 32],
-          }),
-          keyboard: false,
-          zIndexOffset: 1000,
+        L.circleMarker([origin.lat, origin.lng], {
+          radius: 6,
+          color: PINK,
+          weight: 3,
+          fillColor: "#ffffff",
+          fillOpacity: 1,
         })
           .bindTooltip("You searched here")
           .addTo(group);

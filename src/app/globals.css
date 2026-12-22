@@ -294,13 +294,3 @@ header span.font-blackletter.text-misprint {
   clip-path: polygon(0 6%, 4% 0, 11% 5%, 19% 1%, 27% 6%, 36% 0, 44% 4%, 53% 0, 61% 5%, 70% 1%, 78% 6%, 87% 0, 95% 4%, 100% 1%, 100% 95%, 96% 100%, 88% 94%, 80% 99%, 71% 95%, 62% 100%, 54% 94%, 45% 99%, 37% 95%, 28% 100%, 20% 95%, 11% 99%, 4% 94%, 0 99%);
 }
 
-/* The dragon knight "you searched here" pin on the calendar map. */
-.calendar-dragon-pin {
-  background: none;
-  border: none;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
-}
-.calendar-dragon-pin img {
-  width: 100%;
-  height: 100%;
-}

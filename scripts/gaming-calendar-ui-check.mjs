@@ -472,7 +472,7 @@ try {
     await closePanel(dg);
     await openPanel(dg, "Map");
     await dg.waitForTimeout(800);
-    check((await dg.getByRole("dialog", { name: "Map" }).locator(".calendar-dragon-pin").count()) === 1, `${label}: the dragon marks the searched spot on the map`);
+    check((await dg.getByRole("dialog", { name: "Map" }).locator(".leaflet-marker-pane img").count()) === 0, `${label}: no dragon on the map, only the pins`);
     await dgCtx.close();
 
     // Card buttons never sit on top of the card's own text (convention cards).

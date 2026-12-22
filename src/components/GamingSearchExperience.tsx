@@ -259,6 +259,25 @@ export function GamingSearchExperience({
     return coords ? listingsNear(localListings, coords, radius) : isLocalByKeyword(loc);
   }
 
+  // The major-city list under the town box: closes on a tap outside or Escape.
+  const [cityListOpen, setCityListOpen] = useState(false);
+  const cityBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!cityListOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!cityBoxRef.current?.contains(e.target as Node)) setCityListOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCityListOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [cityListOpen]);
+
   // One tap on a metro area searches it straight away, with no lookup.
   function pickMetro(area: (typeof METROS)[number]) {
     const id = ++requestId.current;
@@ -326,6 +345,7 @@ export function GamingSearchExperience({
     // "Cynthiana , KY" -> "Cynthiana, KY": stray spaces confuse the lookup.
     const trimmed = locationInput.trim().replace(/\s+,/g, ",").replace(/,(?=\S)/g, ", ").replace(/\s{2,}/g, " ");
     if (!trimmed) return;
+    setCityListOpen(false);
     setNearMeError(null);
     const corrected = correctCityTypo(trimmed);
     setLocationInput(corrected);
@@ -447,7 +467,7 @@ export function GamingSearchExperience({
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
         >
-          <div className="flex-1">
+          <div ref={cityBoxRef} className="relative flex-1">
             <label
               htmlFor="location-search"
               className="mb-1 block font-mono text-[11px] tracking-[0.15em] text-paper/60 uppercase"
@@ -461,10 +481,48 @@ export function GamingSearchExperience({
               onChange={(e) => {
                 setLocationInput(e.target.value);
                 setNearMeError(null);
+                setCityListOpen(false);
               }}
               placeholder="Enter a city, state, or ZIP code..."
-              className="cut-corners w-full border-2 border-paper/60 bg-ink px-4 py-3 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
+              className="cut-corners w-full border-2 border-paper/60 bg-ink py-3 pr-14 pl-4 font-sans text-paper placeholder:text-paper/40 focus:outline-none focus:ring-2 focus:ring-pink"
             />
+            {/* Type any town or ZIP, or open the arrow to pick a major city. */}
+            <button
+              type="button"
+              onClick={() => setCityListOpen((o) => !o)}
+              aria-expanded={cityListOpen}
+              aria-controls="city-list"
+              aria-label="Pick a major city"
+              className="absolute right-1 bottom-1 flex h-11 w-11 items-center justify-center text-paper hover:text-pink"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <path d={cityListOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />
+              </svg>
+            </button>
+            {cityListOpen && (
+              <ul
+                id="city-list"
+                aria-label="Major cities"
+                className="absolute top-full right-0 left-0 z-30 mt-1 max-h-80 overflow-y-auto border-2 border-paper/60 bg-ink shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              >
+                {METROS.map((area) => (
+                  <li key={area.slug}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCityListOpen(false);
+                        pickMetro(area);
+                      }}
+                      className={`font-display block min-h-12 w-full px-4 text-left text-base tracking-widest uppercase transition-colors hover:bg-paper hover:text-ink ${
+                        submitted === area.city ? "text-pink" : "text-paper"
+                      }`}
+                    >
+                      {area.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap items-end gap-3">

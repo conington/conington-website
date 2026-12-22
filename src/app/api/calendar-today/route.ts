@@ -22,6 +22,19 @@ function timeLabel(listing: Listing): string {
   return `${hour}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
 }
 
+function cacheSeconds(): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const left = 24 * 3600 - (get("hour") * 3600 + get("minute") * 60 + get("second"));
+  return Math.max(0, Math.min(900, left - 5));
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const area = COVERED_AREAS.find((a) => a.slug === url.searchParams.get("town")) ?? COVERED_AREAS[0];
@@ -43,6 +56,7 @@ export async function GET(request: Request) {
         url: `https://conington.org/gaming-calendar?listing=${encodeURIComponent(l.id)}`,
       })),
     },
-    { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" } },
+    // Never cache past Eastern midnight, so the widget can't show yesterday as today.
+    { headers: { "Cache-Control": `public, s-maxage=${cacheSeconds()}, must-revalidate` } },
   );
 }

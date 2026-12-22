@@ -1,5 +1,6 @@
 package org.conington.games;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -18,6 +19,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Calendar;
+import java.util.TimeZone;
 
 /**
  * "Today near you" home screen widget. Shows up to four of today's game
@@ -52,6 +55,24 @@ public class TodayWidget extends AppWidgetProvider {
     }
 
     @Override
+    public void onDisabled(Context context) {
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null) alarms.cancel(broadcast(context, ACTION_REFRESH, 4));
+    }
+
+    /** Refresh just after midnight Eastern so "today" never shows yesterday. */
+    private static void scheduleMidnight(Context context) {
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms == null) return;
+        Calendar next = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"));
+        next.add(Calendar.DAY_OF_YEAR, 1);
+        next.set(Calendar.HOUR_OF_DAY, 0);
+        next.set(Calendar.MINUTE, 2);
+        next.set(Calendar.SECOND, 0);
+        alarms.set(AlarmManager.RTC, next.getTimeInMillis(), broadcast(context, ACTION_REFRESH, 4));
+    }
+
+    @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
@@ -72,6 +93,7 @@ public class TodayWidget extends AppWidgetProvider {
 
     private void refresh(Context context, AppWidgetManager manager, int[] ids) {
         if (ids == null || ids.length == 0) return;
+        scheduleMidnight(context);
         final int town = townIndex(context);
         RemoteViews loading = baseViews(context, town);
         loading.setTextViewText(R.id.widget_status, context.getString(R.string.widget_loading));

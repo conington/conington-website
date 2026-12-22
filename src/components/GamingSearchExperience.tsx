@@ -754,7 +754,8 @@ function SlideSave({ listing, dark }: { listing: Listing; dark: boolean }) {
 function ConventionSlide({ listing }: { listing: Listing }) {
   const external = !listing.link.startsWith("/");
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
-  if (listing.coningtonHosted) {
+  // The 2027 banner art says October 8-10, 2027, so only that listing uses it.
+  if (listing.coningtonHosted && listing.id === "conington-2027") {
     return (
       <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col gap-2">
         {/* CONington's own banner art, the same image the page used before. */}
@@ -783,6 +784,22 @@ function ConventionSlide({ listing }: { listing: Listing }) {
             Be first to know
           </a>
           <SlideSave listing={listing} dark />
+        </div>
+      </li>
+    );
+  }
+  if (listing.coningtonHosted) {
+    return (
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col border-2 border-gold bg-paper p-4 text-ink">
+        <p className="font-display text-sm tracking-[0.2em] text-ink/70 uppercase">Our convention</p>
+        <a href={listing.link} {...linkProps} className="font-display mt-1 text-3xl leading-none tracking-wide uppercase hover:underline">
+          {listing.name}
+        </a>
+        <p className="mt-1 text-sm text-ink/70">
+          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
+        </p>
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <SlideSave listing={listing} dark={false} />
         </div>
       </li>
     );

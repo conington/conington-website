@@ -238,7 +238,7 @@ export const LISTINGS: Listing[] = [
     category: "store",
     city: "Covington, KY",
     venue: "20 E 5th St",
-    schedule: "Every Sunday, 8:00 PM -- Blood on the Clocktower, Mysterium & more",
+    schedule: "Every Sunday, 7:00 PM -- Blood on the Clocktower, Mysterium & more",
     days: ["Sunday"],
     cost: "$15/person (first drink free)",
     link: "https://diceondraft.com/events/",

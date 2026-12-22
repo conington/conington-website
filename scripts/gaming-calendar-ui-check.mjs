@@ -721,6 +721,22 @@ try {
   }
   await ctx.close();
 
+  // Android "Today near you" widget feed: today's nights for one town, with links back to the calendar.
+  const widget = await fetch(`${BASE}/api/calendar-today?town=lexington`);
+  if (widget.status !== 404) {
+    const data = await widget.json();
+    check(
+      widget.status === 200 &&
+        data.town === "lexington" &&
+        Array.isArray(data.items) &&
+        data.items.length <= 6 &&
+        data.items.every((i) => i.name && i.time && i.url.startsWith("https://conington.org/gaming-calendar?listing=")),
+      `widget feed lists today near Lexington (${data.items?.length ?? 0})`,
+    );
+    const fallback = await (await fetch(`${BASE}/api/calendar-today?town=nowhere`)).json();
+    check(fallback.town === "covington", "widget feed falls back to Covington for an unknown town");
+  }
+
   // Weekly email: the preview renders, and the send job stays off by default.
   const preview = await fetch(`${BASE}/api/weekly-digest/preview?town=cincinnati`);
   if (preview.status !== 404) {

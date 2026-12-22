@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_ink">#000000</color>
+    <color name="widget_paper">#F2EDE2</color>
+    <color name="widget_paper_dim">#B3F2EDE2</color>
+    <color name="widget_pink">#EA4383</color>
+    <string name="widget_name">Today near you</string>
+    <string name="widget_description">Game nights on today near you</string>
+    <string name="widget_title">TODAY NEAR YOU</string>
+    <string name="widget_loading">Loading today\'s games…</string>
+    <string name="widget_offline">Can\'t reach the calendar. Tap to open it.</string>
+    <string name="widget_empty">No games today. Tap to see what\'s next.</string>
+    <string name="widget_footer">Run by local hosts, not CONington. Check with the host.</string>
+    <string name="widget_change_area">Change area</string>
+</resources>

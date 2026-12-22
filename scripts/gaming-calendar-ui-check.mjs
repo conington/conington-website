@@ -66,11 +66,28 @@ function savedButton(page, isMobile, desktopName = /^My Week \(\d+\)$/) {
     : page.getByRole("button", { name: desktopName });
 }
 
+// Every calendar action opens as a panel over the calendar, from the dragon
+// menu at the top. These open and close one.
+function hubButton(page, name) {
+  return page.getByRole("navigation", { name: "Calendar menu" }).getByRole("button", { name, exact: true });
+}
+async function openPanel(page, name) {
+  await hubButton(page, name).click();
+  await page.getByRole("dialog").last().waitFor({ timeout: 5000 });
+}
+async function closePanel(page) {
+  await page.getByRole("dialog").last().getByRole("button", { name: "Close", exact: true }).click();
+  await page.waitForTimeout(250);
+}
+async function openSearch(page) {
+  if (!(await page.locator("#location-search").isVisible().catch(() => false))) await openPanel(page, "Find games near you");
+}
+
 async function loadCalendar(page, label) {
   const response = await page.goto(CALENDAR, { waitUntil: "networkidle" });
   check(response?.status() === 200, `${label}: calendar returns 200`);
-  check(await page.locator("h1", { hasText: /find a game/i }).count() > 0, `${label}: page heading shows`);
-  check(await page.locator("#location-search").isVisible(), `${label}: location search shows`);
+  check(await page.locator("h1", { hasText: /gaming calendar/i }).count() > 0, `${label}: page heading shows`);
+  check((await page.getByRole("navigation", { name: "Calendar menu" }).getByRole("button").count()) >= 6, `${label}: dragon menu shows its buttons`);
   const cards = await page.locator("main h3, h3").count();
   check(cards >= 5, `${label}: listings render (${cards} found)`);
   await openMore(page);
@@ -84,31 +101,29 @@ async function loadCalendar(page, label) {
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, `${label}: nothing spills off the side (${overflow}px)`);
-  // Phones: the map and calendar buttons come before the conventions list.
+  // Phones: the dragon menu comes first, then today's games.
   if (label === "phone") {
-    const mapBox = await page.locator("#calendar-map").boundingBox();
-    const weekBox = await page.getByRole("button", { name: "Week", exact: true }).boundingBox();
-    const consBox = await page.getByRole("heading", { level: 2, name: /^conventions$/i }).first().boundingBox().catch(() => null);
-    check(Boolean(mapBox && weekBox), `${label}: map and Week button show`);
+    const hubBox = await page.getByRole("navigation", { name: "Calendar menu" }).boundingBox();
+    const todayBox = await page.getByRole("heading", { level: 3, name: /^today/i }).first().boundingBox().catch(() => null);
+    check(Boolean(hubBox && todayBox && hubBox.y < todayBox.y), `${label}: dragon menu sits above today's games`);
     const current = page.getByRole("region", { name: "Current view" });
-    check((await current.count()) === 0, `${label}: no top bar while the filters are on screen`);
+    check((await current.count()) === 0, `${label}: no top bar while the calendar bar is on screen`);
     await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
     await page.evaluate(() => window.scrollBy(0, 600));
     await page.waitForTimeout(400);
-    check((await current.count()) > 0 && (await current.isVisible()), `${label}: top bar shows once the filters scroll away`);
+    check((await current.count()) > 0 && (await current.isVisible()), `${label}: top bar shows once the calendar bar scrolls away`);
     if ((await current.count()) > 0) {
-      await current.getByRole("button", { name: "Jump to filters" }).click();
-      await page.waitForTimeout(800);
+      await current.getByRole("button", { name: "Open filters" }).click();
+      await page.waitForTimeout(500);
       check(await page.locator("#calendar-filters").isVisible(), `${label}: top bar Filters button opens the filters`);
+      await closePanel(page);
+      check(!(await page.locator("#calendar-filters").isVisible()), `${label}: Close puts the filters away`);
       // A jump to the results leaves room for the bar.
       await page.evaluate(() => document.getElementById("calendar-results")?.scrollIntoView({ behavior: "instant" }));
       await page.waitForTimeout(400);
       const resultsTop = await page.evaluate(() => document.getElementById("calendar-results")?.getBoundingClientRect().top ?? 0);
       const barBottom = (await current.count()) ? ((await current.boundingBox())?.height ?? 0) : 0;
       check(resultsTop >= barBottom - 1, `${label}: top bar doesn't cover the results heading`);
-      await page.evaluate(() => document.getElementById("calendar-filters")?.scrollIntoView({ behavior: "instant" }));
-      // Fold them again so the later folding check starts from the default.
-      await page.getByRole("button", { name: /^hide filters/i }).click();
     }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const bar = page.getByRole("navigation", { name: "Calendar sections" });
@@ -133,14 +148,34 @@ async function loadCalendar(page, label) {
       await bar.getByRole("button", { name: "Show week" }).click();
       await page.waitForTimeout(300);
       check((await page.getByRole("heading", { level: 2, name: /^today$/i }).count()) === 0, `${label}: Week tab goes back to the week`);
+      await bar.getByRole("button", { name: "Show map" }).click();
+      await page.waitForTimeout(400);
+      check(await page.locator("#calendar-map").isVisible(), `${label}: Map tab opens the map over the calendar`);
+      await page.goBack();
+      await page.waitForTimeout(400);
+      check(
+        (await page.locator("#calendar-map").count()) === 0 && page.url().includes("/gaming-calendar"),
+        `${label}: the phone's back button closes a panel and stays on the calendar`,
+      );
     } else {
       skip(`${label}: tab bar (not on the page yet)`);
     }
-    if (mapBox && weekBox && consBox) check(mapBox.y < consBox.y && weekBox.y < consBox.y, `${label}: map and calendar sit above the conventions list`);
   }
 }
 
 const browser = await chromium.launch();
+// The opening dragon screen shows once per visit. Most checks start past it;
+// one check below opens a fresh visit to see it.
+const freshContext = browser.newContext.bind(browser);
+browser.newContext = async (options) => {
+  const context = await freshContext(options);
+  await context.addInitScript(() => {
+    try {
+      sessionStorage.setItem("conington-calendar-splash", "1");
+    } catch {}
+  });
+  return context;
+};
 try {
   for (const vp of VIEWPORTS) {
     const label = vp.name;
@@ -157,8 +192,9 @@ try {
     await loadCalendar(page, label);
     await page.screenshot({ path: `${OUT}/${label}-top.png`, fullPage: false });
 
+    await openSearch(page);
     await page.fill("#location-search", "Cincinnati, OH");
-    await page.locator("form button[type=submit]").first().click();
+    await page.getByRole("dialog").locator("form button[type=submit]").first().click();
     await page
       .getByText(/within \d+ miles of Cincinnati/i)
       .first()
@@ -173,18 +209,12 @@ try {
       skip(`${label}: Check their calendar list (not on the page yet)`);
     }
 
-    const filtersButton = page.getByRole("button", { name: /^filters/i });
-    if (vp.isMobile && (await filtersButton.count())) {
-      check(!(await page.locator("#calendar-filters").isVisible()), `${label}: filters start folded`);
-      await filtersButton.click();
-      check(await page.locator("#calendar-filters").isVisible(), `${label}: Filters button opens them`);
-    } else if (vp.isMobile) {
-      skip(`${label}: folding filters (not on the page yet)`);
-    }
-    await page.evaluate(() => {
-      document.querySelector("#calendar-filters")?.scrollIntoView();
-    });
+    const filtersButton = page.getByRole("button", { name: /^filters/i }).first();
+    check(!(await page.locator("#calendar-filters").isVisible()), `${label}: filters start put away`);
+    await filtersButton.click();
+    check(await page.locator("#calendar-filters").isVisible(), `${label}: Filters button opens them over the calendar`);
     await page.screenshot({ path: `${OUT}/${label}-calendar.png` });
+    await closePanel(page);
     await ctx.close();
 
     // A place we don't cover yet: plain message and the closest covered area.
@@ -195,6 +225,7 @@ try {
       route.fulfill({ json: { found: true, lat: 41.8781, lng: -87.6298 } }),
     );
     await fp.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openSearch(fp);
     await fp.fill("#location-search", "Chicago, IL");
     await fp.getByRole("button", { name: "Search", exact: true }).click();
     await fp
@@ -208,6 +239,12 @@ try {
     } else {
       skip(`${label}: closest covered area (not on the page yet)`);
     }
+    await openPanel(fp, "Month");
+    check((await fp.getByRole("dialog", { name: "Not covered yet" }).count()) === 1, `${label}: Month in an uncovered area says it isn't covered, not the last area's games`);
+    await closePanel(fp);
+    await openPanel(fp, "Conventions");
+    check((await fp.getByRole("dialog", { name: "Conventions" }).getByText(/haven.t researched/i).count()) === 1, `${label}: Conventions in an uncovered area says so`);
+    await closePanel(fp);
     await fp.screenshot({ path: `${OUT}/${label}-uncovered.png` });
     await far.close();
 
@@ -223,6 +260,8 @@ try {
         route.fulfill({ json: { found: true, lat: 39.7684, lng: -86.1581 } }),
       );
       await showNearest.click();
+      await hp.waitForTimeout(800);
+      await openPanel(hp, "Map");
       await hp.waitForTimeout(2500);
       const ok = await hp.evaluate(() => {
         const box = document.querySelector("#calendar-map .leaflet-container")?.getBoundingClientRect();
@@ -234,7 +273,7 @@ try {
         });
         return pins.length > 0 && inside.length >= Math.ceil(pins.length / 2);
       });
-      check(ok, `${label}: map built while hidden still shows its pins`);
+      check(ok, `${label}: map opened after switching cities shows its pins`);
     } else {
       skip(`${label}: hidden map (no closest-area button)`);
     }
@@ -243,7 +282,8 @@ try {
     // Near me, with location allowed and refused.
     const nearMeProbe = await browser.newContext({ ...vp });
     const probe = await nearMeProbe.newPage();
-    await probe.goto(CALENDAR, { waitUntil: "domcontentloaded" });
+    await probe.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openSearch(probe);
     const hasNearMe = (await probe.getByRole("button", { name: /near me/i }).count()) > 0;
     await nearMeProbe.close();
     if (hasNearMe) {
@@ -255,6 +295,7 @@ try {
       const p = await allowed.newPage();
       watchErrors(p, `${label} near-me`);
       await p.goto(CALENDAR, { waitUntil: "networkidle" });
+      await openSearch(p);
       await p.getByRole("button", { name: /near me/i }).click();
       await p
         .getByText(/of your location/i)
@@ -269,6 +310,7 @@ try {
       const r = await refused.newPage();
       watchErrors(r, `${label} no-location`);
       await r.goto(CALENDAR, { waitUntil: "networkidle" });
+      await openSearch(r);
       await r.getByRole("button", { name: /near me/i }).click();
       await r
         .getByRole("alert")
@@ -296,7 +338,7 @@ try {
       await sp.reload({ waitUntil: "networkidle" });
       check((await savedToggle.textContent())?.includes("(1)"), `${label}: saved listings survive a reload`);
       await savedToggle.click();
-      check((await sp.getByRole("heading", { level: 2, name: /^my week$/i }).count()) > 0, `${label}: Saved view lists them`);
+      check((await sp.getByRole("dialog").getByRole("heading", { level: 2, name: /^my week/i }).count()) > 0, `${label}: My Week opens over the calendar and lists them`);
       check(/[?&]saved=1/.test(sp.url()), `${label}: Saved view is in the link`);
       await sp.screenshot({ path: `${OUT}/${label}-saved.png` });
 
@@ -313,10 +355,11 @@ try {
       }
 
       const game = sp.locator("#game-type-filter");
-      if (vp.isMobile) await sp.getByRole("button", { name: /^filters/i }).click();
+      await sp.getByRole("button", { name: /^filters/i }).first().click();
       await game.selectOption("board");
       await sp.waitForURL(/[?&]game=board/);
       await sp.reload({ waitUntil: "networkidle" });
+      await sp.getByRole("button", { name: /^filters/i }).first().click();
       check((await game.inputValue()) === "board", `${label}: a shared link keeps its filters`);
 
       const firstId = await sp.evaluate(() => {
@@ -377,35 +420,24 @@ try {
       const bigTile = tiles.filter({ has: spPage.getByRole("heading", { name: /conventions and big events/i }) });
       if (await bigTile.count()) {
         await bigTile.getByRole("button").click();
-        // Wait for the smooth scroll to settle.
-        let last = -1;
-        for (let i = 0; i < 30; i++) {
-          await spPage.waitForTimeout(150);
-          const y = await spPage.evaluate(() => window.scrollY);
-          if (y === last) break;
-          last = y;
-        }
-        const top = await spPage.evaluate(() => document.getElementById("calendar-conventions")?.getBoundingClientRect().top ?? 9999);
-        check(top >= -2 && top < 200, `${label}: Big events spotlight jumps to the conventions (${Math.round(top)}px)`);
-        if (vp.isMobile && (await spPage.getByRole("button", { name: /conventions$/i }).count())) {
-          check((await spPage.getByRole("button", { name: /show fewer conventions/i }).count()) > 0, `${label}: Big events spotlight unfolds the whole conventions list`);
-        }
+        await spPage.waitForTimeout(400);
+        check(await spPage.getByRole("dialog").locator("#calendar-conventions").isVisible().catch(() => false), `${label}: Big events spotlight opens the conventions`);
+        await closePanel(spPage);
       }
       await spPage.screenshot({ path: `${OUT}/${label}-spotlights.png` });
     } else {
       check(false, `${label}: spotlights show`);
     }
     await spPage.goto(`${CALENDAR}?kids=1`, { waitUntil: "networkidle" });
-    if (vp.isMobile) {
-      check(/\(1 on\)/.test((await spPage.getByRole("button", { name: /^filters/i }).textContent()) ?? ""), `${label}: folded Filters bar says one filter is on`);
-      await spPage.getByRole("button", { name: /^filters/i }).click();
-    }
+    check(/\(1 on\)/.test((await spPage.getByRole("button", { name: /^filters/i }).first().textContent()) ?? ""), `${label}: Filters button says one filter is on`);
+    await spPage.getByRole("button", { name: /^filters/i }).first().click();
     check((await spPage.getByRole("button", { name: "Kids and families", pressed: true }).count()) > 0, `${label}: a kids=1 link opens with Kids and families on`);
     await spCtx.close();
     // Card buttons never sit on top of the card's own text (convention cards).
     const ovCtx = await browser.newContext({ ...vp });
     const ovPage = await ovCtx.newPage();
     await ovPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openPanel(ovPage, "Conventions");
     const overlaps = await ovPage.evaluate(() => {
       const bad = [];
       const box = document.getElementById("calendar-conventions");
@@ -422,11 +454,22 @@ try {
       return bad;
     });
     check(overlaps.length === 0, `${label}: convention card buttons don't cover their text${overlaps.length ? ` (${overlaps[0]})` : ""}`);
-    const nearYou = await ovPage.evaluate(() => {
-      const span = [...document.querySelectorAll("h1 span")].find((s) => /near you/i.test(s.textContent));
-      return span ? getComputedStyle(span).textShadow : "missing";
-    });
-    check(nearYou === "none", `${label}: "near you" has no pink shadow (${nearYou})`);
+    await closePanel(ovPage);
+    // A site link inside a panel goes to that page and stays there.
+    await openPanel(ovPage, "Conventions");
+    const inner = ovPage.getByRole("dialog").locator('a[href^="/"]').first();
+    if (await inner.count()) {
+      const target = new URL((await inner.getAttribute("href")) ?? "/", BASE).pathname;
+      await inner.click();
+      await ovPage.waitForURL((u) => u.pathname === target, { timeout: 8000 }).catch(() => {});
+      await ovPage.waitForTimeout(800);
+      check(new URL(ovPage.url()).pathname === target, `${label}: a link inside a panel stays on its page (${new URL(ovPage.url()).pathname})`);
+      await ovPage.goto(CALENDAR, { waitUntil: "networkidle" });
+    } else {
+      skip(`${label}: link inside a panel (no site link in Conventions)`);
+    }
+    const heading = (await ovPage.locator("h1").first().textContent()) ?? "";
+    check(/CONington/.test(heading) && /gaming calendar/i.test(heading), `${label}: the dragon menu says CONington Gaming Calendar`);
     await ovCtx.close();
 
     // Store and group pages, linked from cards.
@@ -472,7 +515,7 @@ try {
         check(cardButtons > 0 && cardButtons <= 4, `${label} ${width}px: a card shows Save, one main action and More (${cardButtons} buttons)`);
         await openMore(nPage);
         const clipped = await nPage.evaluate(() =>
-          [...document.querySelectorAll('#calendar button, #calendar a, #calendar h2, #calendar h3, nav[aria-label="Calendar sections"] button')]
+          [...document.querySelectorAll('#calendar button, #calendar a, #calendar h2, #calendar h3, nav[aria-label="Calendar sections"] button, nav[aria-label="Calendar menu"] button')]
             .filter((el) => el.offsetParent !== null && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
             .filter((el) => !el.closest(".leaflet-container") && getComputedStyle(el).overflowX !== "auto")
             .map((el) => (el.textContent ?? "").trim().slice(0, 30)),
@@ -540,21 +583,15 @@ try {
       check((await cp.getByText(/^checked [a-z]{3} \d{4}$|live from their calendar/i).count()) > 0, `${label}: listings say when they were last checked`);
       const options = await cp.locator("#claim-listing-names option").count();
       check(options > 50, `${label}: fix-or-claim form lists the listings (${options})`);
-      // The forms start folded; the top "Add your game" link opens its form.
-      check((await cp.locator("details#add-listing[open]").count()) === 0, `${label}: forms start folded`);
-      if (!vp.isMobile) {
-        await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
-        await cp.waitForTimeout(400);
-        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens the add form`);
-        await cp.locator("details#add-listing > summary").click();
-        await cp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "Add your game" }).click();
-        await cp.waitForTimeout(400);
-        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: "Add your game" opens it again after closing`);
-      } else {
-        // Phones skip the top link; the form's own header opens it.
-        await cp.locator("details#add-listing > summary").click();
-        check((await cp.locator("details#add-listing[open]").count()) === 1, `${label}: the add form opens from its header`);
-      }
+      // Add an event opens its form over the calendar, and an #add-listing link does too.
+      await openPanel(cp, "Add an event");
+      check((await cp.getByRole("dialog").locator("form").count()) === 1, `${label}: Add an event opens the add form over the calendar`);
+      await closePanel(cp);
+      check((await cp.getByRole("dialog").count()) === 0, `${label}: Close puts the add form away`);
+      const hashPage = await ck.newPage();
+      await hashPage.goto(`${CALENDAR}#add-listing`, { waitUntil: "networkidle" });
+      check((await hashPage.getByRole("dialog", { name: "Add an event" }).count()) === 1, `${label}: an #add-listing link opens the add form`);
+      await hashPage.close();
       await claimHeading.click();
       const photo = cp.locator('input[name="Photo link"]');
       if ((await photo.count()) > 0) {
@@ -592,25 +629,40 @@ try {
     }
     await cg.close();
 
-    // Map on top: it shows pins without any clicks, and a list that follows it.
+    // Map: opens over the calendar with pins, and a list that follows it.
     const mv = await browser.newContext({ ...vp });
     const mp = await mv.newPage();
     watchErrors(mp, `${label} map`);
     await mp.goto(CALENDAR, { waitUntil: "networkidle" });
+    await openPanel(mp, "Map");
     const pins = mp.locator("#calendar-map .leaflet-container path.leaflet-interactive");
     await pins.first().waitFor({ timeout: 15000 }).catch(() => {});
     const count = await pins.count();
-    check(count > 5, `${label}: map on top shows pins without a click (${count})`);
+    check(count > 5, `${label}: map shows pins as soon as it opens (${count})`);
     const mapList = mp.getByRole("heading", { level: 2, name: /^on this map \(\d+\)$/i });
     check((await mapList.count()) > 0, `${label}: list under the map shows what's on it`);
     check((await mp.locator("#calendar-map li").count()) <= 5, `${label}: map list starts with 5 or fewer`);
     const mapOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(mapOverflow <= 1, `${label}: map fits the screen (${mapOverflow}px)`);
-    // Saved is empty in a fresh browser: the map still shows pins.
-    await savedButton(mp, vp.isMobile, /^my week \(0\)$/i).click();
-    await mp.waitForTimeout(500);
-    check((await pins.count()) > 5, `${label}: map is never empty (nothing saved yet)`);
     await mp.screenshot({ path: `${OUT}/${label}-map.png` });
+    await closePanel(mp);
+    check((await mp.locator("#calendar-map").count()) === 0, `${label}: Close puts the map away and the calendar is still there`);
+    // Month: a grid where tapping a day opens that day over the month.
+    await openPanel(mp, "Month");
+    const day = mp.getByRole("dialog").locator("button[aria-label$='games']:not([disabled])").first();
+    check((await day.count()) > 0, `${label}: Month shows a grid of days with games`);
+    if (await day.count()) {
+      await day.click();
+      await mp.waitForTimeout(400);
+      const dialogs = mp.getByRole("dialog");
+      check((await dialogs.count()) === 2 && (await dialogs.last().locator("h3").count()) > 0, `${label}: tapping a day opens that day's games`);
+      await mp.screenshot({ path: `${OUT}/${label}-month-day.png` });
+      await closePanel(mp);
+      check((await mp.getByRole("dialog").count()) === 1, `${label}: closing a day goes back to the month`);
+    }
+    await mp.keyboard.press("Escape");
+    await mp.waitForTimeout(300);
+    check((await mp.getByRole("dialog").count()) === 0, `${label}: Escape closes the month`);
     await mv.close();
 
     // Tonight and New players welcome.
@@ -618,16 +670,6 @@ try {
     const tp = await tn.newPage();
     watchErrors(tp, `${label} tonight`);
     await tp.goto(CALENDAR, { waitUntil: "networkidle" });
-    const heroTonight = tp.getByRole("navigation", { name: "Jump to" }).getByRole("link", { name: "On today" });
-    if ((await heroTonight.count()) > 0) {
-      await heroTonight.click();
-      await tp.getByRole("heading", { level: 2, name: /^today$/i }).first().waitFor({ timeout: 5000 }).catch(() => {});
-      check((await tp.getByRole("heading", { level: 2, name: /^today$/i }).count()) > 0, `${label}: top "On today" link opens today's games`);
-      check(!/[?&]today=1/.test(tp.url()), `${label}: top "On today" link isn't kept in the address bar`);
-      await tp.goto(CALENDAR, { waitUntil: "networkidle" });
-    } else {
-      skip(`${label}: top quick links (not on the page yet)`);
-    }
     // Phones: Today is a bottom tab and the chips fold away with the filters.
     const sections = tp.getByRole("navigation", { name: "Calendar sections" });
     await tp.goto(`${CALENDAR}?today=1`, { waitUntil: "networkidle" });
@@ -639,21 +681,13 @@ try {
     // conventions are one swipe row with CONington's own first, and the
     // card buttons are full 48px tap targets.
     check((await tp.getByRole("heading", { level: 3, name: /^today$/i }).count()) > 0, `${label}: the week marks today with a Today heading`);
-    const conRow = tp.getByRole("list", { name: /conventions, swipe for more/i });
-    check((await conRow.count()) > 0, `${label}: conventions are one swipe row`);
-    if (await conRow.count()) {
-      const first = (await conRow.locator("li").first().textContent()) ?? "";
-      check(/conington/i.test(first), `${label}: CONington's con is first in the row`);
-      const rowHeight = await conRow.evaluate((el) => el.getBoundingClientRect().height);
-      check(rowHeight < 260, `${label}: the conventions row stays short (${Math.round(rowHeight)}px)`);
-    }
     const saveHeight = await tp.locator("#calendar-results").getByRole("button", { name: /^save$/i }).first().evaluate((el) => el.getBoundingClientRect().height).catch(() => 0);
     check(saveHeight >= 47, `${label}: card buttons are 48px tap targets (${Math.round(saveHeight)}px)`);
     const tonightBtn = vp.isMobile
       ? sections.getByRole("button", { name: "Show today" })
       : tp.getByRole("button", { name: "Today", exact: true });
     const openFilters = async () => {
-      if (vp.isMobile) await tp.getByRole("button", { name: /^filters/i }).click();
+      await tp.getByRole("button", { name: /^filters/i }).first().click();
     };
     if ((await tonightBtn.count()) > 0) {
       await tonightBtn.click();
@@ -661,7 +695,7 @@ try {
       check(!/[?&](today|tonight)=1/.test(tp.url()), `${label}: Today isn't kept in the link, so a reload opens the week`);
       await tp.screenshot({ path: `${OUT}/${label}-tonight.png` });
       if (vp.isMobile) await sections.getByRole("button", { name: "Show week" }).click();
-      else await tonightBtn.click();
+      else await tp.getByRole("button", { name: "Week", exact: true }).click();
       const newBtn = tp.getByRole("button", { name: /new players welcome/i });
       await openFilters();
       await newBtn.click();
@@ -675,6 +709,26 @@ try {
       skip(`${label}: Tonight and New players welcome (not on the page yet)`);
     }
     await tn.close();
+
+    // The opening dragon screen: once per visit, says the calendar's name, then gets out of the way.
+    const fresh = await freshContext({ ...vp });
+    const fr = await fresh.newPage();
+    watchErrors(fr, `${label} splash`);
+    await fr.goto(CALENDAR, { waitUntil: "domcontentloaded" });
+    const splash = fr.locator("#calendar-splash");
+    check(await splash.isVisible(), `${label}: a new visit opens on the dragon screen`);
+    check(/CONington/.test((await splash.textContent()) ?? "") && /gaming calendar/i.test((await splash.textContent()) ?? ""), `${label}: the dragon screen says CONington Gaming Calendar`);
+    await fr.waitForTimeout(2600);
+    check(!(await splash.isVisible()), `${label}: the dragon screen fades to the calendar`);
+    await fr.reload({ waitUntil: "domcontentloaded" });
+    check(!(await splash.isVisible()), `${label}: the dragon screen shows only once per visit`);
+    // Back to the calendar through a site link: still not again.
+    await fr.goto(`${BASE}/code-of-conduct`, { waitUntil: "networkidle" });
+    await fr.evaluate(() => document.querySelector('a[href="/gaming-calendar"]')?.click());
+    await fr.waitForURL(/\/gaming-calendar$/);
+    await fr.waitForTimeout(300);
+    check(!(await fr.locator("#calendar-splash").isVisible()), `${label}: coming back through a site link skips the dragon screen`);
+    await fresh.close();
 
     // Offline, once the app manifest and service worker are in.
     const off = await browser.newContext({ ...vp });

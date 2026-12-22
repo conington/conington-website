@@ -3,10 +3,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFollowedHosts, useSavedListings } from "@/lib/calendar-saved";
 import { hostOf, hostPageHref } from "@/lib/listing-host";
-import { CALENDAR_QUICK_EVENT, SHOW_ALL_CONVENTIONS_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
+import { CALENDAR_QUICK_EVENT, updateCalendarUrl, type CalendarQuickKind, type CalendarUrlState } from "@/lib/calendar-url";
 import { haversineMiles } from "@/lib/geo";
 import { datedEventIsCurrent } from "@/lib/eastern-day";
 import { isBeginnerFriendly, isKidFriendly, listingTimes } from "@/lib/listing-tags";
+import { CalendarPanel } from "@/components/CalendarPanel";
+import { openCalendarPanel, useCalendarPanel } from "@/lib/calendar-panels";
 import { CalendarSpotlights, type Spotlight, type SpotlightNight } from "@/components/CalendarSpotlights";
 import { ListingActions } from "@/components/ListingActions";
 import dynamic from "next/dynamic";
@@ -55,6 +57,8 @@ type GamingDirectoryProps = {
   /** Everything on the page, conventions included, for the Saved list --
    *  saved listings show regardless of distance or filters. */
   allListings?: Listing[];
+  /** False while the search is on an area we don't cover yet. */
+  covered?: boolean;
 };
 
 // No "Conventions" option here -- conventions get their own always-visible
@@ -128,20 +132,30 @@ function isRecurringOnDay(listing: Listing, day: Day): boolean {
   return Boolean(listing.days?.includes(day));
 }
 
-export function GamingDirectory({ listings, initial = {}, allListings }: GamingDirectoryProps) {
-  // The map is always on top now, so an old "view=map" link opens the week.
-  const [view, setView] = useState<"week" | "month">(initial.view === "month" ? "month" : "week");
+export function GamingDirectory({ listings, initial = {}, allListings, covered = true }: GamingDirectoryProps) {
+  // Map, Month, Filters and My Week open as panels over the calendar. A
+  // shared ?view=month or ?saved=1 link opens that panel.
+  // An area we don't cover yet only keeps My Week (it's this device's own list).
+  const [panel, setPanel] = useCalendarPanel(
+    covered ? DIRECTORY_PANELS : MY_WEEK_ONLY,
+    initial.savedOnly ? "myweek" : initial.view === "month" ? "month" : initial.view === "map" ? "map" : null,
+  );
+  const view = panel === "month" ? "month" : "week";
+  // Old links and app shortcuts pointed at #calendar-map; that opens the map panel now.
+  useEffect(() => {
+    if (covered && window.location.hash === "#calendar-map") openCalendarPanel("map");
+  }, [covered]);
   const [mapIds, setMapIds] = useState<string[] | null>(null);
   const [mapListOpen, setMapListOpen] = useState(false);
   const [category, setCategory] = useState<ListingCategory | "all">(initial.category ?? "all");
   const [gameType, setGameType] = useState<GameType | "all">(initial.gameType ?? "all");
   const [larpType, setLarpType] = useState<LarpType | "all">(initial.larpType ?? "all");
   const [dayFilter, setDayFilter] = useState<Day | "all">(initial.day ?? "all");
-  const [savedOnly, setSavedOnly] = useState(initial.savedOnly ?? false);
   const [tonightOnly, setTonightOnly] = useState(initial.tonight ?? false);
   const [beginnerOnly, setBeginnerOnly] = useState(initial.beginner ?? false);
   const [kidsOnly, setKidsOnly] = useState(initial.kids ?? false);
-  const mode = savedOnly ? "saved" : tonightOnly ? "tonight" : "calendar";
+  const savedOnly = panel === "myweek";
+  const mode = tonightOnly ? "tonight" : "calendar";
   const { ids: savedIds } = useSavedListings();
   const { keys: followedKeys } = useFollowedHosts();
 
@@ -180,19 +194,15 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   useEffect(() => {
     const onQuick = (event: Event) => {
       const kind = (event as CustomEvent<CalendarQuickKind>).detail;
-      if (kind === "tonight") {
-        setTonightOnly(true);
-        setSavedOnly(false);
-      } else if (kind === "new") setBeginnerOnly(true);
-      else if (kind !== "map") return;
+      if (kind === "tonight") setTonightOnly(true);
+      else if (kind === "new") setBeginnerOnly(true);
+      else if (kind === "map") openCalendarPanel("map");
+      else return;
       event.preventDefault();
     };
     window.addEventListener(CALENDAR_QUICK_EVENT, onQuick);
     return () => window.removeEventListener(CALENDAR_QUICK_EVENT, onQuick);
   }, []);
-  // Phones start with the filters folded away so the calendar is the first
-  // thing on screen. Tablet and up always shows them.
-  const [filtersOpen, setFiltersOpen] = useState(false);
   // True once the filter box has scrolled up off the top of the screen.
   const controlsRef = useRef<HTMLDivElement>(null);
   const [controlsGone, setControlsGone] = useState(false);
@@ -395,7 +405,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
   // The map shows what the calendar below shows. If that is nothing (a
   // tight filter, nothing saved yet), it shows every listing in the area
   // instead, so it is never an empty map.
-  const shownListings = mode === "saved" ? savedListings : mode === "tonight" ? tonightListings : filtered;
+  const shownListings = mode === "tonight" ? tonightListings : filtered;
   const mapFallback = !shownListings.some((l) => l.lat != null && l.lng != null);
   const mapListings = useMemo(
     // Conventions have their own list on the page, so the fallback leaves them out.
@@ -446,14 +456,13 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     // matches the tile's count.
     const open = (apply: () => void) => () => {
       setTonightOnly(false);
-      setSavedOnly(false);
+      setPanel(null);
       setCategory("all");
       setGameType("all");
       setLarpType("all");
       setDayFilter("all");
       setBeginnerOnly(false);
       setKidsOnly(false);
-      setView("week");
       apply();
       document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
@@ -493,16 +502,10 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
         blurb: "Multi-day cons worth planning a weekend around.",
         nights: nightsWithin(conventions, 60),
         action: "See conventions",
-        onOpen: () => {
-          // Phones fold the list after a few; open it all first.
-          window.dispatchEvent(new Event(SHOW_ALL_CONVENTIONS_EVENT));
-          requestAnimationFrame(() =>
-            document.getElementById("calendar-conventions")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-          );
-        },
+        onOpen: () => openCalendarPanel("conventions"),
       },
     ];
-  }, [inBrowser, clockTick, listings, allListings]);
+  }, [inBrowser, clockTick, listings, allListings, setPanel]);
 
   const hostCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -514,36 +517,33 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
     return counts;
   }, [allListings, listings]);
 
-  const activeTab: PhoneTab = mode === "saved" ? "saved" : mode === "tonight" ? "tonight" : "week";
+  const activeTab: PhoneTab =
+    panel === "map" ? "map" : panel === "myweek" ? "saved" : mode === "tonight" ? "tonight" : "week";
   function goTo(tab: PhoneTab) {
-    if (tab === "map") {
-      document.getElementById("calendar-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+    if (tab === "map") return setPanel("map");
+    if (tab === "saved") return setPanel("myweek");
+    setPanel(null);
     setTonightOnly(tab === "tonight");
-    setSavedOnly(tab === "saved");
-    if (tab === "week") setView("week");
     document.getElementById("calendar-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  const filtersTitle = activeFilterCount > 0 ? `Filters (${activeFilterCount} on)` : "Filters";
   return (
     <HostCountsContext.Provider value={hostCounts}>
     <div>
       <PhoneTabBar active={activeTab} savedCount={savedListings.length} onSelect={goTo} />
-      {/* Map first: pins for everything below, and a short list that
-          follows the map as it moves. */}
-      <section id="calendar-map" aria-label="Map" className="mb-6 scroll-mt-4">
+
+      <CalendarPanel wide open={panel === "map"} title="Map" onClose={() => setPanel(null)}>
+        <section id="calendar-map" aria-label="Map">
         <CalendarMap
           listings={mapListings}
           origin={origin}
           onVisibleChange={setMapIds}
-          className="h-[42vh] min-h-[260px] max-h-[480px]"
+          className="h-[50vh] min-h-[260px] max-h-[520px]"
         />
         {mapFallback && mapListings.length > 0 && (
           <p className="mt-2 font-mono text-xs text-paper/60">
-            {mode === "saved"
-              ? "Nothing saved yet, so the map shows everything near you."
-              : "Nothing on the map matches that, so it shows everything near you."}
+            Nothing on the map matches that, so it shows everything near you.
           </p>
         )}
         {inMapView.length > 0 && (
@@ -568,46 +568,42 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             )}
           </div>
         )}
-      </section>
+        </section>
+      </CalendarPanel>
 
-      <CalendarSpotlights spotlights={spotlights} now={new Date(clockTick * 60000)} />
-
-      {/* Phones: once the filters scroll away, a slim bar keeps them one tap away. */}
-      {controlsGone && (
-        <div
-          role="region"
-          aria-label="Current view"
-          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-2 border-paper/30 bg-ink px-4 py-2 sm:hidden"
-        >
-          <p className="font-display truncate text-base tracking-widest text-paper uppercase">
-            {mode === "saved" ? "Saved" : mode === "tonight" ? "Today" : view === "month" ? "Month" : "Week"}
+      <CalendarPanel
+        open={panel === "filters"}
+        title={filtersTitle}
+        onClose={() => setPanel(null)}
+        footer={
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setPanel(null)}
+              className="font-display min-h-12 flex-1 border-2 border-pink bg-pink px-4 text-lg tracking-widest text-ink uppercase hover:border-paper hover:bg-paper"
+            >
+              Show {mode === "tonight" ? tonightListings.length : filtered.length} games
+            </button>
             {activeFilterCount > 0 && (
-              <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory("all");
+                  setGameType("all");
+                  setLarpType("all");
+                  setDayFilter("all");
+                  setBeginnerOnly(false);
+                  setKidsOnly(false);
+                }}
+                className="font-display min-h-12 border-2 border-paper/60 px-4 text-lg tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+              >
+                Clear
+              </button>
             )}
-          </p>
-          <button
-            type="button"
-            aria-label="Jump to filters"
-            onClick={() => {
-              setFiltersOpen(true);
-              controlsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-            className="font-display shrink-0 border-2 border-paper px-3 py-1 text-sm tracking-widest text-paper uppercase"
-          >
-            Filters
-          </button>
-        </div>
-      )}
-
-      {/* Controls */}
-      <div
-        ref={controlsRef}
-        className="flex scroll-mt-4 flex-col gap-4 border-2 border-paper/25 bg-ink p-3 sm:p-5"
+          </div>
+        }
       >
-        <div
-          id="calendar-filters"
-          className={`${filtersOpen ? "block" : "hidden"} sm:block`}
-        >
+        <div id="calendar-filters" className="flex flex-col gap-5">
         <div
           className={`grid grid-cols-1 gap-3 ${gameType === "larp" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
         >
@@ -680,12 +676,7 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             </div>
           )}
         </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div
-            className={`${filtersOpen ? "flex" : "hidden"} flex-wrap items-center gap-2 sm:flex`}
-          >
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs tracking-widest text-paper/60 uppercase">
               Day:
             </span>
@@ -731,39 +722,12 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
               );
             })}
           </div>
-
-          {/* On phones this row is one bar: Filters and Week/Month. Today and
-              Saved live in the bottom tabs there; the other chips fold away
-              with the filters. */}
-          <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-            aria-controls="calendar-filters"
-            className="cut-corners font-display border-2 border-paper/60 min-h-12 px-3.5 text-sm tracking-widest text-paper uppercase sm:hidden"
-          >
-            {filtersOpen ? "Hide filters" : "Filters"}
-            {activeFilterCount > 0 && ` (${activeFilterCount} on)`}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTonightOnly((on) => !on);
-              setSavedOnly(false);
-            }}
-            aria-pressed={tonightOnly}
-            className={`font-display hidden border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors sm:block ${
-              tonightOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
-            }`}
-          >
-            Today
-          </button>
+          <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => setBeginnerOnly((on) => !on)}
             aria-pressed={beginnerOnly}
-            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
+            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
               beginnerOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
@@ -773,52 +737,22 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
             type="button"
             onClick={() => setKidsOnly((on) => !on)}
             aria-pressed={kidsOnly}
-            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${filtersOpen ? "block" : "hidden"} sm:block ${
+            className={`font-display border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
               kidsOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
             }`}
           >
             Kids and families
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSavedOnly((on) => !on);
-              setTonightOnly(false);
-            }}
-            aria-pressed={savedOnly}
-            className={`font-display hidden border-2 min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors sm:block ${
-              savedOnly ? "border-paper bg-paper text-ink" : "border-paper/60 text-paper hover:bg-paper/10"
-            }`}
-          >
-            My Week ({savedListings.length})
-          </button>
-          <div className="flex gap-1 border-2 border-paper/60">
-            <button
-              type="button"
-              onClick={() => setView("week")}
-              className={`font-display min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
-                view === "week" ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
-              }`}
-            >
-              Week
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("month")}
-              className={`font-display min-h-12 px-3.5 text-sm tracking-widest uppercase transition-colors ${
-                view === "month" ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
-              }`}
-            >
-              Month
-            </button>
-          </div>
           </div>
         </div>
-      </div>
+      </CalendarPanel>
 
-      {/* Results */}
-      <div id="calendar-results" className="mt-10 scroll-mt-16 sm:scroll-mt-4">
-        {savedOnly && savedListings.length === 0 && (
+      <CalendarPanel wide open={panel === "month"} title="Month" onClose={() => setPanel(null)}>
+        <MonthCalendar listings={filtered} />
+      </CalendarPanel>
+
+      <CalendarPanel open={panel === "myweek"} title={`My Week (${savedListings.length})`} onClose={() => setPanel(null)}>
+        {savedListings.length === 0 && (
           <p className="text-paper/70">
             Nothing saved yet. Tap Save on a listing, or Follow on a store or
             group to keep all of its nights, and it will show up here on this
@@ -826,11 +760,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </p>
         )}
 
-        {savedOnly && savedListings.length > 0 && (
+        {savedListings.length > 0 && (
           <div>
-            <h2 className="font-display mb-1 text-4xl leading-none tracking-wide text-paper uppercase">
-              My Week
-            </h2>
             <p className="mb-5 text-sm text-paper/70">
               {followedLabels.length > 0 ? "Saved and followed" : "Your saved listings"}, on this device only.
               {followedLabels.length > 0 &&
@@ -867,6 +798,84 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
           </div>
         )}
 
+      </CalendarPanel>
+
+      {/* Phones: once the bar below scrolls away, a slim bar keeps it one tap away. */}
+      {controlsGone && (
+        <div
+          role="region"
+          aria-label="Current view"
+          className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-3 border-b-2 border-paper/30 bg-ink px-4 py-2 sm:hidden"
+        >
+          <p className="font-display truncate text-base tracking-widest text-paper uppercase">
+            {mode === "tonight" ? "Today" : "Week"}
+            {activeFilterCount > 0 && (
+              <span className="text-pink">{` · ${activeFilterCount} ${activeFilterCount === 1 ? "filter" : "filters"} on`}</span>
+            )}
+          </p>
+          <button
+            type="button"
+            aria-label="Open filters"
+            onClick={() => setPanel("filters")}
+            className="font-display shrink-0 border-2 border-paper px-3 py-1 text-sm tracking-widest text-paper uppercase"
+          >
+            Filters
+          </button>
+        </div>
+      )}
+
+      {/* One slim bar: every button opens a panel or switches Today/Week. */}
+      <div ref={controlsRef} className="mt-8 flex flex-wrap items-center gap-2 border-y-2 border-paper/25 py-3 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => setPanel("filters")}
+          aria-haspopup="dialog"
+          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors border-paper/60 text-paper hover:bg-paper/10"
+        >
+          {filtersTitle}
+        </button>
+        <div className="flex border-2 border-paper/60">
+          <button
+            type="button"
+            onClick={() => setTonightOnly(true)}
+            aria-pressed={tonightOnly}
+            className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+              tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
+            }`}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => setTonightOnly(false)}
+            aria-pressed={!tonightOnly}
+            className={`font-display min-h-11 px-3.5 text-sm tracking-widest uppercase transition-colors ${
+              !tonightOnly ? "bg-paper text-ink" : "text-paper hover:bg-paper/10"
+            }`}
+          >
+            Week
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPanel("month")}
+          aria-haspopup="dialog"
+          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors border-paper/60 text-paper hover:bg-paper/10"
+        >
+          Month
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanel("myweek")}
+          aria-haspopup="dialog"
+          className="font-display min-h-12 border-2 px-3.5 text-sm tracking-widest uppercase transition-colors hidden border-paper/60 text-paper hover:bg-paper/10 sm:block"
+        >
+          My Week ({savedListings.length})
+        </button>
+      </div>
+
+      {/* Results */}
+      <div id="calendar-results" className="mt-6 scroll-mt-16 sm:scroll-mt-4">
         {mode === "tonight" && inBrowser && (
           <div>
             <h2 className="font-display mb-4 border-b-4 border-paper pb-2 text-4xl leading-none tracking-wide text-paper uppercase">
@@ -911,9 +920,8 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {mode === "calendar" && filtered.length > 0 && !hasScheduledItems && (
           <p className="text-paper/70">
-            Nothing here has a set day on the{" "}
-            {view === "month" ? "Month" : "Week"} calendar right now.
-            {` Try ${view === "month" ? "Week" : "Month"} view, a different day, or check back later.`}
+            Nothing here has a set day this week.
+            {" Try Month, a different day, or check back later."}
             {unscheduled.length > 0 &&
               " Some stores and groups post their own schedules, so check their calendars below."}
           </p>
@@ -921,20 +929,23 @@ export function GamingDirectory({ listings, initial = {}, allListings }: GamingD
 
         {mode === "calendar" &&
           hasScheduledItems &&
-          (view === "month" ? (
-            <MonthCalendar listings={filtered} />
-          ) : (
-            <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />
-          ))}
+          <WeekCalendar listings={filtered} foldPastDays={dayFilter === "all"} />}
 
         {mode === "calendar" && unscheduled.length > 0 && (
           <OngoingList listings={unscheduled} />
         )}
       </div>
+
+      <div className="mt-12">
+        <CalendarSpotlights spotlights={spotlights} now={new Date(clockTick * 60000)} />
+      </div>
     </div>
     </HostCountsContext.Provider>
   );
 }
+
+const DIRECTORY_PANELS = ["filters", "map", "month", "myweek"] as const;
+const MY_WEEK_ONLY = ["myweek"] as const;
 
 const ONGOING_PHONE_LIMIT = 5;
 
@@ -1268,7 +1279,9 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
   }, [listings, year, month]);
 
   const selectedItems = selectedDate
-    ? listings.filter((l) => occursOnDate(l, selectedDate))
+    ? listings
+        .filter((l) => occursOnDate(l, selectedDate))
+        .sort((a, b) => (listingTimes(a)?.start ?? 24 * 60) - (listingTimes(b)?.start ?? 24 * 60) || byConingtonThenName(a, b))
     : [];
 
   return (
@@ -1317,7 +1330,8 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
               type="button"
               disabled={items.length === 0}
               onClick={() => setSelectedDate(date)}
-              className={`flex min-h-32 w-full flex-col items-start gap-0.5 overflow-hidden border p-1.5 text-left transition-colors sm:min-h-44 sm:p-2 ${
+              aria-label={`${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}: ${items.length} ${items.length === 1 ? "game" : "games"}`}
+              className={`flex min-h-16 w-full flex-col items-start gap-0.5 overflow-hidden border p-1.5 text-left transition-colors sm:min-h-36 sm:p-2 ${
                 isSelected
                   ? "border-pink bg-pink/10"
                   : "border-paper/30"
@@ -1328,7 +1342,7 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
               <span
                 className={`font-mono text-xs ${
                   isToday
-                    ? "cut-corners bg-pink px-1 font-bold text-paper"
+                    ? "bg-pink px-1 font-bold text-ink"
                     : inMonth
                       ? "text-ink/70"
                       : "text-paper/50"
@@ -1336,10 +1350,16 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
               >
                 {date.getDate()}
               </span>
-              {items.slice(0, 7).map((item) => (
+              {/* Phones: a count per day, tap for the list. Wider screens name the games. */}
+              {items.length > 0 && (
+                <span className="mt-auto bg-ink px-1.5 font-mono text-xs font-bold leading-snug text-paper sm:hidden">
+                  {items.length}
+                </span>
+              )}
+              {items.slice(0, 6).map((item) => (
                 <span
                   key={item.id}
-                  className={`w-full truncate font-mono text-[9px] font-bold leading-tight sm:text-[10px] ${
+                  className={`hidden w-full truncate sm:block font-mono text-[9px] font-bold leading-tight sm:text-[10px] ${
                     isSpotlighted(item)
                       ? "text-pink"
                       : inMonth
@@ -1351,13 +1371,13 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
                   {item.name}
                 </span>
               ))}
-              {items.length > 7 && (
+              {items.length > 6 && (
                 <span
-                  className={`font-mono text-[9px] font-bold sm:text-[10px] ${
+                  className={`hidden sm:block font-mono text-[9px] font-bold sm:text-[10px] ${
                     inMonth ? "text-pink" : "text-pink/70"
                   }`}
                 >
-                  +{items.length - 7} more
+                  +{items.length - 6} more
                 </span>
               )}
             </button>
@@ -1365,31 +1385,31 @@ function MonthCalendar({ listings }: { listings: Listing[] }) {
         })}
       </div>
 
-      {selectedDate && (
-        <div className="mt-8">
-          <h3 className="font-display mb-4 text-xl tracking-wide text-paper uppercase">
-            {selectedDate.toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            })}
-          </h3>
-          {selectedItems.length === 0 ? (
-            <p className="text-paper/60">Nothing on this day.</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {selectedItems.map((listing) => (
-                <ListingRow
-                  key={listing.id}
-                  listing={listing}
-                  isToday={isSameLocalDay(selectedDate, now)}
-                  on={dayString(selectedDate)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Tapping a day opens it in its own panel over the month. */}
+      <CalendarPanel
+        open={selectedDate != null}
+        layer={1}
+        title={
+          selectedDate
+            ? selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+            : ""
+        }
+        onClose={() => setSelectedDate(null)}
+      >
+        {selectedDate && selectedItems.length === 0 && <p className="text-paper/60">Nothing on this day.</p>}
+        {selectedDate && selectedItems.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {selectedItems.map((listing) => (
+              <ListingRow
+                key={listing.id}
+                listing={listing}
+                isToday={isSameLocalDay(selectedDate, now)}
+                on={dayString(selectedDate)}
+              />
+            ))}
+          </div>
+        )}
+      </CalendarPanel>
     </div>
   );
 }

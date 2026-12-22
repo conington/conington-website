@@ -39,7 +39,7 @@ def twaManifest = [
     // - short_name: Shorter string used if |name| is too long.
     // - url: Absolute path of the URL to launch the app with (e.g '/create').
     // - icon: Name of the resource in the drawable folder to use as an icon.
-    shortcuts: [[name:'Today', short_name:'Today', url:'https://conington.org/gaming-calendar?today=1#calendar', icon:'shortcut_0'],[name:'Map', short_name:'Map', url:'https://conington.org/gaming-calendar#calendar-map', icon:'shortcut_1'],[name:'My Week', short_name:'My Week', url:'https://conington.org/gaming-calendar?saved=1#calendar', icon:'shortcut_2']],
+    shortcuts: [[name:'Today', short_name:'Today', url:'https://conington.org/gaming-calendar?today=1#calendar', icon:'shortcut_0'],[name:'Map', short_name:'Map', url:'https://conington.org/gaming-calendar?view=map', icon:'shortcut_1'],[name:'My Week', short_name:'My Week', url:'https://conington.org/gaming-calendar?saved=1#calendar', icon:'shortcut_2']],
     // The duration of fade out animation in milliseconds to be played when removing splash screen.
     splashScreenFadeOutDuration: 300,
     generatorApp: 'unknown', // Application that generated the Android Project

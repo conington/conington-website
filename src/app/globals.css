@@ -240,3 +240,51 @@ header span.font-blackletter.text-misprint {
     padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Gaming calendar opening screen: the dragon and the name, then it fades
+   to the calendar. Seen once per visit (see CalendarSplash). */
+.calendar-splash {
+  animation: calendar-splash-out 0.5s ease 1.6s forwards;
+}
+.calendar-splash[data-seen] {
+  display: none;
+}
+.calendar-splash-dragon {
+  animation: calendar-splash-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes calendar-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes calendar-splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-splash {
+    animation-duration: 0.01s;
+    animation-delay: 1s;
+  }
+  .calendar-splash-dragon {
+    animation: none;
+  }
+}
+/* Panels slide up from the bottom on phones. */
+.calendar-panel {
+  animation: calendar-panel-in 0.22s ease-out;
+}
+@keyframes calendar-panel-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-panel {
+    animation: none;
+  }
+}

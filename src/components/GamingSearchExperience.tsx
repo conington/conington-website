@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import { GamingDirectory, ConventionCard, DistanceOriginContext, ListingRow } from "@/components/GamingDirectory";
+import { CalendarPanel } from "@/components/CalendarPanel";
+import { useCalendarPanel } from "@/lib/calendar-panels";
 import { SHOW_ALL_CONVENTIONS_EVENT, shareLink, updateCalendarUrl, type CalendarUrlState } from "@/lib/calendar-url";
 import type { Listing } from "@/data/gaming-listings";
 import { useSavedListings } from "@/lib/calendar-saved";
@@ -176,7 +176,9 @@ export function GamingSearchExperience({
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [nearMeError, setNearMeError] = useState<string | null>(null);
-  const [showAllConventions, setShowAllConventions] = useState(false);
+  // The conventions panel opens on the full list; the swipe row is the short view.
+  const [showAllConventions, setShowAllConventions] = useState(true);
+  const [panel, setPanel] = useCalendarPanel(SEARCH_PANELS);
   useEffect(() => {
     const open = () => setShowAllConventions(true);
     window.addEventListener(SHOW_ALL_CONVENTIONS_EVENT, open);
@@ -250,6 +252,7 @@ export function GamingSearchExperience({
         setIsLocal(computeIsLocal(coords, radiusMiles, ""));
         setJustUpdated(true);
         setLocating(false);
+        setPanel(null);
       },
       () => {
         if (id !== requestId.current) return;
@@ -269,6 +272,7 @@ export function GamingSearchExperience({
     setSubmitted(corrected);
     setJustUpdated(true);
     runSearch(corrected, radiusMiles);
+    setPanel(null);
   }
 
   function handleReset() {
@@ -374,38 +378,13 @@ export function GamingSearchExperience({
     [filteredLocalListings],
   );
 
-  // One-time promo banners drop off the morning after their last Eastern day,
-  // same as dated calendar events. A single remaining banner fills the phone
-  // row and is capped and centered from the tablet breakpoint up.
-  const promoBanners = [
-    {
-      end: "2027-10-10",
-      href: "/the-conington-post#signup",
-      src: "/community-events/conington-2027-banner.png",
-      alt: "CONington 2027 -- Indie Tabletop Gaming Convention, October 8-10, 2027, Covington, KY -- where all are welcome at our tables.",
-      width: 1560,
-      height: 878,
-      coverKickstarter: true,
-    },
-    {
-      end: "2026-11-08",
-      href: "https://gameconjunction.com/",
-      src: "/community-events/game-con-junction-banner.png",
-      alt: "Game Con Junction 2026 -- Louisville Marriott East, November 6-8 -- get your badge today at gameconjunction.com",
-      width: 1080,
-      height: 1080,
-      coverKickstarter: false,
-    },
-  ].filter((banner) => datedEventIsCurrent(banner.end, asOfDay));
 
   return (
     <DistanceOriginContext.Provider value={geo}>
     <div>
-      {/* Same card treatment as GamingDirectory's filter panel below --
-          previously this form just floated on the dark page background
-          while the filters sat in a bordered paper card, which read as two
-          disconnected search tools instead of one "where, then what." */}
-      <div className="border-2 border-paper/25 bg-ink p-4 sm:p-6">
+      {/* Where to look lives in a panel; the line below says what is showing. */}
+      <CalendarPanel open={panel === "search"} title="Find games near you" onClose={() => setPanel(null)}>
+      <div>
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -484,24 +463,34 @@ export function GamingSearchExperience({
         )}
       </div>
 
-      <p
-        className={`mt-3 text-sm font-semibold transition-colors duration-500 ${
-          justUpdated && !loading ? "text-pink" : "text-paper/70"
-        }`}
-      >
-        {loading
-          ? `Searching near ${submitted}...`
-          : isLocal
-            ? `Showing the local calendar within ${radiusMiles} miles of ${submitted}.`
-            : `No listings yet near ${submitted}.`}
-      </p>
-      <div className="mt-2 flex items-center gap-3">
+      </CalendarPanel>
+
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p
+          className={`min-w-0 flex-1 text-sm font-semibold transition-colors duration-500 ${
+            justUpdated && !loading ? "text-pink" : "text-paper/70"
+          }`}
+        >
+          {loading
+            ? `Searching near ${submitted}...`
+            : isLocal
+              ? `Within ${radiusMiles} miles of ${submitted}`
+              : `No listings yet near ${submitted}.`}
+        </p>
+        <button
+          type="button"
+          onClick={() => setPanel("search")}
+          aria-haspopup="dialog"
+          className="font-display min-h-11 border-2 border-paper/60 px-3.5 text-sm tracking-widest text-paper uppercase hover:bg-paper hover:text-ink"
+        >
+          Change area
+        </button>
         <button
           type="button"
           onClick={shareSearch}
           className="font-mono text-xs tracking-widest text-paper/60 uppercase underline underline-offset-4 hover:text-pink"
         >
-          Share this search
+          Share
         </button>
         {shareNote && (
           <span role="status" className="font-mono text-xs text-paper/60 uppercase">
@@ -531,50 +520,6 @@ export function GamingSearchExperience({
       {/* Phones put the map and calendar right under the search and the
           CONington banner after them. */}
       <div className="flex flex-col">
-      {promoBanners.length > 0 && (
-        <div
-          className={`order-2 mt-6 grid grid-cols-1 gap-4 sm:order-1 ${promoBanners.length > 1 ? "sm:grid-cols-2" : ""}`}
-        >
-          {promoBanners.map((banner) => {
-            const className = `promo-banner group relative block w-full ${
-              promoBanners.length === 1
-                ? "max-w-[1560px] justify-self-center md:max-w-[600px]"
-                : ""
-            }`;
-            const art = (
-              <>
-                <span className="cut-corners relative block overflow-hidden border-4 border-ink shadow-[4px_4px_0_var(--pink)] transition-all group-hover:shadow-[6px_6px_0_var(--pink)]">
-                  <Image
-                    src={banner.src}
-                    alt={banner.alt}
-                    width={banner.width}
-                    height={banner.height}
-                    className="h-auto w-full"
-                  />
-                  {/* Hides the old Kickstarter line baked into the art. */}
-                  {banner.coverKickstarter ? <span className="ks-cover" aria-hidden="true" /> : null}
-                </span>
-              </>
-            );
-            return banner.href.startsWith("/") ? (
-              <Link key={banner.src} href={banner.href} className={className}>
-                {art}
-              </Link>
-            ) : (
-              <a
-                key={banner.src}
-                href={banner.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={className}
-              >
-                {art}
-              </a>
-            );
-          })}
-        </div>
-      )}
-
       <div
         className={`order-1 mt-6 transition-shadow duration-500 sm:order-2 ${
           justUpdated ? "ring-4 ring-pink" : "ring-0 ring-transparent"
@@ -586,10 +531,8 @@ export function GamingSearchExperience({
             after it; wider screens keep conventions on top. */}
         <div hidden={!isLocal} className="flex flex-col">
             {localConventions.length > 0 && (
-              <div id="calendar-conventions" className="order-2 mt-10 scroll-mt-16 sm:order-1 sm:mt-0 sm:mb-10 sm:scroll-mt-4">
-                <h2 className="font-display mb-3 text-xl tracking-[0.15em] text-paper uppercase sm:mb-4 sm:text-2xl md:text-3xl">
-                  Conventions
-                </h2>
+              <CalendarPanel open={panel === "conventions"} title="Conventions" onClose={() => setPanel(null)}>
+              <div id="calendar-conventions">
                 {/* One swipe row, CONington's own con first, so the cons never
                     push the week's game nights down the page. See all opens
                     the full cards. */}
@@ -637,6 +580,7 @@ export function GamingSearchExperience({
                   </button>
                 )}
               </div>
+              </CalendarPanel>
             )}
 
             <div className="order-1 sm:order-2">
@@ -701,6 +645,8 @@ export function GamingSearchExperience({
 }
 
 /** "Jan 15" from a YYYY-MM-DD start date, read as a calendar day. */
+const SEARCH_PANELS = ["search", "conventions"] as const;
+
 function shortDate(iso: string | undefined): string | null {
   const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;

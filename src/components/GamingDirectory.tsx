@@ -1014,6 +1014,7 @@ function withinDates(listing: Listing, date: Date): boolean {
 
 function occursOnDate(listing: Listing, date: Date): boolean {
   if (listing.date) return isSameLocalDay(new Date(listing.date), date);
+  if (listing.startsOn && dayString(date) < listing.startsOn) return false;
   if (listing.monthlyOn) {
     const occurrence = getNthWeekdayOfMonth(
       date.getFullYear(),

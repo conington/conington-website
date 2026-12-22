@@ -762,7 +762,7 @@ function ConventionSlide({ listing }: { listing: Listing }) {
         <a
           href={listing.link}
           {...linkProps}
-          className="promo-banner relative block overflow-hidden border-2 border-gold"
+          className="promo-banner relative block overflow-hidden border-2 border-[#39ff14] shadow-[0_0_12px_#39ff14]"
         >
           <Image
             src="/community-events/conington-2027-banner.png"

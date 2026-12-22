@@ -754,23 +754,51 @@ function SlideSave({ listing, dark }: { listing: Listing; dark: boolean }) {
 function ConventionSlide({ listing }: { listing: Listing }) {
   const external = !listing.link.startsWith("/");
   const linkProps = external ? { target: "_blank" as const, rel: "noopener noreferrer" } : {};
-  if (listing.coningtonHosted) {
+  // The 2027 banner art says October 8-10, 2027, so only that listing uses it.
+  if (listing.coningtonHosted && listing.id === "conington-2027") {
     return (
-      <li className="torn-flyer flex w-[82%] max-w-80 shrink-0 snap-start flex-col bg-paper px-4 pt-5 pb-6 text-ink">
-        <a href={listing.link} {...linkProps} className="font-blackletter text-4xl leading-none hover:underline">
-          {listing.name}
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col gap-2">
+        {/* CONington's own banner art, the same image the page used before. */}
+        <a
+          href={listing.link}
+          {...linkProps}
+          className="promo-banner relative block overflow-hidden border-2 border-[#39ff14] shadow-[0_0_12px_#39ff14]"
+        >
+          <Image
+            src="/community-events/conington-2027-banner.png"
+            alt={`${listing.name}: Indie Tabletop Gaming Convention, ${listing.schedule.split(" -- ")[0]}, ${listing.city}. Where all are welcome at our tables.`}
+            width={1560}
+            height={878}
+            sizes="320px"
+            className="h-auto w-full"
+          />
+          {/* Hides the old Kickstarter line baked into the art. */}
+          <span className="ks-cover" aria-hidden="true" />
         </a>
-        <p className="font-display mt-1 text-lg leading-tight tracking-[0.12em] uppercase">
-          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
-        </p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+        <div className="flex flex-wrap gap-2">
           <a
             href={listing.link}
             {...linkProps}
-            className="font-display inline-flex min-h-12 rotate-2 items-center justify-center border-2 border-ink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:rotate-0"
+            className="font-display inline-flex min-h-12 items-center justify-center border-2 border-pink bg-pink px-4 pt-0.5 text-base tracking-widest text-ink uppercase hover:border-paper hover:bg-paper"
           >
             Be first to know
           </a>
+          <SlideSave listing={listing} dark />
+        </div>
+      </li>
+    );
+  }
+  if (listing.coningtonHosted) {
+    return (
+      <li className="flex w-[82%] max-w-80 shrink-0 snap-start flex-col border-2 border-gold bg-paper p-4 text-ink">
+        <p className="font-display text-sm tracking-[0.2em] text-ink/70 uppercase">Our convention</p>
+        <a href={listing.link} {...linkProps} className="font-display mt-1 text-3xl leading-none tracking-wide uppercase hover:underline">
+          {listing.name}
+        </a>
+        <p className="mt-1 text-sm text-ink/70">
+          {listing.schedule.split(" -- ")[0]} &middot; {listing.city}
+        </p>
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <SlideSave listing={listing} dark={false} />
         </div>
       </li>

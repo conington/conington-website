@@ -442,7 +442,7 @@ try {
     check(await preview.isVisible(), `${label}: a small map shows on the main screen`);
     const row = mainPage.getByRole("list", { name: "Conventions, swipe for more" });
     check(await row.isVisible(), `${label}: the convention swipe row shows on the main screen`);
-    check(/CONington 2027/.test((await row.locator("li").first().textContent()) ?? ""), `${label}: CONington 2027 is the first convention card`);
+    check(/CONington 2027/.test((await row.locator("li").first().locator("img").getAttribute("alt")) ?? ""), `${label}: CONington 2027 is the first convention card, shown as its banner art`);
     await mainPage.screenshot({ path: `${OUT}/${label}-main-map-cons.png` });
     await mainPage.getByRole("button", { name: "Open the map" }).click();
     check(await mainPage.getByRole("dialog", { name: "Map" }).isVisible(), `${label}: tapping the small map opens the full map`);
@@ -472,7 +472,7 @@ try {
     await closePanel(dg);
     await openPanel(dg, "Map");
     await dg.waitForTimeout(800);
-    check((await dg.getByRole("dialog", { name: "Map" }).locator(".calendar-dragon-pin").count()) === 1, `${label}: the dragon marks the searched spot on the map`);
+    check((await dg.getByRole("dialog", { name: "Map" }).locator(".leaflet-marker-pane img").count()) === 0, `${label}: no dragon on the map, only the pins`);
     await dgCtx.close();
 
     // Card buttons never sit on top of the card's own text (convention cards).

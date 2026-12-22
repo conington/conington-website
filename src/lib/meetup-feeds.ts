@@ -203,12 +203,30 @@ function easternDay(iso: string): string {
     : iso.slice(0, 10);
 }
 
-/** True when a hand-written weekly or monthly listing already covers this event's day. */
-export function setDayCovers(roots: Listing[], start: string): boolean {
+// Words too common in game-night titles to tie an event to one listing.
+const COMMON_WORDS = new Set([
+  "game", "games", "gaming", "night", "nights", "board", "boardgame", "boardgames",
+  "tabletop", "group", "club", "meetup", "play", "monthly", "weekly", "public",
+  "library", "street", "with", "and", "the",
+]);
+
+function distinctWords(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !COMMON_WORDS.has(w));
+}
+
+/**
+ * True when a hand-written weekly or monthly listing of the same group
+ * already covers this event: same day, and the event title names that
+ * listing (a word from its name or venue, like "STGA" or "Scottdale").
+ * Another night the group posts on the same weekday still comes through.
+ */
+export function setDayCovers(roots: Listing[], start: string, summary: string): boolean {
+  const title = new Set(distinctWords(summary));
   const ymd = easternDay(start);
   const weekday = WEEKDAYS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
   const nth = Math.ceil(Number(ymd.slice(8, 10)) / 7);
   return roots.some((r) => {
+    if (!distinctWords(`${r.name} ${r.venue ?? ""}`).some((w) => title.has(w))) return false;
     if (r.startsOn && ymd < r.startsOn) return false;
     if (r.monthlyOn) return r.monthlyOn.day === weekday && r.monthlyOn.nth === nth;
     return Boolean(r.days?.includes(weekday));
@@ -231,7 +249,7 @@ export function meetupEventsToListings(
 ): { items: Listing[]; complete: boolean } {
   const upcoming = events
     .filter((e) => !e.cancelled && inWindow(e.start, now))
-    .filter((e) => !setDayCovers(coveredBy, e.start))
+    .filter((e) => !setDayCovers(coveredBy, e.start, e.summary))
     .filter((e) => {
       const id = e.url ? meetupEventId(e.url) : null;
       return !id || !knownEventIds.has(id);
@@ -242,6 +260,8 @@ export function meetupEventsToListings(
       return {
         id: `mu-${slug}-${eventId}`,
         name: e.summary,
+        // Credit the group, not a store that also links to its Meetup page.
+        host: group.host ?? group.name,
         category: group.category,
         city: group.city,
         schedule: scheduleText(e.start),

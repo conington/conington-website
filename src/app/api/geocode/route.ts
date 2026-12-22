@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { lookupUsPlace } from "@/lib/us-places";
 
 // Turns a free-text location (city, ZIP, address) into lat/lng using
 // OpenStreetMap's free Nominatim service -- no API key needed. Proxied
@@ -28,6 +29,10 @@ export async function GET(req: NextRequest) {
   if (!location) {
     return NextResponse.json({ error: "Missing location" }, { status: 400 });
   }
+
+  // Any US ZIP or "Town, ST" is answered from the bundled USPS list first.
+  const local = lookupUsPlace(location);
+  if (local) return NextResponse.json({ found: true, lat: local.lat, lng: local.lng });
 
   try {
     // A bare 5-digit ZIP (optionally with a -1234 suffix) is ambiguous as a

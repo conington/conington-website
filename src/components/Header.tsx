@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { PrimaryNavLink } from "@/components/PrimaryNavLink";
+import { promenadeLaunched } from "@/lib/vendor-launch";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -11,13 +13,23 @@ const NAV_LINKS = [
   { href: "/code-of-conduct", label: "Code of Conduct" },
 ] as const;
 
+const VENDOR_LINK = {
+  href: "/promenade-vendor-application",
+  label: "Vendor Application",
+} as const;
+
 const desktopLinkClassName =
   "transition-colors hover:text-pink aria-[current=page]:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink";
 
 const menuLinkClassName =
   "mx-auto block w-full max-w-6xl px-6 py-3 font-display text-base leading-none uppercase tracking-wide transition-colors hover:text-pink aria-[current=page]:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink md:px-12";
 
-export function Header() {
+export async function Header() {
+  // Read the clock on each request. A page built before Jan 1 would otherwise
+  // keep its old menu until the next deploy.
+  await connection();
+  const navLinks = promenadeLaunched() ? [...NAV_LINKS, VENDOR_LINK] : NAV_LINKS;
+
   return (
     <header id="top" className="relative z-40 bg-ink text-paper">
       {/* Dateline strip -- newspaper masthead convention. */}
@@ -51,7 +63,7 @@ export function Header() {
           aria-label="Primary"
           className="hidden min-w-0 flex-nowrap items-center gap-y-2 font-display text-base uppercase tracking-wide xl:flex"
         >
-          {NAV_LINKS.map((link, i) => (
+          {navLinks.map((link, i) => (
             <span key={link.href} className="flex items-center">
               {i > 0 && (
                 <span aria-hidden="true" className="mx-3 text-pink">
@@ -78,7 +90,7 @@ export function Header() {
             className="absolute inset-x-0 top-full z-30 bg-ink"
           >
             <ul className="flex flex-col">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <li key={link.href} className="border-b-2 border-pink">
                   <PrimaryNavLink href={link.href} className={menuLinkClassName}>
                     {link.label}

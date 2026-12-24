@@ -1460,10 +1460,10 @@ export const LISTINGS: Listing[] = [
   },
   {
     id: "board-game-speed-dating-west-side-brewing-jan-21",
-    name: "Board Game Speed Dating (Ages 25‑39)",
+    name: "Board Game Speed Dating (ages 25‑39)",
     category: "community",
     city: "Cincinnati, OH 45211",
-    venue: "West Side Brewing, 3044 Harrison Avenue",
+    venue: "West Side Brewing, 3044 Harrison Ave",
     schedule: "Thu, Jan 21, 7:00 PM-9:00 PM",
     date: "2027-01-21T19:00:00",
     endDate: "2027-01-21T21:00:00",

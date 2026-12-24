@@ -7,8 +7,8 @@ import { PROMENADE_AGREEMENT_URL } from "@/lib/promenade-fields";
 import { promenadeApplicationsOpen } from "@/lib/promenade-application";
 import { promenadeLaunched } from "@/lib/vendor-launch";
 
-// Not in the header or footer. Linked from the home page vendor card and
-// open to search engines from Jan 1, 2027 (see lib/vendor-launch).
+// Linked from the header menu and the home page vendor card, and open to
+// search engines, from Jan 1, 2027 (see lib/vendor-launch).
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
   const launched = promenadeLaunched();

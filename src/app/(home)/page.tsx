@@ -12,6 +12,7 @@ import { promenadeLaunched } from "@/lib/vendor-launch";
 
 const FACEBOOK_URL = "https://www.facebook.com/CONingtonKY";
 const INSTAGRAM_URL = "https://www.instagram.com/coningtoncov/";
+const PERILS_PRINCESSES_REEL = "https://www.facebook.com/reel/1908927971240318/";
 const FRONTIER_SCUM_REEL = "https://www.facebook.com/reel/1185054894006775/";
 const DOLMENWOOD_REEL = "https://www.facebook.com/reel/1944446343188513/";
 const DARKSPACE_REEL = "https://www.facebook.com/reel/4458793867597421/";
@@ -32,7 +33,7 @@ const COMMUNITY_EVENTS_HREF = "/community-events";
 const CRYPTMAS_URL = "https://www.southgatehouse.com/tm-event/cryptmas-con-2026/";
 const CRYPTMAS_END = "2026-12-26";
 
-const FRONTIER_SCUM_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(FRONTIER_SCUM_REEL)}&show_text=false&width=267&t=0`;
+const PERILS_PRINCESSES_PLUGIN = `https://www.facebook.com/plugins/video.php?height=476&href=${encodeURIComponent(PERILS_PRINCESSES_REEL)}&show_text=false&width=267&t=0`;
 
 const CITY_ORDER = [
   "Covington, KY",
@@ -338,37 +339,45 @@ export default async function Home() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="reel-still"
-                    alt="A person holding a Frontier Scum book."
+                    alt="A person holding a Perils &amp; Princesses book."
                     width={270}
                     height={480}
-                    src="/home/reel-still-frontier-scum.jpg"
+                    src="/home/reel-still-perils-princesses.jpg"
                     fetchPriority="high"
                   />
-                  <ExternalLink className="reel-fallback" href={FRONTIER_SCUM_REEL}>
+                  <ExternalLink className="reel-fallback" href={PERILS_PRINCESSES_REEL}>
                     <span className="play" aria-hidden="true" />
                     <span className="reel-fallback-label">Watch The Face on Facebook</span>
                   </ExternalLink>
                   <iframe
-                    src={FRONTIER_SCUM_PLUGIN}
+                    src={PERILS_PRINCESSES_PLUGIN}
                     width={267}
                     height={476}
                     style={{ border: "none", overflow: "hidden" }}
                     scrolling="no"
                     allowFullScreen
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                    title="Face Time, Frontier Scum"
+                    title="Face Time, Perils &amp; Princesses"
                   />
                 </div>
               </div>
-              <ExternalLink className="watch-fb" href={FRONTIER_SCUM_REEL}>
+              <ExternalLink className="watch-fb" href={PERILS_PRINCESSES_REEL}>
                 Watch on Facebook
               </ExternalLink>
             </div>
             <div className="ft-notes">
-              <h3 id="ft-title">Frontier Scum</h3>
+              <h3 id="ft-title">Perils &amp; Princesses</h3>
               <div className="ft-prev" id="ft-prev">
                 <h3>Previous episodes</h3>
                 <ul>
+                  <li>
+                    <a href={FRONTIER_SCUM_REEL} target="_blank" rel="noopener noreferrer">
+                      <span className="ep-title">
+                        Frontier Scum
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </span>
+                    </a>
+                  </li>
                   <li>
                     <a href={DOLMENWOOD_REEL} target="_blank" rel="noopener noreferrer">
                       <span className="ep-title">

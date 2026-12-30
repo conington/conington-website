@@ -184,48 +184,73 @@ function siteOrigin(): string {
   return process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000";
 }
 
+// The only address this ever emails.
+const INBOX = "shaunsmith@conington.org";
+export const SENDER_MESSAGE_URL = "https://api.sender.net/v2/message/send";
+
+function html(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    // Sender fills in {{name}} style blanks. What a host typed is never one.
+    .replace(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export type EmailResult = { state: "sent" | "refused" | "unclear"; code?: number };
+
 /**
- * Emails the submission to CONington through FormSubmit, from the server so
- * the review link never passes through the submitter's browser. The secret
- * sits after the #, which browsers don't send to servers or analytics.
+ * Emails the submission to CONington through Sender, from the server so the
+ * review link never passes through the submitter's browser. (FormSubmit only
+ * takes forms sent by a browser.) The secret sits after the #, which browsers
+ * don't send to servers or analytics.
  */
-export async function emailSubmission(submission: Submission, contact: string, token: string, relay: string): Promise<"sent" | "refused" | "unclear"> {
+export async function emailSubmission(submission: Submission, contact: string, token: string, url: string): Promise<EmailResult> {
+  const key = process.env.SENDER_API_TOKEN?.trim();
+  if (!key) return { state: "refused" };
+  const review = `${siteOrigin()}/calendar-review#${token}`;
+  const rows: [string, string][] = [
+    ["Name", submission.name],
+    ["Type", submission.type],
+    ["Game type", submission.gameType],
+    ["City", submission.city],
+    ["Schedule", submission.schedule],
+    ["Cost", submission.cost],
+    ["Link", submission.link],
+    ["Their email", contact],
+    ["Notes", submission.notes],
+    ["Sent", submission.submittedAt],
+  ];
+  const cell = "border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top";
   try {
-    const res = await fetch(relay, {
+    const res = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        // FormSubmit ties a form to the page it is on.
-        Origin: "https://conington.org",
-        Referer: "https://conington.org/",
-      },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        _subject: `Gaming Calendar submission: ${submission.name}`,
-        _template: "table",
-        _captcha: "false",
-        "Approve or reject": `${siteOrigin()}/calendar-review#${token}`,
-        Name: submission.name,
-        Type: submission.type,
-        "Game Type": submission.gameType,
-        City: submission.city,
-        "Schedule / date": submission.schedule,
-        Cost: submission.cost,
-        Link: submission.link,
-        "Contact (submitter)": contact,
-        Notes: submission.notes,
-        "Submitted (Eastern time)": submission.submittedAt,
+        from: { email: INBOX, name: "CONington Gaming Calendar" },
+        to: { email: INBOX, name: "CONington" },
+        subject: `Gaming Calendar submission: ${submission.name.replace(/[{}]/g, "")}`,
+        text: `Approve or reject: ${review}\n\n${rows.map(([k, v]) => `${k}: ${(v || "Not given").replace(/[{}]/g, "")}`).join("\n")}`,
+        html: `<div style="font-family:Arial,sans-serif;font-size:16px;color:#111">
+<p>Someone sent in a game for the calendar.</p>
+<p><a href="${review}" style="display:inline-block;background:#ea4383;color:#fff;padding:14px 24px;font-weight:bold;text-decoration:none">Approve or reject</a></p>
+<table style="border-collapse:collapse;width:100%">${rows
+          .map(([k, v]) => `<tr><th style="${cell};white-space:nowrap">${k}</th><td style="${cell}">${html(v || "Not given")}</td></tr>`)
+          .join("")}</table>
+<p style="font-size:13px;color:#555">Button not working? Copy this link: ${review}</p>
+</div>`,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
     });
     const body = (await res.json().catch(() => null)) as { success?: unknown } | null;
-    if (res.ok && String(body?.success) === "true") return "sent";
+    if (res.ok && String(body?.success) === "true") return { state: "sent" };
     console.error("calendar submission email refused", res.status);
-    return "refused";
+    return { state: "refused", code: res.status };
   } catch (error) {
     console.error("calendar submission email failed", error instanceof Error ? error.name : "error");
-    return "unclear";
+    return { state: "unclear" };
   }
 }
 

@@ -164,5 +164,6 @@ export const LISTING_CHECKED: Record<string, string> = {
   "west-nashville-ttrpg": "2026-09-30",
   "west-side-brewing": "2026-09-30",
   "western-pa-gaming": "2026-12-20",
+  "wondercade-halo-3-lan": "2026-12-30",
   "yottaquest": "2026-09-30",
 };

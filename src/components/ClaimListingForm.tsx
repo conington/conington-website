@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { easternTimestamp } from "@/lib/promenade-time";
-import { FORMSUBMIT_URL } from "@/components/SuggestListingForm";
+import { FORMSUBMIT_URL } from "@/lib/form-relay";
 
 type Status = "idle" | "submitting" | "success" | "error";
 

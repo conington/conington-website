@@ -1157,7 +1157,12 @@ function withinDates(listing: Listing, date: Date): boolean {
 }
 
 function occursOnDate(listing: Listing, date: Date): boolean {
-  if (listing.date) return isSameLocalDay(new Date(listing.date), date);
+  if (listing.date) {
+    // A store's gaming weekend shows on each of its days. Conventions have
+    // their own list, so on the calendar they sit on their first day.
+    if (listing.category !== "convention" && withinDates(listing, date)) return true;
+    return isSameLocalDay(new Date(listing.date), date);
+  }
   if (listing.startsOn && dayString(date) < listing.startsOn) return false;
   if (listing.monthlyOn) {
     const occurrence = getNthWeekdayOfMonth(

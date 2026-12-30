@@ -89,7 +89,7 @@ export function parseIcs(text: string): IcsEvent[] {
   return events;
 }
 
-function scheduleText(start: string): string {
+export function scheduleText(start: string): string {
   // Venue-local times have no zone: show the clock time as written.
   const zoned = start.endsWith("Z");
   const when = new Date(zoned ? start : `${start}Z`);
@@ -123,7 +123,7 @@ function easternWallClockMs(now: number): number {
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
 }
 
-function inWindow(start: string, now: number): boolean {
+export function inWindow(start: string, now: number): boolean {
   // From an hour ago (a day ago for all-day events) to 30 days out.
   const zoned = start.endsWith("Z");
   const t = new Date(zoned ? start : `${start}Z`).getTime();
@@ -134,7 +134,7 @@ function inWindow(start: string, now: number): boolean {
 }
 
 // Only the parsed events are cached (the raw feed can be large).
-const fetchGroupIcs = unstable_cache(
+export const fetchGroupIcs = unstable_cache(
   async (slug: string): Promise<IcsEvent[]> => {
     try {
       const res = await fetch(`https://www.meetup.com/${slug}/events/ical/`, {

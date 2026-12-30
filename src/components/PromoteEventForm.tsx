@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { easternTimestamp } from "@/lib/promenade-time";
 
 const CONTACT_EMAIL = "shaunsmith@conington.org";
 
@@ -18,6 +19,8 @@ export function PromoteEventForm() {
     e.preventDefault();
     setStatus("submitting");
     const form = new FormData(e.currentTarget);
+    // FormSubmit stamps its emails in UTC, so send the Eastern time too.
+    form.set("Submitted (Eastern time)", easternTimestamp(new Date()));
 
     try {
       const res = await fetch(FORMSUBMIT_URL, {

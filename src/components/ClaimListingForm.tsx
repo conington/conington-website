@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { easternTimestamp } from "@/lib/promenade-time";
 import { FORMSUBMIT_URL } from "@/components/SuggestListingForm";
 
 type Status = "idle" | "submitting" | "success" | "error";
@@ -41,6 +42,8 @@ export function ClaimListingForm({ listings: options }: { listings: ClaimOption[
     e.preventDefault();
     setStatus("submitting");
     const form = new FormData(e.currentTarget);
+    // FormSubmit stamps its emails in UTC, so send the Eastern time too.
+    form.set("Submitted (Eastern time)", easternTimestamp(new Date()));
     // A link the browser filled in by itself never showed the permission
     // box: show it now and wait for the tick.
     if (String(form.get("Photo link") ?? "").trim() && form.get("Photo permission") !== "Yes") {

@@ -12,6 +12,10 @@ const LABEL = "font-display text-sm uppercase tracking-wide text-paper/70";
 const BUTTON = "min-h-12 px-5 py-2 font-display text-sm uppercase tracking-widest disabled:opacity-50";
 const WEEK: Day[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+class LockedError extends Error {
+  message = "This device isn't set up yet. Reload the page.";
+}
+
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/calendar-review", {
     method: "POST",
@@ -19,6 +23,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (res.status === 401 && body.action !== "unlock") throw new LockedError();
   if (!res.ok || !data) throw new Error(data?.error ?? "Something went wrong. Please try again.");
   return data;
 }
@@ -55,6 +60,9 @@ export function CalendarReview() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const [locked, setLocked] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [key, setKey] = useState("");
   const checkedLink = useRef("");
 
   const lookAtLink = useCallback(async (secret: string, link: string, saved?: boolean) => {
@@ -69,23 +77,75 @@ export function CalendarReview() {
     setDraft((d) => d && { ...d, useFeed: Boolean(check.found) && (saved ?? check.found?.feed.kind === "meetup") });
   }, []);
 
-  useEffect(() => {
-    async function open() {
-      const secret = window.location.hash.slice(1);
-      try {
-        const loaded = await call<ReviewData>({ action: "load", token: secret });
-        setToken(secret);
-        setData(loaded);
-        setDraft(loaded.draft);
-        setStatus(loaded.status);
-        void lookAtLink(secret, loaded.draft.link, loaded.status === "pending" ? undefined : loaded.draft.useFeed);
-      } catch (e) {
-        setError(errorText(e));
+  const open = useCallback(async () => {
+    const id = window.location.hash.slice(1);
+    setError("");
+    try {
+      // The one-time setup link: conington.org/calendar-review#key=...
+      if (id.startsWith("key=")) {
+        await call({ action: "unlock", key: id.slice(4) });
+        window.history.replaceState(null, "", window.location.pathname);
+        setReady(true);
+        return;
       }
+      const loaded = await call<ReviewData>({ action: "load", token: id });
+      setLocked(false);
+      setToken(id);
+      setData(loaded);
+      setDraft(loaded.draft);
+      setStatus(loaded.status);
+      void lookAtLink(id, loaded.draft.link, loaded.status === "pending" ? undefined : loaded.draft.useFeed);
+    } catch (e) {
+      if (e instanceof LockedError) setLocked(true);
+      else setError(errorText(e));
     }
-    void open();
   }, [lookAtLink]);
 
+  useEffect(() => {
+    // Opening another review link in the same tab only changes the hash.
+    const reload = () => window.location.reload();
+    window.addEventListener("hashchange", reload);
+    const start = window.setTimeout(() => void open(), 0);
+    return () => {
+      window.clearTimeout(start);
+      window.removeEventListener("hashchange", reload);
+    };
+  }, [open]);
+
+  async function onUnlock(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      // The whole setup link works here too.
+      await call({ action: "unlock", key: key.trim().replace(/^.*#key=/, "") });
+      setLocked(false);
+      await open();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  if (ready) {
+    return (
+      <div role="status">
+        <h1 className="font-display text-3xl tracking-wide uppercase">You&rsquo;re set up</h1>
+        <p className="mt-4">This browser can now approve games. Tap the link in any submission email.</p>
+      </div>
+    );
+  }
+  if (locked) {
+    return (
+      <form onSubmit={onUnlock} className="flex flex-col gap-4">
+        <h1 className="font-display text-3xl tracking-wide uppercase">Set up this device</h1>
+        <p>This page is for the CONington team. Paste the review key once and this browser will remember it.</p>
+        <Field label="Review key">
+          <input type="password" className={INPUT} value={key} required autoComplete="off" onChange={(e) => setKey(e.target.value)} />
+        </Field>
+        {error && <p role="alert" className="border-2 border-pink p-3 text-sm">{error}</p>}
+        <button type="submit" className={`${BUTTON} w-fit bg-pink text-paper`}>Continue</button>
+      </form>
+    );
+  }
   if (!data || !draft) {
     return <p role={error ? "alert" : "status"} className="text-lg">{error || "Opening the submission..."}</p>;
   }

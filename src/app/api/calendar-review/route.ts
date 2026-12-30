@@ -1,5 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { approve, checkLink, loadReview, SubmissionError, takeDown } from "@/lib/calendar-submissions";
+import { approve, checkLink, loadReview, reviewKeyMatches, SubmissionError, takeDown } from "@/lib/calendar-submissions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,12 +13,27 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// Everything here needs the secret from the review link in the email.
-// Nothing changes on a GET, so a mail scanner opening the link does nothing.
+const KEY_COOKIE = "calendar-review-key";
+
+// Everything here needs the review key, entered once per device and kept in a
+// cookie that page scripts and other sites can't read or use.
 export async function POST(request: Request) {
   try {
     const raw = await request.text();
     const body = (raw.length <= 20_000 ? JSON.parse(raw) : null) as Record<string, unknown> | null;
+    const jar = await cookies();
+    if (body?.action === "unlock") {
+      if (!reviewKeyMatches(body.key)) return json({ error: "That key isn't right. Copy the whole thing and try again." }, 401);
+      jar.set(KEY_COOKIE, String(body.key), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/api/calendar-review",
+        maxAge: 60 * 60 * 24 * 400,
+      });
+      return json({ status: "unlocked" });
+    }
+    if (!reviewKeyMatches(jar.get(KEY_COOKIE)?.value)) return json({ error: "This device isn't set up yet.", locked: true }, 401);
     switch (body?.action) {
       case "load":
         return json(await loadReview(body.token));

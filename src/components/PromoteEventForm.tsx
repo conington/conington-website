@@ -1,14 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { FORMSUBMIT_URL } from "@/lib/form-relay";
 import { easternTimestamp } from "@/lib/promenade-time";
-
-const CONTACT_EMAIL = "shaunsmith@conington.org";
-
-// Same FormSubmit relay as the listing-suggestion form -- shaunsmith@conington.org
-// is already confirmed with FormSubmit from that form, so this one delivers
-// immediately, no second confirmation email needed.
-const FORMSUBMIT_URL = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 
 type Status = "idle" | "submitting" | "success" | "error";
 

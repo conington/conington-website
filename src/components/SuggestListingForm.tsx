@@ -3,20 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { easternTimestamp } from "@/lib/promenade-time";
 import { GAME_TYPE_LABELS } from "@/data/gaming-listings";
-
-const CONTACT_EMAIL = "shaunsmith@conington.org";
-
-// Submits straight to shaunsmith@conington.org via FormSubmit's AJAX
-// endpoint -- a free form-to-email relay, no account/API key needed. The
-// FIRST submission after this goes live triggers a one-time "confirm this
-// form" email to shaunsmith@conington.org; click the link in that email
-// once and every submission after that lands in the inbox automatically.
-export const FORMSUBMIT_URL = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+import { FORMSUBMIT_URL } from "@/lib/form-relay";
 
 type Status = "idle" | "submitting" | "success" | "error";
 
 export function SuggestListingForm() {
   const [status, setStatus] = useState<Status>("idle");
+  const [problem, setProblem] = useState("");
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -25,13 +18,30 @@ export function SuggestListingForm() {
     // FormSubmit stamps its emails in UTC, so send the Eastern time too.
     form.set("Submitted (Eastern time)", easternTimestamp(new Date()));
 
+    setProblem("");
+
     try {
-      const res = await fetch(FORMSUBMIT_URL, {
+      // Saves it with an approve link in CONington's email.
+      const saved = await fetch("/api/calendar-submission", {
         method: "POST",
-        headers: { Accept: "application/json" },
-        body: form,
-      });
-      if (!res.ok) throw new Error("Submission failed");
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(form)),
+      }).catch(() => null);
+      if (saved && saved.status >= 400 && saved.status < 500) {
+        const body = (await saved.json().catch(() => null)) as { error?: string } | null;
+        setProblem(body?.error ?? "");
+        setStatus("error");
+        return;
+      }
+      // If our side is down, the plain email still gets through.
+      if (!saved?.ok) {
+        const res = await fetch(FORMSUBMIT_URL, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: form,
+        });
+        if (!res.ok) throw new Error("Submission failed");
+      }
       setStatus("success");
     } catch {
       setStatus("error");
@@ -60,6 +70,7 @@ export function SuggestListingForm() {
       />
       <input type="hidden" name="_template" value="table" />
       <input type="hidden" name="_captcha" value="false" />
+      <input type="text" name="_honey" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-display uppercase tracking-wide text-paper/70">
@@ -115,6 +126,7 @@ export function SuggestListingForm() {
         <input
           name="City"
           type="text"
+          placeholder="e.g. Covington, KY, or the full address"
           required
           className="border-2 border-ink bg-paper px-3 py-2 text-ink outline-none transition-shadow focus:border-pink focus:shadow-[4px_4px_0_var(--pink)]"
         />
@@ -192,7 +204,7 @@ export function SuggestListingForm() {
         <p className="text-sm text-pink sm:col-span-2">
           {typeof navigator !== "undefined" && !navigator.onLine
             ? "You're offline, so this can't send yet. Try again once you have signal."
-            : "Something went wrong sending that. Please try again in a moment."}
+            : problem || "Something went wrong sending that. Please try again in a moment."}
         </p>
       )}
     </form>

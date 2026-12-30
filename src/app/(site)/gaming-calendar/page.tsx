@@ -15,6 +15,7 @@ import { PromoteEventForm } from "@/components/PromoteEventForm";
 import { FormFold, OpenDetailsOnHash } from "@/components/FormFold";
 import { LISTINGS } from "@/data/gaming-listings";
 import { getCalendarListings } from "@/lib/calendar-listings";
+import { getApprovedListings } from "@/lib/calendar-submissions";
 import { parseCalendarParams } from "@/lib/calendar-url";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
@@ -88,7 +89,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
   await connection();
   // Search and filters from a shared link, so it opens on the same view.
   const initial = parseCalendarParams(await searchParams);
-  const listings = await listingsForRequest();
+  const [listings, approved] = await Promise.all([listingsForRequest(), getApprovedListings()]);
   const today = easternCalendarDay();
 
   const now = new Date();
@@ -152,7 +153,7 @@ export default async function GamingCalendarPage({ searchParams }: PageProps<"/g
           blurb="Run one of these games, or spotted a change? Tell us and we'll update it. We check every change by hand before it goes on the calendar."
         >
           <ClaimListingForm
-            listings={LISTINGS.filter(
+            listings={[...LISTINGS, ...approved].filter(
               (l) => !l.coningtonHosted && datedEventIsCurrent(l.endDate ?? l.date, today),
             ).map((l) => ({
               id: l.id,

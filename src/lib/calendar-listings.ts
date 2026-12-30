@@ -3,6 +3,8 @@ import { LISTINGS, type GameType, type Listing } from "@/data/gaming-listings";
 import { LISTING_CHECKED } from "@/data/listing-checked";
 import { getScrapedEvents } from "@/lib/scraped-events";
 import { getMeetupFeedListings } from "@/lib/meetup-feeds";
+import { expandApproved } from "@/lib/calendar-feeds";
+import { getApprovedListings } from "@/lib/calendar-submissions";
 import { COMMUNITY_EVENTS, type EventItem } from "@/lib/community-events";
 import { datedEventIsCurrent, easternCalendarDay } from "@/lib/eastern-day";
 
@@ -104,9 +106,10 @@ function communityEventToListing(event: EventItem): Listing {
 }
 
 export async function getCalendarListings(): Promise<Listing[]> {
-  const [scrapedEvents, meetup] = await Promise.all([
+  const [scrapedEvents, meetup, approved] = await Promise.all([
     getScrapedEvents(),
     getMeetupFeedListings(LISTINGS),
+    getApprovedListings().then(expandApproved),
   ]);
   const today = easternCalendarDay();
   const all = [
@@ -119,6 +122,8 @@ export async function getCalendarListings(): Promise<Listing[]> {
       ...listing,
       checkedOn: LISTING_CHECKED[listing.id],
     })),
+    // Sent in by hosts and approved from the submission email.
+    ...approved,
   ].filter((listing) => datedEventIsCurrent(listing.endDate ?? listing.date, today));
   return withHosts(all, LISTINGS);
 }

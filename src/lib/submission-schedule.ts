@@ -61,7 +61,7 @@ function withYear(year: string | undefined, month: number, day: number, today: s
   return first && first >= today ? first : realDate(thisYear + 1, month, day);
 }
 
-function findDate(text: string, today: string): { date: string; endDate: string; rest: string } | null {
+function findDate(text: string, today: string): { date: string; endDate: string; rest: string; yearGuessed?: boolean } | null {
   const iso = text.match(ISO_RE);
   if (iso) {
     const date = realDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
@@ -73,13 +73,13 @@ function findDate(text: string, today: string): { date: string; endDate: string;
     const date = withYear(word[4], month, Number(word[2]), today);
     if (date) {
       const end = word[3] ? realDate(Number(date.slice(0, 4)), month, Number(word[3])) : null;
-      return { date, endDate: end && end > date ? end : "", rest: text.replace(word[0], " ") };
+      return { date, endDate: end && end > date ? end : "", rest: text.replace(word[0], " "), yearGuessed: !word[4] };
     }
   }
   const us = text.match(US_RE);
   if (us) {
     const date = withYear(us[3], Number(us[1]), Number(us[2]), today);
-    if (date) return { date, endDate: "", rest: text.replace(us[0], " ") };
+    if (date) return { date, endDate: "", rest: text.replace(us[0], " "), yearGuessed: !us[3] };
   }
   return null;
 }
@@ -122,8 +122,14 @@ export function parseSubmittedSchedule(raw: string, today: string): ScheduleFiel
   };
   // The calendar can't place these on a day by itself.
   if (/\b(every other|bi-?weekly|bi-?monthly|alternat\w*|last|varies|tbd|tba|5th|fifth)\b/i.test(rest)) return base;
+  const recurring = nths.length > 0 || /\b(every|each|weekly|\w+days)\b/i.test(rest);
+  // "Every Saturday starting December 5", sent in late December, has already
+  // started: the guessed next December would hide it for a year.
+  if (found && recurring && found.yearGuessed && found.date.slice(0, 4) > today.slice(0, 4)) {
+    const months = (Number(found.date.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(found.date.slice(5, 7)) - Number(today.slice(5, 7));
+    if (months > 6) base.date = "";
+  }
   if (nths.length > 0) return { ...base, repeats: nths.length === 1 && days.length === 1 ? "monthly" : "none" };
-  const recurring = /\b(every|each|weekly|\w+days)\b/i.test(rest);
   if (found && !recurring) return { ...base, repeats: "once" };
   if (/\bmonthly|month\b/i.test(rest)) return base;
   if (days.length > 0) return { ...base, repeats: "weekly" };
@@ -135,7 +141,7 @@ function clock(time: string): string {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-function longDate(ymd: string): string {
+export function longDate(ymd: string): string {
   return new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",
     weekday: "short",

@@ -1,14 +1,18 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { lookup } from "node:dns";
+import { get } from "node:https";
+import { isIP, type LookupFunction } from "node:net";
 import { unstable_cache } from "next/cache";
 import { LISTINGS, type Listing } from "@/data/gaming-listings";
 import {
-  easternWallClockMs,
   fetchGroupIcs,
+  inWindow,
   meetupEventsToListings,
   meetupGroupSlug,
   scheduleText,
+  setDayCovers,
 } from "@/lib/meetup-feeds";
+import { hostOf } from "@/lib/listing-host";
+import { startMinutes } from "@/lib/listing-tags";
 
 // Pulls dates for an approved listing straight from the host's own calendar,
 // when it is a kind we can read: a Meetup group, a WordPress site using The
@@ -16,14 +20,13 @@ import {
 
 export type FeedKind = "meetup" | "tribe" | "squarespace";
 export type Feed = { kind: FeedKind; url: string };
-/** `start` is the venue's own clock time with no zone, or UTC ending in Z. */
+/** `start` is the venue's own clock time, with no zone. */
 export type FeedEvent = { id: string; title: string; start: string; link: string };
 export type ApprovedListing = Listing & { feed?: Feed };
 
 const REVALIDATE_SECONDS = 6 * 60 * 60;
 const TIMEOUT_MS = 5000;
 const MAX_BYTES = 4_000_000;
-const WINDOW_DAYS = 30;
 const MAX_EVENTS = 20;
 
 // The link came from a stranger, so only plain public websites are fetched:
@@ -45,42 +48,59 @@ function privateAddress(ip: string): boolean {
   );
 }
 
-async function assertPublic(url: URL): Promise<void> {
+// Checked as the connection is made, so a name can't pass the check with one
+// address and then connect to another.
+const publicLookup: LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { ...options, all: true }, (error, found) => {
+    if (error) return callback(error, "", 0);
+    if (found.length === 0 || found.some((a) => privateAddress(a.address))) {
+      return callback(new Error("link not allowed"), "", 0);
+    }
+    if (options.all) return callback(null, found);
+    callback(null, found[0].address, found[0].family);
+  });
+};
+
+function getPublic(url: URL, signal: AbortSignal): Promise<{ next: string | null; body: string | null }> {
   if (url.protocol !== "https:" || url.port || url.username || url.password) throw new Error("link not allowed");
   if (isIP(url.hostname.replace(/^\[|\]$/g, "")) || !url.hostname.includes(".")) throw new Error("link not allowed");
-  const found = await lookup(url.hostname, { all: true });
-  if (found.length === 0 || found.some((a) => privateAddress(a.address))) throw new Error("link not allowed");
+  return new Promise((resolve, reject) => {
+    const req = get(
+      url,
+      {
+        lookup: publicLookup,
+        signal,
+        headers: { Accept: "application/json", "User-Agent": "CONingtonWebsite/1.0 (https://conington.org)" },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const next = status >= 300 && status < 400 ? (res.headers.location ?? null) : null;
+        if (next || status !== 200 || !/json/i.test(res.headers["content-type"] ?? "")) {
+          res.destroy();
+          return resolve({ next, body: null });
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_BYTES) return res.destroy(new Error("page too big"));
+          chunks.push(chunk);
+        });
+        res.on("end", () => resolve({ next: null, body: Buffer.concat(chunks).toString("utf8") }));
+        res.on("error", reject);
+      },
+    );
+    req.on("error", reject);
+  });
 }
 
 async function fetchPublicJson(start: string): Promise<unknown> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let url = new URL(start);
   for (let hop = 0; hop < 4; hop++) {
-    await assertPublic(url);
-    const res = await fetch(url, {
-      cache: "no-store",
-      redirect: "manual",
-      signal,
-      headers: { Accept: "application/json" },
-    });
-    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
-    if (next) {
-      await res.body?.cancel();
-      url = new URL(next, url);
-      continue;
-    }
-    if (!res.ok || !res.body || !/json/i.test(res.headers.get("content-type") ?? "")) {
-      await res.body?.cancel();
-      return null;
-    }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > MAX_BYTES) throw new Error("page too big");
-      chunks.push(chunk);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const { next, body } = await getPublic(url, signal);
+    if (!next) return body === null ? null : JSON.parse(body);
+    url = new URL(next, url);
   }
   return null;
 }
@@ -108,12 +128,14 @@ export function parseTribe(data: unknown): FeedEvent[] | null {
 export function parseSquarespace(data: unknown, origin: string): FeedEvent[] | null {
   const upcoming = (data as { upcoming?: unknown } | null)?.upcoming;
   if (!Array.isArray(upcoming)) return null;
+  // Squarespace gives a moment in time; show it on the venue's own clock.
+  const zone = (data as { website?: { timeZone?: unknown } }).website?.timeZone;
   return upcoming.flatMap((e) => {
     if (typeof e?.title !== "string" || typeof e.startDate !== "number" || typeof e.fullUrl !== "string") return [];
     if (!e.fullUrl.startsWith("/")) return [];
     const at = new Date(e.startDate);
     if (Number.isNaN(at.getTime())) return [];
-    return [{ id: String(e.id), title: plainText(e.title), start: at.toISOString(), link: `${origin}${e.fullUrl}` }];
+    return [{ id: String(e.id), title: plainText(e.title), start: localClock(at, zone), link: `${origin}${e.fullUrl}` }];
   });
 }
 
@@ -146,7 +168,7 @@ export async function detectFeed(link: string): Promise<FeedCheck | null> {
   const slug = meetupGroupSlug(link);
   if (slug) {
     // A group already on the calendar is pulled or hand-picked already.
-    if (LISTINGS.some((l) => l.link.toLowerCase().includes(`meetup.com/${slug}/`))) return null;
+    if (LISTINGS.some((l) => l.link.match(/meetup\.com\/([^/?#]+)/i)?.[1].toLowerCase() === slug)) return null;
     const now = Date.now();
     const upcoming = (await fetchGroupIcs(slug)).filter((e) => !e.cancelled && inWindow(e.start, now));
     if (upcoming.length === 0) return null;
@@ -176,40 +198,24 @@ export async function detectFeed(link: string): Promise<FeedCheck | null> {
   return null;
 }
 
-function inWindow(start: string, now: number): boolean {
-  const zoned = start.endsWith("Z");
-  const at = new Date(zoned ? start : `${start}Z`).getTime();
-  const ref = zoned ? now : easternWallClockMs(now);
-  return !Number.isNaN(at) && at >= ref - 3_600_000 && at <= ref + WINDOW_DAYS * 86_400_000;
-}
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-
-/** The date is one of the listing's own nights ("every Tuesday"). */
-export function isListingNight(listing: Listing, ymd: string): boolean {
-  if (listing.startsOn && ymd < listing.startsOn) return false;
-  const weekday = WEEKDAYS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
-  if (listing.monthlyOn) {
-    return listing.monthlyOn.day === weekday && listing.monthlyOn.nth === Math.ceil(Number(ymd.slice(8, 10)) / 7);
-  }
-  return Boolean(listing.days?.includes(weekday));
+/** The pulled date is the listing's own night ("every Tuesday"), so showing it too would double it up. */
+function sameNight(listing: Listing, event: Listing): boolean {
+  const start = event.date!;
+  // Same day and a shared word in the title, or the same day and start time.
+  if (setDayCovers([listing], start, event.name)) return true;
+  return setDayCovers([listing], start, listing.name) && startMinutes(listing) === startMinutes(event);
 }
 
 export function mergeFeed(listing: Listing, dated: Listing[], complete: boolean): Listing[] {
-  if (dated.length === 0) return [listing];
-  // With real dates for its own night the repeating listing would show that
-  // night twice, so the dates stand in for it. If the host's calendar
-  // doesn't list that night, both stay.
-  const setDay = Boolean(listing.monthlyOn || listing.days?.length);
-  const covered = setDay ? dated.some((d) => isListingNight(listing, d.date!.slice(0, 10))) : complete;
-  return covered ? dated : [listing, ...dated];
+  // A repeating game stays, so nights past the pulled dates still show.
+  if (listing.monthlyOn || listing.days?.length) return [listing, ...dated.filter((d) => !sameNight(listing, d))];
+  return dated.length > 0 && complete ? dated : [listing, ...dated];
 }
 
 function eventsToListings(group: Listing, events: FeedEvent[], now: number): { items: Listing[]; complete: boolean } {
   const upcoming = events
     .filter((e) => e.title && inWindow(e.start, now))
-    .map((e) => ({ ...e, local: easternLocal(e.start) }))
-    .sort((a, b) => a.local.localeCompare(b.local));
+    .sort((a, b) => a.start.localeCompare(b.start));
   const items = upcoming.slice(0, MAX_EVENTS).map((e) => ({
     id: `${group.id}-${e.id.replace(/[^a-z0-9]/gi, "").slice(0, 40)}`,
     name: e.title,
@@ -217,8 +223,8 @@ function eventsToListings(group: Listing, events: FeedEvent[], now: number): { i
     category: group.category,
     city: group.city,
     venue: group.venue,
-    schedule: scheduleText(e.local),
-    date: e.local,
+    schedule: scheduleText(e.start),
+    date: e.start,
     cost: "See listing for cost",
     link: e.link,
     gameTypes: group.gameTypes,
@@ -228,24 +234,29 @@ function eventsToListings(group: Listing, events: FeedEvent[], now: number): { i
   return { items, complete: upcoming.length <= MAX_EVENTS };
 }
 
-/** UTC times become the Eastern clock time, so an evening stays on its own day. */
-export function easternLocal(start: string): string {
-  if (!start.endsWith("Z")) return start;
-  return new Date(easternWallClockMs(new Date(start).getTime())).toISOString().slice(0, 19);
+function localClock(at: Date, zone: unknown): string {
+  const read = (timeZone: string) => at.toLocaleString("sv-SE", { timeZone }).replace(" ", "T");
+  try {
+    if (typeof zone === "string" && zone) return read(zone);
+  } catch {
+    // An unknown zone name: use ours.
+  }
+  return read("America/New_York");
 }
 
 /** Approved listings, with the dates pulled from any calendar they have. */
 export async function expandApproved(approved: ApprovedListing[]): Promise<Listing[]> {
   const now = Date.now();
   const out = await Promise.all(
-    approved.map(async ({ feed, ...listing }) => {
-      if (!feed) return [listing];
+    approved.map(async ({ feed, ...base }) => {
+      if (!feed) return [base];
+      // One name for the listing and its pulled dates, so following it covers both.
+      const listing: Listing = { ...base, host: hostOf(base).label };
       if (feed.kind === "meetup") {
         const slug = meetupGroupSlug(feed.url);
         if (!slug) return [listing];
         const { items, complete } = meetupEventsToListings(listing, slug, await fetchGroupIcs(slug), new Set(), now);
-        const local = items.map((l) => ({ ...l, date: easternLocal(l.date!), live: true }));
-        return mergeFeed(listing, local, complete);
+        return mergeFeed(listing, items.map((l) => ({ ...l, live: true })), complete);
       }
       const { items, complete } = eventsToListings(listing, await readFeedCached(feed.kind, feed.url), now);
       return mergeFeed(listing, items.map((l) => ({ ...l, live: true })), complete);

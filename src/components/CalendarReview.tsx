@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GAME_TYPE_LABELS, type Day, type GameType } from "@/data/gaming-listings";
 import type { FeedCheck } from "@/lib/calendar-feeds";
 import type { ApproveResult, Draft, ReviewData, Status } from "@/lib/calendar-submissions";
-import { scheduleLine, type Nth, type Repeats, type ScheduleFields } from "@/lib/submission-schedule";
+import { easternCalendarDay } from "@/lib/eastern-day";
+import { longDate, scheduleLine, type Nth, type Repeats, type ScheduleFields } from "@/lib/submission-schedule";
 
 const INPUT = "min-h-12 w-full border-2 border-paper/30 bg-paper px-3 py-2 text-ink outline-none focus:border-pink";
 const LABEL = "font-display text-sm uppercase tracking-wide text-paper/70";
@@ -54,7 +55,12 @@ export function CalendarReview() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const checkedLink = useRef("");
+
   const lookAtLink = useCallback(async (secret: string, link: string, saved?: boolean) => {
+    // Passing through the field without changing it keeps the choice below.
+    if (link === checkedLink.current) return;
+    checkedLink.current = link;
     setFound("looking");
     const check = await call<{ found: FeedCheck | null }>({ action: "check-link", token: secret, link }).catch(() => ({ found: null }));
     setFound(check.found);
@@ -87,6 +93,7 @@ export function CalendarReview() {
   const set = (part: Partial<Draft>) => setDraft({ ...draft, ...part });
   const setWhen = (part: Partial<ScheduleFields>) => setDraft({ ...draft, schedule: { ...draft.schedule, ...part } });
   const when = draft.schedule;
+  const today = easternCalendarDay();
   const canPull = found !== "looking" && found !== null && when.repeats !== "once";
 
   async function onApprove(e: FormEvent) {
@@ -133,8 +140,8 @@ export function CalendarReview() {
               {result && (
                 <p className="mt-2 text-sm">
                   Shows as: {result.listing.schedule}.
-                  {result.pulled > 0 && ` Pulling their own dates too (${result.pulled} coming up).`}
-                  {draft.useFeed && result.pulled === 0 && " Their calendar couldn't be read just now, so only this listing shows. Save again later to retry."}
+                  {result.pulled !== null && result.pulled > 0 && ` Pulling their own dates too (${result.pulled} coming up).`}
+                  {result.pulled === 0 && " Their calendar has nothing coming up or can't be read right now. It will keep checking."}
                   {result.placed === "town" && draft.address && " That street address couldn't be found, so the map uses the middle of town."}
                   {result.placed === "none" && " It couldn't be placed on the map. Check the city, then save again."}
                 </p>
@@ -259,6 +266,8 @@ export function CalendarReview() {
             </Field>
             <p className="border-l-4 border-pink pl-3 text-sm sm:col-span-2">
               Visitors see: <strong>{scheduleLine(when)}</strong>
+              {(when.repeats === "weekly" || when.repeats === "monthly") && when.date > today && ` starting ${longDate(when.date)}`}
+              {when.repeats === "once" && when.date && (when.endDate || when.date) < today && ". That date has passed, so it won't show."}
             </p>
           </>
         )}
@@ -283,7 +292,9 @@ export function CalendarReview() {
                   Keep pulling dates from their {found.feed.kind === "meetup" ? "Meetup group" : "website calendar"}
                 </Tick>
                 <p className="mt-2 text-sm text-paper/60">
-                  {found.count} coming up in the next 30 days, such as: {found.titles.join("; ")}. Only tick this if they are all games.
+                  {found.count > 0
+                    ? `${found.count} coming up in the next 30 days, such as: ${found.titles.join("; ")}. Only tick this if they are all games.`
+                    : "Nothing coming up, or it can't be read right now. It will keep checking while this is ticked."}
                 </p>
               </>
             ) : (

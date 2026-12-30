@@ -108,7 +108,7 @@ export function scheduleText(start: string): string {
 
 // The current Eastern wall-clock time, read as if it were UTC, so it can be
 // compared with venue-local feed times (which have no zone).
-export function easternWallClockMs(now: number): number {
+function easternWallClockMs(now: number): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -123,7 +123,7 @@ export function easternWallClockMs(now: number): number {
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
 }
 
-function inWindow(start: string, now: number): boolean {
+export function inWindow(start: string, now: number): boolean {
   // From an hour ago (a day ago for all-day events) to 30 days out.
   const zoned = start.endsWith("Z");
   const t = new Date(zoned ? start : `${start}Z`).getTime();

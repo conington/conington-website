@@ -44,8 +44,10 @@ export async function POST(request: Request) {
     await allowSubmission(ip);
     const token = await saveSubmission(submission);
     const relay = (process.env.VERCEL_ENV !== "production" && process.env.CALENDAR_TEST_RELAY_URL) || FORMSUBMIT_URL;
-    if (!(await emailSubmission(submission, contact, token, relay))) {
-      await dropSubmission(token);
+    const email = await emailSubmission(submission, contact, token, relay);
+    if (email !== "sent") {
+      // After a timeout the email may still arrive, so its link has to work.
+      if (email === "refused") await dropSubmission(token);
       return json({ error: "The email didn't go out." }, 502);
     }
     return json({ status: "received" });

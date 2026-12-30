@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { GAME_TYPE_LABELS, LISTINGS, type GameType, type Listing, type ListingCategory } from "@/data/gaming-listings";
-import { detectFeed, type ApprovedListing, type FeedCheck } from "@/lib/calendar-feeds";
+import { detectFeed, type ApprovedListing, type Feed, type FeedCheck } from "@/lib/calendar-feeds";
 import { easternCalendarDay } from "@/lib/eastern-day";
 import { readRedisCredentials } from "@/lib/fall-trivia/store";
 import { geocodePlace } from "@/lib/geocode";
@@ -75,6 +75,8 @@ type StoredRecord = {
   status: Status;
   submission: Submission;
   draft?: Draft;
+  /** The host's own calendar an approved listing pulls from. */
+  feed?: Feed;
 };
 
 let client: Redis | null = null;
@@ -134,7 +136,7 @@ function text(value: unknown, max: number): string {
 }
 
 function webLink(value: unknown): string | null {
-  const raw = text(value, 500);
+  const raw = text(value, 2000);
   try {
     const url = new URL(raw);
     return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.includes(".") ? url.toString() : null;
@@ -143,17 +145,24 @@ function webLink(value: unknown): string | null {
   }
 }
 
+// Too long is said out loud, never cut: the email is all CONington sees.
+function field(value: unknown, max: number, label: string): string {
+  const full = text(value, 20_000);
+  if (full.length > max) throw new SubmissionError(`Please shorten the ${label} (${max} characters at most).`, 400);
+  return full;
+}
+
 export function parseSubmission(body: Record<string, unknown>): Submission {
   const link = webLink(body["Link"]);
   const out: Submission = {
-    name: text(body["Name"], 120),
+    name: field(body["Name"], 120, "name"),
     type: text(body["Type"], 60),
     gameType: text(body["Game Type"], 60),
-    city: text(body["City"], 200),
-    schedule: text(body["Schedule / date"], 300),
-    cost: text(body["Cost"], 80),
+    city: field(body["City"], 200, "city"),
+    schedule: field(body["Schedule / date"], 500, "schedule"),
+    cost: field(body["Cost"], 80, "cost"),
     link: link ?? "",
-    notes: text(body["Notes"], 1500),
+    notes: field(body["Notes"], 4000, "notes"),
     submittedAt: easternTimestamp(new Date()),
   };
   if (!out.name || !out.city || !out.schedule) throw new SubmissionError("Please fill in the name, city and schedule.", 400);
@@ -180,7 +189,7 @@ function siteOrigin(): string {
  * the review link never passes through the submitter's browser. The secret
  * sits after the #, which browsers don't send to servers or analytics.
  */
-export async function emailSubmission(submission: Submission, contact: string, token: string, relay: string): Promise<boolean> {
+export async function emailSubmission(submission: Submission, contact: string, token: string, relay: string): Promise<"sent" | "refused" | "unclear"> {
   try {
     const res = await fetch(relay, {
       method: "POST",
@@ -211,12 +220,12 @@ export async function emailSubmission(submission: Submission, contact: string, t
       signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
     });
     const body = (await res.json().catch(() => null)) as { success?: unknown } | null;
-    const sent = res.ok && String(body?.success) === "true";
-    if (!sent) console.error("calendar submission email refused", res.status);
-    return sent;
+    if (res.ok && String(body?.success) === "true") return "sent";
+    console.error("calendar submission email refused", res.status);
+    return "refused";
   } catch (error) {
     console.error("calendar submission email failed", error instanceof Error ? error.name : "error");
-    return false;
+    return "unclear";
   }
 }
 
@@ -291,7 +300,7 @@ export type ReviewData = {
 
 export async function loadReview(token: unknown): Promise<ReviewData> {
   const { record } = await readRecord(token);
-  const draft = record.draft ?? draftFrom(record.submission, easternCalendarDay());
+  const draft = record.draft ?? draftFrom(record.submission, record.submission.submittedAt.slice(0, 10));
   const others = [...LISTINGS, ...(await readApproved())].filter((l) => l.id !== record.id);
   return {
     status: record.status,
@@ -303,8 +312,11 @@ export async function loadReview(token: unknown): Promise<ReviewData> {
 }
 
 /** A calendar we can read behind the link, unless another listing pulls it. */
-async function freeFeed(link: string, id: string): Promise<FeedCheck | null> {
-  const found = await detectFeed(link);
+async function freeFeed(link: string, record: StoredRecord): Promise<FeedCheck | null> {
+  const id = record.id;
+  // A calendar already in use is kept when it's down or empty just now.
+  const kept = record.feed && record.draft?.link === link ? { feed: record.feed, count: 0, titles: [] } : null;
+  const found = (await detectFeed(link)) ?? kept;
   if (!found) return null;
   const taken = (await readApproved()).some((l) => l.id !== id && l.feed?.url === found.feed.url);
   return taken ? null : found;
@@ -313,7 +325,7 @@ async function freeFeed(link: string, id: string): Promise<FeedCheck | null> {
 export async function checkLink(token: unknown, link: unknown): Promise<FeedCheck | null> {
   const { record } = await readRecord(token);
   const url = webLink(link);
-  return url ? freeFeed(url, record.id) : null;
+  return url ? freeFeed(url, record) : null;
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -401,7 +413,7 @@ async function writeRecord(token: string, record: StoredRecord): Promise<void> {
   await redis().set(recordKey(token), JSON.stringify(record), options);
 }
 
-export type ApproveResult = { listing: Listing; pulled: number; placed: "address" | "town" | "none" };
+export type ApproveResult = { listing: Listing; pulled: number | null; placed: "address" | "town" | "none" };
 
 export async function approve(token: unknown, value: unknown): Promise<ApproveResult> {
   const { token: secret, record } = await readRecord(token);
@@ -409,18 +421,18 @@ export async function approve(token: unknown, value: unknown): Promise<ApproveRe
   const [exact, town, found] = await Promise.all([
     draft.address ? geocodePlace(`${draft.address}, ${draft.city}`) : null,
     geocodePlace(draft.city),
-    draft.useFeed ? freeFeed(draft.link, record.id) : null,
+    draft.useFeed ? freeFeed(draft.link, record) : null,
   ]);
   const listing: ApprovedListing = {
     ...buildListing(record.id, draft, easternCalendarDay(), exact ?? town),
     ...(found ? { feed: found.feed } : {}),
   };
   await guarded(async () => {
-    await writeRecord(secret, { ...record, status: "approved", draft: { ...draft, useFeed: Boolean(found) } });
+    await writeRecord(secret, { ...record, status: "approved", draft, feed: found?.feed });
     await redis().hset(approvedKey(), { [record.id]: JSON.stringify(listing) });
   });
   revalidateTag(APPROVED_TAG, { expire: 0 });
-  return { listing, pulled: found?.count ?? 0, placed: exact ? "address" : town ? "town" : "none" };
+  return { listing, pulled: found ? found.count : null, placed: exact ? "address" : town ? "town" : "none" };
 }
 
 /** Rejects a submission, or takes an approved one off the calendar. */

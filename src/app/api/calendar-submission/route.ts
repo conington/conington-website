@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   allowSubmission,
-  dropSubmission,
-  emailSubmission,
   parseSubmission,
   saveSubmission,
-  SENDER_MESSAGE_URL,
   SubmissionError,
 } from "@/lib/calendar-submissions";
 
@@ -20,8 +17,8 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// "Add your game". A 5xx tells the form to send the plain email itself, so a
-// storage or email problem here never loses a submission.
+// "Add your game". Saves the game and gives the form an id to put in its email
+// as a review link. If this fails, the form still sends the email without it.
 export async function POST(request: Request) {
   try {
     const raw = await request.text();
@@ -36,21 +33,12 @@ export async function POST(request: Request) {
     // Hidden field people never see. Bots fill it in.
     if (typeof body._honey === "string" && body._honey.trim()) return json({ status: "received" });
     const submission = parseSubmission(body);
-    const contact = typeof body["Contact (submitter)"] === "string" ? body["Contact (submitter)"].trim().slice(0, 254) : "";
     const ip =
       request.headers.get("x-real-ip")?.trim() ||
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       "unknown";
     await allowSubmission(ip);
-    const token = await saveSubmission(submission);
-    const relay = (process.env.VERCEL_ENV !== "production" && process.env.CALENDAR_TEST_RELAY_URL) || SENDER_MESSAGE_URL;
-    const email = await emailSubmission(submission, contact, token, relay);
-    if (email.state !== "sent") {
-      // After a timeout the email may still arrive, so its link has to work.
-      if (email.state === "refused") await dropSubmission(token);
-      return json({ error: "The email didn't go out.", code: email.code }, 502);
-    }
-    return json({ status: "received" });
+    return json({ status: "received", review: await saveSubmission(submission) });
   } catch (error) {
     if (error instanceof SubmissionError) return json({ error: error.message }, error.status);
     console.error("calendar submission failed");

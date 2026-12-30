@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-// Opened only from the private link in a submission email. The secret sits
-// after the # in the address, so this page itself holds nothing.
+// Opened from the link in a submission email. It shows nothing until the
+// device has the review key (see /api/calendar-review).
 export default function CalendarReviewPage() {
   return (
     <main className="min-h-screen bg-ink px-4 py-8 text-paper sm:px-6">

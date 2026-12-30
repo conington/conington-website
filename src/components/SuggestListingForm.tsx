@@ -21,27 +21,28 @@ export function SuggestListingForm() {
     setProblem("");
 
     try {
-      // Saves it with an approve link in CONington's email.
+      // Saves the game so the email can link to its review page.
       const saved = await fetch("/api/calendar-submission", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(form)),
       }).catch(() => null);
+      const reply = (await saved?.json().catch(() => null)) as { error?: string; review?: string } | null | undefined;
       if (saved && saved.status >= 400 && saved.status < 500) {
-        const body = (await saved.json().catch(() => null)) as { error?: string } | null;
-        setProblem(body?.error ?? "");
+        setProblem(reply?.error ?? "");
         setStatus("error");
         return;
       }
-      // If our side is down, the plain email still gets through.
-      if (!saved?.ok) {
-        const res = await fetch(FORMSUBMIT_URL, {
-          method: "POST",
-          headers: { Accept: "application/json" },
-          body: form,
-        });
-        if (!res.ok) throw new Error("Submission failed");
-      }
+      // If saving is down, the email still goes, just without the link.
+      const email = new FormData();
+      if (reply?.review) email.set("Approve or reject", `${window.location.origin}/calendar-review#${reply.review}`);
+      form.forEach((value, name) => email.append(name, value));
+      const res = await fetch(FORMSUBMIT_URL, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: email,
+      });
+      if (!res.ok) throw new Error("Submission failed");
       setStatus("success");
     } catch {
       setStatus("error");

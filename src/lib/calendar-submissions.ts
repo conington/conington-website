@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { GAME_TYPE_LABELS, LISTINGS, type GameType, type Listing, type ListingCategory } from "@/data/gaming-listings";
@@ -19,10 +19,11 @@ import {
 } from "@/lib/submission-schedule";
 
 // Games sent in through "Add your game". Each one is stored here, and the
-// email about it carries a private link where Shaun approves or rejects it.
-// Approved listings are kept in Redis and join the calendar right away, with
-// no deploy. The submitter's email address is only ever in the email, never
-// stored here, and nobody but CONington is emailed.
+// email about it (sent by the form, through FormSubmit) links to its review
+// page. The link alone can't approve anything: the device also needs the
+// review key. Approved listings are kept in Redis and join the calendar right
+// away, with no deploy. The submitter's email address is only ever in the
+// email, never stored here.
 
 export class SubmissionError extends Error {
   constructor(
@@ -37,7 +38,6 @@ export class SubmissionError extends Error {
 const DOWN = "Couldn't reach the calendar's storage. Try again in a minute.";
 const PENDING_TTL_SECONDS = 60 * 60 * 24 * 180;
 const APPROVED_TAG = "calendar-approved";
-const EMAIL_TIMEOUT_MS = 10_000;
 
 export type Submission = {
   name: string;
@@ -102,8 +102,6 @@ function sha(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-// Only a hash of the link's secret is stored, so the database alone can't
-// be used to approve anything.
 function recordKey(token: string): string {
   return `${root()}item:${sha(token)}`;
 }
@@ -170,7 +168,7 @@ export function parseSubmission(body: Record<string, unknown>): Submission {
   return out;
 }
 
-/** Saves a submission and returns the secret for its review link. */
+/** Saves a submission and returns the id for its review link. */
 export async function saveSubmission(submission: Submission): Promise<string> {
   const token = randomBytes(24).toString("base64url");
   const slug = hostKey(submission.name).replace(/ /g, "-").slice(0, 50) || "game";
@@ -179,83 +177,14 @@ export async function saveSubmission(submission: Submission): Promise<string> {
   return token;
 }
 
-function siteOrigin(): string {
-  if (process.env.VERCEL_ENV === "production") return "https://conington.org";
-  return process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000";
-}
+// Approving needs the review key, which only CONington has. This is its
+// SHA-256, so the code gives nothing away. To change the key, make a new long
+// random one and put its hash here.
+const REVIEW_KEY_SHA256 = "cb3873b6ebebf0cdbb6b3b385de2a2eae75d624bc266a29f8c9649a1d1bef800";
 
-// The only address this ever emails.
-const INBOX = "shaunsmith@conington.org";
-export const SENDER_MESSAGE_URL = "https://api.sender.net/v2/message/send";
-
-function html(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    // Sender fills in {{name}} style blanks. What a host typed is never one.
-    .replace(/[{}]/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-export type EmailResult = { state: "sent" | "refused" | "unclear"; code?: number };
-
-/**
- * Emails the submission to CONington through Sender, from the server so the
- * review link never passes through the submitter's browser. (FormSubmit only
- * takes forms sent by a browser.) The secret sits after the #, which browsers
- * don't send to servers or analytics.
- */
-export async function emailSubmission(submission: Submission, contact: string, token: string, url: string): Promise<EmailResult> {
-  const key = process.env.SENDER_API_TOKEN?.trim();
-  if (!key) return { state: "refused" };
-  const review = `${siteOrigin()}/calendar-review#${token}`;
-  const rows: [string, string][] = [
-    ["Name", submission.name],
-    ["Type", submission.type],
-    ["Game type", submission.gameType],
-    ["City", submission.city],
-    ["Schedule", submission.schedule],
-    ["Cost", submission.cost],
-    ["Link", submission.link],
-    ["Their email", contact],
-    ["Notes", submission.notes],
-    ["Sent", submission.submittedAt],
-  ];
-  const cell = "border:1px solid #ddd;padding:8px;text-align:left;vertical-align:top";
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        from: { email: INBOX, name: "CONington Gaming Calendar" },
-        to: { email: INBOX, name: "CONington" },
-        subject: `Gaming Calendar submission: ${submission.name.replace(/[{}]/g, "")}`,
-        text: `Approve or reject: ${review}\n\n${rows.map(([k, v]) => `${k}: ${(v || "Not given").replace(/[{}]/g, "")}`).join("\n")}`,
-        html: `<div style="font-family:Arial,sans-serif;font-size:16px;color:#111">
-<p>Someone sent in a game for the calendar.</p>
-<p><a href="${review}" style="display:inline-block;background:#ea4383;color:#fff;padding:14px 24px;font-weight:bold;text-decoration:none">Approve or reject</a></p>
-<table style="border-collapse:collapse;width:100%">${rows
-          .map(([k, v]) => `<tr><th style="${cell};white-space:nowrap">${k}</th><td style="${cell}">${html(v || "Not given")}</td></tr>`)
-          .join("")}</table>
-<p style="font-size:13px;color:#555">Button not working? Copy this link: ${review}</p>
-</div>`,
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
-    });
-    const body = (await res.json().catch(() => null)) as { success?: unknown } | null;
-    if (res.ok && String(body?.success) === "true") return { state: "sent" };
-    console.error("calendar submission email refused", res.status);
-    return { state: "refused", code: res.status };
-  } catch (error) {
-    console.error("calendar submission email failed", error instanceof Error ? error.name : "error");
-    return { state: "unclear" };
-  }
-}
-
-export async function dropSubmission(token: string): Promise<void> {
-  await redis().del(recordKey(token)).catch(() => undefined);
+export function reviewKeyMatches(key: unknown): boolean {
+  if (typeof key !== "string" || key.length > 200) return false;
+  return timingSafeEqual(Buffer.from(sha(key), "hex"), Buffer.from(REVIEW_KEY_SHA256, "hex"));
 }
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { FORMSUBMIT_URL } from "@/lib/form-relay";
 import {
   allowSubmission,
   dropSubmission,
   emailSubmission,
   parseSubmission,
   saveSubmission,
+  SENDER_MESSAGE_URL,
   SubmissionError,
 } from "@/lib/calendar-submissions";
 
@@ -43,12 +43,12 @@ export async function POST(request: Request) {
       "unknown";
     await allowSubmission(ip);
     const token = await saveSubmission(submission);
-    const relay = (process.env.VERCEL_ENV !== "production" && process.env.CALENDAR_TEST_RELAY_URL) || FORMSUBMIT_URL;
+    const relay = (process.env.VERCEL_ENV !== "production" && process.env.CALENDAR_TEST_RELAY_URL) || SENDER_MESSAGE_URL;
     const email = await emailSubmission(submission, contact, token, relay);
-    if (email !== "sent") {
+    if (email.state !== "sent") {
       // After a timeout the email may still arrive, so its link has to work.
-      if (email === "refused") await dropSubmission(token);
-      return json({ error: "The email didn't go out." }, 502);
+      if (email.state === "refused") await dropSubmission(token);
+      return json({ error: "The email didn't go out.", code: email.code }, 502);
     }
     return json({ status: "received" });
   } catch (error) {

@@ -1079,8 +1079,8 @@
 }
 
 /* Vendor applications band, first thing under the masthead from launch on.
-   Canvas high-top look: black canvas, white stitching, round ankle patch,
-   and a white rubber sole with a pink pinstripe. */
+   Canvas high-top look: black canvas, white stitching, and a
+   white rubber sole with a pink pinstripe. */
 .v14-home .vendor-band{position:relative;z-index:2;color:var(--paper);padding:34px 0 62px;background:
   linear-gradient(var(--pink),var(--pink)) 0 calc(100% - 9px)/100% 5px no-repeat,
   linear-gradient(var(--paper),var(--paper)) 0 100%/100% 26px no-repeat,
@@ -1091,8 +1091,6 @@
 .v14-home .vendor-band::before{top:10px}
 .v14-home .vendor-band::after{bottom:36px}
 .v14-home .vendor-band .wrap{display:flex;align-items:center;gap:18px 34px}
-.v14-home .vb-patch{flex:none;width:168px;height:168px;transform:rotate(-6deg)}
-.v14-home .vb-patch text{font:22px var(--display);letter-spacing:.1em;fill:var(--ink)}
 .v14-home .vb-copy{flex:1;min-width:0}
 .v14-home .vendor-band h2{font:clamp(38px,4.8vw,62px)/.95 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
 .v14-home .vendor-band h2 span{color:var(--pink)}
@@ -1102,10 +1100,6 @@
 .v14-home .vendor-band a:focus-visible{outline:3px dashed var(--pink);outline-offset:4px}
 @media (max-width:767px){
   .v14-home .vendor-band{padding:28px 0 58px}
-  .v14-home .vendor-band .wrap{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px}
-  .v14-home .vb-patch{width:104px;height:104px}
-  .v14-home .vb-copy{display:contents}
-  .v14-home .vendor-band h2{font-size:clamp(31px,9.6vw,40px);align-self:center}
-  .v14-home .vendor-band p,.v14-home .vendor-band a{grid-column:1/-1;margin:0}
+  .v14-home .vendor-band .wrap{flex-direction:column;align-items:stretch}
   .v14-home .vendor-band p{font-size:16px}
 }

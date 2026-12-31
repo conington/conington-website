@@ -171,6 +171,19 @@ export default async function Home() {
 
   return (
     <div className="v14-home">
+      {vendorAppsOpen ? (
+        <aside className="vendor-band" aria-labelledby="vendor-band-h">
+          <div className="wrap">
+            <div className="vb-copy">
+              <h2 id="vendor-band-h">
+                Vendor applications are <span>open</span>
+              </h2>
+              <p>Makers, artists, and game sellers: Promenade spots will not last. Claim yours before they are gone.</p>
+            </div>
+            <Link href="/promenade-vendor-application">Apply for a booth</Link>
+          </div>
+        </aside>
+      ) : null}
       <div className="site-header">
         <div className="wrap">
           <div className="hero">

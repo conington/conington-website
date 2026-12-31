@@ -174,7 +174,27 @@ export default async function Home() {
       {vendorAppsOpen ? (
         <aside className="vendor-band" aria-labelledby="vendor-band-h">
           <div className="wrap">
-            <div>
+            <svg className="vb-patch" viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <path id="vb-top" d="M29 100a71 71 0 0 1 142 0" />
+                <path id="vb-bottom" d="M16 100a84 84 0 0 0 168 0" />
+              </defs>
+              <circle cx="100" cy="100" r="98" fill="#fdfcf8" />
+              <circle cx="100" cy="100" r="92" fill="none" stroke="#0d0d0d" strokeWidth="2" strokeDasharray="6 4" />
+              <circle cx="100" cy="100" r="61" fill="none" stroke="#ff3d8b" strokeWidth="5" />
+              <text>
+                <textPath href="#vb-top" startOffset="50%" textAnchor="middle">
+                  CONINGTON
+                </textPath>
+              </text>
+              <text>
+                <textPath href="#vb-bottom" startOffset="50%" textAnchor="middle">
+                  COVINGTON, KY
+                </textPath>
+              </text>
+              <image href="/home/logo.webp" x="52" y="51" width="96" height="96" />
+            </svg>
+            <div className="vb-copy">
               <h2 id="vendor-band-h">
                 Vendor applications are <span>open</span>
               </h2>

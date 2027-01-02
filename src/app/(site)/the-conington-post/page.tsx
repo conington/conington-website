@@ -21,6 +21,11 @@ type Issue = {
 // flipbook; everything else falls into the "Past Issues" archive below.
 const ISSUES: Issue[] = [
   {
+    label: "Vol. II, Issue I",
+    heyzineUrl: "https://heyzine.com/flip-book/8892122047.html",
+    pdfPath: "/conington-post/V2.I1.pdf",
+  },
+  {
     label: "Vol. I, Issue V",
     heyzineUrl: "https://heyzine.com/flip-book/c7bd056672.html",
     pdfPath: "/conington-post/V1.I5.pdf",
@@ -79,14 +84,14 @@ export default async function TheConingtonPostPage() {
       <section className="relative overflow-hidden bg-ink text-paper">
         <TornEdge fill="pink" />
         <div className="relative px-6 pb-14 md:px-12">
-          <div className="mx-auto max-w-4xl border-4 border-paper/15">
+          <div className="mx-auto max-w-6xl border-4 border-paper/15">
             <iframe
               title={`The CONington Post -- ${latest.label}`}
               src={latest.heyzineUrl}
               allowFullScreen
               allow="autoplay; fullscreen; clipboard-write"
               scrolling="no"
-              className="h-[600px] w-full border-0"
+              className="h-[600px] w-full border-0 md:h-[85vh] md:max-h-[900px] md:min-h-[680px]"
             />
           </div>
 

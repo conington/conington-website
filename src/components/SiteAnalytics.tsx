@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 export function SiteAnalytics() {
   const path = usePathname() ?? "";
-  if (path.startsWith("/winter-games")) return null;
+  // The vendor decision link holds a private token, so it is never reported.
+  if (path.startsWith("/winter-games") || path.startsWith("/vendor-decision")) return null;
   return <Analytics />;
 }
